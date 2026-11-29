@@ -1,3 +1,4 @@
 {% extends 'gravewright_web/base.html' %}
 {% block styles %}{{ super() }}<link rel="stylesheet" href="{{ static('gravewright_web/inside/privacy.css') }}" />{% endblock %}
+{% block extra_head %}{% if not account %}<script type="module" src="{{ static('gravewright_web/signed-out.js') }}"></script>{% endif %}{% endblock %}
 {% block content %}{% include 'gravewright_accounts/partials/gate.html' %}{% endblock %}

@@ -3,6 +3,7 @@
 import json
 import asyncio
 import mimetypes
+from contextlib import nullcontext
 import re
 from datetime import timedelta
 from pathlib import Path
@@ -600,8 +601,13 @@ def context(request, table_id, module_id):
 
 @require_POST
 @authenticated
-@transaction.atomic
 def storage(request, table_id, module_id):
+    """Module storage; only ``set`` and ``delete`` run in a write transaction.
+
+    Modules poll ``get`` and ``list``. Under SQLite's IMMEDIATE transactions a
+    read inside ``transaction.atomic`` held the table's write lock for the whole
+    request, so presence renewals, moves and chat waited behind module polling.
+    """
     data = read_json(request)
     if (
         set(data)
@@ -619,26 +625,21 @@ def storage(request, table_id, module_id):
         or data.get("action") not in ("get", "list", "set", "delete")
     ):
         raise ModuleFailure("invalid_data")
-    get_campaign(
-        request.user,
-        table_id,
-        manage=data["scope"] == "table" and data["action"] in ("set", "delete"),
-    )
-    engine, _, _ = identity(request, table_id, module_id, data)
-    return JsonResponse(
-        {
-            "value": engine.storage(
-                table_id,
-                module_id,
-                str(request.user.pk) if data["scope"] == "user" else "",
-                data["moduleSetRevision"],
-                data["action"],
-                data.get("key", ""),
-                data.get("value"),
-                data.get("expectedRevision"),
-            )
-        }
-    )
+    writes = data["action"] in ("set", "delete")
+    with transaction.atomic() if writes else nullcontext():
+        get_campaign(request.user, table_id, manage=data["scope"] == "table" and writes)
+        engine, _, _ = identity(request, table_id, module_id, data)
+        value = engine.storage(
+            table_id,
+            module_id,
+            str(request.user.pk) if data["scope"] == "user" else "",
+            data["moduleSetRevision"],
+            data["action"],
+            data.get("key", ""),
+            data.get("value"),
+            data.get("expectedRevision"),
+        )
+    return JsonResponse({"value": value})
 
 
 @require_GET

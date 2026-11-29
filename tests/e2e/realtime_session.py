@@ -176,9 +176,15 @@ HOOK = r"""
           const max = Number.isFinite(bar.max) ? bar.max : bar.value + 1;
           bar.value = Math.max(0, Math.min(max, bar.value + delta));
         }
-        await window.gravewrightRealtime.resourceCommand('actors', 'sheet.save', {
+        const command = {
           actorId, ...(tokenId ? {tokenId} : {}), name: sheet.name, version: sheet.version, sheetVersion: sheet.sheetVersion, data: sheet.data,
-        });
+        };
+        // The server closes a socket that sends a frame over WS_MAX_MESSAGE_MB (64 KiB in
+        // .env.example), and the browser resends the queued command after reconnecting.
+        // Large system sheets save over HTTP instead; skip them here and record why.
+        if (JSON.stringify({type: 'actors.command', payload: {action: 'sheet.save', data: command}}).length > 64 * 1024 - 1024)
+          throw new Error('sheet exceeds the socket message limit');
+        await window.gravewrightRealtime.resourceCommand('actors', 'sheet.save', command);
       });
     },
     say(text) { window.gravewrightRealtime.say(text); return {ok: true}; },

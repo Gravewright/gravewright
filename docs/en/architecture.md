@@ -58,7 +58,11 @@ flowchart TD
   the presence lease on a pool thread. A reader admits frames by their arrival
   time (size, cursor throttle and command rate), so frames that waited behind a
   slow command are not mistaken for a burst; more than 256 waiting frames close
-  the socket with code 4429. Handlers log a payload-free warning when they reach
+  the socket with code 4429. A frame over its size limit (`WS_MAX_MESSAGE_MB` for
+  commands that carry documents, 16 KiB for the others) closes it with 4413;
+  `table.joined` announces both limits, so the browser rejects such a command
+  with `too_large` instead of sending it, and after a 4413 close it rejects its
+  queued commands rather than sending them again. Handlers log a payload-free warning when they reach
   `GRAVEWRIGHT_REALTIME_SLOW_MS` (see [Configuration](configuration.md)). Pings
   and liveness do not wait for the database, and a disconnect abandons pending
   handlers so presence cleanup finishes within Daphne's close timeout.
@@ -73,6 +77,13 @@ flowchart TD
   `gravewright.realtime.tests.test_dispatch_dependencies` suite compares real
   projections before and after commands to keep this table complete. Modules
   therefore receive `api.changed` hints only for domains a commit can change.
+  While one socket delivers an envelope, its member's membership and scene access
+  are resolved once for all projections (`gravewright/campaigns/read_scope.py`)
+  instead of once per projection; nothing is shared between members or kept after
+  the delivery, and denials and writes are always checked again.
+- Module storage reads (`get`, `list`) run outside a transaction; only writes take
+  SQLite's write lock (`gravewright/modules/views.py` `storage`). Modules poll their
+  storage, and an `IMMEDIATE` transaction held the lock for the whole read.
 
 This guide describes the current transport. The approved
 [realtime design direction](realtime-direction.md) records planned changes to it and
@@ -261,6 +272,23 @@ complete native and SDK payloads before dispatching events. The first
 projection after a subscription, scene change or reconnection is sent whole. A
 `resources.sync` for one table module resets only that module's projections, so the
 burst that subscribes every module does not make later envelopes resend the others.
+Daphne refuses WebSocket messages over its `websocket_max_message_size` (1 MiB by
+default, which also bounds what clients send). A message over 512 KiB therefore
+travels as ordered `frame.part` frames (`id`, `index`, `count`, `data`), each well
+below that default, and `realtime-state.js` joins them before handling the original
+message. A message over 16 MiB is not sent: the server logs its type and size, a
+resource projection arrives as `unavailable` with code `too_large`, and the socket
+stays open. Compendium directories (`CACHED_RESOURCES` in `consumers.py`) also carry
+a `digest` of the recipient's projection. The browser keeps its newest copy in
+IndexedDB (`gravewright-resources`), keyed by table and member, for the eight tables
+whose directory changed most recently, and names that digest in `resources.sync`.
+While it still matches, the server answers `unchanged` instead of sending the
+directory again; native and SDK consumers receive the same payload either way. A
+copy holds only the directory its member already received (pack and entry names,
+never documents), and the sign-in page deletes every copy, so signing out clears
+them; on a shared browser profile they otherwise remain until then. An unexpected
+handler failure still runs disconnect cleanup before Daphne closes the socket, so
+its lanes, channel groups and presence lease do not outlive it.
 Heavy projection reads share a configurable per-event-loop concurrency limit;
 per-projection locks still preserve read/send order. Presence, samples, writes and
 socket sends do not consume those permits. See [Realtime direction](realtime-direction.md).

@@ -59,7 +59,12 @@ flowchart TD
   as projeções combinadas. Pongs renovam o lease de presença numa thread do pool. Um leitor
   admite os frames pela hora de chegada (tamanho, limite do cursor e taxa de
   comandos), então frames que esperaram atrás de um comando lento não são tomados
-  por rajada; mais de 256 frames esperando fecham o socket com o código 4429. Os
+  por rajada; mais de 256 frames esperando fecham o socket com o código 4429. Um frame acima
+  do limite de tamanho (`WS_MAX_MESSAGE_MB` para comandos que levam documentos,
+  16 KiB para os demais) fecha o socket com 4413; `table.joined` anuncia os dois
+  limites, então o navegador recusa esse comando com `too_large` em vez de
+  enviá-lo e, depois de um fechamento 4413, rejeita os comandos na fila em vez de
+  enviá-los de novo. Os
   manipuladores registram um aviso sem payload ao atingir
   `GRAVEWRIGHT_REALTIME_SLOW_MS` (veja [Configuração](configuration.md)). Pings e
   sinais de vida não esperam o banco, e uma desconexão abandona manipuladores
@@ -76,6 +81,15 @@ flowchart TD
   suíte `gravewright.realtime.tests.test_dispatch_dependencies` compara projeções
   reais antes e depois dos comandos para manter essa tabela completa. Assim, os
   módulos só recebem avisos `api.changed` dos domínios que um commit pode alterar.
+  Enquanto um socket entrega um envelope, a participação e o acesso à cena do seu
+  membro são resolvidos uma vez para todas as projeções
+  (`gravewright/campaigns/read_scope.py`), e não uma vez por projeção; nada é
+  compartilhado entre membros nem mantido depois da entrega, e negações e escritas
+  sempre são verificadas de novo.
+- Leituras do armazenamento de módulos (`get`, `list`) rodam fora de transação;
+  só as escritas pegam o lock de escrita do SQLite (`storage` em
+  `gravewright/modules/views.py`). Os módulos consultam o armazenamento
+  periodicamente, e uma transação `IMMEDIATE` segurava o lock durante toda a leitura.
 
 Este guia descreve o transporte atual. A
 [direção do tempo real](realtime-direction.md) aprovada registra as mudanças
@@ -269,6 +283,25 @@ nativa e o SDK antes de disparar eventos. A primeira projeção após uma
 inscrição, troca de cena ou reconexão é enviada inteira. Um `resources.sync` de um
 módulo da mesa reinicia só as projeções desse módulo, então a rajada que inscreve
 todos os módulos não faz os envelopes seguintes reenviarem os outros.
+O Daphne recusa mensagens WebSocket acima do seu `websocket_max_message_size` (1 MiB
+por padrão, que também limita o que os clientes enviam). Por isso uma mensagem acima
+de 512 KiB viaja em frames `frame.part` ordenados (`id`, `index`, `count`, `data`),
+cada um bem abaixo desse padrão, e o `realtime-state.js` os junta antes de tratar a
+mensagem original. Uma mensagem acima de 16 MiB não é enviada: o servidor registra
+seu tipo e tamanho, uma projeção de recurso chega como `unavailable` com o código
+`too_large`, e o socket continua aberto. Os diretórios de compêndios
+(`CACHED_RESOURCES` em `consumers.py`) também levam um `digest` da projeção do
+destinatário. O navegador guarda a cópia mais recente no IndexedDB
+(`gravewright-resources`), com chave por mesa e membro, para as oito mesas cujo
+diretório mudou mais recentemente, e informa esse digest no `resources.sync`.
+Enquanto ele ainda corresponde, o servidor responde `unchanged` em vez de enviar o
+diretório de novo; a interface nativa e o SDK recebem o mesmo payload nos dois casos.
+Uma cópia contém só o diretório que o membro já recebeu (nomes de pacotes e entradas,
+nunca documentos), e a página de entrada apaga todas as cópias, então sair da conta
+as remove; num perfil de navegador compartilhado, elas permanecem até lá. Uma falha
+inesperada de um handler ainda executa a limpeza de desconexão antes de o Daphne
+fechar o socket, então suas lanes, grupos do channel layer e lease de presença não
+sobrevivem a ele.
 Leituras pesadas de projeção compartilham um limite configurável de concorrência
 por event loop; as travas por projeção ainda preservam a ordem de leitura/envio.
 Presença, amostras, escritas e envios não consomem essas vagas. Veja a

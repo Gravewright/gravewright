@@ -2812,5 +2812,6 @@
   "All panels are hidden or pinned to the dock. Customize them in Settings.": "Todos los paneles están ocultos o fijados al dock. Personalízalos en Configuración.",
   "Shared measurements": "Mediciones compartidas",
   "Clear my drawings": "Borrar mis dibujos",
-  "Folder permissions": "Permisos de la carpeta"
+  "Folder permissions": "Permisos de la carpeta",
+  "This change is too large to send to the table.": "Este cambio es demasiado grande para enviarlo a la mesa."
 }

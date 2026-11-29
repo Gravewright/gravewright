@@ -3,14 +3,16 @@ import hashlib
 import io
 import json
 import tempfile
+import threading
+import time
 import zipfile
 from pathlib import Path
 
 from datetime import timedelta
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from django.db import connection
-from django.test import TestCase, override_settings
+from django.db import connection, connections, transaction
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
@@ -405,3 +407,57 @@ class ModuleTests(TestCase):
                 )
                 self.assertEqual(response.status_code, 200, response.content)
                 self.assertEqual(Package.objects.get().digest, record["sha256"])
+
+
+class ModuleStorageWriteLockTests(TransactionTestCase):
+    """Storage reads must not take SQLite's write lock (IMMEDIATE transactions)."""
+
+    setUp = ModuleTests.setUp
+    package = ModuleTests.package
+    activate = ModuleTests.activate
+
+    def post(self, path, body):
+        return self.client.post(path, body, content_type="application/json")
+
+    def test_storage_reads_answer_while_another_writer_holds_the_lock(self):
+        state = self.activate()
+        base = f"/api/tables/{self.campaign.pk}/modules/example.test"
+        identity = {"mountId": "lock-mount", "moduleSetRevision": state["moduleSetRevision"]}
+        self.assertEqual(self.post(base + "/context", {"action": "open", **identity}).status_code, 200)
+        stored = self.post(base + "/storage", {"scope": "user", "action": "set", "key": "tracker",
+                                               "value": {"round": 1}, **identity}).json()["value"]
+        holding, release = threading.Event(), threading.Event()
+
+        def hold_the_write_lock():
+            try:
+                with transaction.atomic():
+                    Campaign.objects.filter(pk=self.campaign.pk).update(name="Held")
+                    holding.set()
+                    release.wait(10)
+            finally:
+                connections.close_all()
+
+        holder = threading.Thread(target=hold_the_write_lock)
+        holder.start()
+        self.assertTrue(holding.wait(5))
+        # Bounds a regression to a short wait instead of the 30-second lock timeout.
+        threading.Timer(3, release.set).start()
+        try:
+            started = time.monotonic()
+            read = self.post(base + "/storage", {"scope": "user", "action": "get", "key": "tracker", **identity})
+            listed = self.post(base + "/storage", {"scope": "user", "action": "list", "key": "", **identity})
+            reading = time.monotonic() - started
+            self.assertEqual(read.status_code, 200, read.content)
+            self.assertEqual(read.json()["value"], stored)
+            self.assertEqual(listed.json()["value"], [{"key": "tracker", "revision": stored["revision"]}])
+            self.assertLess(reading, 1.5, "storage reads waited for the write lock")
+            threading.Timer(.5, release.set).start()
+            started = time.monotonic()
+            written = self.post(base + "/storage", {"scope": "user", "action": "set", "key": "tracker",
+                                                    "value": {"round": 2}, "expectedRevision": stored["revision"],
+                                                    **identity})
+            self.assertEqual(written.status_code, 200, written.content)
+            self.assertGreaterEqual(time.monotonic() - started, .4, "writes still take the write lock")
+        finally:
+            release.set()
+            holder.join(10)

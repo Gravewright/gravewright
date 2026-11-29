@@ -75,6 +75,16 @@ def label(name):
         measurement.name = name
 
 
+def operation():
+    """``kind/name`` of the measured operation running in this context, or None.
+
+    Database diagnostics (config.db_sqlite3) name the realtime operation that held
+    or waited for the SQLite write lock; names come from the same allowlists.
+    """
+    measurement = _current.get()
+    return None if measurement is None else f'{measurement.kind}/{measurement.name}'
+
+
 def frame(encoded):
     """Count an emitted wire frame without retaining or logging its content."""
     measurement = _current.get()

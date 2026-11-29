@@ -6,9 +6,9 @@ import {runInNewContext} from 'node:vm';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const contentSource = read('../../gravewright/table/static/gravewright_table/content-state.js').replace(/^export /gm, '');
-const contentExports = 'contentStates, initialContent, contentReady, afterContentReady, clearContent';
+const contentExports = 'contentStates, initialContent, contentReady, afterContentReady, clearContent, restoreContent';
 const stateSource = read('../../gravewright/table/static/gravewright_table/realtime-state.js').replace(/^export /gm, '');
-const stateExports = 'createCommandRecovery, createProjectionState';
+const stateExports = 'createCommandRecovery, createFrameAssembler, createProjectionState, createResourceCache';
 const source = read('../../gravewright/table/static/gravewright_table/realtime.js').replace(/^import .* from .*;$/gm, '');
 
 // A virtual clock: timers only run when a test advances time.
@@ -43,7 +43,9 @@ function element() {
     querySelector: () => null, insertBefore() {}, replaceChildren() {}, append() {}, addEventListener() {}, setAttribute() {}};
 }
 
-function table() {
+// `storage` stands in for IndexedDB; `ready` finishes the initial content restore,
+// after which module subscriptions reach the socket.
+function table({storage = null, ready = false} = {}) {
   const signals = {}, sockets = [], events = [], time = clock();
   class Socket {
     static OPEN = 1;
@@ -62,23 +64,26 @@ function table() {
       this.handlers.close?.({code});
     }
   }
-  const root = {...element(), dataset: {tableId: 'table', role: 'gm'}};
+  const root = {...element(), dataset: {tableId: 'table', role: 'gm', profileId: 'member'}};
   const log = element();
   const window = {addEventListener() {}, dispatchEvent: event => events.push(event)};
-  runInNewContext(`const {${contentExports}} = (() => {\n${contentSource}\nreturn {${contentExports}};\n})();
-const {${stateExports}} = (() => {\n${stateSource}\nreturn {${stateExports}};\n})();\n${source}`, {
+  const context = {
     window,
+    indexedResourceStorage: () => storage,
     document: {getElementById: id => ({'table-workspace': root, 'chat-log': log})[id] || null,
       querySelector: () => null, addEventListener() {}, createElement: element},
     location: {protocol: 'http:', host: 'localhost'},
-    WebSocket: Socket, crypto: {randomUUID}, Event, structuredClone,
+    WebSocket: Socket, crypto: {randomUUID}, Event, structuredClone, TextEncoder,
     Date: {now: time.now},
     CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options?.detail; } },
     mergePatch: patch => Object.assign(signals, patch), getPath: key => signals[key],
     requestAnimationFrame() {},
     setInterval: time.setInterval, clearInterval: time.clearInterval,
     setTimeout: time.setTimeout, clearTimeout: time.clearTimeout,
-  });
+  };
+  runInNewContext(`const {${contentExports}} = (() => {\n${contentSource}\nreturn {${contentExports}};\n})();
+const {${stateExports}} = (() => {\n${stateSource}\nreturn {${stateExports}};\n})();\n${source}
+${ready ? "restoreContent('items', () => {});" : ''}`, context);
   sockets[0].receive('table.joined');
   return {api: window.gravewrightRealtime, sockets, latest: () => sockets.at(-1), clock: time, events, signals};
 }
@@ -422,4 +427,164 @@ test('rejoining discards cached projections', () => {
   second.receive('table.joined');
   second.receive('tokens.state', {mapId: 'm', delta: true, upserts: {tokens: [{id: 'b'}]}});
   assert.equal(sent(second, 'tokens.sync').at(-1).payload.mapId, 'm');
+});
+
+test('frame parts are joined into the original message between other messages', () => {
+  const {latest, events} = table();
+  const socket = latest();
+  const payload = {mapId: 'm', tokens: [{id: 'a', name: 'Ação "quoted" \\ path'}]};
+  const text = JSON.stringify({type: 'tokens.state', payload});
+  const slices = [text.slice(0, 10), text.slice(10, 25), text.slice(25)];
+  const part = index => socket.receive('frame.part', {id: 'one', index, count: 3, data: slices[index]});
+  part(0);
+  socket.receive('session.ping');
+  part(1);
+  assert.equal(detailOf(events, 'gravewright:tokens.state').length, 0);
+  part(2);
+  assert.deepEqual(detailOf(events, 'gravewright:tokens.state'), [payload]);
+  assert.equal(sent(socket, 'session.pong').length, 1);
+  assert.equal(detailOf(events, 'gravewright:api-event').some(detail => detail.type === 'frame.part'), false);
+});
+
+test('frame parts out of order, changed, over the limit or cleared are dropped', () => {
+  const {createFrameAssembler} = runInNewContext(`${stateSource}\n({createFrameAssembler})`, {structuredClone});
+  const frames = createFrameAssembler({limit: 8});
+  assert.equal(frames.add({id: 'a', index: 1, count: 2, data: 'cd'}), null);
+  assert.equal(frames.add({id: 'a', index: 0, count: 2, data: 'ab'}), null);
+  assert.equal(frames.add({id: 'a', index: 0, count: 2, data: 'ab'}), null);
+  assert.equal(frames.add({id: 'a', index: 1, count: 2, data: 'cd'}), null);
+  assert.equal(frames.add({id: 'b', index: 0, count: 2, data: 'abcde'}), null);
+  assert.equal(frames.add({id: 'b', index: 1, count: 2, data: 'fghi'}), null);
+  assert.equal(frames.add({id: 'c', index: 0, count: 2, data: 'ab'}), null);
+  assert.equal(frames.add({id: 'c', index: 1, count: 3, data: 'cd'}), null);
+  assert.equal(frames.add({id: 'd', index: 0, count: 2, data: 'ab'}), null);
+  frames.clear();
+  assert.equal(frames.add({id: 'd', index: 1, count: 2, data: 'cd'}), null);
+  for (const invalid of [null, {id: 'e', index: '0', count: 2, data: 'ab'}, {id: 'e', index: 2, count: 2, data: 'ab'},
+    {id: 7, index: 0, count: 2, data: 'ab'}, {id: 'e', index: 0, count: 2, data: {}}])
+    assert.equal(frames.add(invalid), null);
+  assert.equal(frames.add({id: 'e', index: 0, count: 2, data: 'ab'}), null);
+  assert.equal(frames.add({id: 'e', index: 1, count: 2, data: 'cd'}), 'abcd');
+});
+
+function memoryStorage(records = {}) {
+  const values = new Map(Object.entries(records)), writes = [];
+  return {values, writes,
+    get: async key => values.get(key),
+    set: async (key, value) => { writes.push(key); values.set(key, structuredClone(value)); }};
+}
+// The cache reads storage asynchronously; let its promises settle.
+const settle = () => new Promise(resolve => setImmediate(resolve));
+const DIGEST = 'a'.repeat(64), NEXT = 'b'.repeat(64);
+const directory = name => ({packs: [{id: 'pack', name, entries: [{id: 'entry', name: 'Entry'}]}], isGM: true});
+const compendiums = (extra = {}) => ({module: 'compendiums', sceneId: null, ...extra});
+
+test('the directory names its copy on reconnection and an unchanged answer delivers it', async () => {
+  const storage = memoryStorage();
+  const {api, latest, events, clock} = table({storage, ready: true});
+  api.subscribeModule('compendiums');
+  await settle();
+  const first = latest();
+  assert.deepEqual(plain(sent(first, 'resources.sync').at(-1).payload),
+    {tableId: 'table', module: 'compendiums', sceneId: null, previewTokenId: null});
+  first.receive('resources.state', compendiums({state: directory('Spells'), digest: DIGEST}));
+  await settle();
+  // Consumers never see the digest; the copy is stored for this table and member.
+  assert.deepEqual(detailOf(events, 'gravewright:resources').at(-1), compendiums({state: directory('Spells')}));
+  assert.deepEqual(plain(storage.values.get('table:member:compendiums')), {digest: DIGEST, state: directory('Spells')});
+  // A consumer that changes its delivered state cannot change the copy.
+  events.filter(event => event.type === 'gravewright:resources').at(-1).detail.state.packs.length = 0;
+
+  first.close(1006);
+  clock.advance(500);
+  const second = latest();
+  second.receive('table.joined');
+  await settle();
+  assert.equal(sent(second, 'resources.sync').at(-1).payload.cached, DIGEST);
+  second.receive('resources.state', compendiums({unchanged: true, digest: DIGEST}));
+  assert.deepEqual(detailOf(events, 'gravewright:resources').at(-1), compendiums({state: directory('Spells')}));
+  const sdk = detailOf(events, 'gravewright:api-event').filter(detail => detail.type === 'resources.state').at(-1);
+  assert.deepEqual(sdk.payload, {...compendiums({state: directory('Spells')}), tableId: 'table'});
+  assert.equal(storage.writes.length, 1);
+});
+
+test('a copy kept by an earlier visit is named first and replaced when the directory changes', async () => {
+  const storage = memoryStorage({'table:member:compendiums': {digest: DIGEST, state: directory('Kept')}});
+  const {api, latest, events} = table({storage, ready: true});
+  api.subscribeModule('compendiums');
+  await settle();
+  const socket = latest();
+  assert.equal(sent(socket, 'resources.sync').at(-1).payload.cached, DIGEST);
+  socket.receive('resources.state', compendiums({unchanged: true, digest: DIGEST}));
+  assert.deepEqual(detailOf(events, 'gravewright:resources').at(-1).state, directory('Kept'));
+  socket.receive('resources.state', compendiums({state: directory('Changed'), digest: NEXT}));
+  await settle();
+  assert.deepEqual(detailOf(events, 'gravewright:resources').at(-1).state, directory('Changed'));
+  assert.deepEqual(plain(storage.values.get('table:member:compendiums')), {digest: NEXT, state: directory('Changed')});
+});
+
+test('an unchanged answer for a copy this page lacks requests the directory whole', async () => {
+  const storage = memoryStorage({'table:member:compendiums': {digest: DIGEST, state: directory('Kept')}});
+  const {api, latest, events} = table({storage, ready: true});
+  api.subscribeModule('compendiums');
+  await settle();
+  const socket = latest();
+  socket.receive('resources.state', compendiums({unchanged: true, digest: NEXT}));
+  await settle();
+  assert.deepEqual(plain(sent(socket, 'resources.sync').at(-1).payload),
+    {tableId: 'table', module: 'compendiums', sceneId: null, previewTokenId: null});
+  assert.equal(detailOf(events, 'gravewright:resources').length, 0);
+});
+
+test('failing storage still subscribes, and other modules never wait for the cache', async () => {
+  const storage = {get: async () => { throw new Error('blocked'); }, set: async () => { throw new Error('quota'); }};
+  const {api, latest, events} = table({storage, ready: true});
+  const socket = latest();
+  api.subscribeModule('items');
+  assert.equal(sent(socket, 'resources.sync').at(-1).payload.module, 'items');
+  api.subscribeModule('compendiums');
+  await settle();
+  assert.equal(sent(socket, 'resources.sync').at(-1).payload.module, 'compendiums');
+  assert.equal('cached' in sent(socket, 'resources.sync').at(-1).payload, false);
+  socket.receive('resources.state', compendiums({state: directory('Spells'), digest: DIGEST}));
+  socket.receive('resources.state', compendiums({state: {}, unavailable: true, code: 'too_large'}));
+  await settle();
+  assert.deepEqual(detailOf(events, 'gravewright:resources').map(detail => detail.state), [directory('Spells'), {}]);
+});
+
+const limits = {messageBytes: 2000, smallFrameBytes: 400, largeFrameTypes: ['journals.command', 'maps.command']};
+
+test('a command over the announced frame limit is refused without being sent', async () => {
+  const {api, latest} = table();
+  const socket = latest();
+  socket.receive('table.joined', {limits});
+  const scene = api.mapCommand('update', {name: 'x'.repeat(2500)});
+  await assert.rejects(scene, error => error.code === 'too_large');
+  const clock = api.moduleCommand('clocks', 'create', {name: 'é'.repeat(200)});
+  await assert.rejects(clock, error => error.code === 'too_large');
+  assert.equal(sent(socket, 'maps.command').length + sent(socket, 'resources.command').length, 0);
+  // Smaller commands still go out, including documents within the larger limit.
+  api.mapCommand('update', {name: 'x'.repeat(1500)});
+  api.moduleCommand('clocks', 'create', {name: 'x'.repeat(100)});
+  assert.equal(sent(socket, 'maps.command').length, 1);
+  assert.equal(sent(socket, 'resources.command').length, 1);
+  // A refused command is not replayed when the table is joined again.
+  socket.receive('table.joined', {limits});
+  assert.equal(sent(socket, 'maps.command').length, 2);
+  assert.equal(sent(socket, 'resources.command').length, 2);
+});
+
+test('a too-large close rejects queued commands instead of sending them again', async () => {
+  const {api, latest, clock} = table();
+  const first = latest();
+  // A server that announced no limits refused the frame itself.
+  const scene = api.mapCommand('update', {name: 'x'.repeat(5000)});
+  assert.equal(sent(first, 'maps.command').length, 1);
+  first.close(4413);
+  await assert.rejects(scene, error => error.code === 'too_large');
+  clock.advance(1000);
+  const second = latest();
+  assert.notEqual(second, first);
+  second.receive('table.joined', {limits});
+  assert.equal(sent(second, 'maps.command').length, 0);
 });

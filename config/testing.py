@@ -4,6 +4,7 @@ from pathlib import Path
 
 from django.db import connections
 from django.test.runner import DiscoverRunner
+from django.test.utils import override_settings
 
 SIDECARS = ('-wal', '-shm')
 
@@ -37,6 +38,18 @@ def test_database_files():
 
 
 class TestRunner(DiscoverRunner):
+    def setup_test_environment(self, **kwargs):
+        super().setup_test_environment(**kwargs)
+        # TestCase keeps each test inside one transaction, which the write-lock
+        # diagnostics (config.db_sqlite3) would report as slow. Their own tests
+        # enable them with override_settings.
+        self.quiet_database_diagnostics = override_settings(GRAVEWRIGHT_DATABASE_SLOW_MS=0)
+        self.quiet_database_diagnostics.enable()
+
+    def teardown_test_environment(self, **kwargs):
+        self.quiet_database_diagnostics.disable()
+        super().teardown_test_environment(**kwargs)
+
     def setup_databases(self, **kwargs):
         if not self.keepdb:
             for name in test_database_files():

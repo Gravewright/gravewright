@@ -38,7 +38,8 @@ O banco e as mídias usam `GRAVEWRIGHT_DATABASE` e `GRAVEWRIGHT_MEDIA_ROOT` do `
 | --- | --- |
 | `data/compendiums/` | Conteúdo local |
 | `data/staticfiles/` | Assets públicos coletados |
-| `data/logs/runner.log` | Diagnósticos de inicialização e execução |
+| `data/logs/runner.log` | Diagnósticos de inicialização e execução do Runner |
+| `data/logs/server.log` | Avisos e erros do servidor com data e hora: operações de tempo real lentas, esperas pelo lock de escrita do SQLite, tracebacks de HTTP 500 (rotação a cada 5 MB, três cópias mantidas) |
 | `data/runner.lock` | Impede uso simultâneo dos mesmos dados |
 | `data/marketplace/<hash-da-pasta>/trusted-keys.json` | Chaves públicas oficiais e de outros publicadores preservadas, quando necessário |
 | `data/runner/` | Ferramentas, caches e ambientes por pasta do código |
@@ -63,7 +64,7 @@ Isso instala dependências, prepara assets/banco e gera um Runner apontando para
 
 O runner gerado aceita `--no-browser`, `--no-pause`, `--data-dir`, `--port` e `--check`. O `--check` do runner verifica aplicação/banco sem instalar ferramentas nem preparar frontend; pode aplicar migrações e coletar assets. `--port` vale apenas naquela execução. Para alterar valores salvos, abra o instalador.
 
-Em falhas de download, confira o console e acesso ao GitHub, nodejs.org e fontes de pacotes. Não ignore erros de integridade. Se um launcher antigo informar `No download found` para `cpython-3.14+gil-windows-x86_64-none`, use o projeto atualizado completo. Se faltarem arquivos ou o Python preparado, execute o instalador novamente. Se a porta estiver ocupada, pare o outro servidor ou altere a porta salva. Para falhas da aplicação, consulte `data/logs/runner.log` e remova informações privadas antes de compartilhar.
+Em falhas de download, confira o console e acesso ao GitHub, nodejs.org e fontes de pacotes. Não ignore erros de integridade. Se um launcher antigo informar `No download found` para `cpython-3.14+gil-windows-x86_64-none`, use o projeto atualizado completo. Se faltarem arquivos ou o Python preparado, execute o instalador novamente. Se a porta estiver ocupada, pare o outro servidor ou altere a porta salva. Para falhas da aplicação, consulte `data/logs/runner.log` e `data/logs/server.log` e remova informações privadas antes de compartilhar.
 
 O instalador prepara ferramentas e dependências. [create_runner.py](../../scripts/windows/create_runner.py) gera o BAT de execução pelo [modelo](../../scripts/windows/runner.bat); [create_shortcut.py](../../scripts/windows/create_shortcut.py) cria o atalho opcional. [gravewright_runner.py](../../scripts/gravewright_runner.py) gerencia configurações pessoais, bloqueios e ciclo do servidor. Veja [testes](testing.md): o cenário nativo Windows cobre instalação, reconfiguração, download privado do Python, reaproveitamento offline e runner gerado. A validação de navegador é separada quando se usa `--skip-browser`.
 

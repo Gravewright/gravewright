@@ -76,7 +76,8 @@ The installer creates/completes **the project's `.env`** from `.env.example`, pr
 | Runner tools `openssl/3.5.9-darwin-x64/` | Private static OpenSSL for the Intel dependency build |
 | Runner tools `cargo/` | Private Cargo cache; no use of a personal `~/.cargo` installation |
 | `data/` | Default Runner state, logs and collected assets |
-| Runner state `logs/runner.log` | Startup/runtime diagnostics |
+| Runner state `logs/runner.log` | Runner startup/runtime diagnostics |
+| Runner state `logs/server.log` | Server warnings and errors with timestamps: slow realtime operations, SQLite write-lock waits, HTTP 500 tracebacks (rotated at 5 MB, three copies kept) |
 | Runner state `runner.lock`, `.runner-launchers/`, `updates/` | Instance lock, immutable launcher copies and update recovery |
 
 `--data-dir` relocates **Runner state**, not the database or uploads; configure those in `.env`. Set `GRAVEWRIGHT_RUNNER_ROOT` to an explicit absolute or project-relative path before installation to use a different private-tool directory, for example in an isolated test. It does not change HOME or import configuration from another installation. Moving the project requires installation again because its prepared environment and frontend state are associated with its source location.

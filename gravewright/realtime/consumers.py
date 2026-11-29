@@ -12,8 +12,11 @@ domain services."""
 import asyncio
 import contextvars
 import functools
+import hashlib
 import json
 import logging
+import re
+import uuid
 from contextlib import suppress
 from time import monotonic
 
@@ -27,6 +30,7 @@ from django.utils import timezone
 
 from gravewright.accounts.services import AuthError
 from gravewright.actors import services as actors
+from gravewright.campaigns import read_scope
 from gravewright.chat import services as chat
 from gravewright.dice import services as dice
 from gravewright.dice.engine import RollError, evaluate
@@ -75,6 +79,16 @@ DEFERRED_ON_BUSY = frozenset({
     'tokens.sync', 'maps.layers', 'maps.sync', 'journals.sync', 'chat.sync',
 })
 BUSY_MESSAGE = 'The table is busy. Retrying.'
+# Client frames over a limit close the socket with TOO_LARGE. Commands that carry
+# documents may use up to WS_MAX_MESSAGE_BYTES; every other frame is bounded by
+# SMALL_FRAME_BYTES. table.joined announces both (see message_limits), so the
+# browser refuses such a command itself instead of sending it. WebSocket servers
+# only accept 1000 and 3000-4999 from the application, so 1009 cannot be used.
+LARGE_FRAME_TYPES = frozenset({'journals.command', 'maps.command', 'actors.command',
+                               'tokens.command', 'token.drag'})
+SMALL_FRAME_BYTES = 16_384
+TOO_LARGE = 4413
+INVALID_FRAME = 4400
 
 # Samples where only the newest value matters use their own lane and synchronous
 # thread, so they never wait behind commands. A newer sample replaces an unprocessed
@@ -92,6 +106,21 @@ INBOX_LIMIT = 256
 # when it runs, so further copies are dropped until it is dequeued.
 COALESCED_EVENTS = frozenset({'room.presence', 'room.lobby'})
 
+# Daphne refuses messages over its websocket_max_message_size, 1 MiB by default and the
+# same bound for what clients send. A larger message travels as ordered `frame.part`
+# frames that the browser joins before handling it (realtime-state.js
+# createFrameAssembler). Messages are ASCII, because json.dumps escapes other text, so a
+# part's slice at most doubles when it is escaped again inside its part.
+MAX_FRAME_BYTES = 512 * 1024
+FRAME_PART_CHARS = 256 * 1024
+# A larger message is not sent; a resource projection is reported unavailable instead.
+MAX_MESSAGE_BYTES = 16 * 1024 * 1024
+# Resource projections the browser keeps between visits (realtime-state.js
+# createResourceCache), because they are large and change rarely. Their copy is keyed by
+# module alone, so a cached resource must not depend on the subscribed scene.
+CACHED_RESOURCES = frozenset({'compendiums'})
+DIGEST = re.compile(r'[0-9a-f]{64}')
+
 # A socket may reuse its last successful authorization for this many seconds (approved
 # by the project owner on 2026-11-09), never beyond the session or streamer-link expiry
 # and never after an access change (access.revoke). Write commands are still authorized
@@ -107,6 +136,25 @@ def abandoned(task):
     """Report failures of a handler whose client disconnected before it finished."""
     if not task.cancelled() and task.exception() is not None:
         logger.error("Handler failed after its socket closed", exc_info=task.exception())
+
+
+def message_limits():
+    """Client frame limits in UTF-8 bytes, announced in table.joined."""
+    return {"messageBytes": settings.WS_MAX_MESSAGE_BYTES,
+            "smallFrameBytes": min(SMALL_FRAME_BYTES, settings.WS_MAX_MESSAGE_BYTES),
+            "largeFrameTypes": sorted(LARGE_FRAME_TYPES)}
+
+
+def wire_frames(text):
+    """The WebSocket frames that carry one serialized message, in order."""
+    if len(text) <= MAX_FRAME_BYTES:
+        yield text
+        return
+    message_id, count = uuid.uuid4().hex, -(-len(text) // FRAME_PART_CHARS)
+    for index in range(count):
+        data = text[index * FRAME_PART_CHARS:(index + 1) * FRAME_PART_CHARS]
+        yield json.dumps({"type": "frame.part",
+                          "payload": {"id": message_id, "index": index, "count": count, "data": data}})
 
 
 class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
@@ -220,11 +268,27 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
                     await self.dispatch(message)
             except StopConsumer:
                 pass
+            except Exception:
+                # Daphne logs the error and closes the socket; release what a
+                # disconnect would, so no lane, group or presence lease outlives it.
+                await self.clean_up_after_failure()
+                raise
             finally:
                 for reader in readers:
                     reader.cancel()
                     with suppress(asyncio.CancelledError):
                         await reader
+
+    async def clean_up_after_failure(self):
+        """Run disconnect cleanup after an unexpected handler failure."""
+        self.socket_closed.set()
+        try:
+            await self.dispatch({"type": "websocket.disconnect", "code": 1011})
+        except StopConsumer:
+            pass
+        except Exception:
+            logger.exception("Cleanup after a failed handler failed for campaign %s",
+                             getattr(self, "campaign_id", None))
 
     async def dispatch(self, message):
         """Stop waiting for a handler once its client is gone, then skip the backlog.
@@ -287,12 +351,11 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
         closes. Limits use the arrival time, so frames that waited behind a slow
         command are not mistaken for a burst when they are finally handled.
         """
-        if (
-            bytes_data is not None
-            or text_data is None
-            or len(text_data.encode("utf-8")) > settings.WS_MAX_MESSAGE_BYTES
-        ):
-            await self.close(code=1009)
+        if bytes_data is not None or text_data is None:
+            await self.close(code=INVALID_FRAME)
+            return None
+        if len(text_data.encode("utf-8")) > settings.WS_MAX_MESSAGE_BYTES:
+            await self.close(code=TOO_LARGE)
             return None
         try:
             message = json.loads(text_data)
@@ -300,7 +363,7 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
             message = None
         if isinstance(message, dict) and message.get('type') == 'maps.cursor':
             if len(text_data.encode('utf-8')) > 512:
-                await self.close(code=1009)
+                await self.close(code=TOO_LARGE)
                 return None
             payload = message.get('payload')
             hiding = isinstance(payload, dict) and payload.get('position') is None
@@ -586,7 +649,8 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
         self.lease_renew_after = arriving + settings.GRAVEWRIGHT_PRESENCE_TTL / 2
         await self.accept()
         await self.emit(
-            "table.joined", {"tableId": str(self.campaign_id), "role": self.member.role}
+            "table.joined", {"tableId": str(self.campaign_id), "role": self.member.role,
+                             "limits": message_limits()}
         )
         await self.emit_projection(
             "chat.history", None,
@@ -600,26 +664,50 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
         self.start_lanes()
 
     async def emit(self, kind, payload):
+        """Send one message, split into parts when needed; False when it is too large.
+
+        See MAX_FRAME_BYTES. A refused message is logged by type and size only.
+        """
         text = json.dumps({"type": kind, "payload": payload})
-        metrics.frame(text)
+        if len(text) > MAX_MESSAGE_BYTES:
+            logger.warning("Did not send %s to a socket of campaign %s: %d bytes exceed the %d byte limit",
+                           kind, getattr(self, "campaign_id", None), len(text), MAX_MESSAGE_BYTES)
+            return False
         try:
-            await self.send(text_data=text)
+            for frame in wire_frames(text):
+                metrics.frame(frame)
+                await self.send(text_data=frame)
         except TransportClosed:
             # Daphne refuses sends between the closing handshake and the disconnect
             # event that follows it. The socket is gone: drop the frame, not the lane.
             pass
+        return True
 
     async def emit_projection(self, kind, key, payload):
-        """Send only what this socket does not have yet.
+        """Send only what this socket does not have yet; False when it was too large.
 
         An identical projection sends nothing. Tokens, map layers and audio send
         deltas computed from the recipient's own complete projection; the first
         projection after a subscription, scene change or resync is sent whole.
+        A cached resource (CACHED_RESOURCES) carries the digest of its projection;
+        when the browser already holds the copy with that digest, from an earlier
+        visit or frame, a short ``unchanged`` frame replaces the projection.
         """
         if not hasattr(self, "sent_projections"):
             self.sent_projections = {}
         previous = self.sent_projections.get((kind, key))
-        if kind == 'resources.state' and payload.get('module') == 'audio':
+        copy = None
+        if kind == 'resources.state' and payload.get('module') in CACHED_RESOURCES:
+            text = projections.canonical(payload)
+            self.sent_projections[(kind, key)] = text
+            module, digest = payload['module'], hashlib.sha256(text.encode()).hexdigest()
+            if text == previous:
+                frame = None
+            elif self.client_copies().get(module) == digest:
+                frame = {'module': module, 'sceneId': payload.get('sceneId'), 'unchanged': True, 'digest': digest}
+            else:
+                frame, copy = {**payload, 'digest': digest}, (module, digest)
+        elif kind == 'resources.state' and payload.get('module') == 'audio':
             # Keep clocks and playback current without resending stable catalogs.
             # The browser merges the nested state before native or SDK delivery.
             state = payload['state']
@@ -641,8 +729,21 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
             text = projections.canonical(payload)
             self.sent_projections[(kind, key)] = text
             frame = None if text == previous else payload
-        if frame is not None:
-            await self.emit(kind, frame)
+        if frame is None:
+            return True
+        if not await self.emit(kind, frame):
+            # Nothing reached the browser, which keeps what it had: send the next one whole.
+            self.sent_projections.pop((kind, key), None)
+            return False
+        if copy is not None:
+            self.client_copies()[copy[0]] = copy[1]
+        return True
+
+    def client_copies(self):
+        """Digests of the cached resource copies this socket's browser holds, by module."""
+        if not hasattr(self, "resource_copies"):
+            self.resource_copies = {}
+        return self.resource_copies
 
     def forget_projections(self, kind, key=None, match=None):
         """The client asked for a complete projection: send the next one whole.
@@ -738,18 +839,8 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
         }:
             await self.emit('error', {'code':'read_only','message':'Streamers have read-only access.'})
             return
-        if (
-            kind
-            not in (
-                "journals.command",
-                "maps.command",
-                "actors.command",
-                "tokens.command",
-                "token.drag",
-            )
-            and len(text_data.encode("utf-8")) > 16_384
-        ):
-            await self.close(code=1009)
+        if kind not in LARGE_FRAME_TYPES and len(text_data.encode("utf-8")) > SMALL_FRAME_BYTES:
+            await self.close(code=TOO_LARGE)
             return
         if payload.get("tableId", str(self.campaign_id)) != str(self.campaign_id):
             await self.emit("error", {"code": "not_a_member"})
@@ -773,6 +864,13 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
                         # Only this module asked for complete state; the others keep theirs.
                         # All of its scenes are dropped, so scenes the socket left are freed.
                         self.forget_projections('resources.state', match=lambda key: key[0] == area)
+                        if area in CACHED_RESOURCES:
+                            # The browser names the copy it kept; without one it needs it whole.
+                            cached = payload.get('cached')
+                            if isinstance(cached, str) and DIGEST.fullmatch(cached):
+                                self.client_copies()[area] = cached
+                            else:
+                                self.client_copies().pop(area, None)
                         if not hasattr(self,'table_modules'):self.table_modules={}
                         self.table_modules[area]=payload.get('sceneId')
                         if area=='audio':self.audio_preview_token=payload.get('previewTokenId')
@@ -996,6 +1094,12 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
             self.revision = max(revision, last or 0)
 
     async def deliver_changes(self, refresh, event):
+        # One member's projections after one commit: membership and scene access are
+        # resolved once for all of them (read_scope), instead of once per projection.
+        with read_scope.scope():
+            await self.deliver_projections(refresh, event)
+
+    async def deliver_projections(self, refresh, event):
         checked = False
         for name in refresh:
             if name.startswith("resources:"):
@@ -1439,7 +1543,8 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
                    else await db(domain.state)(*args))
             if value is projection_reads.DENIED:
                 return
-            await self.emit_projection('resources.state',(area,scene_id),{'module':area,'sceneId':scene_id,'state':value})
+            if not await self.emit_projection('resources.state',(area,scene_id),{'module':area,'sceneId':scene_id,'state':value}):
+                await self.emit('resources.state',{'module':area,'sceneId':scene_id,'state':{},'unavailable':True,'code':'too_large'})
         except (maps.MapError,journals.JournalError):
             if area in ('audio','combat') and not await self.authorized():
                 return
@@ -1559,6 +1664,10 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
             await self.publish_presence()
 
     async def disconnect(self, code):
+        # A failure inside this cleanup must not run it again (see clean_up_after_failure).
+        if getattr(self, "departed", False):
+            return
+        self.departed = True
         await self.hide_cursor()
         # Background tasks may be waiting on this socket's thread; do not wait for them.
         await self.stop_stream(wait=False)

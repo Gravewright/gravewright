@@ -76,7 +76,8 @@ O instalador cria/completa **o `.env` do projeto** a partir de `.env.example`, p
 | `openssl/3.5.9-darwin-x64/` nas ferramentas | OpenSSL estático privado para compilar a dependência no Intel |
 | `cargo/` nas ferramentas | Cache Cargo privado, sem usar a instalação pessoal de `~/.cargo` |
 | `data/` | Estado padrão do Runner, logs e assets coletados |
-| `logs/runner.log` no estado do Runner | Diagnóstico de inicialização/execução |
+| `logs/runner.log` no estado do Runner | Diagnóstico de inicialização/execução do Runner |
+| `logs/server.log` no estado do Runner | Avisos e erros do servidor com data e hora: operações de tempo real lentas, esperas pelo lock de escrita do SQLite, tracebacks de HTTP 500 (rotação a cada 5 MB, três cópias mantidas) |
 | `runner.lock`, `.runner-launchers/`, `updates/` no estado | Bloqueio da instância, cópias imutáveis do launcher e recuperação de atualização |
 
 `--data-dir` muda **o estado do Runner**, não o banco ou uploads; configure-os no `.env`. Defina `GRAVEWRIGHT_RUNNER_ROOT` com um caminho explícito absoluto ou relativo ao projeto antes de instalar para escolher outra pasta de ferramentas privadas, por exemplo em um teste isolado. Isso não muda HOME nem importa configuração de outra instalação. Mover o projeto exige instalar novamente: o ambiente preparado e o estado do frontend ficam associados à localização do código.

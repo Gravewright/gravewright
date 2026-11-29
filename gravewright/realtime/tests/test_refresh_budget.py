@@ -124,12 +124,15 @@ class RefreshBudgetTests(TransactionTestCase):
             "player:tokens/move": (45, 6), "player:audio/play": (133, 24),
             "player:maps/objects": (35, 4), "player:actors/sheet.save": (74, 12),
         }
-        # Ceilings with one envelope per commit and narrowed dependencies.
+        # Ceilings with one envelope per commit and narrowed dependencies. Since
+        # 2026-11-28 a delivery resolves its member's membership and scene access once
+        # for all projections (gravewright.campaigns.read_scope): before that, tokens
+        # moves cost 18/28 queries (GM/player), map objects 15/22 and sheet saves 26/39.
         ceilings = {
-            "gm:tokens/move": (24, 6), "gm:audio/play": (11, 2),
-            "gm:maps/objects": (21, 4), "gm:actors/sheet.save": (32, 10),
-            "player:tokens/move": (37, 6), "player:audio/play": (13, 2),
-            "player:maps/objects": (31, 4), "player:actors/sheet.save": (48, 10),
+            "gm:tokens/move": (13, 6), "gm:audio/play": (11, 2),
+            "gm:maps/objects": (12, 4), "gm:actors/sheet.save": (18, 10),
+            "player:tokens/move": (15, 6), "player:audio/play": (13, 2),
+            "player:maps/objects": (14, 4), "player:actors/sheet.save": (20, 10),
         }
         for key, (sql, frames) in ceilings.items():
             self.assertLessEqual((sql, frames), baseline[key])

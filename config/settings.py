@@ -159,7 +159,8 @@ ASGI_APPLICATION = 'config.asgi.application'
 
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
+        # Django's SQLite backend plus write-lock diagnostics (GRAVEWRIGHT_DATABASE_SLOW_MS).
+        'ENGINE': 'config.db_sqlite3',
         'NAME': (':memory:' if os.environ.get('GRAVEWRIGHT_DATABASE') == ':memory:'
                  else env_path('GRAVEWRIGHT_DATABASE', 'data/gravewright.sqlite3')),
         # Every connection selects the journal mode; SQLite keeps WAL in the file, so

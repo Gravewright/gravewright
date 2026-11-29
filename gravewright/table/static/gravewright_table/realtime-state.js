@@ -33,6 +33,77 @@ export function createCommandRecovery({send, fail, schedule = setTimeout, cancel
   };
 }
 
+// A message larger than one WebSocket frame arrives as ordered `frame.part` frames
+// (consumers.py MAX_FRAME_BYTES). Other messages may arrive between its parts; the
+// joined text is handled as the original message once its last part arrives.
+export function createFrameAssembler({limit = 16 * 1024 * 1024, concurrent = 4} = {}) {
+  const messages = new Map();
+  return {
+    clear() { messages.clear(); },
+    add(part) {
+      const {id, index, count, data} = part || {};
+      if (typeof id !== 'string' || typeof data !== 'string' || !Number.isInteger(index)
+          || !Number.isInteger(count) || index < 0 || index >= count) return null;
+      let message = messages.get(id);
+      if (!message) {
+        if (index !== 0) return null;
+        if (messages.size >= concurrent) messages.delete(messages.keys().next().value);
+        message = {count, parts: [], size: 0};
+        messages.set(id, message);
+      }
+      message.size += data.length;
+      if (count !== message.count || index !== message.parts.length || message.size > limit) {
+        messages.delete(id);
+        return null;
+      }
+      message.parts.push(data);
+      if (message.parts.length < count) return null;
+      messages.delete(id);
+      return message.parts.join('');
+    },
+  };
+}
+
+// The newest copy of each cached resource projection (consumers.py CACHED_RESOURCES),
+// kept in `storage` between visits under `scope`. `resources.sync` names the digest
+// of that copy; the server then answers `unchanged` instead of sending it again.
+// Consumers receive the same payload either way, without the digest.
+export function createResourceCache(storage, scope) {
+  const copies = new Map(), loads = new Map();
+  return {
+    load(module) {
+      if (!loads.has(module)) loads.set(module, Promise.resolve()
+        .then(() => storage?.get(scope + module))
+        .then(record => {
+          if (!copies.has(module) && typeof record?.digest === 'string' && record.state && typeof record.state === 'object')
+            copies.set(module, {digest: record.digest, state: record.state});
+        })
+        .catch(() => {}));
+      return loads.get(module);
+    },
+    digest: module => copies.get(module)?.digest,
+    // The complete payload, or null when an `unchanged` answer names a copy this page lacks.
+    receive(payload) {
+      const {digest, unchanged, ...rest} = payload;
+      if (unchanged) {
+        const copy = copies.get(payload.module);
+        if (copy?.digest !== digest) {
+          copies.delete(payload.module);
+          return null;
+        }
+        return {...rest, state: structuredClone(copy.state)};
+      }
+      if (typeof digest === 'string' && !rest.unavailable) {
+        // Consumers may change the delivered state; keep a private copy.
+        const state = structuredClone(rest.state);
+        copies.set(payload.module, {digest, state});
+        Promise.resolve().then(() => storage?.set(scope + payload.module, {digest, state})).catch(() => {});
+      }
+      return rest;
+    },
+  };
+}
+
 export function createProjectionState() {
   const states = new Map();
   function merge(key, payload) {

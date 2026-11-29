@@ -705,7 +705,6 @@ class ModulePackages:
         ):
             raise ModuleFailure("stale_context")
 
-    @transaction.atomic
     def storage(
         self,
         table_id,
@@ -722,23 +721,43 @@ class ModulePackages:
         An empty user ID selects shared table storage; views enforce GM-only writes.
         Missing values have no revision, so creation expects ``None``. Updates and
         deletes require the opaque revision returned by the preceding read/write.
+
+        Reads (``get``, ``list``) take no write transaction: SQLite's IMMEDIATE
+        transactions would hold the table's write lock for the whole read, and
+        modules poll their storage. Each read still checks the activation
+        revision, and a value is returned together with the revision a write
+        must name, so a read that races a write is caught by that write's check.
         """
         if not isinstance(key, str) or len(key) > 240 or "\x00" in key:
             raise ModuleFailure("invalid_data")
+        if action in ("get", "list"):
+            self.check(table_id, module_id, revision)
+            namespace = ModuleValue.objects.filter(
+                campaign_id=table_id, module_id=module_id, user_key=str(user_id)
+            )
+            if action == "list":
+                return list(
+                    namespace.filter(key__startswith=key)
+                    .order_by("key")
+                    .values("key", "revision")
+                )
+            row = namespace.filter(key=key).first()
+            return {"value": row.value, "revision": row.revision} if row else None
+        with transaction.atomic():
+            return self.write_storage(
+                table_id, module_id, user_id, revision, action, key, value, expected_revision
+            )
+
+    def write_storage(
+        self, table_id, module_id, user_id, revision, action, key, value, expected_revision
+    ):
+        """The compare-and-swap of ``storage``, inside its caller's transaction."""
         ModuleSet.objects.select_for_update().filter(campaign_id=table_id).first()
         self.check(table_id, module_id, revision)
         namespace = ModuleValue.objects.filter(
             campaign_id=table_id, module_id=module_id, user_key=str(user_id)
         )
         row = namespace.filter(key=key).first()
-        if action == "get":
-            return {"value": row.value, "revision": row.revision} if row else None
-        if action == "list":
-            return list(
-                namespace.filter(key__startswith=key)
-                .order_by("key")
-                .values("key", "revision")
-            )
         if action not in ("set", "delete") or not key:
             raise ModuleFailure("invalid_data")
         if expected_revision is not None and not isinstance(expected_revision, str):

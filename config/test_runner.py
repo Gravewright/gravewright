@@ -130,6 +130,35 @@ class RunnerEnvironmentTests(SimpleTestCase):
             self.assertEqual(str(supervisor.media), expected[1])
             self.assertFalse((state / 'gravewright.sqlite3').exists())
 
+    def test_only_the_server_process_writes_timestamped_warnings_to_server_log(self):
+        from scripts.update_supervisor import Supervisor
+
+        with tempfile.TemporaryDirectory() as temporary, patch.dict(os.environ), patch.object(sys, 'path', sys.path.copy()):
+            state = Path(temporary)
+            (runner.ROOT / '.env').write_text('DJANGO_SECRET_KEY=' + 'x' * 64 + '\n', encoding='utf-8')
+            prepare_environment(state)
+            supervisor = Supervisor(runner.ROOT, state / 'updates', os.environ['GRAVEWRIGHT_DATABASE'],
+                                    os.environ['GRAVEWRIGHT_MEDIA_ROOT'], '127.0.0.1', 3000)
+            script = ('import django, logging; django.setup(); '
+                      'logging.getLogger("gravewright.realtime.metrics").warning("Slow realtime handler kind=probe"); '
+                      'logging.getLogger("django.request").warning("Not Found: /probe"); '
+                      'logging.getLogger("django.request").error("Internal Server Error: /probe"); '
+                      'logging.getLogger("gravewright").info("quiet")')
+            log = Path(os.environ['GRAVEWRIGHT_RUNNER_DATA']) / 'logs' / 'server.log'
+            subprocess.run([sys.executable, '-X', 'utf8', '-c', script], env=supervisor.env,
+                           capture_output=True, text=True, check=True)
+            self.assertFalse(log.exists(), 'Runner commands and management processes keep their logging')
+            result = subprocess.run([sys.executable, '-X', 'utf8', '-c', script],
+                                    env={**supervisor.env, 'GRAVEWRIGHT_SERVER_PROCESS': '1'},
+                                    capture_output=True, text=True, check=True)
+            lines = log.read_text(encoding='utf-8').splitlines()
+            self.assertRegex(lines[0], r'^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d{3} WARNING '
+                                       r'gravewright\.realtime\.metrics: Slow realtime handler kind=probe$')
+            self.assertRegex(lines[1], r' ERROR django\.request: Internal Server Error: /probe$')
+            self.assertEqual(len(lines), 2, 'client errors and info messages stay out')
+            self.assertIn('Slow realtime handler kind=probe', result.stderr)
+            self.assertTrue(log.is_relative_to(state))
+
     def test_user_data_configuration_is_ignored_even_when_project_env_is_missing(self):
         from dotenv import dotenv_values
 

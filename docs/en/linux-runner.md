@@ -59,7 +59,8 @@ Configuration is saved in **the project's `.env`**, next to the installer. Missi
 | Project `data/media/` | Default private uploads and module packages (`GRAVEWRIGHT_MEDIA_ROOT`) |
 | `data/runner/` | Private tools, caches and prepared environments |
 | `data/` | Default Runner state, logs and collected public assets |
-| Runner state `logs/runner.log` | Startup/runtime diagnostics |
+| Runner state `logs/runner.log` | Runner startup/runtime diagnostics |
+| Runner state `logs/server.log` | Server warnings and errors with timestamps: slow realtime operations, SQLite write-lock waits, HTTP 500 tracebacks (rotated at 5 MB, three copies kept) |
 | Runner state `runner.lock`, `.runner-launchers/`, `updates/` | Instance lock, immutable launcher copies and update recovery |
 
 `--data-dir` chooses **Runner state**, not the database or uploads. Change `.env` to relocate those. `GRAVEWRIGHT_RUNNER_ROOT` can select an absolute private-tool directory before running the installer; it is useful for isolated checks and does not change HOME. Prepared environments and frontend state are separated by source location, so moving a project requires rerunning the installer.

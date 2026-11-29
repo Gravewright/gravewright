@@ -97,8 +97,8 @@ tarefa de presença criada na etapa 2.
   quantidade e tempo de SQL, frames e bytes, e erros de lock geram um aviso
   `database busy`. Uma nova configuração, `GRAVEWRIGHT_REALTIME_SLOW_MS`, controla o
   limite (padrão 500; `0` desativa). Os logs nunca incluem payloads nem conteúdo dos
-  usuários. O Runner executa o Daphne no próprio processo, então esses avisos chegam
-  a `data/logs/runner.log`.
+  usuários. O processo do servidor supervisionado pelo Runner grava esses avisos, com
+  data e hora, em `data/logs/server.log`.
 
 Aceite: os orçamentos reproduzem os valores medidos, e as medições de base no
 navegador ficam salvas antes de qualquer mudança de comportamento.

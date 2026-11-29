@@ -25,7 +25,16 @@ def identifier(value):
 
 
 def member(campaign_id, user_id):
-    """Resolve current active membership, including streamer link validity."""
+    """Resolve current active membership, including streamer link validity.
+
+    Projections read together for one member reuse the answer (see
+    gravewright.campaigns.read_scope); everywhere else it is resolved anew.
+    """
+    from gravewright.campaigns.read_scope import reuse
+    return reuse(('member', str(campaign_id), str(user_id)), lambda: _member(campaign_id, user_id))
+
+
+def _member(campaign_id, user_id):
     found = Membership.objects.select_related('user', 'campaign').filter(campaign_id=campaign_id, user_id=user_id, user__is_active=True).first()
     if found is None:
         raise JournalError('You no longer have access to this table.', 'not_a_member')

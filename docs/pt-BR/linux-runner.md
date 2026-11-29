@@ -59,7 +59,8 @@ As configurações são salvas **no `.env` do projeto**, ao lado do instalador. 
 | `data/media/` do projeto | Uploads privados e módulos padrão (`GRAVEWRIGHT_MEDIA_ROOT`) |
 | `data/runner/` | Ferramentas privadas, caches e ambientes preparados |
 | `data/` | Estado padrão do Runner, logs e assets públicos coletados |
-| `logs/runner.log` no estado do Runner | Diagnóstico de inicialização/execução |
+| `logs/runner.log` no estado do Runner | Diagnóstico de inicialização/execução do Runner |
+| `logs/server.log` no estado do Runner | Avisos e erros do servidor com data e hora: operações de tempo real lentas, esperas pelo lock de escrita do SQLite, tracebacks de HTTP 500 (rotação a cada 5 MB, três cópias mantidas) |
 | `runner.lock`, `.runner-launchers/`, `updates/` no estado | Bloqueio da instância, cópias imutáveis do launcher e recuperação de atualização |
 
 `--data-dir` escolhe **o estado do Runner**, não o banco nem os uploads. Altere o `.env` para movê-los. `GRAVEWRIGHT_RUNNER_ROOT` pode indicar uma pasta absoluta para ferramentas privadas antes de executar o instalador; serve para verificações isoladas e não muda HOME. Ambientes e estado do frontend são separados pela localização do código; mover o projeto exige executar novamente o instalador.

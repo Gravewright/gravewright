@@ -1,5 +1,6 @@
 import { openDetachedWindow } from './window-controls.js';
-import {createCommandRecovery, createProjectionState} from './realtime-state.js';
+import {createCommandRecovery, createFrameAssembler, createProjectionState, createResourceCache} from './realtime-state.js';
+import {indexedResourceStorage} from '/static/gravewright_web/resource-cache.js';
 let chatMapId = null;
 let streamRegion, streamGeneration = 0;
 const resourceCommands=new Map();let actorsSubscribed=!!document.getElementById('actors-panel'),tokenMapId=null;
@@ -28,7 +29,20 @@ let socket, retryTimer, watchdog, popup, popupTimer, retry = 500, stopping = fal
 // `busy` retries; replies such as `table.search` answer with their own type.
 const RECOVERABLE = new Set(['resources.command', 'actors.command', 'tokens.command',
   'maps.command', 'journals.command', 'dice.roll', 'chat.say']);
+// The error reply of each command, as consumers.py BUSY_REPLIES sends it.
+const ERROR_REPLIES = {'resources.command': 'resources.error', 'actors.command': 'actors.error',
+  'tokens.command': 'tokens.error', 'maps.command': 'maps.error', 'journals.command': 'journals.error',
+  'dice.roll': 'dice.error', 'chat.say': 'error'};
+const TOO_LARGE_MESSAGE = 'This change is too large to send to the table.';
+// Close code for a frame over the server's limits (consumers.py TOO_LARGE).
+const TOO_LARGE = 4413;
+// Frame limits announced in table.joined (consumers.py message_limits).
+let limits = null;
 const projections = createProjectionState();
+const frames = createFrameAssembler();
+// Large projections kept between visits; must match consumers.py CACHED_RESOURCES.
+const CACHED_RESOURCES = new Set(['compendiums']);
+const resourceCache = createResourceCache(indexedResourceStorage(), `${tableId}:${root.dataset.profileId || ''}:`);
 const recovery = createCommandRecovery({send, fail: () => {
   joined = false;
   recovery.clear();
@@ -44,8 +58,55 @@ function status(presence) {
 }
 function send(type, payload = {}) {
   if (!joined || socket?.readyState !== WebSocket.OPEN) return false;
-  socket.send(JSON.stringify({type, payload: {tableId, ...payload}}));
+  const text = JSON.stringify({type, payload: {tableId, ...payload}});
+  if (tooLarge(type, text)) {
+    // The server would close the socket, and reconnecting would send it again.
+    refuseTooLarge(type, payload);
+    return true;
+  }
+  socket.send(text);
   if (RECOVERABLE.has(type)) recovery.sent(type, payload);
+  return true;
+}
+function tooLarge(type, text) {
+  if (!limits) return false;
+  const limit = limits.largeFrameTypes?.includes(type) ? limits.messageBytes : limits.smallFrameBytes;
+  // A UTF-16 code unit never takes more than three UTF-8 bytes.
+  return Number.isFinite(limit) && text.length * 3 > limit && new TextEncoder().encode(text).length > limit;
+}
+// Answer a command the page could not send as the server answers a failed one.
+function refuseTooLarge(type, payload) {
+  const reply = ERROR_REPLIES[type];
+  if (!reply) return;
+  receive({data: JSON.stringify({type: reply, payload: {
+    requestId: payload.requestId, code: 'too_large', message: TOO_LARGE_MESSAGE,
+    ...(type === 'resources.command' ? {module: payload.module} : {}),
+  }})});
+}
+// After a TOO_LARGE close the page cannot tell which queued command was refused:
+// none is sent again, so reconnecting cannot repeat the close.
+function refuseQueued() {
+  const refused = () => Object.assign(new Error(TOO_LARGE_MESSAGE), {code: 'too_large'});
+  for (const commands of [resourceCommands, mapCommands, journalCommands, tableCommands, rolls]) {
+    for (const command of commands.values()) command.reject(refused());
+    commands.clear();
+  }
+  if (pending) {
+    pending = undefined;
+    mergePatch({_chatPending: false, _chatError: TOO_LARGE_MESSAGE});
+  }
+}
+// A cached module first reads its stored copy, so the request names the copy's digest.
+function syncResource(module) {
+  const subscription = tableSubscriptions.get(module);
+  if (!CACHED_RESOURCES.has(module)) return send('resources.sync', {module, ...subscription});
+  const current = socket;
+  void resourceCache.load(module).then(() => {
+    // A newer connection or subscription sends its own request.
+    if (socket !== current || tableSubscriptions.get(module) !== subscription) return;
+    const cached = resourceCache.digest(module);
+    send('resources.sync', {module, ...subscription, ...(cached ? {cached} : {})});
+  });
   return true;
 }
 function renderMessages(entries) {
@@ -84,6 +145,12 @@ function renderMessages(entries) {
 function receive(event) {
   let message;
   try { message = JSON.parse(event.data); } catch { return; }
+  if (message?.type === 'frame.part') {
+    lastReceived = Date.now();
+    const text = frames.add(message.payload);
+    if (text === null) return;
+    try { message = JSON.parse(text); } catch { return; }
+  }
   const {type} = message;
   let payload = message.payload || {};
   if (payload.tableId && payload.tableId !== tableId) return;
@@ -92,6 +159,12 @@ function receive(event) {
     if (['busy', 'roll_in_progress'].includes(payload.code) && recovery.retry(payload.requestId)) return;
     recovery.complete(payload.requestId || (type === 'error' ? pending?.requestId : undefined));
   } else if (type.endsWith('.ack')) recovery.complete(payload.requestId);
+  if (type === 'resources.state' && CACHED_RESOURCES.has(payload.module)) {
+    const cached = resourceCache.receive(payload);
+    // This page lacks the copy the server expected: ask for the projection whole.
+    if (!cached) { syncResource(payload.module); return; }
+    payload = cached;
+  }
   const complete = projections.receive(type, payload);
   if (!complete) {
     if (type === 'tokens.state') send('tokens.sync', {mapId: payload.mapId});
@@ -105,6 +178,7 @@ function receive(event) {
   window.dispatchEvent(new CustomEvent('gravewright:api-event', { detail: { type, payload: { ...payload, tableId } } }));
   if (type === 'table.joined') {
     joined = true;
+    limits = payload.limits || null;
     retry = 500;
     status('seated');
     // Restore the scene before directory, chat and optional module subscriptions.
@@ -120,7 +194,7 @@ function receive(event) {
     if(streamRegion)send('scene.viewport',streamRegion);
     for(const command of mapCommands.values()) send('maps.command',command.payload);
     for (const command of journalCommands.values()) send('journals.command', command.payload);
-    if(contentReady())for(const [module,subscription] of tableSubscriptions)send('resources.sync',{module,...subscription});
+    if(contentReady())for(const module of tableSubscriptions.keys())syncResource(module);
     for(const command of tableCommands.values())send('resources.command',command.payload);
     window.dispatchEvent(new Event('gravewright:connected'));
     if (pending) send('chat.say', pending);
@@ -202,6 +276,7 @@ function receive(event) {
       invalid_message: 'Enter a message between 1 and 2000 characters.',
       too_many_messages: 'Too many messages. Please wait a moment and try again.',
       not_a_member: 'You no longer have access to this table.',
+      too_large: TOO_LARGE_MESSAGE,
     };
     mergePatch({_chatError: errors[payload.code] || 'Could not send the message. Please try again.'});
     if (!payload.requestId || payload.requestId === pending?.requestId) {
@@ -215,6 +290,7 @@ function connect() {
   clearTimeout(retryTimer);
   recovery.clear();
   projections.clear();
+  frames.clear();
   status('connecting');
   joined = false;
   const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -227,11 +303,13 @@ function connect() {
     if (socket !== current) return;
     recovery.clear();
     projections.clear();
+    frames.clear();
     joined = false;
     status('offline');
       window.dispatchEvent(new Event('gravewright:disconnected'));
     clearInterval(watchdog);
     if (!stopping && ![4401,4403].includes(event.code)) {
+      if (event.code === TOO_LARGE) refuseQueued();
       retryTimer = setTimeout(connect, retry);
       retry = Math.min(retry * 2, 10000);
     } else if (!stopping) {
@@ -261,7 +339,7 @@ window.gravewrightRealtime = {
     if(previous?.sceneId===sceneId&&previous?.previewTokenId===previewTokenId)return;
     tableSubscriptions.set(module,subscription);
     projections.forgetResource(module);
-    if(contentReady())send('resources.sync',{module,...subscription});
+    if(contentReady())syncResource(module);
   },
   moduleCommand(module,action,data={}){
     if(getPath('_presence')!=='seated')return Promise.reject(new Error('Connect before saving.'));
@@ -366,12 +444,13 @@ window.addEventListener('pagehide', () => {
   stopping = true;
   recovery.clear();
   projections.clear();
+  frames.clear();
   clearTimeout(retryTimer); clearInterval(watchdog); clearInterval(popupTimer);
   socket?.close(1000, 'left table'); popup?.close();
 });
 window.addEventListener('pageshow', event => { if (event.persisted) { stopping = false; connect(); } });
 afterContentReady(() => {
-  for(const [module,subscription] of tableSubscriptions)send('resources.sync',{module,...subscription});
+  for(const module of tableSubscriptions.keys())syncResource(module);
 });
 connect();
 

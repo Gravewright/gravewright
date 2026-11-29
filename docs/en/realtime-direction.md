@@ -91,8 +91,8 @@ introduced in stage 2.
 - Slow-handler warnings report queue wait, handler time, SQL count and time, frames
   and bytes, and lock errors produce a `database busy` warning. A new
   `GRAVEWRIGHT_REALTIME_SLOW_MS` setting controls the threshold (default 500, `0`
-  disables it). Logs never include payloads or user content. The Runner hosts Daphne
-  in its own process, so these warnings reach `data/logs/runner.log`.
+  disables it). Logs never include payloads or user content. The Runner's supervised
+  server process writes these warnings, with timestamps, to `data/logs/server.log`.
 
 Acceptance: the budgets reproduce the measured values, and baseline browser
 measurements are saved before any behavior changes.

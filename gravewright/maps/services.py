@@ -97,7 +97,18 @@ def manage(who):
 
 
 def scene(scene_id, who, write=False):
-    """Resolve a scene through the member's assigned destination and read grants."""
+    """Resolve a scene through the member's assigned destination and read grants.
+
+    Read access answers are reused while one member's projections are read
+    together (gravewright.campaigns.read_scope); writes always check again.
+    """
+    if write:
+        return _scene(scene_id, who, write)
+    from gravewright.campaigns.read_scope import reuse
+    return reuse(('scene', str(scene_id), who.pk, who.role), lambda: _scene(scene_id, who, write))
+
+
+def _scene(scene_id, who, write):
     row = Scene.objects.filter(
         pk=identifier(scene_id), campaign_id=who.campaign_id
     ).first()

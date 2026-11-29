@@ -38,7 +38,8 @@ The database and media use `GRAVEWRIGHT_DATABASE` and `GRAVEWRIGHT_MEDIA_ROOT` f
 | --- | --- |
 | `data/compendiums/` | Local content |
 | `data/staticfiles/` | Collected public assets |
-| `data/logs/runner.log` | Startup/runtime diagnostics |
+| `data/logs/runner.log` | Runner startup/runtime diagnostics |
+| `data/logs/server.log` | Server warnings and errors with timestamps: slow realtime operations, SQLite write-lock waits, HTTP 500 tracebacks (rotated at 5 MB, three copies kept) |
 | `data/runner.lock` | Prevents concurrent use of the same data |
 | `data/marketplace/<source-location-hash>/trusted-keys.json` | Managed official and retained publisher public keys, when needed |
 | `data/runner/` | Downloaded tools, caches and environments per source location |
@@ -63,7 +64,7 @@ This installs dependencies, prepares assets/database and generates a runner poin
 
 The generated runner accepts `--no-browser`, `--no-pause`, `--data-dir`, `--port` and `--check`. Runner `--check` checks the application/database without tool installation or frontend preparation; it can apply migrations and collect static assets. `--port` applies only to that run. To configure saved values, open the installer.
 
-For download failures, inspect the console and connectivity to GitHub, nodejs.org and package sources. Do not bypass checksum failures. If an older launcher reports `No download found` for `cpython-3.14+gil-windows-x86_64-none`, use the complete updated project. If files or the prepared Python are missing, run the installer again. If the port is occupied, stop the other server or change the saved port. For application failures, inspect `data/logs/runner.log` and redact private information before sharing it.
+For download failures, inspect the console and connectivity to GitHub, nodejs.org and package sources. Do not bypass checksum failures. If an older launcher reports `No download found` for `cpython-3.14+gil-windows-x86_64-none`, use the complete updated project. If files or the prepared Python are missing, run the installer again. If the port is occupied, stop the other server or change the saved port. For application failures, inspect `data/logs/runner.log` and `data/logs/server.log` and redact private information before sharing it.
 
 The installer owns tool/dependency preparation. [create_runner.py](../../scripts/windows/create_runner.py) generates the startup BAT from its [template](../../scripts/windows/runner.bat); [create_shortcut.py](../../scripts/windows/create_shortcut.py) creates the optional icon shortcut. [gravewright_runner.py](../../scripts/gravewright_runner.py) owns personal settings, locking and server lifecycle. See [testing](testing.md): the native Windows harness covers installation, reconfiguration, private Python downloads, offline reuse and the generated runner. Browser validation is separate when `--skip-browser` is used.
 
