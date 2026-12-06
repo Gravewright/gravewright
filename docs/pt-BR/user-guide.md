@@ -91,6 +91,23 @@ navegador serve à recuperação, não substitui um backup. O
 [guia do Map Builder](map-builder.md) cobre modos de desenho, remoção de assets,
 camadas, Objetos Inteligentes, atalhos, limites e solução de problemas.
 
+### Gerar ou decorar um mapa
+
+**Masmorras Procedurais** cria um dos doze tipos de mapa editáveis. Só o piso
+básico é obrigatório; ative ou desative outras superfícies e objetos, escolha uma
+entrada externa para mapas fechados e ajuste a porcentagem de água quando a
+variante permitir. Confira a prévia antes de aplicar: a aplicação substitui o
+conteúdo do projeto atual e pode ser desfeita. Veja os
+[mapas procedurais](map-builder.md#masmorras-procedurais).
+
+Com o [assistente do mestre](mcp.md) configurado, abra **☰ → Assistente do mestre**
+no Builder para adicionar imagens, luzes e efeitos ou configurar Objetos
+Inteligentes pelo catálogo e pelos nodes. O ComfyUI pode gerar imagens com
+workflows aprovados quando o operador o configura. Gerar a imagem, posicioná-la
+e atualizar a cena vinculada são etapas separadas. Confira o mapa antes de pedir
+a atualização da cena. Edições concluídas sobrevivem ao tempo limite; peça ao
+assistente para verificar o trabalho existente e continuar.
+
 ## Durante a partida
 
 Abra **Mapas mentais**, **Pistas** e **Relógios** pelos ícones no dock inferior.
@@ -127,7 +144,7 @@ pelos jogadores.
 
 ## Preservar conteúdo
 
-Exportação/importação, clonagem e snapshots dependem das opções da instância e das permissões. Arquivos completos de campanha incluem preparação, relógios, pistas, mapas mentais, modelos de mapeamento PDF e histórico/lixeira dos diários com seus arquivos retidos. Exportações portáteis removem permissões de usuários e omitem chat; snapshots também preservam acesso/chat para restauração. Exportações de recursos para compêndios omitem preparação e histórico. Esses arquivos não são backups completos da instância. Antes de restaurar snapshot ou substituir conteúdo, siga os procedimentos de [implantação](deployment.md).
+Exportação/importação, clonagem e snapshots são recursos nativos disponíveis a usuários autorizados. Arquivos completos de campanha incluem preparação, relógios, pistas, mapas mentais, modelos de mapeamento PDF e histórico/lixeira dos diários com seus arquivos retidos. Exportações portáteis removem permissões de usuários e omitem chat; snapshots também preservam acesso/chat para restauração. Exportações de recursos para compêndios omitem preparação e histórico. Esses arquivos não são backups completos da instância. Antes de restaurar snapshot ou substituir conteúdo, siga os procedimentos de [implantação](deployment.md).
 
 Mapas, músicas, PDFs e outros uploads mantêm suas próprias licenças e titularidade. A licença do projeto não autoriza redistribuir livros ou mídias que não sejam seus. Módulos podem usar licenças diferentes; veja [licenciamento](../../LICENSING.pt-BR.md).
 

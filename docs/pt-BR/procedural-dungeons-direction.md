@@ -74,9 +74,11 @@ Duas restrições moldam o design. Alavancas e tochas exigem uma imagem
 (`clean_document` as rejeita sem `assetId`), e uma tocha também exige uma luz.
 Objetos Vazios não precisam de imagem, mas são controladores na camada do mestre
 que os jogadores não conseguem clicar; seus eventos de área continuam funcionando.
-Portas e regiões não precisam de arte. O builder também limita a saída a 16.777.216
-pixels (ou ao `GRAVEWRIGHT_MAP_MAX_PIXELS`, se menor), então uma célula de 64 px
-permite cerca de 64 × 64 células.
+Portas e regiões não precisam de arte. O builder segue **Configurações → Map Builder**
+e **Configurações → Mapas**. O teto padrão do raster é 64.000.000 pixels, ou o
+limite configurado de mapas, se menor; uma célula de 64 px permite um quadrado
+de até 125 × 125 células nesse padrão. Consulte os
+[limites atuais](map-builder.md#limites-práticos), em vez da proposta original abaixo.
 
 ## Pipeline
 
@@ -178,7 +180,7 @@ A emissão de geometria grava:
 - Camadas nomeadas: **Pisos**, **Paredes e portas**, **Mecanismos**, **Regiões** e
   **Luzes**, para que o mestre possa ocultar, travar ou selecionar cada grupo.
 - Um piso por sala ou trecho de corredor, com um membro da família escolhido por
-  piso. Um piso por célula ultrapassaria o limite de 2.000 objetos em mapas comuns.
+  piso. Um piso por célula desperdiça o orçamento de objetos em mapas comuns.
 - Segmentos retos de parede mesclados ao longo do contorno, contando com as junções
   de parede existentes.
 - Um segmento de porta por encaixe. Os intervalos de parede colineares sob uma
@@ -327,7 +329,9 @@ chamadas em Python. O contrato do SDK do navegador em
 
 ## Limites
 
-Valores propostos, verificados antes do início do layout:
+Valores originalmente propostos, preservados como histórico de design. Os limites
+configuráveis atuais estão no [Map Builder](map-builder.md#limites-práticos) e em
+[configuração](configuration.md); estes números da proposta não são os padrões da release:
 
 | Limite | Valor proposto |
 | --- | --- |
@@ -545,6 +549,11 @@ tipo.
   menos que seu campo tenha uma textura.
 
 ### Etapa 3 — Preenchimento pela IA
+
+O [assistente MCP](mcp.md) da 0.4.0 já edita projetos, aplica comportamentos do
+catálogo ou grafos personalizados, importa imagens e usa workflows opcionais do
+ComfyUI. O balanceamento pelo sistema e o fluxo automático `aiFill` abaixo
+continuam propostos; não são capacidades implícitas das ferramentas de edição.
 
 **Escopo:** com `aiFill` ligado, o assistente da mesa (a CLI configurada pelo
 mestre) preenche o projeto gerado por ferramentas novas: ler salas, papéis,

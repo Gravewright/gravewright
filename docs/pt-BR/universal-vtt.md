@@ -75,9 +75,9 @@ Os avisos indicam uma aproximação importada, em vez de uma falha na importaç�
 
 Se a validação falhar, leia a mensagem, corrija o nome ou o arquivo de origem e
 escolha **Importar cena** novamente. Arquivos inválidos, imagens não aceitas ou
-geometria excessiva não deixam uma cena criada parcialmente. Se o arquivo
-contiver luzes e a instalação informar **A iluminação dinâmica está desativada**,
-o operador precisa ativar esse recurso ou fornecer um arquivo sem luzes.
+geometria excessiva não deixam uma cena criada parcialmente. Iluminação dinâmica
+é um recurso nativo; importar luzes na 0.4.0 não exige ativar uma variável de
+recurso no `.env`.
 
 Se a conexão falhar, o servidor pode já ter concluído a importação. Mantenha a
 mesma janela aberta, deixe o arquivo e o nome sem alterações e escolha

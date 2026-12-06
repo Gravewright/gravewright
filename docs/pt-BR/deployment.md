@@ -2,7 +2,7 @@
 
 [Documentação](../README.pt-BR.md) · [English](../en/deployment.md)
 
-Este guia cobre a implantação em servidores. Para uso local, use o Gravewright Runner para [Windows](windows-runner.md), [Linux](linux-runner.md) ou [macOS](macos-runner.md), que administra o armazenamento dentro da instalação e um perfil local com um único processo. Antes de atualizar para a **0.3.2**, siga o [guia de atualização e recuperação](upgrading.md).
+Este guia cobre a implantação em servidores. Para uso local, use o [launcher gráfico](launcher.md), que prepara e controla o Runner dentro da instalação. As alternativas de terminal continuam disponíveis para [Windows](windows-runner.md), [Linux](linux-runner.md) e [macOS](macos-runner.md). Antes de atualizar para a **0.4.0**, siga o [guia de atualização e recuperação](upgrading.md).
 
 ## Rede, HTTPS e WebSockets
 
@@ -111,7 +111,7 @@ Configure limites de upload e timeouts do servidor externo. O limite padrão de 
 
 A geração do mapa continua síncrona dentro da requisição de upload. Ela executa fora do loop de eventos, mas um mapa grande ou a espera por outro mapa pode ultrapassar o timeout de resposta do proxy reverso. Dimensione `proxy_read_timeout` com base nos tempos de processamento observados; os `300s` do exemplo não garantem o processamento de qualquer imagem. Um timeout do proxy pode desconectar quem enviou o arquivo enquanto o servidor continua processando; confira a lista de cenas antes de tentar novamente.
 
-Para mapas maiores, instale as dependências opcionais do libvips no ambiente que executa o servidor e aumente `GRAVEWRIGHT_MAP_MAX_PIXELS` somente conforme necessário. Nos comandos de implantação por código-fonte acima, use `uv sync --locked --no-dev --extra vips`; mantenha o extra nas sincronizações seguintes. Os instaladores nativos e a preparação de atualizações gerenciadas selecionam as dependências padrão sem esse extra. `GRAVEWRIGHT_MAP_TILER=vips` faz a falta de suporte nativo impedir a inicialização; `auto` recorre ao Pillow, cujo teto separado `GRAVEWRIGHT_MAP_PILLOW_MAX_PIXELS` tem padrão de 64 milhões de pixels. Consulte [configuração](configuration.md#geração-de-tiles-e-imagens-grandes) antes de aumentar qualquer teto.
+Para mapas maiores, instale as dependências opcionais do libvips no ambiente que executa o servidor e aumente **Configurações → Mapas → Maior imagem de mapa** somente conforme necessário. Nos comandos de implantação por código-fonte acima, use `uv sync --locked --no-dev --extra vips`; mantenha o extra nas sincronizações seguintes. Os instaladores nativos e a preparação de atualizações gerenciadas selecionam as dependências padrão sem esse extra. Escolha **Preparação do mapa → libvips** somente após instalá-lo; as Configurações rejeitam libvips indisponível. **Automático** recorre ao Pillow, cujo teto separado é de 64 milhões de pixels. Consulte [configuração](configuration.md#geração-de-tiles-e-imagens-grandes) antes de aumentar qualquer teto.
 
 A geração é serializada por processo; vários workers ASGI ainda podem somar uso de memória e disco. Libvips processa mapas comuns em faixas, enquanto rotações e alguns codecs exigem recursos adicionais. Reserve espaço com permissão de escrita em `data/runner/tmp/` dentro da instalação para a fonte codificada, o conjunto completo de tiles preparados e os arquivos temporários nativos, além do armazenamento final de mídia. Overrides explícitos da raiz do Runner ou da pasta temporária de uploads Django mantêm a prioridade documentada. Meça formatos, transparências e orientações representativos no servidor de destino antes de elevar limites; essa mudança não acrescenta processamento em segundo plano nem uma cota global de memória.
 
@@ -155,7 +155,7 @@ Use um gerenciador de serviços para supervisionar ASGI e Redis, guardar logs e 
 
 ## Backup e restauração
 
-Exportações são pacotes portáveis de conteúdo; snapshots são pontos de recuperação da campanha. Na **0.3.2**, exportações completas, cópias e snapshots incluem relógios, pistas, preparação de sessões, cronologia, metadados do painel e histórico/lixeira de diários com anexos retidos. Importações portáveis remapeiam referências, sem criar membros na campanha nem restaurar permissões dos usuários de origem. Snapshots restauram painéis somente de mestres atuais. Pacotes antigos sem metadados de preparação preservam a preparação e o histórico existentes no destino. Consulte [gestão de campanha](campaign-management.md) para as regras de seleção/painel e [archives.py](../../gravewright/administration/archives.py) para o grafo de conteúdo.
+Exportações são pacotes portáveis de conteúdo; snapshots são pontos de recuperação da campanha. Exportações completas, cópias e snapshots incluem relógios, pistas, preparação de sessões, cronologia, metadados do painel e histórico/lixeira de diários com anexos retidos. Importações portáveis remapeiam referências, sem criar membros na campanha nem restaurar permissões dos usuários de origem. Snapshots restauram painéis somente de mestres atuais. Pacotes antigos sem metadados de preparação preservam a preparação e o histórico existentes no destino. Consulte [gestão de campanha](campaign-management.md) para as regras de seleção/painel e [archives.py](../../gravewright/administration/archives.py) para o grafo de conteúdo.
 
 Nenhum formato é um backup completo da instância: contas de usuário, configurações do host, estado dos módulos instalados, recibos de comandos e esperas pendentes do Blueprint ficam fora dos pacotes portáveis. Um backup completo de banco/mídia os inclui. Anexos da lixeira continuam ocupando armazenamento privado até serem liberados pela limpeza do histórico; não remova esses arquivos manualmente.
 
@@ -185,10 +185,12 @@ O e-mail usa o backend de console do Django. Texto e publicação da política d
 ### Atualizações pela interface: Windows, Linux e macOS
 
 O início normal por `main.py` e pelo Gravewright Runner ativa o supervisor
-por padrão. No Windows, o `Gravewright Runner.bat` mantém seu funcionamento
-habitual. No Linux e macOS, `uv run --locked python main.py` também inicia o
-fluxo de atualização; `--dev` é reservado ao desenvolvimento com autoreload.
-Não é necessário iniciar um modo especial para usar o botão de atualização.
+por padrão, inclusive quando controlados pelo launcher gráfico. Inicie pelo
+launcher, pelo Runner gerado da plataforma ou por `uv run --locked python main.py`
+para código-fonte preparado manualmente. `--dev` é reservado ao desenvolvimento
+com autoreload. Não é necessário um modo especial para atualizar. Atualizações
+de código preservam o binário gráfico; para substituí-lo, use o pacote completo
+da plataforma com aplicação e launcher fechados. Veja [launcher](launcher.md).
 
 Em Administração → Atualizações, verifique a versão e clique
 em **Instalar atualização**. O download, validação SHA-256,

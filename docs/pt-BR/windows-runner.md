@@ -4,6 +4,13 @@
 
 O [launcher gráfico](launcher.md) é a entrada para uso no desktop. Os scripts abaixo continuam disponíveis para terminal, diagnóstico e automação.
 
+Baixe o pacote completo Windows x64 (`Gravewright-0.4.0-windows-x64.zip`) pela
+[release 0.4.0](https://github.com/Gravewright/gravewright/releases/tag/v0.4.0),
+confira o SHA-256 correspondente e extraia antes de abrir `Gravewright.exe`.
+Escolha **Preparar e iniciar**; veja os requisitos e controles no
+[guia do launcher](launcher.md). O pacote de código-fonte
+`Gravewright-0.4.0-django.zip` usa os scripts abaixo.
+
 ## Instalar, configurar e executar
 
 1. Extraia o ZIP completo para uma pasta local gravável. Use Windows 10 versão 1803 ou posterior, ou Windows 11, em x64/AMD64, com `curl.exe`, `tar.exe`, `certutil.exe` e navegador com WebGL. Este instalador não suporta ARM nem Windows de 32 bits.
@@ -25,6 +32,11 @@ O instalador termina sem iniciar o servidor. Abra-o novamente para mudar configu
 Não exige administrador, mudanças permanentes no PATH, Docker ou servidor Redis. Ferramentas verificadas são reutilizadas dentro desta instalação, sem depender do perfil global do usuário. Dependências Python usam ambiente isolado e `uv sync --locked --no-dev`. O frontend usa `npm ci --include=dev --include=optional` quando necessário e depois `npm run build`; hashes permitem reaproveitar assets inalterados. A instalação atualiza assets gerados e o `node_modules` ignorado na pasta do código.
 
 ## Configuração e dados pessoais
+
+As configurações da instalação ficam em `configuration.json`, ao lado do banco
+(`data/configuration.json` por padrão). Inclua esse arquivo em todo backup,
+inclusive quando banco/mídias ficam fora de `data/`. O `.env` mantém porta,
+segredo e integrações opcionais. Veja [configuração](configuration.md).
 
 O `.env` do projeto inclui todas as configurações e seções do `.env.example`. Opções ausentes são preenchidas automaticamente, preservando os valores salvos, a chave privada e as opções personalizadas.
 

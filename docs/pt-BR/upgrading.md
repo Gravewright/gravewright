@@ -2,9 +2,9 @@
 
 [Documentação](../README.pt-BR.md) · [English](../en/upgrading.md)
 
-Este guia cobre a release **Gravewright 0.3.3 — Alpha**. Seu artefato de
-código-fonte é `Gravewright-0.3.3-django.zip`, com o arquivo correspondente
-`Gravewright-0.3.3-django.zip.sha256`. Consulte as [notas da release](../releases/0.3.3.md)
+Este guia cobre a release **Gravewright 0.4.0 — Alpha**. Seu artefato de
+código-fonte é `Gravewright-0.4.0-django.zip`, com o arquivo correspondente
+`Gravewright-0.4.0-django.zip.sha256`. Consulte as [notas da release](../releases/0.4.0.md)
 para os recursos e [implantação](deployment.md) para servidores públicos.
 
 ## Antes de atualizar
@@ -13,7 +13,8 @@ para os recursos e [implantação](deployment.md) para servidores públicos.
    da mesa e do gestor de campanha; depois pare o Runner e todos os processos
    ASGI/de manutenção que usam a instalação. Fechar apenas o navegador não para
    o servidor.
-2. Faça backup conjunto de `.env`, banco configurado e mídias privadas. Inclua
+2. Faça backup conjunto de `.env`, banco configurado, seu `configuration.json`
+   adjacente e mídias privadas. Inclua
    pastas externas de módulos/conteúdo, `extensions/` local, chaves de confiança e
    estado de recuperação do Runner/atualizador. Por padrão, `.env` e `extensions/`
    ficam na raiz da instalação; banco, mídias e estado de execução/recuperação
@@ -40,6 +41,13 @@ enquanto o supervisor baixa, verifica, prepara dependências, copia dados, migra
 substitui arquivos e reinicia. Os navegadores reconectados recarregam após a
 confirmação da versão de destino. Não execute um segundo servidor contra esse
 banco durante o processo.
+
+O botão **Atualizações** do launcher gráfico abre essa mesma tela. Mantenha a
+janela aberta durante a atualização gerenciada. Atualizações de código preservam
+`Gravewright.exe`, `Gravewright.AppImage`, `Gravewright.app/` e `launcher/`;
+elas não substituem o launcher gráfico. Para atualizar seu binário, pare o VTT
+e feche o launcher, depois instale o ZIP completo da plataforma preservando
+configurações e dados. Veja [launcher](launcher.md).
 
 Para atualização manual, pare a instalação, preserve as configurações e os dados
 listados acima, substitua os arquivos da aplicação pelo pacote completo, execute
@@ -76,53 +84,53 @@ também se aplicam a servidores públicos.
 
 ### Numeração e pacotes da mesma versão
 
-O identificador da release é **0.3.3**, depois da **0.3.2**. O atualizador compara
-números de versão, então uma instalação compatível na 0.3.2 pode descobrir a
-0.3.3 pelo repositório de releases configurado. O projeto permanece em Alpha e o contrato do SDK do host
-continua igual; APIs opcionais continuam exigindo verificação de capacidade.
-Notas históricas preservam seus identificadores.
+O identificador da release é **0.4.0**, depois da **0.3.10**. O atualizador compara
+números de versão; instalações anteriores compatíveis descobrem esta release
+pelo repositório configurado. O projeto continua em Alpha e o SDK de navegador
+permanece `1.0.0`; APIs opcionais exigem verificação de capacidade. Notas
+históricas preservam seus identificadores.
 
 Uma instalação que informa a versão anterior numerada incorretamente como
-**3.0.1** considera a 0.3.3 uma versão inferior e não a recebe pela descoberta
+**3.0.1** considera a 0.4.0 uma versão inferior e não a recebe pela descoberta
 automática. Faça backup do código, banco e mídias correspondentes, depois siga
-a instalação manual com o pacote completo da 0.3.3 e seu checksum. Isso corrige
+a instalação manual com o pacote completo da 0.4.0 e seu checksum. Isso corrige
 a numeração da release; não tente fazer downgrade do banco apenas sobrepondo
 código antigo. Se precisar recuperar a instalação, restaure juntos código,
 banco e mídias correspondentes.
 
-Um host que já informa **0.3.3** não recebe uma reedição da 0.3.3 pela descoberta
+Um host que já informa **0.4.0** não recebe uma reedição da 0.4.0 pela descoberta
 de versões. Siga a atualização manual com o ZIP substituto e seu próprio
 checksum. Não faça downgrade de um banco apenas sobrepondo código antigo;
 recuperação exige código, banco e mídias correspondentes.
 
-## Migrações de banco da 0.3.3
+## Migração de banco e configurações na 0.4.0
 
-Em comparação com a 0.3.2, esta release acrescenta três migrações:
-
-| Migração | Capacidade armazenada |
-| --- | --- |
-| [maps/0014_sceneassignment.py](../../gravewright/maps/migrations/0014_sceneassignment.py) | Cena individual atribuída a cada jogador |
-| [maps/0015_builderobjectpreset.py](../../gravewright/maps/migrations/0015_builderobjectpreset.py) | Modelos reutilizáveis de objetos do Builder por campanha |
-| [tokens/0002_token_appearance.py](../../gravewright/tokens/migrations/0002_token_appearance.py) | Apresentação do nome, indicador de turno e barras dos tokens |
-
-Instalações mais antigas também precisam das migrações anteriores pendentes.
-A release anterior, 0.3.2, acrescentou estas sete migrações em relação à 0.3.1:
+Em comparação com a 0.3.10, esta release acrescenta:
 
 | Migração | Capacidade armazenada |
 | --- | --- |
-| [table/0003_progress_clock.py](../../gravewright/table/migrations/0003_progress_clock.py) | Relógios de progresso e recibos de repetição |
-| [table/0004_progress_clue.py](../../gravewright/table/migrations/0004_progress_clue.py) | Pistas por etapas e seus recibos separados |
-| [table/0005_mind_maps.py](../../gravewright/table/migrations/0005_mind_maps.py) | Grafos de mapas mentais, visibilidade, editores selecionados e recibos separados |
-| [table/0006_clock_description.py](../../gravewright/table/migrations/0006_clock_description.py) | Descrições autorais de relógios, vazias nos relógios existentes |
-| [campaigns/0005_preparation.py](../../gravewright/campaigns/migrations/0005_preparation.py) | Painéis pessoais de mestre, planos de sessão, eventos e recibos de preparação |
-| [journals/0004_revision.py](../../gravewright/journals/migrations/0004_revision.py) | Revisões de diários, lixeira e metadados de anexos retidos |
-| [pdf_system/0001_initial.py](../../gravewright/pdf_system/migrations/0001_initial.py) | Modelos reutilizáveis de mapeamento PDF, seus pacotes e revisões |
+| [assistant/0001_initial.py](../../gravewright/assistant/migrations/0001_initial.py) | Autorizações do assistente limitadas à campanha |
+| [assistant/0002_assistant_session.py](../../gravewright/assistant/migrations/0002_assistant_session.py) | Sessões e mensagens do assistente |
+| [assistant/0003_assistant_changes.py](../../gravewright/assistant/migrations/0003_assistant_changes.py) | Alterações do mapa e estado para desfazer |
+| [assistant/0004_image_uploads.py](../../gravewright/assistant/migrations/0004_image_uploads.py) | Uploads de imagens pelo assistente |
+| [assistant/0005_comfy_image_jobs.py](../../gravewright/assistant/migrations/0005_comfy_image_jobs.py) | Trabalhos opcionais de geração pelo ComfyUI |
+| [modules/0003_language_in_tables.py](../../gravewright/modules/migrations/0003_language_in_tables.py) | Idiomas antes globais ativados nas mesas existentes, preservando seleções explícitas |
 
-Execute o comando normal de migração em vez de aplicar somente esses arquivos:
-o Django ordena as dependências e inclui migrações anteriores pendentes. As novas
-tabelas não fabricam histórico de alterações anteriores ao recurso. Preserve o
-backup prévio; não suponha que código antigo possa abrir o banco migrado com
-segurança.
+Execute o comando normal de migração; o Django ordena as dependências e inclui
+as migrações anteriores pendentes. ComfyUI e assinaturas de IA não são
+necessários para migrar nem usar o VTT. Ative integrações separadamente conforme
+[MCP e ComfyUI](mcp.md).
+
+Na inicialização pelo Runner, configurações reconhecidas do `.env` antigo passam
+para `configuration.json`, ao lado do banco. Valores já salvos têm prioridade;
+caminhos personalizados e valores desconhecidos do operador são preservados.
+A cópia privada `data/.env.before-settings-*` mantém o arquivo anterior. Revise
+**Configurações → Rede** após atualizar: o servidor escuta em todas as interfaces,
+e a lista de endereços aceitos pertence às Configurações. Veja
+[configuração](configuration.md).
+
+Guarde juntos código, banco, configurações e mídias anteriores à atualização.
+Não suponha que código antigo possa abrir o banco migrado com segurança.
 
 ## Pacotes de campanha e backups da instância
 
@@ -154,7 +162,7 @@ para as regras detalhadas de seleção.
 
 ## Verificação e recuperação
 
-Depois de iniciar, confira se a Administração informa **0.3.3**. Entre como mestre
+Depois de iniciar, confira se a Administração informa **0.4.0**. Entre como mestre
 e jogador em uma campanha sintética ou copiada. Verifique gestor e mesa, PDF
 mapeado, upload de mapa/importação Universal VTT, relógio e pista cujo conteúdo
 continua oculto até completar. Confira visibilidade de diários privados,
@@ -166,7 +174,11 @@ campanha. O [guia de testes](testing.md) descreve cenários automatizados isolad
 Confira também as cenas individuais por jogador, o grid salvo do mapa vazio, as
 preferências do cursor, os públicos das barras dos tokens e um objeto reutilizável
 do Builder. Ensaie uma ação de shader de Objeto Inteligente antes de aplicá-la à
-cena em uso.
+cena em uso. Gere e desfaça um mapa procedural, reabra um projeto do Builder e
+confira a arte das portas. Se o assistente estiver ativo, teste uma pequena
+edição e desfaça; verifique a importação de trabalhos ComfyUI separadamente
+quando configurado. Confira se o launcher para e reinicia a mesma instalação
+com as preferências salvas.
 
 Se a instalação gerenciada falhar, preserve transações, backups e logs; o
 supervisor tenta recuperar e trata transações interrompidas na próxima

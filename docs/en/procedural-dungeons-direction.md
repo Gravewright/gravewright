@@ -68,8 +68,10 @@ Two constraints shape the design. Levers and torches require an image
 (`clean_document` rejects them without `assetId`), and a torch also requires a
 light. Empty Objects need no image but are GM-layer controllers that players cannot
 click; their area events still work. Doors and regions need no artwork. The
-builder also caps output at 16,777,216 pixels (or the lower
-`GRAVEWRIGHT_MAP_MAX_PIXELS`), so a 64 px cell allows about 64 × 64 cells.
+builder follows **Settings → Map Builder** and **Settings → Maps**. The default
+raster ceiling is 64,000,000 pixels, or the lower configured map ceiling; a
+64 px cell permits a square of at most 125 × 125 cells under that default.
+See [current limits](map-builder.md#practical-limits) rather than the original proposal below.
 
 ## Pipeline
 
@@ -169,7 +171,7 @@ Geometry emission writes:
 - Named layers: **Floors**, **Walls and doors**, **Mechanisms**, **Regions** and
   **Lights**, so the GM can hide, lock or select each group.
 - One floor per room or corridor run, with one family member chosen per floor.
-  One floor per cell would exceed the 2,000-object limit on ordinary maps.
+  One floor per cell wastes the object budget on ordinary maps.
 - Merged straight wall segments along the outline, relying on existing wall joins.
 - One door segment per socket. Collinear wall intervals under a door are already
   omitted from the raster and native walls.
@@ -309,7 +311,9 @@ change until the extension stage.
 
 ## Limits
 
-Proposed values, checked before layout begins:
+Original proposed values, retained as design history. Current configurable limits
+are documented in [Map Builder](map-builder.md#practical-limits) and
+[configuration](configuration.md); these proposal numbers are not release defaults:
 
 | Bound | Proposed value |
 | --- | --- |
@@ -511,6 +515,11 @@ provenance and read their missing variant as the type's first.
   has a texture.
 
 ### Stage 3 — AI fill
+
+The [MCP assistant](mcp.md) in 0.4.0 already edits projects, applies catalog
+behaviors or custom graphs, imports artwork and uses optional ComfyUI workflows.
+The system-aware balancing and automatic `aiFill` pipeline below remain proposed;
+they must not be inferred from the available map-editing tools.
 
 **Scope:** when `aiFill` is set, the table assistant (the GM's configured CLI) fills
 the generated project through new tools: read the dungeon's rooms, roles,

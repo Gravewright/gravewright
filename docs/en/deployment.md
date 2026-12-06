@@ -2,7 +2,7 @@
 
 [Documentation](../README.md) · [Português](../pt-BR/deployment.md)
 
-This guide covers server deployments. For local play, use the separate Gravewright Runner for [Windows](windows-runner.md), [Linux](linux-runner.md) or [macOS](macos-runner.md), which manages installation-local storage and a single-process local profile. Before upgrading to **0.3.2**, follow the [upgrade and recovery guide](upgrading.md).
+This guide covers server deployments. For local play, use the [graphical launcher](launcher.md), which prepares and controls the installation-local Runner. Terminal alternatives remain available for [Windows](windows-runner.md), [Linux](linux-runner.md) and [macOS](macos-runner.md). Before upgrading to **0.4.0**, follow the [upgrade and recovery guide](upgrading.md).
 
 ## Network, HTTPS and WebSockets
 
@@ -111,7 +111,7 @@ Configure upstream upload limits and timeouts explicitly for your deployment. Th
 
 Map generation remains synchronous within the upload request. It runs outside the event loop, but a large map or time spent waiting for another map can exceed a reverse proxy's response timeout. Size `proxy_read_timeout` for observed upload processing times; the example's `300s` is not a guarantee for every image. A proxy timeout can disconnect the uploader while the server continues processing, so check the scene list before retrying.
 
-For larger maps, install the optional libvips dependencies into the environment that runs the server and raise `GRAVEWRIGHT_MAP_MAX_PIXELS` only as needed. In the source deployment commands above, use `uv sync --locked --no-dev --extra vips`; retain the extra on later syncs. The native installers and managed update preparation select default dependencies without this extra. `GRAVEWRIGHT_MAP_TILER=vips` makes missing native support a startup error; `auto` falls back to Pillow, whose separate `GRAVEWRIGHT_MAP_PILLOW_MAX_PIXELS` ceiling defaults to 64 million pixels. See [configuration](configuration.md#map-tiling-and-large-images) before increasing either ceiling.
+For larger maps, install the optional libvips dependencies into the environment that runs the server and raise **Settings → Maps → Largest map image** only as needed. In the source deployment commands above, use `uv sync --locked --no-dev --extra vips`; retain the extra on later syncs. The native installers and managed update preparation select default dependencies without this extra. Choose **Map preparation → libvips** only after installing it; Settings rejects unavailable libvips. **Automatic** falls back to Pillow, whose separate ceiling is 64 million pixels. See [configuration](configuration.md#map-tiling-and-large-images) before increasing either ceiling.
 
 Generation is serialized per process; multiple ASGI workers can still add their memory and disk use. Libvips streams ordinary maps, while rotations and some codecs require additional resources. Reserve writable installation-local `data/runner/tmp/` space for the encoded source, the complete staged tile set and native spill files, in addition to final media storage. Explicit Runner-root or Django upload-temp overrides retain their documented precedence. Measure representative formats, transparency and orientations on the intended server before raising limits; this change does not add background jobs or a global memory quota.
 
@@ -154,7 +154,7 @@ Use a service manager to supervise ASGI and Redis, retain logs, and shut down gr
 
 ## Backups and restoration
 
-Campaign exports are portable content packages; snapshots are campaign recovery points. In **0.3.2**, complete exports, clones and snapshots include clocks, clues, session preparation, timeline events, dashboard metadata and journal history/trash with retained attachments. Portable imports remap references and do not create campaign members or restore source-user permissions. Snapshots restore dashboards only for current GMs. Older archives without preparation metadata preserve the target's existing preparation/history data. See [campaign management](campaign-management.md) for selection and dashboard rules and [archives.py](../../gravewright/administration/archives.py) for the content graph.
+Campaign exports are portable content packages; snapshots are campaign recovery points. Complete exports, clones and snapshots include clocks, clues, session preparation, timeline events, dashboard metadata and journal history/trash with retained attachments. Portable imports remap references and do not create campaign members or restore source-user permissions. Snapshots restore dashboards only for current GMs. Older archives without preparation metadata preserve the target's existing preparation/history data. See [campaign management](campaign-management.md) for selection and dashboard rules and [archives.py](../../gravewright/administration/archives.py) for the content graph.
 
 Neither format is a full instance backup: user accounts, host settings, installed module state, command receipts and pending Blueprint waits are outside portable content packages. A full database/media backup includes them. Trashed attachments still consume private storage until released by history cleanup; do not prune those files manually.
 
@@ -178,9 +178,12 @@ Mail currently uses Django's console backend. Privacy text and publication setti
 ### In-app updates on Windows, Linux and macOS
 
 Normal `main.py` and Gravewright Runner launches now enable the supervisor by
-default. Windows users keep starting `Gravewright Runner.bat`; Linux/macOS
-source installations use `uv run --locked python main.py`. Only developers
-need `--dev` for autoreload. No special update mode is required.
+default, including when controlled by the graphical launcher. Start through the
+launcher, the generated platform Runner, or `uv run --locked python main.py`
+for manually prepared source installations. Only developers need `--dev` for
+autoreload. No special update mode is required. Source updates preserve the
+graphical launcher binary; replacing it requires the complete platform package
+with the application and launcher closed. See [launcher](launcher.md).
 
 Use Administration → Updates → **Install update** on all three
 platforms. The interface controls download, SHA-256 validation, isolated

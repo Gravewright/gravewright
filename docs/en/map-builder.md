@@ -7,7 +7,7 @@ from materials or import a finished image, add native walls, doors, objects,
 lights and effects, then generate or update a scene. The project remains editable
 separately from the scene used at the table.
 
-This guide describes **0.3.2**. See the [release notes](../releases/0.3.2.md). The
+This guide describes **0.4.0**. See the [release notes](../releases/0.4.0.md). The
 [Smart Objects design direction](smart-objects-direction.md) distinguishes
 implemented capabilities from proposals.
 
@@ -22,6 +22,7 @@ implemented capabilities from proposals.
 | Recover a failed or conflicting save | [Automatic saving](#automatic-saving), then [Troubleshooting](#troubleshooting) |
 | Apply edits to the same game scene | [Update a generated scene](#update-a-generated-scene) |
 | Add a switch, torch, region or timed behavior | [Smart Object reference](#smart-object-reference) |
+| Edit with the assistant or generate artwork with ComfyUI | [Assistant workflow](#edit-with-the-gm-assistant) |
 | Import/export a Universal VTT file | [Universal VTT interchange](universal-vtt.md) |
 | Integrate with source documents or HTTP operations | [Developer reference](#developer-reference) |
 
@@ -73,6 +74,31 @@ native grids, disable snapping when positioning between Builder workspace cells.
 | **Generate scene** | Create the project's first native, GM-only scene | Opens it for the GM; the previous player broadcast remains |
 | **Update scene** | Apply project changes to the linked scene | Clients viewing that scene receive the committed update |
 | **Activate for players** in the scene context menu | Make the scene player-visible and broadcast it | Connected players switch to it |
+
+## Edit with the GM assistant
+
+With the assistant configured, open **☰ → GM assistant**. Describe the desired
+change and, when useful, select its target objects first. The request saves the
+draft and supplies the current project and selection to the assistant.
+
+The assistant can place or change floors, walls, doors, images, lights, particles,
+shaders and regions. It can configure the Smart Object catalog or compose custom
+behavior graphs from supported nodes. Imported artwork and generated artwork use
+the same material and door proportions as manual editing. To create images,
+configure ComfyUI or use a connected client with image-generation and transfer
+capabilities; the text model alone does not create image files.
+
+For a first request, ask for a small, specific change, for example: “Place two
+warm lights beside the entrance and connect this lever to both.” Inspect the
+result and test its behavior. **Undo this request** reverses eligible project
+edits. Saving the project does not publish it: use **Update scene**, or explicitly
+ask the assistant to update the linked scene. Use **Generate scene** yourself
+for a project that has no linked scene yet.
+
+If a request times out, completed edits and imported images remain. Ask the
+assistant to inspect the current map and existing image jobs before continuing.
+The [MCP guide](mcp.md#map-authoring-and-smart-objects) covers setup, supported
+tools, scene updates, image generation and recovery.
 
 ## Builder tools
 
@@ -339,23 +365,24 @@ current project. Only the campaign GM can use it. The generator writes ordinary
 project content, so everything it creates can be edited, saved, turned into a
 scene and updated like hand-drawn work.
 
-1. Choose the **Map type** and its **Variant** in the two lists at the top. The box
-   under them describes the type, the variant and the algorithms the type uses:
+1. Choose the **Map type** and its **Variant** in the two lists at the top.
+   The table below describes the available layouts; optional surfaces and objects
+   appear only when enabled in the settings below:
 
-   | Type | Result | Algorithms |
-   | --- | --- | --- |
-   | **Dungeon** | Rooms of uneven size joined by corridors; columns in the great halls | Delaunay triangulation, minimum spanning tree, A* |
-   | **Cave** | Irregular caverns and grottos joined by winding tunnels, rock pillars, pools and rocks | Cellular automata, flood fill |
-   | **Hybrid** | Rectangular rooms joined by rough cave passages | BSP, cellular automata, A* |
-   | **Castle** | Grounds, moat, thick curtain wall, corner towers, gatehouse, courtyard with a well, keep halls (great hall, throne room) and outbuildings (barracks, stables, smithy…) | BSP, shape grammar |
-   | **Temple** | Porch, narthex, colonnaded nave, chapel pairs with statues, sanctum with an altar, vestries and treasury | Graph grammar, BSP |
-   | **Catacombs** | Burial chambers with sarcophagi, galleries in straight stretches, side galleries and niches | Loop-erased random walk, minimum spanning tree |
-   | **Labyrinth** | A maze with a fountain plaza at its heart, a gate on the south edge and statue plazas | Randomized Prim or randomized Kruskal |
-   | **Ruins** | Ruined buildings in open ground: breached walls, collapsed floors, rubble, columns, rocks, bushes and trees | Wave function collapse, noise |
-   | **Forest** | Clearings joined by trails, hills with slopes, streams, thickets, trees, bushes and rocks | Simplex noise, Poisson-disk sampling |
-   | **City** | Streets, plazas with fountains, yards with trees and buildings named after their trade (tavern, smithy, guildhall…) | Voronoi districts, L-system streets, shape-grammar lots |
-   | **World map** | Continents, beaches, biomes by height, moisture and latitude, rivers, shallow water and provinces with capitals | Fractal noise, Voronoi, hydraulic erosion |
-   | **Puzzle dungeon** | Locked doors, pressure plates, traps, secret doors and shortcuts | Graph grammar, constraint solver |
+   | Type | Result |
+   | --- | --- |
+   | **Dungeon** | Rooms of uneven size joined by corridors; columns in the great halls |
+   | **Cave** | Irregular caverns and grottos joined by winding tunnels, rock pillars, pools and rocks |
+   | **Hybrid** | Rectangular rooms joined by rough cave passages |
+   | **Castle** | Grounds, moat, thick curtain wall, corner towers, gatehouse, courtyard with a well, keep halls (great hall, throne room) and outbuildings (barracks, stables, smithy…) |
+   | **Temple** | Porch, narthex, colonnaded nave, chapel pairs with statues, sanctum with an altar, vestries and treasury |
+   | **Catacombs** | Burial chambers with sarcophagi, galleries in straight stretches, side galleries and niches |
+   | **Labyrinth** | A maze with a fountain plaza at its heart, a gate on the south edge and statue plazas |
+   | **Ruins** | Ruined buildings in open ground: breached walls, collapsed floors, rubble, columns, rocks, bushes and trees |
+   | **Forest** | Clearings joined by trails, hills with slopes, streams, thickets, trees, bushes and rocks |
+   | **City** | Streets, plazas with fountains, yards with trees and buildings named after their trade (tavern, smithy, guildhall…) |
+   | **World map** | Continents, beaches, biomes by height, moisture and latitude, rivers, shallow water and provinces with capitals |
+   | **Puzzle dungeon** | Locked doors, pressure plates, traps, secret doors and shortcuts |
 
    Every type has variants that change its palette, lights, liquids and the
    knobs of its algorithm; the first one is the default:
@@ -382,7 +409,7 @@ scene and updated like hand-drawn work.
    type: clearings in a forest, the largest buildings in a city and provinces on
    a world map. A castle needs at least 5 rooms and 24 × 22 cells; a temple
    needs at least 4 rooms. Settings a type does not use are disabled, and a hint
-   under the description explains the selected type.
+   beside the controls explains the selected type.
 3. A labyrinth also offers **Maze algorithm**: randomized Prim grows the maze
    from one point and makes many short dead ends; randomized Kruskal joins
    random walls everywhere and makes longer, more even corridors.
@@ -695,8 +722,8 @@ A different floor replaces the covered area on the active layer, removing the
 old material underneath. A free stroke crossing matching and different materials
 replaces its complete footprint. Geometry outside that footprint and floors on
 other layers remain intact. Opening an existing project does not rewrite its
-floors. The project still has a combined limit of
-2,000 objects. If a stroke or shape would exceed that limit, the whole operation
+floors. The project has a configured combined object limit
+(8,000 by default). If a stroke or shape would exceed that limit, the whole operation
 is rejected without changing the map.
 
 ### Native lights, effects and editing windows
@@ -962,21 +989,23 @@ own shortcuts; a running exclusive operation or Preview can disable editing.
 
 ## Practical limits
 
-The server validates these limits; an operation exceeding a budget is rejected.
-The [developer contract](#http-operations-and-limits) lists additional shape,
+The table shows the default limits in 0.4.0. The owner can adjust project size,
+object, image and layer limits in **Settings → Map Builder**. The server validates
+the active limits; an operation exceeding a budget is rejected. The
+[developer contract](#http-operations-and-limits) lists additional shape,
 rendering and Blueprint limits.
 
-| Resource | Limit |
+| Resource | Default limit |
 | --- | --- |
-| Map width and height | 1–200 cells each |
+| Map width and height | 1–400 cells each |
 | Cell size | 16–256 px |
-| Generated map raster | 16,777,216 pixels, or the host's lower configured limit |
-| Project layers | 32 |
-| Combined project objects | 2,000 floors, walls, doors, decorations, lights, particles, shaders and regions |
-| Generated native objects | 5,000, including wall segments and managed surfaces |
-| Classified project images | 256 |
+| Generated map raster | 64,000,000 pixels, or the host's lower configured limit |
+| Project layers | 64 |
+| Combined project objects | 8,000 floors, walls, doors, decorations, lights, particles, shaders and regions |
+| Generated native objects | 20,000, including wall segments and managed surfaces |
+| Classified project images | 1,024 |
 | Uploaded image | 25 MB and 40 million decoded pixels |
-| Project document | 1 MB, with separate contour and brush-work budgets |
+| Project document | 4,000,000 bytes, with separate contour and brush-work budgets |
 | Names | 120 characters for elements; 80 for layers, families and collections |
 
 Width, height and cell size share the raster budget: their individual maximums
@@ -2419,15 +2448,19 @@ rechecks permissions, revisions, ownership and generated data after rendering,
 inside the publication transaction. Notifications occur after commit, and
 superseded tile files are removed only after successful publication.
 
-Limits include a 1 MB source document, 32 project layers, 2,000 combined
-floor/wall/door/decoration/light/particle/shader/region objects, 5,000 generated native objects,
-256 classified images, dimensions of 1–200 cells and cell sizes of 16–256 px.
-The output is also limited to 16,777,216 pixels or the configured server limit,
+Default limits include a 4,000,000-byte source document, 64 project layers,
+8,000 combined floor/wall/door/decoration/light/particle/shader/region objects,
+20,000 generated native objects, 1,024 classified images, dimensions of 1–400
+cells and cell sizes of 16–256 px. Project limits follow **Settings → Map Builder**;
+source-document and work budgets scale with those settings. Read the current
+limits returned by the Builder instead of hardcoding the defaults.
+The output defaults to 64,000,000 pixels or the configured server limit,
 whichever is smaller; the dimension limits cannot all be used simultaneously.
 Painted surface complexity is bounded separately. Uploads reuse the campaign
 image endpoint and its 25 MB / 40 million decoded pixel limits.
 Free-floor geometry allows up to 128 contour/cut rings per floor, 256 vertices per
-ring, 4,096 points per floor and 16,384 points per document. Additional pixel-area
+ring and 4,096 points per floor. The document point budget defaults to 65,536
+and scales with the configured object limit. Additional pixel-area
 and edge/scan-line budgets bound mask rendering; exceeding a limit rejects the
 whole gesture or server operation.
 Blueprints allow up to 32 nodes and 64 connections per event graph, with at most

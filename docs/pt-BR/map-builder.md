@@ -7,7 +7,7 @@ Desenhe com materiais ou importe uma imagem pronta, acrescente paredes, portas,
 objetos, luzes e efeitos nativos e depois gere ou atualize uma cena. O projeto
 continua editável separadamente da cena usada na mesa.
 
-Este guia descreve a **0.3.2**. Veja as [notas da release](../releases/0.3.2.md). A
+Este guia descreve a **0.4.0**. Veja as [notas da release](../releases/0.4.0.md). A
 [direção dos Objetos Inteligentes](smart-objects-direction.md) distingue as
 capacidades implementadas das propostas.
 
@@ -22,6 +22,7 @@ capacidades implementadas das propostas.
 | Recuperar um salvamento com falha ou conflito | [Salvamento automático](#salvamento-automático), depois [Solução de problemas](#solução-de-problemas) |
 | Aplicar edições à mesma cena do jogo | [Atualizar uma cena gerada](#atualizar-uma-cena-gerada) |
 | Adicionar alavanca, tocha, região ou comportamento temporizado | [Referência de Objetos Inteligentes](#referência-de-objetos-inteligentes) |
+| Editar com o assistente ou gerar imagens com ComfyUI | [Fluxo do assistente](#editar-com-o-assistente-do-mestre) |
 | Importar/exportar um arquivo Universal VTT | [Intercâmbio Universal VTT](universal-vtt.md) |
 | Integrar documentos do projeto ou operações HTTP | [Referência para desenvolvimento](#referência-para-desenvolvimento) |
 
@@ -75,6 +76,31 @@ células da área de trabalho do Builder.
 | **Gerar cena** | Criar a primeira cena nativa do projeto, reservada ao mestre | Abre para o mestre; preserva a transmissão anterior dos jogadores |
 | **Atualizar cena** | Aplicar o projeto à cena vinculada | Clientes que veem essa cena recebem a atualização confirmada |
 | **Ativar para jogadores** no menu da cena | Tornar a cena visível e transmiti-la | Jogadores conectados passam a vê-la |
+
+## Editar com o assistente do mestre
+
+Com o assistente configurado, abra **☰ → Assistente do mestre**. Descreva a
+alteração desejada e, quando ajudar, selecione antes os objetos que serão
+alterados. O pedido salva o rascunho e informa o projeto e a seleção atuais.
+
+O assistente pode inserir ou alterar pisos, paredes, portas, imagens, luzes,
+partículas, shaders e regiões. Pode configurar modelos do catálogo de Objetos
+Inteligentes ou montar grafos com os nodes disponíveis. Imagens importadas e
+geradas seguem as mesmas proporções de materiais e portas da edição manual.
+Para criar imagens, configure o ComfyUI ou use um cliente conectado com geração
+e transferência de imagens; o modelo de texto sozinho não cria arquivos de imagem.
+
+Comece com uma mudança pequena e específica, por exemplo: “Coloque duas luzes
+quentes junto à entrada e conecte esta alavanca às duas.” Confira o resultado e
+teste o comportamento. **Desfazer este pedido** reverte edições elegíveis do
+projeto. Salvar o projeto não publica a cena: use **Atualizar cena** ou peça
+explicitamente ao assistente para atualizar a cena vinculada. Use **Gerar cena**
+manualmente quando o projeto ainda não tiver uma cena vinculada.
+
+Se o pedido atingir o tempo limite, as edições concluídas e imagens importadas
+permanecem. Peça ao assistente para verificar o mapa e as gerações de imagem
+existentes antes de continuar. O [guia MCP](mcp.md) explica configuração,
+ferramentas, atualização de cena, geração de imagens e recuperação.
 
 ## Ferramentas do Builder
 
@@ -355,23 +381,24 @@ atual. Só o mestre da campanha pode usar. O gerador grava conteúdo comum do
 projeto, então tudo o que ele cria pode ser editado, salvo, virar cena e ser
 atualizado como um trabalho feito à mão.
 
-1. Escolha o **Tipo de mapa** e a **Variante** nas duas listas do topo. O quadro
-   abaixo delas descreve o tipo, a variante e os algoritmos que o tipo usa:
+1. Escolha o **Tipo de mapa** e a **Variante** nas duas listas do topo.
+   A tabela abaixo descreve os layouts disponíveis; superfícies e objetos
+   opcionais só aparecem quando ativados nas opções abaixo:
 
-   | Tipo | Resultado | Algoritmos |
-   | --- | --- | --- |
-   | **Masmorra** | Salas de tamanhos variados ligadas por corredores; colunas nos grandes salões | Triangulação de Delaunay, árvore geradora mínima, A* |
-   | **Caverna** | Cavernas e grutas irregulares ligadas por túneis sinuosos, pilares de rocha, poças e pedras | Autômatos celulares, flood fill |
-   | **Híbrida** | Salas retangulares ligadas por passagens toscas de caverna | BSP, autômatos celulares, A* |
-   | **Castelo** | Campos, fosso, muralha grossa, torres nos cantos, portaria, pátio com poço, salões da torre de menagem (grande salão, sala do trono) e construções anexas (quartel, estábulos, ferraria…) | BSP, gramática de formas |
-   | **Templo** | Pórtico, nártex, nave com colunatas, pares de capelas com estátuas, santuário com altar, sacristias e tesouraria | Gramática de grafos, BSP |
-   | **Catacumbas** | Câmaras funerárias com sarcófagos, galerias em trechos retos, galerias laterais e nichos | Caminhada aleatória com remoção de ciclos, árvore geradora mínima |
-   | **Labirinto** | Um labirinto com uma praça com fonte no centro, um portão na borda sul e praças com estátuas | Prim aleatório ou Kruskal aleatório |
-   | **Ruínas** | Construções arruinadas em terreno aberto: paredes com brechas, pisos desabados, entulho, colunas, pedras, arbustos e árvores | Wave Function Collapse, ruído |
-   | **Floresta** | Clareiras ligadas por trilhas, colinas com encostas, riachos, matagais, árvores, arbustos e pedras | Ruído simplex, amostragem por disco de Poisson |
-   | **Cidade** | Ruas, praças com fontes, quintais com árvores e edifícios nomeados pelo ofício (taverna, ferraria, sede da guilda…) | Bairros de Voronoi, ruas por L-system, lotes por gramática de formas |
-   | **Mapa-múndi** | Continentes, praias, biomas por altitude, umidade e latitude, rios, águas rasas e províncias com capitais | Ruído fractal, Voronoi, erosão hidráulica |
-   | **Masmorra com enigmas** | Portas trancadas, placas de pressão, armadilhas, portas secretas e atalhos | Gramática de grafos, resolvedor de restrições |
+   | Tipo | Resultado |
+   | --- | --- |
+   | **Masmorra** | Salas de tamanhos variados ligadas por corredores; colunas nos grandes salões |
+   | **Caverna** | Cavernas e grutas irregulares ligadas por túneis sinuosos, pilares de rocha, poças e pedras |
+   | **Híbrida** | Salas retangulares ligadas por passagens toscas de caverna |
+   | **Castelo** | Campos, fosso, muralha grossa, torres nos cantos, portaria, pátio com poço, salões da torre de menagem (grande salão, sala do trono) e construções anexas (quartel, estábulos, ferraria…) |
+   | **Templo** | Pórtico, nártex, nave com colunatas, pares de capelas com estátuas, santuário com altar, sacristias e tesouraria |
+   | **Catacumbas** | Câmaras funerárias com sarcófagos, galerias em trechos retos, galerias laterais e nichos |
+   | **Labirinto** | Um labirinto com uma praça com fonte no centro, um portão na borda sul e praças com estátuas |
+   | **Ruínas** | Construções arruinadas em terreno aberto: paredes com brechas, pisos desabados, entulho, colunas, pedras, arbustos e árvores |
+   | **Floresta** | Clareiras ligadas por trilhas, colinas com encostas, riachos, matagais, árvores, arbustos e pedras |
+   | **Cidade** | Ruas, praças com fontes, quintais com árvores e edifícios nomeados pelo ofício (taverna, ferraria, sede da guilda…) |
+   | **Mapa-múndi** | Continentes, praias, biomas por altitude, umidade e latitude, rios, águas rasas e províncias com capitais |
+   | **Masmorra com enigmas** | Portas trancadas, placas de pressão, armadilhas, portas secretas e atalhos |
 
    Todo tipo tem variantes que mudam a paleta, as luzes, os líquidos e os
    parâmetros do algoritmo; a primeira é a padrão:
@@ -398,7 +425,7 @@ atualizado como um trabalho feito à mão.
    segue o tipo: clareiras numa floresta, os maiores edifícios numa cidade e
    províncias num mapa-múndi. Um castelo precisa de pelo menos 5 salas e 24 × 22
    células; um templo precisa de pelo menos 4 salas. Opções que um tipo não usa
-   ficam desativadas, e uma dica abaixo da descrição explica o tipo escolhido.
+   ficam desativadas, e uma dica junto aos controles explica o tipo escolhido.
 3. O labirinto também oferece **Algoritmo do labirinto**: Prim aleatório cresce
    o labirinto a partir de um ponto e cria muitos becos curtos; Kruskal aleatório
    une paredes aleatórias por todo o mapa e cria corredores mais longos e
@@ -731,8 +758,8 @@ Um chão diferente substitui a área coberta na camada ativa, removendo o materi
 antigo por baixo. Um traço livre que atravessa materiais iguais e diferentes
 substitui toda sua área. A geometria fora dessa área e o chão de outras camadas
 permanecem intactos. Abrir um projeto existente não reescreve seus pisos.
-O projeto mantém o limite combinado de 2.000
-objetos. Se um traço ou forma ultrapassaria esse limite, a operação inteira é
+O projeto tem um limite combinado configurável de objetos
+(8.000 por padrão). Se um traço ou forma ultrapassaria esse limite, a operação inteira é
 rejeitada sem mudar o mapa.
 
 ### Luzes, efeitos e janelas de edição nativas
@@ -1013,21 +1040,23 @@ ou a Prévia pode desabilitar a edição.
 
 ## Limites práticos
 
-O servidor valida esses limites; uma operação que excede um orçamento é
-recusada. O [contrato para desenvolvimento](#operações-http-e-limites) lista
+A tabela mostra os limites padrão da 0.4.0. O proprietário pode ajustar tamanho,
+objetos, imagens e camadas em **Configurações → Map Builder**. O servidor valida
+os limites ativos; uma operação que excede um orçamento é recusada. O
+[contrato para desenvolvimento](#operações-http-e-limites) lista
 limites adicionais de formas, renderização e Blueprints.
 
-| Recurso | Limite |
+| Recurso | Limite padrão |
 | --- | --- |
-| Largura e altura do mapa | 1–200 células cada |
+| Largura e altura do mapa | 1–400 células cada |
 | Tamanho da célula | 16–256 px |
-| Imagem do mapa gerado | 16.777.216 pixels, ou o limite menor configurado pelo host |
-| Camadas do projeto | 32 |
-| Objetos combinados do projeto | 2.000 chãos, paredes, portas, objetos, luzes, partículas, shaders e regiões |
-| Objetos nativos gerados | 5.000, incluindo segmentos de parede e superfícies gerenciadas |
-| Imagens classificadas no projeto | 256 |
+| Imagem do mapa gerado | 64.000.000 pixels, ou o limite menor configurado pelo host |
+| Camadas do projeto | 64 |
+| Objetos combinados do projeto | 8.000 chãos, paredes, portas, objetos, luzes, partículas, shaders e regiões |
+| Objetos nativos gerados | 20.000, incluindo segmentos de parede e superfícies gerenciadas |
+| Imagens classificadas no projeto | 1.024 |
 | Imagem enviada | 25 MB e 40 milhões de pixels decodificados |
-| Documento do projeto | 1 MB, com limites separados de contornos e trabalho do pincel |
+| Documento do projeto | 4.000.000 bytes, com limites separados de contornos e trabalho do pincel |
 | Nomes | 120 caracteres para elementos; 80 para camadas, famílias e coleções |
 
 Largura, altura e tamanho da célula compartilham o limite da imagem: não é
@@ -2534,16 +2563,20 @@ A atualização confere permissões, revisões, propriedade e dados gerados apó
 renderizar, dentro da transação de publicação. Notificações ocorrem após o commit;
 fatias antigas são excluídas somente após a publicação bem-sucedida.
 
-Os limites incluem documento de 1 MB, 32 camadas do projeto, 2.000 objetos somando
-chão/parede/porta/decoração/luz/partícula/shader/região, 5.000 objetos nativos gerados,
-256 imagens classificadas, dimensões de 1–200 células e células de 16–256 px.
-A imagem também está limitada a 16.777.216 pixels ou ao limite do servidor, o
+Os limites padrão incluem documento de 4.000.000 bytes, 64 camadas do projeto,
+8.000 objetos somando chão/parede/porta/decoração/luz/partícula/shader/região,
+20.000 objetos nativos gerados, 1.024 imagens classificadas, dimensões de 1–400
+células e células de 16–256 px. Os limites seguem **Configurações → Map Builder**;
+o tamanho do documento e os limites de processamento acompanham essas opções.
+Consulte os limites atuais retornados pelo Builder em vez de fixar os padrões.
+A imagem usa por padrão 64.000.000 pixels ou o limite do servidor, o
 que for menor; os limites dimensionais não podem ser usados todos ao mesmo tempo.
 A complexidade das superfícies pintadas tem um limite separado. Os uploads usam
 o endpoint de imagens da campanha e seus limites de 25 MB e 40 milhões de pixels
 decodificados.
 Formas livres permitem até 128 anéis de contorno/recorte por chão, 256 vértices
-por anel, 4.096 pontos por chão e 16.384 pontos por documento. Limites adicionais
+por anel e 4.096 pontos por chão. O limite do documento é de 65.536 pontos por
+padrão e acompanha o limite configurado de objetos. Limites adicionais
 de área em pixels e arestas por linha de varredura limitam a geração da máscara;
 ultrapassá-los rejeita o gesto ou a operação do servidor por inteiro.
 Blueprints permitem até 32 nós e 64 conexões por grafo de evento, com no máximo

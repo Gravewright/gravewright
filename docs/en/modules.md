@@ -22,7 +22,7 @@ belong together in one installable system package. Do not require a separately
 installed Server Rules companion under Modules. The core validates descriptors,
 authorization and storage without interpreting a game's rules. The version
 references above describe historical minimum hosts; see the
-[0.3.2 release notes](../releases/0.3.2.md) for the current upgrade details and
+[0.4.0 release notes](../releases/0.4.0.md) for the current upgrade details and
 [API reference](api.md) for the current browser and Python markers.
 
 ## Trust and installation boundaries

@@ -2,19 +2,38 @@
 
 [Documentação](../README.pt-BR.md) · [English](../en/getting-started.md)
 
-Para jogar localmente, use o instalador de [Windows](windows-runner.md), [Linux](linux-runner.md) ou [macOS](macos-runner.md). Ele reaproveita ferramentas compatíveis, prepara as ausentes e as dependências Python/npm fixadas, compila o frontend e salva configurações. O Gravewright Runner gerado inicia a aplicação preparada em uma etapa separada. O fluxo de terminal abaixo usa o código-fonte com configuração administrada manualmente.
+Para jogar localmente, baixe o **ZIP completo da sua plataforma na 0.4.0** pela
+[página da release](https://github.com/Gravewright/gravewright/releases/tag/v0.4.0)
+e confira o arquivo `.sha256` correspondente. Extraia em uma pasta gravável,
+mantenha os arquivos do projeto juntos e abra o [launcher gráfico](launcher.md):
 
-| Plataforma | Instalar | Iniciar após instalar |
+| Plataforma | Pacote | Abrir |
 | --- | --- | --- |
-| Windows x64 | Abra `Install Windows.bat` | Abra `Gravewright Runner.bat` |
-| Linux x64 / ARM64 | `bash "./Install Linux.sh"` | `bash "./Gravewright Runner.sh"` |
-| macOS 13.5+ Intel / Apple Silicon | Abra `Install macOS.command` ou use `bash "./Install macOS.command"` | Abra `Gravewright Runner.command` |
+| Windows x64 | `Gravewright-0.4.0-windows-x64.zip` | `Gravewright.exe` |
+| Linux x86_64 | `Gravewright-0.4.0-linux-x86_64.zip` | `Gravewright.AppImage` |
+| macOS Apple Silicon | `Gravewright-0.4.0-macos-arm64.zip` | `Gravewright.app` |
+| macOS Intel | `Gravewright-0.4.0-macos-x86_64.zip` | `Gravewright.app` |
+| Código-fonte / instalação manual | `Gravewright-0.4.0-django.zip` | Instalador da plataforma ou o fluxo de terminal abaixo |
 
-Extraia antes o projeto completo para uma pasta gravável. A instalação pode baixar ferramentas e pacotes; a inicialização usa o ambiente preparado. Mantenha o terminal do Runner aberto e pressione Ctrl+C para encerrar. O endereço padrão é `http://127.0.0.1:3000`. Downloads privados Linux exigem glibc; consulte no guia as famílias de distribuição reconhecidas e os limites de Alpine/musl.
+Clique em **Preparar e iniciar**. As ferramentas e dependências ausentes são
+baixadas; depois o VTT abre em `http://127.0.0.1:3000` por padrão. As próximas
+execuções reutilizam o ambiente preparado. Use **Parar VTT** para encerrar o
+servidor; fechar apenas o navegador o mantém ativo. Não é preciso instalar
+Python ou Node antes.
 
-A release **0.3.2** usa **`Gravewright-0.3.2-django.zip`** e seu checksum correspondente, com instaladores para as três plataformas. Para uma instalação existente, siga o [guia de atualização](upgrading.md) antes de substituir arquivos: esta versão acrescenta migrações de banco para relógios, pistas, preparação de campanha e histórico de diários. As [notas da release](../releases/0.3.2.md) descrevem o comportamento e a compatibilidade.
+O AppImage Linux exige x86_64, glibc 2.35+ e FUSE. O AppImage avulso também
+precisa do código extraído ao lado dele; o ZIP da plataforma já contém ambos.
+O instalador de terminal suporta outras configurações Linux, incluindo ARM64.
+O macOS exige 13.5 ou superior; o preparo no Intel também exige as Command Line
+Tools da Apple. Os pacotes nativos não têm assinatura e os de macOS não têm
+notarização. Consulte [Linux](linux-runner.md), [macOS](macos-runner.md) ou
+[Windows](windows-runner.md) para requisitos e alternativas pelo terminal.
 
-## Requisitos
+Para uma instalação existente, siga [atualização](upgrading.md) antes de
+substituir arquivos. As [notas da 0.4.0](../releases/0.4.0.md) cobrem launcher,
+mapas, assistente, ComfyUI opcional e migração das configurações.
+
+## Instalação manual pelo código-fonte
 
 Use Python 3.14 ou superior, conforme [pyproject.toml](../../pyproject.toml). O código usa sintaxe do Python 3.14; interpretadores antigos não são suportados. Instale uv pelas [instruções oficiais](https://docs.astral.sh/uv/getting-started/installation/). Execute os comandos na pasta que contém `manage.py`, depois de definir o [armazenamento local das ferramentas](upgrading.md#armazenamento-local-das-ferramentas) nesse terminal. Os instaladores nativos fazem essa configuração automaticamente.
 
@@ -43,13 +62,20 @@ Isso cria uma conta administrativa, não o proprietário do VTT. Não substitui 
 
 ## Arquivos e configuração
 
-O `.env` é opcional e carregado automaticamente. Variáveis exportadas no processo têm prioridade; `${NAME}` no `.env` permanece literal. Reinicie o servidor após alterar valores. Consulte a [referência de configuração](configuration.md).
+O proprietário altera as opções da instalação em **Configurações**, salvas em
+`data/configuration.json` ao lado do banco padrão. Elas se aplicam sem reiniciar.
+Idioma e identidade da conta ficam em **Perfil**. O `.env` guarda porta, segredo
+privado e integrações opcionais; reinicie após editá-lo. Variáveis do processo
+têm prioridade; `${NAME}` no `.env` permanece literal. Consulte a
+[referência de configuração](configuration.md).
 
-O Runner gerado usa o `.env` do projeto e seus caminhos de banco/mídia, impondo seu perfil local de rede. Todo armazenamento padrão fica na pasta descompactada do projeto no Windows, Linux e macOS: `data/` para estado, logs e assets coletados, e `data/runner/` para ferramentas gerenciadas, ambientes e caches. O estado não é compartilhado pelo perfil do usuário do sistema operacional. `--data-dir` muda estado/logs/assets coletados; altere o `.env` para mudar o banco ou uploads. Antes de atualizar, faça backup conjunto do banco configurado, mídias e `.env`.
+O Runner gerado usa o `.env` do projeto e seus caminhos de banco/mídia, impondo seu perfil local de rede. Todo armazenamento padrão fica na pasta descompactada do projeto no Windows, Linux e macOS: `data/` para estado, logs e assets coletados, e `data/runner/` para ferramentas gerenciadas, ambientes e caches. O estado não é compartilhado pelo perfil do usuário do sistema operacional. `--data-dir` muda estado/logs/assets coletados; altere o `.env` para mudar o banco ou uploads. Antes de atualizar, faça backup conjunto do banco configurado, `configuration.json`, mídias, `.env` e extensões locais.
 
 | Caminho | Finalidade |
 | --- | --- |
-| `.env` | Configuração local e segredos privados |
+| `.env` | Porta, segredo privado e integrações opcionais |
+| `data/configuration.json` | Configurações da instalação; acompanha a pasta do banco quando seu caminho muda |
+| `data/launcher/` | Preferências e logs do launcher gráfico |
 | `data/gravewright.sqlite3` | Banco padrão da aplicação |
 | `data/media/` | Uploads privados e pacotes de módulos instalados |
 | `data/compendiums/` | Coleções do Runner em disco; configurações padrão do código-fonte usam `data/vtt/compendiums/` |
@@ -71,9 +97,9 @@ Se alterar os caminhos do banco ou dos arquivos, crie as pastas necessárias e c
 | Inicialização exige chave ou Redis | As configurações padrão do servidor com `DJANGO_DEBUG=false` exigem chave persistente e URL do Redis; os Runners gerados possuem um perfil local separado |
 | Instalador ou Runner informa ferramentas preparadas ausentes | Execute novamente o instalador na pasta completa do projeto; o Runner gerado não instala ferramentas |
 | Script Linux/macOS não abre | Execute o nome entre aspas com `bash` no terminal; veja no guia as permissões de execução e restrições de downloads do macOS |
-| Login funciona, mas cookies somem no HTTP local | Esvazie `GRAVEWRIGHT_PUBLIC_ORIGIN`, desative `DJANGO_SECURE_COOKIES` para HTTP local e abra nova sessão no navegador |
-| Host inválido ou WebSocket rejeitado | Use no navegador a origem de `GRAVEWRIGHT_PUBLIC_ORIGIN`, incluindo porta; confira hosts permitidos e cabeçalhos do proxy confiável em [implantação](deployment.md) |
-| Porta 3000 ocupada | Altere `GRAVEWRIGHT_PORT` ou use `manage.py runserver 127.0.0.1:3001` |
+| Login ou WebSocket falha atrás de um proxy | Preserve o host e a porta usados pelo navegador; encaminhe o esquema pelo proxy confiável e confira **Configurações → Rede**. Veja [implantação](deployment.md) |
+| Opções antigas de rede no `.env` não têm efeito | Use **Configurações → Rede**; endereços aceitos e cookies HTTPS não usam mais `GRAVEWRIGHT_PUBLIC_ORIGIN` ou `DJANGO_SECURE_COOKIES` |
+| Porta 3000 ocupada | Altere a porta nas **Configurações** do launcher; pelo terminal, use `GRAVEWRIGHT_PORT` |
 | Alterações não chegam a outro processo | Configure todos os processos com a mesma camada Redis |
 | Tabuleiro vazio ou falha de renderização | Confira console, disponibilidade de WebGL e erros de recursos/rede |
 

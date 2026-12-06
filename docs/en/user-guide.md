@@ -90,6 +90,21 @@ under a new project identity. A browser draft is recovery storage, not a backup.
 The [Map Builder guide](map-builder.md) covers drawing modes, asset removal,
 layer operations, Smart Objects, shortcuts, limits and troubleshooting.
 
+### Generate or decorate a map
+
+**Procedural dungeons** creates one of twelve editable map types. Only the base
+floor is required; turn other surfaces and objects on or off, choose an exterior
+entrance for enclosed maps and set water coverage where the variant supports it.
+Review the preview before applying it: application replaces the current project
+contents and can be undone. See [procedural maps](map-builder.md#procedural-dungeons).
+
+With the [GM assistant](mcp.md) configured, use **☰ → GM assistant** in the Builder
+to add artwork, lights and effects or configure Smart Objects from the catalog
+and nodes. ComfyUI can generate images through approved workflows when the
+operator configures it. Image generation, placement and updating the linked scene
+are separate steps. Review the map before asking to update the scene. Completed
+edits survive a timeout; ask the assistant to inspect existing work and continue.
+
 ## During a game
 
 Open **Mind maps**, **Clues** and **Clocks** from their icons in the lower dock.
@@ -125,7 +140,7 @@ Browser audio may require a user interaction before playback. If the table stops
 
 ## Preserve content
 
-Campaign export/import, cloning and snapshots are available according to host feature settings and permissions. Full campaign archives include preparation, clocks, clues, mind maps, PDF mapping templates and journal history/trash with their retained files. Portable exports remove user-specific permissions and omit chat; snapshots also preserve access/chat for restoration. Resource-only compendium exports omit preparation and history. These files are not full instance backups. Before restoring a snapshot or replacing campaign contents, use the recovery procedures in [deployment](deployment.md).
+Campaign export/import, cloning and snapshots are built-in features available to authorized users. Full campaign archives include preparation, clocks, clues, mind maps, PDF mapping templates and journal history/trash with their retained files. Portable exports remove user-specific permissions and omit chat; snapshots also preserve access/chat for restoration. Resource-only compendium exports omit preparation and history. These files are not full instance backups. Before restoring a snapshot or replacing campaign contents, use the recovery procedures in [deployment](deployment.md).
 
 Maps, music, PDFs and other uploads retain their own licenses and ownership. The project license does not authorize redistribution of game books or media you do not own. Modules may use different licenses; see [licensing](../../LICENSING.md).
 

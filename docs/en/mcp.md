@@ -61,9 +61,11 @@ is skipped and named in the result.
   this separate MCP policy, write tools require a prompt that non-interactive
   runs cannot display. See the [Codex MCP configuration](https://learn.chatgpt.com/docs/extend/mcp).
 - The CLI's working folder is `data/runner/assistant/` inside the installation.
-- One request runs at a time per GM and campaign; it is stopped after
-  `GRAVEWRIGHT_ASSISTANT_TIMEOUT_SECONDS` (600 by default), keeping the changes it
-  already made.
+- One request runs at a time per GM and campaign. The owner sets **Time per
+  assistant request** in **Settings → Assistant** (600 seconds by default,
+  10–3600 allowed). Reaching that limit stops the request and keeps completed
+  changes. The former `.env` setting `GRAVEWRIGHT_ASSISTANT_TIMEOUT_SECONDS`
+  migrates to the saved settings; use the interface for later adjustments.
 - The GM must run Gravewright on a computer where the CLI is installed, normally
   the Runner on their own machine.
 
@@ -158,7 +160,7 @@ players see the changes immediately.
 | Tool | What it does |
 | --- | --- |
 | `campaign_overview` | Campaign name, description and system, the GM's interface language, journal folders and up to 100 quests |
-| `search_documents` | Searches actors, items, journals, quests, boards, scenes and compendiums the GM can see; requires `COMMAND_PALETTE_ENABLED=true` |
+| `search_documents` | Searches actors, items, journals, quests, boards, scenes and compendiums the GM can see |
 | `read_quest` | One quest with its GM notes and secrets, objectives, rewards and version |
 | `create_quest` | Creates a complete quest in one step: summary, description, location, quest giver, status, tags, objectives, rewards, GM notes and secrets |
 | `update_quest` | Changes only the given fields of a quest, after checking the version the application read |
@@ -406,6 +408,17 @@ Implementation: `assistant/map_tools.py` exposes the tools;
 `maps/assistant_editing.py` prepares bounded native changes. Existing Builder
 services own validation, transactions and receipts. No new AI provider,
 credentials or separate automation engine is introduced.
+
+## Recover an unfinished request
+
+| What happened | Next action |
+| --- | --- |
+| The assistant timed out after creating images or changing objects | Review the recorded changes and current project. Ask it to continue from those results; repeating the whole creation request can make duplicates. The owner can increase **Settings → Assistant → Time per assistant request** for future requests. |
+| A generated image exists but nothing changed on the map | Importing adds an image to the library. Ask the assistant to place it or assign it to an existing surface, then inspect the project. |
+| The project changed but the game scene did not | Use **Update scene**, or ask the assistant to update the linked scene explicitly. First-time scene generation remains a Builder action. |
+| ComfyUI is still generating after the chat stops | Ask the assistant to list existing jobs, check their status and import completed output. Starting another generation is unnecessary. |
+| A door image looks flattened | Replace the frontal illustration with overhead artwork matching opening length ÷ thickness. The manual asset editor and selected-door properties show a fitted preview. |
+| Saving or updating reports a version conflict | Reload the current context and reconcile the changes before preparing a new preview. Do not force stale edits over another editor's work. |
 
 ## Security
 

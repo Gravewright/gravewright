@@ -105,14 +105,16 @@ a renewal recreates the lease if another socket's cleanup removed it while the
 renewal was delayed. Heartbeat upkeep removes expired leases (left by crashed
 workers) at most once per half TTL in each process, reading before it deletes.
 
-The WebSocket origin check uses `GRAVEWRIGHT_PUBLIC_ORIGIN` when configured and
-requires both the request Host and browser Origin to match its scheme, domain and
-effective port. Without it, the check uses the ASGI `ws`/`wss` scheme, defaulting to
-HTTP when absent. Pinning the public origin supports direct TLS with Daphne even
-when its WebSocket adapter omits `scheme`. The
-[proxy adapter](../../config/proxy.py) accepts one valid `X-Forwarded-Proto` value
-only from a socket peer in `TRUSTED_PROXIES`, restoring the scheme for both HTTP and
-WebSockets. See [Deployment](deployment.md) for TLS, proxy trust and static serving.
+The WebSocket origin check requires one Host and one browser Origin with the
+same domain and effective port, and an address allowed by **Settings → Network**.
+An HTTPS page can use a local WebSocket behind a TLS proxy; an HTTP page cannot
+open a socket that arrived over TLS. No pinned public-origin environment variable
+is required. The [proxy adapter](../../config/proxy.py) accepts one valid
+`X-Forwarded-Proto` from loopback/private network peers; untrusted or ambiguous
+headers cannot override the transport. Without that header, a matching Origin
+can establish the scheme for a trusted peer. See [Configuration](configuration.md)
+and [Deployment](deployment.md) for the fixed proxy ranges, address restrictions,
+TLS and static serving.
 
 ## Identity and authorization
 

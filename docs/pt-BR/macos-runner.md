@@ -4,6 +4,13 @@
 
 O [launcher gráfico](launcher.md) é a entrada para uso no desktop. Os scripts abaixo continuam disponíveis para terminal, diagnóstico e automação.
 
+Baixe o pacote completo macOS Apple Silicon (`Gravewright-0.4.0-macos-arm64.zip`) / Intel (`Gravewright-0.4.0-macos-x86_64.zip`) pela
+[release 0.4.0](https://github.com/Gravewright/gravewright/releases/tag/v0.4.0),
+confira o SHA-256 correspondente e extraia antes de abrir `Gravewright.app`.
+Escolha **Preparar e iniciar**; veja os requisitos e controles no
+[guia do launcher](launcher.md). O pacote de código-fonte
+`Gravewright-0.4.0-django.zip` usa os scripts abaixo.
+
 ## Instalar, configurar e executar
 
 Use **macOS 13.5 ou superior**, em Intel x64 ou Apple Silicon ARM64, com navegador moderno com WebGL. A alternativa privada do Node.js segue os [requisitos macOS do Node.js 24](https://github.com/nodejs/node/blob/v24.19.0/BUILDING.md#platform-list). A release de código inclui estes scripts no pacote completo **`Gravewright-<versão>-django.zip`**, gerado por [build_release.py](../../scripts/build_release.py).
@@ -65,6 +72,11 @@ chmod u+x "Install macOS.command"
 O Runner gerado é executável. Se o macOS bloquear um script baixado, use o fluxo individual **Privacidade e Segurança → Abrir Mesmo Assim** apenas para um download confiável; consulte as [instruções da Apple](https://support.apple.com/en-us/102445). Não remova as proteções globalmente. Executar com `bash` também ajuda a diagnosticar um problema comum de permissão de execução.
 
 ## Configuração e armazenamento
+
+As configurações da instalação ficam em `configuration.json`, ao lado do banco
+(`data/configuration.json` por padrão). Inclua esse arquivo em todo backup,
+inclusive quando banco/mídias ficam fora de `data/`. O `.env` mantém porta,
+segredo e integrações opcionais. Veja [configuração](configuration.md).
 
 O instalador cria/completa **o `.env` do projeto** a partir de `.env.example`, preservando valores salvos, chave privada e opções extras. Pergunta nome da mesa, idioma e porta. Nome e idioma ficam nas Configurações do VTT; a porta fica no `.env`. As demais opções são configuradas dentro do VTT. Caminhos relativos de banco/mídia/módulos partem da raiz do projeto. Escolher `pt-BR` instala e ativa o Translator oficial verificado; o pacote instalado e verificado pode ser reutilizado offline. O Marketplace oficial é configurado automaticamente quando não há catálogo configurado. Catálogos personalizados são preservados, e as configurações oficiais verificadas são reutilizadas offline. O modo `--check` não configura o catálogo.
 

@@ -4,6 +4,13 @@
 
 O [launcher gráfico](launcher.md) é a entrada para uso no desktop. Os scripts abaixo continuam disponíveis para terminal, diagnóstico e automação.
 
+Baixe o pacote completo Linux x86_64 (`Gravewright-0.4.0-linux-x86_64.zip`) pela
+[release 0.4.0](https://github.com/Gravewright/gravewright/releases/tag/v0.4.0),
+confira o SHA-256 correspondente e extraia antes de abrir `Gravewright.AppImage`.
+Escolha **Preparar e iniciar**; veja os requisitos e controles no
+[guia do launcher](launcher.md). O pacote de código-fonte
+`Gravewright-0.4.0-django.zip` usa os scripts abaixo.
+
 ## Instalar, configurar e executar
 
 A release de código inclui estes scripts no pacote completo **`Gravewright-<versão>-django.zip`**, gerado por [build_release.py](../../scripts/build_release.py). Para uma instalação existente, leia o [guia de atualização](upgrading.md) antes de substituir arquivos ou migrar o banco.
@@ -52,7 +59,12 @@ Downloads de ferramentas e pacotes ausentes exigem internet. Mantenha disponíve
 
 ## Configuração e armazenamento
 
-As configurações são salvas **no `.env` do projeto**, ao lado do instalador. Opções ausentes vêm de `.env.example`; chave privada, opções extras e respostas salvas são preservadas. O instalador pergunta nome da mesa, idioma e porta. Nome e idioma ficam nas Configurações do VTT; a porta permanece no `.env`. As demais opções são configuradas dentro do VTT. Caminhos relativos de banco/mídia/módulos partem da raiz do projeto. Escolher `pt-BR` instala e ativa o Translator oficial assinado; um pacote instalado e verificado pode ser reutilizado offline. O Marketplace oficial é configurado automaticamente quando não há catálogo configurado. Catálogos personalizados são preservados, e as configurações oficiais verificadas são reutilizadas offline. O modo `--check` não configura o catálogo.
+As configurações da instalação ficam em `configuration.json`, ao lado do banco
+(`data/configuration.json` por padrão). Inclua esse arquivo em todo backup,
+inclusive quando banco/mídias ficam fora de `data/`. O `.env` mantém porta,
+segredo e integrações opcionais. Veja [configuração](configuration.md).
+
+As configurações do servidor ficam **no `.env` do projeto**, ao lado do instalador; as opções editáveis pelo proprietário ficam nas Configurações do VTT. Opções ausentes vêm de `.env.example`; chave privada, opções extras e respostas salvas são preservadas. O instalador pergunta nome da mesa, idioma e porta. Nome e idioma ficam nas Configurações do VTT; a porta permanece no `.env`. As demais opções são configuradas dentro do VTT. Caminhos relativos de banco/mídia/módulos partem da raiz do projeto. Escolher `pt-BR` instala e ativa o Translator oficial assinado; um pacote instalado e verificado pode ser reutilizado offline. O Marketplace oficial é configurado automaticamente quando não há catálogo configurado. Catálogos personalizados são preservados, e as configurações oficiais verificadas são reutilizadas offline. O modo `--check` não configura o catálogo.
 
 | Local | Finalidade |
 | --- | --- |

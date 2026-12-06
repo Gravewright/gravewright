@@ -2,19 +2,37 @@
 
 [Documentation](../README.md) · [Português](../pt-BR/getting-started.md)
 
-For local play, use the installer for [Windows](windows-runner.md), [Linux](linux-runner.md) or [macOS](macos-runner.md). It reuses compatible tools, prepares missing tools and locked Python/npm dependencies, builds the frontend and saves configuration. The generated Gravewright Runner starts the prepared application separately. The manual terminal workflow below is for a source checkout with manually managed configuration.
+For local play, download the complete **0.4.0 platform ZIP** from the
+[release page](https://github.com/Gravewright/gravewright/releases/tag/v0.4.0)
+and verify its matching `.sha256` file. Extract it into a writable folder,
+keep the project files together, then open the [graphical launcher](launcher.md):
 
-| Platform | Install | Start after installation |
+| Platform | Package | Open |
 | --- | --- | --- |
-| Windows x64 | Open `Install Windows.bat` | Open `Gravewright Runner.bat` |
-| Linux x64 / ARM64 | `bash "./Install Linux.sh"` | `bash "./Gravewright Runner.sh"` |
-| macOS 13.5+ Intel / Apple Silicon | Open `Install macOS.command` or run `bash "./Install macOS.command"` | Open `Gravewright Runner.command` |
+| Windows x64 | `Gravewright-0.4.0-windows-x64.zip` | `Gravewright.exe` |
+| Linux x86_64 | `Gravewright-0.4.0-linux-x86_64.zip` | `Gravewright.AppImage` |
+| macOS Apple Silicon | `Gravewright-0.4.0-macos-arm64.zip` | `Gravewright.app` |
+| macOS Intel | `Gravewright-0.4.0-macos-x86_64.zip` | `Gravewright.app` |
+| Source code / manual installation | `Gravewright-0.4.0-django.zip` | Platform installer or the terminal workflow below |
 
-Extract the whole project into a writable folder first. Installation can download tools and packages; startup uses the prepared environment. Keep the Runner terminal open and press Ctrl+C to stop. The default address is `http://127.0.0.1:3000`. Linux private downloads require glibc; see its guide for recognized distribution families and Alpine/musl limits.
+Click **Prepare and start**. Missing tools and dependencies are downloaded,
+then the VTT opens at `http://127.0.0.1:3000` by default. Future launches reuse
+the prepared environment. Use **Stop VTT** to stop the server; closing the
+browser alone leaves it running. Python and Node need not be installed beforehand.
 
-The **0.3.2** release uses **`Gravewright-0.3.2-django.zip`** and its matching checksum, with installers for all three platforms. For an existing installation, follow [upgrading](upgrading.md) before replacing files: this release adds database migrations for clocks, clues, campaign preparation and journal history. The [release notes](../releases/0.3.2.md) describe the resulting behavior and compatibility.
+The Linux AppImage requires x86_64, glibc 2.35+ and FUSE. The standalone
+AppImage also needs the extracted source beside it; the platform ZIP already
+contains both. The shell installer supports additional Linux configurations,
+including ARM64. macOS requires 13.5 or newer; Intel preparation also requires
+Apple's Command Line Tools. Native packages are unsigned and macOS packages
+are not notarized. See [Linux](linux-runner.md), [macOS](macos-runner.md) or
+[Windows](windows-runner.md) for platform requirements and terminal alternatives.
 
-## Prerequisites
+For an existing installation, follow [upgrading](upgrading.md) before replacing
+files. The [0.4.0 release notes](../releases/0.4.0.md) cover the launcher, maps,
+assistant, optional ComfyUI and settings migration.
+
+## Manual source installation
 
 Use Python 3.14 or newer as required by [pyproject.toml](../../pyproject.toml). The project uses Python 3.14 syntax; selecting an older interpreter is not supported. Install uv using its [official installation instructions](https://docs.astral.sh/uv/getting-started/installation/). Run the following commands from the directory containing `manage.py`, after setting [installation-local tool storage](upgrading.md#local-tool-storage) in that shell. The native installers configure this storage automatically.
 
@@ -43,13 +61,20 @@ This creates an administrative account, not a VTT owner. Do not use it as a repl
 
 ## Files and settings
 
-`.env` is optional and loads automatically. Exported process variables take precedence; `${NAME}` in `.env` remains literal. Restart the server after changing settings. See the complete [configuration reference](configuration.md).
+The owner changes installation options in **Settings**, saved in
+`data/configuration.json` beside the default database. These changes apply
+without restarting. Account language and identity are in **Profile**. `.env`
+holds the port, private secret and optional integrations; restart after editing
+it. Exported process variables take precedence; `${NAME}` in `.env` remains
+literal. See the complete [configuration reference](configuration.md).
 
-The generated Runner uses the project `.env` and its database/media paths, while enforcing its local network profile. All default storage stays in the extracted project folder on Windows, Linux and macOS: `data/` for runtime state, logs and collected assets, and `data/runner/` for managed tools, environments and caches. It does not share state through the operating-system user profile. Runner `--data-dir` changes state/logs/collected assets; change `.env` to relocate the database or uploads. Back up the configured database, media and `.env` together before upgrades.
+The generated Runner uses the project `.env` and its database/media paths, while enforcing its local network profile. All default storage stays in the extracted project folder on Windows, Linux and macOS: `data/` for runtime state, logs and collected assets, and `data/runner/` for managed tools, environments and caches. It does not share state through the operating-system user profile. Runner `--data-dir` changes state/logs/collected assets; change `.env` to relocate the database or uploads. Back up the configured database, `configuration.json`, media, `.env` and local extensions together before upgrades.
 
 | Path | Purpose |
 | --- | --- |
-| `.env` | Local configuration and private secrets |
+| `.env` | Port, private secret and optional integrations |
+| `data/configuration.json` | Installation settings; follows the database directory when its path changes |
+| `data/launcher/` | Graphical launcher preferences and logs |
 | `data/gravewright.sqlite3` | Default application database |
 | `data/media/` | Default private uploads and installed module packages |
 | `data/compendiums/` | Runner's disk content collections; standard source settings use `data/vtt/compendiums/` |
@@ -71,9 +96,9 @@ If you override database/media paths, create their parent directories and ensure
 | Startup requests a secret or Redis | Standard server settings with `DJANGO_DEBUG=false` require a persistent secret and Redis URL; generated Runners have a separate local profile |
 | Installer or Runner reports missing prepared tools | Rerun the platform installer from the complete project folder; the generated Runner does not install tools |
 | Linux/macOS script will not open | Run its quoted filename with `bash` in a terminal; see the platform guide for executable permissions and macOS download restrictions |
-| Login works but cookies disappear on local HTTP | Clear `GRAVEWRIGHT_PUBLIC_ORIGIN` and disable `DJANGO_SECURE_COOKIES` for local HTTP; start a fresh browser session |
-| Invalid host or WebSocket rejection | Match the browser URL to `GRAVEWRIGHT_PUBLIC_ORIGIN`, including its port; check allowed hosts and trusted proxy headers in [deployment](deployment.md) |
-| Port 3000 is occupied | Set `GRAVEWRIGHT_PORT` or run `manage.py runserver 127.0.0.1:3001` |
+| Login or WebSocket fails behind a proxy | Preserve the browser-facing host and port; forward the scheme from a trusted proxy and check **Settings → Network**. See [deployment](deployment.md) |
+| Old `.env` network flags have no effect | Use **Settings → Network**; accepted addresses and HTTPS cookie handling no longer use `GRAVEWRIGHT_PUBLIC_ORIGIN` or `DJANGO_SECURE_COOKIES` |
+| Port 3000 is occupied | Change the port in launcher **Settings**; for terminal execution, set `GRAVEWRIGHT_PORT` |
 | Changes are not visible across processes | Configure all processes with the same Redis channel layer |
 | Blank board or render failures | Check browser console, WebGL availability and asset/network errors |
 

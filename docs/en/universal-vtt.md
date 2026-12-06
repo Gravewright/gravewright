@@ -74,9 +74,8 @@ Warnings indicate an imported approximation, rather than a failed import:
 
 If validation fails, read the message, correct the name or source file and choose
 **Import scene** again. Invalid files, unsupported images or excessive geometry
-do not leave a partially created scene. If the file contains lights and the
-installation reports **Dynamic lighting is disabled**, the operator must enable
-that feature or provide a file without lights.
+do not leave a partially created scene. Dynamic lighting is a built-in feature;
+no `.env` feature switch is needed to import lights in 0.4.0.
 
 If the connection fails, the server may already have completed the import. Keep
 the same dialog open, leave the file and name unchanged and choose **Import

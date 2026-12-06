@@ -110,14 +110,17 @@ renovação recria o lease se a limpeza de outro socket o removeu enquanto a ren
 atrasava. A manutenção do heartbeat remove leases vencidos (deixados por workers que
 caíram) no máximo uma vez a cada meio TTL em cada processo, lendo antes de apagar.
 
-A verificação de origem WebSocket usa `GRAVEWRIGHT_PUBLIC_ORIGIN` quando configurada
-e exige que Host da requisição e Origin do navegador correspondam ao esquema,
-domínio e porta efetiva. Sem ela, usa o esquema ASGI `ws`/`wss`, assumindo HTTP quando
-ausente. Fixar a origem pública permite TLS direto no Daphne mesmo quando seu
-adaptador WebSocket omite `scheme`. O [adaptador de proxy](../../config/proxy.py)
-aceita um único valor válido de `X-Forwarded-Proto` apenas de um par conectado em
-`TRUSTED_PROXIES`, restaurando o esquema para HTTP e WebSockets. Veja
-[Implantação](deployment.md) para TLS, confiança em proxies e arquivos estáticos.
+A verificação de origem WebSocket exige um Host e um Origin do navegador com
+mesmo domínio e porta efetiva, além de um endereço permitido em
+**Configurações → Rede**. Uma página HTTPS pode usar um WebSocket local atrás de
+um proxy TLS; uma página HTTP não pode abrir um socket que chegou por TLS. Não
+é necessário fixar a origem pública em variável de ambiente. O
+[adaptador de proxy](../../config/proxy.py) aceita um único `X-Forwarded-Proto`
+válido de pares loopback/rede privada; cabeçalhos ambíguos ou não confiáveis não
+alteram o transporte. Sem esse cabeçalho, um Origin correspondente pode definir
+o esquema de um par confiável. Veja [Configuração](configuration.md) e
+[Implantação](deployment.md) para as faixas fixas de proxy, restrições de endereço,
+TLS e arquivos estáticos.
 
 ## Identidade e autorização
 

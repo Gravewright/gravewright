@@ -63,9 +63,11 @@ tenha alterado depois, caso em que aquele item é pulado e citado no resultado.
   do MCP, as ferramentas de gravação exigem uma pergunta que a execução não
   interativa não consegue exibir. Veja a [configuração MCP do Codex](https://learn.chatgpt.com/docs/extend/mcp).
 - A pasta de trabalho da CLI é `data/runner/assistant/`, dentro da instalação.
-- Roda um pedido por vez por mestre e campanha; ele é interrompido depois de
-  `GRAVEWRIGHT_ASSISTANT_TIMEOUT_SECONDS` (600 por padrão), mantendo as mudanças já
-  feitas.
+- Um pedido roda por vez por mestre e campanha. O proprietário ajusta **Tempo
+  por pedido ao assistente** em **Configurações → Assistente** (600 segundos por
+  padrão, de 10 a 3600). Ao atingir o limite, o pedido para e mantém as mudanças
+  concluídas. A antiga variável `.env` `GRAVEWRIGHT_ASSISTANT_TIMEOUT_SECONDS`
+  migra para as configurações salvas; faça ajustes posteriores pela interface.
 - O mestre precisa rodar o Gravewright num computador com a CLI instalada,
   normalmente o Runner na própria máquina.
 
@@ -163,7 +165,7 @@ isso que permite aos jogadores conectados verem as mudanças na hora.
 | Ferramenta | O que faz |
 | --- | --- |
 | `campaign_overview` | Nome, descrição e sistema da campanha, idioma da interface do mestre, pastas de diários e até 100 missões |
-| `search_documents` | Busca atores, itens, diários, missões, quadros, cenas e compêndios que o mestre vê; exige `COMMAND_PALETTE_ENABLED=true` |
+| `search_documents` | Busca atores, itens, diários, missões, quadros, cenas e compêndios que o mestre vê |
 | `read_quest` | Uma missão com notas e segredos do mestre, objetivos, recompensas e versão |
 | `create_quest` | Cria uma missão completa de uma vez: resumo, descrição, local, quem oferece, estado, tags, objetivos, recompensas, notas e segredos do mestre |
 | `update_quest` | Muda só os campos informados de uma missão, depois de conferir a versão que o aplicativo leu |
@@ -425,6 +427,17 @@ Implementação: `assistant/map_tools.py` expõe as ferramentas;
 `maps/assistant_editing.py` prepara mudanças nativas delimitadas. Os serviços
 existentes do Builder cuidam da validação, transações e recibos. Não há novo
 provedor de IA, credenciais ou motor de automação separado.
+
+## Recuperar um pedido incompleto
+
+| O que aconteceu | Próxima ação |
+| --- | --- |
+| O assistente atingiu o tempo limite após criar imagens ou alterar objetos | Confira as alterações registradas e o projeto atual. Peça para continuar desses resultados; repetir toda a criação pode gerar duplicatas. O proprietário pode aumentar **Configurações → Assistente → Tempo por pedido ao assistente** para pedidos futuros. |
+| A imagem foi criada, mas nada mudou no mapa | Importar adiciona a imagem à biblioteca. Peça ao assistente para posicioná-la ou aplicá-la a uma superfície existente e confira o projeto. |
+| O projeto mudou, mas a cena de jogo não | Use **Atualizar cena** ou peça explicitamente ao assistente para atualizar a cena vinculada. A primeira geração da cena continua sendo uma ação do Builder. |
+| O ComfyUI continua gerando depois que o chat para | Peça ao assistente para listar os jobs existentes, consultar seu estado e importar o resultado concluído. Não é necessário iniciar outra geração. |
+| A imagem da porta ficou achatada | Substitua a ilustração frontal por uma vista de cima na proporção comprimento da abertura ÷ espessura. O editor manual do asset e as propriedades da porta selecionada mostram uma prévia ajustada. |
+| Salvar ou atualizar informa conflito de versão | Releia o contexto atual e concilie as mudanças antes de preparar outra prévia. Não force edições antigas sobre o trabalho de outro editor. |
 
 ## Segurança
 

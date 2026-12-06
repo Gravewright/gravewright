@@ -23,7 +23,7 @@ Regras, escolhas, layouts, automações e traduções de jogos ficam juntos em u
 instalado separadamente em Módulos. O núcleo valida descritores, autorização e
 armazenamento sem interpretar regras de jogos. As versões acima identificam
 hosts mínimos históricos; veja os detalhes atuais de atualização nas
-[notas da 0.3.2](../releases/0.3.2.md) e os marcadores atuais de Python e navegador
+[notas da 0.4.0](../releases/0.4.0.md) e os marcadores atuais de Python e navegador
 na [referência da API](api.md).
 
 ## Confiança e limites da instalação

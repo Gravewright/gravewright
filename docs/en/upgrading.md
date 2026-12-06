@@ -2,9 +2,9 @@
 
 [Documentation](../README.md) · [Português](../pt-BR/upgrading.md)
 
-This guide covers the **Gravewright 0.3.3 — Alpha** release. Its source
-artifact is `Gravewright-0.3.3-django.zip`, with the matching
-`Gravewright-0.3.3-django.zip.sha256`. See the [release notes](../releases/0.3.3.md)
+This guide covers the **Gravewright 0.4.0 — Alpha** release. Its source
+artifact is `Gravewright-0.4.0-django.zip`, with the matching
+`Gravewright-0.4.0-django.zip.sha256`. See the [release notes](../releases/0.4.0.md)
 for features and [deployment](deployment.md) for public-server configuration.
 
 ## Before upgrading
@@ -12,7 +12,8 @@ for features and [deployment](deployment.md) for public-server configuration.
 1. Record the running version and configured paths. Stop all table and campaign
    manager writes, then stop the Runner and every ASGI/maintenance process using
    the installation. A browser closed by itself does not stop the server.
-2. Back up `.env`, the configured database and private media together. Include
+2. Back up `.env`, the configured database, its adjacent `configuration.json`
+   and private media together. Include
    external module/content directories, local `extensions/`, trust keys and
    Runner/update recovery state. By default, `.env` and `extensions/` are at the
    installation root; the database, media and runtime/recovery state are under
@@ -37,6 +38,13 @@ enabled when recovery is wanted. Leave that Runner open while the supervisor
 downloads, verifies, prepares dependencies, snapshots data, migrates, replaces
 files and restarts. Reconnecting browsers reload after the target version is
 confirmed. Do not run a second server against that database during this process.
+
+The graphical launcher's **Updates** button opens that same screen. Keep the
+launcher window open while the managed update runs. Source updates preserve
+`Gravewright.exe`, `Gravewright.AppImage`, `Gravewright.app/` and `launcher/`;
+they do not replace the graphical launcher. To update its binary, stop the VTT
+and close the launcher, then install the complete platform ZIP while preserving
+your configuration and data. See [launcher](launcher.md).
 
 For a manual upgrade, stop the installation, preserve the configuration and
 data listed above, replace application files with the complete release, then run
@@ -73,53 +81,52 @@ also apply to public deployments.
 
 ### Numbering and same-version packages
 
-The release identifier is **0.3.3**, following **0.3.2**. The updater compares
-version numbers, so a compatible installation on 0.3.2 can discover 0.3.3 through
-its configured release repository. The project remains in Alpha and the host SDK contract is unchanged;
-optional APIs still need capability checks. Historical release notes retain
-their original identifiers.
+The release identifier is **0.4.0**, following **0.3.10**. The updater compares
+version numbers; compatible earlier installations discover this release through
+the configured repository. The project remains in Alpha and the browser SDK
+remains `1.0.0`; optional APIs still need capability checks. Historical release
+notes retain their original identifiers.
 
 An installation reporting the earlier incorrectly numbered **3.0.1** considers
-0.3.3 a lower version and will not receive it through automatic discovery.
+0.4.0 a lower version and will not receive it through automatic discovery.
 Back up its matching source, database and media, then use the manual installation
-procedure with the complete 0.3.3 archive and matching checksum. This corrects
+procedure with the complete 0.4.0 archive and matching checksum. This corrects
 the release numbering; do not try to downgrade the database by swapping older
 code over it. If recovery is needed, restore matching source, database and media
 together.
 
-A host already reporting **0.3.3** will not receive a reissued 0.3.3 through
+A host already reporting **0.4.0** will not receive a reissued 0.4.0 through
 version discovery. Use the manual upgrade procedure with the replacement ZIP
 and its own checksum. Do not downgrade a database by swapping older source over
 it; recovery requires matching source, database and media.
 
-## Database migrations in 0.3.3
+## Database and settings migration in 0.4.0
 
-Compared with 0.3.2, this release adds three migrations:
-
-| Migration | Stored capability |
-| --- | --- |
-| [maps/0014_sceneassignment.py](../../gravewright/maps/migrations/0014_sceneassignment.py) | Individual player scene assignments |
-| [maps/0015_builderobjectpreset.py](../../gravewright/maps/migrations/0015_builderobjectpreset.py) | Campaign-owned reusable Builder object presets |
-| [tokens/0002_token_appearance.py](../../gravewright/tokens/migrations/0002_token_appearance.py) | Token name, turn-indicator and bar presentation settings |
-
-Older installations also need earlier pending migrations. The preceding 0.3.2
-release added these seven migrations relative to 0.3.1:
+Compared with 0.3.10, this release adds:
 
 | Migration | Stored capability |
 | --- | --- |
-| [table/0003_progress_clock.py](../../gravewright/table/migrations/0003_progress_clock.py) | Progress clocks and retry receipts |
-| [table/0004_progress_clue.py](../../gravewright/table/migrations/0004_progress_clue.py) | Staged clues and their separate retry receipts |
-| [table/0005_mind_maps.py](../../gravewright/table/migrations/0005_mind_maps.py) | Mind-map graphs, visibility, selected editors and separate retry receipts |
-| [table/0006_clock_description.py](../../gravewright/table/migrations/0006_clock_description.py) | Authored clock descriptions, empty on existing clocks |
-| [campaigns/0005_preparation.py](../../gravewright/campaigns/migrations/0005_preparation.py) | Personal GM dashboards, session plans, timeline events and preparation receipts |
-| [journals/0004_revision.py](../../gravewright/journals/migrations/0004_revision.py) | Journal revisions, trash and retained attachment metadata |
-| [pdf_system/0001_initial.py](../../gravewright/pdf_system/migrations/0001_initial.py) | Reusable PDF mapping templates, their bundles and revisions |
+| [assistant/0001_initial.py](../../gravewright/assistant/migrations/0001_initial.py) | Campaign-scoped assistant grants |
+| [assistant/0002_assistant_session.py](../../gravewright/assistant/migrations/0002_assistant_session.py) | Assistant sessions and messages |
+| [assistant/0003_assistant_changes.py](../../gravewright/assistant/migrations/0003_assistant_changes.py) | Recorded map changes and undo state |
+| [assistant/0004_image_uploads.py](../../gravewright/assistant/migrations/0004_image_uploads.py) | Assistant image uploads |
+| [assistant/0005_comfy_image_jobs.py](../../gravewright/assistant/migrations/0005_comfy_image_jobs.py) | Optional ComfyUI generation jobs |
+| [modules/0003_language_in_tables.py](../../gravewright/modules/migrations/0003_language_in_tables.py) | Previously global language packages activated in existing tables, preserving explicit selections |
 
-Run the normal migration command rather than applying only these files: Django
-orders their dependencies and also includes missing earlier migrations. The
-new tables do not fabricate history for changes made before the feature existed.
-Keep the pre-upgrade backup; do not assume older application code can open the
-migrated database safely.
+Run the normal migration command; Django orders dependencies and includes all
+earlier pending migrations. No ComfyUI installation or AI subscription is
+required to migrate or use the VTT. Enable integrations separately as described
+in [MCP and ComfyUI](mcp.md).
+
+On Runner startup, recognized legacy `.env` settings move into
+`configuration.json` beside the database. Existing saved settings take priority;
+custom paths and unrecognized operator values are preserved. A private
+`data/.env.before-settings-*` copy retains the old file. Review **Settings →
+Network** after upgrading: the server listens on all interfaces, and the
+accepted-address list belongs to Settings. See [configuration](configuration.md).
+
+Keep the pre-upgrade source, database, settings and media together. Do not assume
+older application code can safely open a migrated database.
 
 ## Campaign archives and instance backups
 
@@ -151,7 +158,7 @@ selection rules.
 
 ## Verification and recovery
 
-After startup, check that Administration reports **0.3.3**. Sign in as a GM and
+After startup, check that Administration reports **0.4.0**. Sign in as a GM and
 a player using a synthetic or copied campaign. Verify the campaign manager and
 table, a mapped PDF, map upload/Universal VTT import, a clock, and a clue whose
 content remains hidden until completion. Check private journal visibility,
@@ -162,6 +169,10 @@ graph targets copied campaign resources. Use the [testing guide](testing.md) for
 isolated automated scenarios. Also check individual scene assignments, the saved
 blank-map grid, cursor preferences, token bar audiences and a reusable Builder
 object. Rehearse a Smart Object shader action before applying it to a live scene.
+Generate and undo a procedural map, reopen a saved Builder project and check
+its door artwork. If assistant integrations are enabled, test a small map edit
+and undo; verify ComfyUI job import separately when configured. Check that the
+launcher stops and restarts the same installation with its saved preferences.
 
 If managed installation fails, retain updater transactions, backups and logs;
 the supervisor attempts recovery and handles interrupted transactions on the
