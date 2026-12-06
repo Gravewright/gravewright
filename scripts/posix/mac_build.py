@@ -1,7 +1,7 @@
 """Verify private macOS build tools and build pinned static OpenSSL safely.
 
 Only the Intel installer needs these helpers. Paths stay argv values; OpenSSL's
-Makefiles run in a disposable path without spaces and the finished static
+Makefiles use relative targets inside a disposable local workspace; the static
 installation is copied to the user's chosen directory. No shell, Homebrew,
 global tool installation, or runtime downloads are used here.
 """
@@ -83,6 +83,11 @@ def compiler_environment(sdk):
         environment.pop(name, None)
     environment['SDKROOT'] = str(sdk)
     environment['MACOSX_DEPLOYMENT_TARGET'] = '13.5'
+    # LLVM treats every percent sign in its temporary filename as a random
+    # placeholder, including those in an absolute TMPDIR. Both callers run in
+    # their disposable local workspace; relative scratch paths preserve literal
+    # installation names and never send compiler files to the OS profile.
+    environment.update(TMPDIR='.', TMP='.', TEMP='.')
     return environment
 
 
@@ -110,7 +115,7 @@ def probe_openssl(root, clang, sdk):
         subprocess.run([str(clang), '-isysroot', str(sdk), '-mmacosx-version-min=13.5',
                         '-I', str(root / 'include'), str(source), str(root / 'lib/libssl.a'),
                         str(root / 'lib/libcrypto.a'), '-o', str(executable)],
-                       check=True, capture_output=True, text=True, env=compiler_environment(sdk))
+                       check=True, capture_output=True, text=True, cwd=work, env=compiler_environment(sdk))
         output = subprocess.check_output([str(executable)], text=True).strip()
         if not output.startswith('OpenSSL 3.5.'):
             raise ValueError('The linked static OpenSSL has an unexpected version')

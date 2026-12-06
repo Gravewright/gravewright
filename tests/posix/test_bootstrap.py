@@ -17,6 +17,7 @@ import re
 import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 import tarfile
 import unittest
@@ -348,9 +349,25 @@ class MacPrivateManifestTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'incomplete'):
             self.mac.record(self.root, 'openssl', '3.5.9')
 
+    @unittest.skipUnless(sys.platform == 'darwin', 'Requires the native Apple compiler')
+    def test_compiler_temporary_files_support_percent_sign_in_installation_path(self):
+        work = self.root / 'Gravewright São Paulo & (test) ! 100%'
+        work.mkdir()
+        (work / 'probe.c').write_text('int probe(void) { return 0; }\n')
+        sdk = subprocess.check_output(['xcrun', '--show-sdk-path'], text=True).strip()
+        with patch.dict(os.environ, {'TMPDIR': str(work), 'TMP': str(work), 'TEMP': str(work)}):
+            result = subprocess.run(
+                ['/usr/bin/clang', '-c', '-fno-integrated-as', 'probe.c', '-o', 'probe.o'],
+                cwd=work, env=self.mac.compiler_environment(Path(sdk)),
+                capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue((work / 'probe.o').is_file())
+
     def test_static_probe_compiles_literal_paths_and_checks_both_libraries(self):
         observed = []
         def compile(arguments, **kwargs):
+            self.assertTrue(Path(kwargs['cwd']).is_relative_to(self.root))
+            self.assertEqual(kwargs['env']['TMPDIR'], '.')
             observed.append(arguments)
         with patch.object(self.mac.subprocess, 'run', side_effect=compile), \
                 patch.object(self.mac.subprocess, 'check_output', return_value='OpenSSL 3.5.9\n'), \
