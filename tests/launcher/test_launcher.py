@@ -176,6 +176,23 @@ finally: session.close()
         self.assertTrue(journal.exists())
 
     @unittest.skipUnless(os.name == 'nt', 'Requires native CMD')
+    def test_windows_port_validation_accepts_all_digits_and_normalizes_zeroes(self):
+        installer = (ROOT / 'Install Windows.bat').read_text()
+        validator = installer.split('\n:validate_port\n', 1)[1].split('\n:help\n', 1)[0]
+        script = self.root / 'validate-port.bat'
+        script.write_text(
+            '@echo off\nsetlocal EnableExtensions DisableDelayedExpansion\n'
+            'set "GW_PORT=%~1"\ncall :validate_port\nif errorlevel 1 exit /b 1\n'
+            'echo %GW_PORT%\nexit /b 0\n:validate_port\n' + validator)
+        controller = Controller(self.root)
+        for port in ('1', '80', '3000', '00400', '12345', '56789', '65535', '8888', '9999'):
+            with self.subTest(port=port):
+                command, env = controller.command(script, [port])
+                result = subprocess.run(command, cwd=ROOT, env=env, capture_output=True, text=True, timeout=10)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(result.stdout.strip(), str(int(port)))
+
+    @unittest.skipUnless(os.name == 'nt', 'Requires native CMD')
     def test_windows_invalid_ports_fail_before_installation_without_pause(self):
         script = self.root / 'Install Windows.bat'
         shutil.copy2(ROOT / script.name, script)

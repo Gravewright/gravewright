@@ -410,16 +410,16 @@ exit /b 1
 if not defined GW_PORT exit /b 0
 if not "%GW_PORT:~5%"=="" goto invalid_port
 set "GW_PORT_TEST=%GW_PORT%"
-set "GW_PORT_TEST=%GW_PORT_TEST:0=%"
-set "GW_PORT_TEST=%GW_PORT_TEST:1=%"
-set "GW_PORT_TEST=%GW_PORT_TEST:2=%"
-set "GW_PORT_TEST=%GW_PORT_TEST:3=%"
-set "GW_PORT_TEST=%GW_PORT_TEST:4=%"
-set "GW_PORT_TEST=%GW_PORT_TEST:5=%"
-set "GW_PORT_TEST=%GW_PORT_TEST:6=%"
-set "GW_PORT_TEST=%GW_PORT_TEST:7=%"
-set "GW_PORT_TEST=%GW_PORT_TEST:8=%"
-set "GW_PORT_TEST=%GW_PORT_TEST:9=%"
+if defined GW_PORT_TEST set "GW_PORT_TEST=%GW_PORT_TEST:0=%"
+if defined GW_PORT_TEST set "GW_PORT_TEST=%GW_PORT_TEST:1=%"
+if defined GW_PORT_TEST set "GW_PORT_TEST=%GW_PORT_TEST:2=%"
+if defined GW_PORT_TEST set "GW_PORT_TEST=%GW_PORT_TEST:3=%"
+if defined GW_PORT_TEST set "GW_PORT_TEST=%GW_PORT_TEST:4=%"
+if defined GW_PORT_TEST set "GW_PORT_TEST=%GW_PORT_TEST:5=%"
+if defined GW_PORT_TEST set "GW_PORT_TEST=%GW_PORT_TEST:6=%"
+if defined GW_PORT_TEST set "GW_PORT_TEST=%GW_PORT_TEST:7=%"
+if defined GW_PORT_TEST set "GW_PORT_TEST=%GW_PORT_TEST:8=%"
+if defined GW_PORT_TEST set "GW_PORT_TEST=%GW_PORT_TEST:9=%"
 if defined GW_PORT_TEST goto invalid_port
 :strip_port_zero
 if not "%GW_PORT:~0,1%"=="0" goto port_range
