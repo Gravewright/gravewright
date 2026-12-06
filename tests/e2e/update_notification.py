@@ -334,7 +334,7 @@ def main():
                     player.get_by_role("button", name="Create my account", exact=True).click()
                     expect(player.locator(".player-home")).to_be_visible()
                     expect(player.locator("[data-update-notification]")).to_have_count(0)
-                    player.get_by_role("button", name="Player settings", exact=True).click()
+                    player.get_by_role("button", name="Profile", exact=True).click()
                     expect(player.locator(".player-home__profile")).to_be_visible()
                     expect(player.locator("[data-update-notification]")).to_have_count(0)
                     assert not player_requests, player_requests

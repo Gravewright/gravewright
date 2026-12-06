@@ -46,10 +46,15 @@ def checksum(path):
 def runtime_notices(directory):
     """Retain upstream license texts for the Python/Tcl/Tk actually bundled."""
     import tkinter
-    tcl = tkinter.Tcl()
-    tcl_version = tcl.call('info', 'patchlevel')
-    tk_version = tcl.call('package', 'require', 'Tk')
-    tcl.call('wm', 'withdraw', '.')
+    # Initialize Tk through Python's linked runtime. A bare Tcl interpreter's
+    # package search cannot locate the bundled Windows DLL/macOS framework.
+    window = tkinter.Tk()
+    window.withdraw()
+    try:
+        tcl_version = window.tk.call('info', 'patchlevel')
+        tk_version = window.tk.call('package', 'present', 'Tk')
+    finally:
+        window.destroy()
     versions = {'cpython': platform.python_version(), 'tcl': tcl_version, 'tk': tk_version}
     sources = {
         'cpython': f'https://raw.githubusercontent.com/python/cpython/v{versions["cpython"]}/LICENSE',
@@ -66,7 +71,6 @@ def runtime_notices(directory):
         records.append({'package': name, 'version': versions[name], 'source': source,
                         'file': path.name, 'sha256': hashlib.sha256(raw).hexdigest()})
     (directory / 'SOURCES.json').write_text(json.dumps(records, indent=2) + '\n', encoding='utf-8')
-    tcl.call('destroy', '.')
 
 
 def main():
@@ -75,6 +79,7 @@ def main():
     args = parser.parse_args()
     runtime = configure_runtime_storage(ROOT, ROOT / 'data/launcher-build')
     os.environ['PIP_CACHE_DIR'] = str(runtime / 'pip-cache')
+    os.environ['PYINSTALLER_CONFIG_DIR'] = str(runtime / 'pyinstaller-cache')
     environment = runtime / 'venv'
     if not environment.exists():
         venv.EnvBuilder(with_pip=True).create(environment)
