@@ -15,9 +15,8 @@ def main():
     from config.managed_asgi import application
     from scripts.gravewright_runner import finish_asyncio
     os.environ.pop('GRAVEWRIGHT_SERVER_PROCESS',None)
-    host=os.environ.get('GRAVEWRIGHT_HOST','127.0.0.1')
-    port=os.environ.get('GRAVEWRIGHT_PORT','3000')
-    endpoint=f'tcp:port={port}:interface={host.replace(":", r"\:")}'
+    from django.conf import settings
+    endpoint=f'tcp:port={settings.GRAVEWRIGHT_PORT}:interface={settings.GRAVEWRIGHT_LISTEN_ADDRESS}'
     server=Server(application,endpoints=[endpoint],signal_handlers=True,verbosity=1)
     if hasattr(signal,'SIGBREAK'):
         signal.signal(signal.SIGBREAK,lambda *_:reactor.callFromThread(server.stop))

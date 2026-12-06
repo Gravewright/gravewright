@@ -23,6 +23,7 @@ from time import monotonic
 
 from django.conf import settings
 from django.db.backends.sqlite3 import base
+from gravewright.administration.configuration import runtime
 
 logger = logging.getLogger('gravewright.database')
 
@@ -94,7 +95,7 @@ def statement(sql):
 
 
 def slow_ms():
-    return getattr(settings, 'GRAVEWRIGHT_DATABASE_SLOW_MS', 250)
+    return getattr(runtime, 'GRAVEWRIGHT_DATABASE_SLOW_MS', 250)
 
 
 class Write:

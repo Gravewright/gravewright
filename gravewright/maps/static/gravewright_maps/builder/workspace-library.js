@@ -136,8 +136,6 @@ export function createWorkspaceLibrary({ root, state, t, locale, signal, isBusy,
         renderDockTools();
         const helper = $('[data-builder-library-help]');
         if (helper) { helper.hidden = !light; helper.textContent = light ? t('Choose a preset, then click the map to place it. Edit its settings in Selection.') : ''; }
-        const upload = $('[data-builder-import]'); if (upload) upload.hidden = light;
-        const details = root.querySelector('.map-builder__asset-details'); if (details) details.hidden = light;
         const search = $('[data-builder-search]').value.trim().toLocaleLowerCase(locale());
         const collection = renderLibraryFilter();
         if (light) {
@@ -166,7 +164,7 @@ export function createWorkspaceLibrary({ root, state, t, locale, signal, isBusy,
             const button = node('button', { type: 'button', class: 'map-builder__asset', 'data-builder-empty-object': '',
                 'aria-pressed': String(state.tool === 'decoration' && !active && !state.selectedFamilies.decoration), title: t('Place an Empty Object') });
             const preview = node('span', { class: 'map-builder__empty-preview', 'aria-hidden': 'true' });
-            preview.append($('[data-builder-empty-object] svg').cloneNode(true));
+            preview.append($('[data-builder-empty-icon]').content.firstElementChild.cloneNode(true));
             button.append(preview, node('span', {}, t('Empty Object')));
             button.addEventListener('click', () => chooseBrushAsset(null, 'decoration', true), { signal }); container.append(button);
         }

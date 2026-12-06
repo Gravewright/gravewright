@@ -264,7 +264,8 @@ def check_browser(base, seed, output, executable, inspect):
             assert tuple(free_wall[key] for key in ('x1', 'y1', 'x2', 'y2')) == (12.12, 12.12, 17.12, 13.37), free_wall
             keyboard('Control+z'); count(floor_count + 1)
             page.locator('[data-builder-toggle-snap]').click()
-            for span in [(10, 2, 10, 10), (10, 10, 2, 10), (2, 10, 2, 2)]: drag(*span)
+            # A new wall stays selected; Escape keeps the next stroke off its end node.
+            for span in [(10, 2, 10, 10), (10, 10, 2, 10), (2, 10, 2, 2)]: keyboard('Escape'); drag(*span)
             structure_count = floor_count + 5
             brush('door', thickness=.2); drag(5, 2, 7, 2); count(structure_count)
             records.append({'case': 'configurable-brushes-and-grid-snapping', 'floorSize': 3,

@@ -3,6 +3,7 @@
 from copy import deepcopy
 import hashlib
 import json
+from collections.abc import Mapping
 import math
 import threading
 import uuid
@@ -20,24 +21,58 @@ from .models import MapAsset, MapBuilderProject, Receipt, Scene, SceneNavigation
 from .terrain_brush import clean_floor_brush, terrain_brush_cost
 from .element_names import clean_name, copy_name
 from .builder_geometry import canvas_size, scene_options
+from gravewright.administration.configuration import runtime
 
 
-LIMITS = {
-    "maxColumns": 200, "maxRows": 200,
+_FIXED_LIMITS = {
     "minCellSize": 16, "maxCellSize": 256,
-    "maxPixels": 16_777_216, "maxObjects": 2000, "maxAssets": 256,
-    "maxNativeObjects": 5000,
-    "maxLayers": 32,
     "maxFloorShapeRings": 128, "maxFloorRingPoints": 256,
-    "maxFloorShapePoints": 4096, "maxFloorDocumentPoints": 16384,
-    "maxFloorShapeWork": 8_388_608,
+    "maxFloorShapePoints": 4096,
     "minWallThickness": 0.05, "maxWallThickness": 2,
     "minDoorWidth": 0.25, "maxDoorWidth": 20,
-    "maxPaintPixels": 67_108_864,
-    "maxTerrainBrushDabs": 2048, "maxTerrainDocumentDabs": 8192,
-    "maxTerrainBrushPixels": 67_108_864,
+    "maxTerrainBrushDabs": 2048,
 }
-MAX_DOCUMENT_BYTES = 1_000_000
+# The work bounds below were sized for the original 4096 × 4096 pixel, 2000-object
+# projects; they grow in proportion when the owner allows larger ones.
+_BASE_PIXELS, _BASE_OBJECTS = 16_777_216, 2000
+
+
+class _Limits(Mapping):
+    """Map Builder limits; the size and count limits follow Settings → Map Builder."""
+
+    def _values(self):
+        pixels = min(runtime.BUILDER_MAX_PIXELS, runtime.GRAVEWRIGHT_MAP_MAX_PIXELS)
+        objects = runtime.BUILDER_MAX_OBJECTS
+        pixel_scale, object_scale = max(1, pixels / _BASE_PIXELS), max(1, objects / _BASE_OBJECTS)
+        return {
+            **_FIXED_LIMITS,
+            "maxColumns": runtime.BUILDER_MAX_CELLS, "maxRows": runtime.BUILDER_MAX_CELLS,
+            "maxPixels": pixels, "maxObjects": objects, "maxAssets": runtime.BUILDER_MAX_ASSETS,
+            "maxNativeObjects": runtime.BUILDER_MAX_NATIVE_OBJECTS, "maxLayers": runtime.BUILDER_MAX_LAYERS,
+            "maxFloorDocumentPoints": round(16_384 * object_scale),
+            "maxFloorShapeWork": round(8_388_608 * pixel_scale),
+            "maxPaintPixels": round(67_108_864 * pixel_scale),
+            "maxTerrainDocumentDabs": round(8192 * object_scale),
+            "maxTerrainBrushPixels": round(67_108_864 * pixel_scale),
+            # The saved document grows with its object count, within one request body.
+            "maxDocumentBytes": min(settings.DATA_UPLOAD_MAX_MEMORY_SIZE - 8192,
+                                    max(1_000_000, round(1_000_000 * object_scale))),
+        }
+
+    def __getitem__(self, key):
+        # Fixed bounds are read inside per-point loops; skip the Settings lookup for them.
+        if key in _FIXED_LIMITS:
+            return _FIXED_LIMITS[key]
+        return self._values()[key]
+
+    def __iter__(self):
+        return iter(self._values())
+
+    def __len__(self):
+        return len(self._values())
+
+
+LIMITS = _Limits()
 NATIVE_EFFECT_FIELDS = {
     "particles": ("kind", "scale", "density", "color", "enabled", "rotation", "light_response", "light_emission"),
     "shaders": ("name", "source", "radius", "scale", "intensity", "opacity", "speed", "color", "rotation",
@@ -112,7 +147,7 @@ def catalog(campaign_id, user_id):
         "clocks": clock_catalog(who, all_scenes=True),
         "clues": clue_catalog(who, all_scenes=True),
         "mindmaps": mindmap_catalog(who, all_scenes=True),
-        "limits": {**LIMITS, "maxPixels": min(LIMITS["maxPixels"], settings.GRAVEWRIGHT_MAP_MAX_PIXELS)},
+        "limits": dict(LIMITS),
     }
 
 
@@ -452,9 +487,9 @@ def validate_imported_projects(campaign):
 
 def clean_document(raw, who, *, scene_id=None):
     """Normalize a finite, bounded, campaign-scoped document in grid cells."""
-    fields(raw, ("schemaVersion", "name", "columns", "rows", "cellSize", "background", "backgroundImage", "floors", "walls", "doors", "assets", "layers", "decorations", "lights", "particles", "shaders", "regions", "editingMode", "sceneGeometry"), "map project")
+    fields(raw, ("schemaVersion", "name", "columns", "rows", "cellSize", "background", "backgroundImage", "floors", "walls", "doors", "assets", "layers", "decorations", "lights", "particles", "shaders", "regions", "editingMode", "sceneGeometry", "procedural"), "map project")
     try:
-        if len(json.dumps(raw, allow_nan=False)) > MAX_DOCUMENT_BYTES:
+        if len(json.dumps(raw, allow_nan=False)) > LIMITS["maxDocumentBytes"]:
             raise services.MapError("The map project is too large.")
     except (ValueError, TypeError, OverflowError, RecursionError):
         raise services.MapError("Invalid map project document.") from None
@@ -471,6 +506,8 @@ def clean_document(raw, who, *, scene_id=None):
         "cellSize": number(raw.get("cellSize"), LIMITS["minCellSize"], LIMITS["maxCellSize"], "cell size", integer=True),
         "background": services.color(raw.get("background")).lower(),
     }
+    if "procedural" in raw and not expanded:
+        raise services.MapError("Use map project version 3 for procedural provenance.")
     if "editingMode" in raw:
         if not expanded or raw["editingMode"] not in ("tiles", "paint"):
             raise services.MapError("Invalid map editing mode.")
@@ -502,7 +539,7 @@ def clean_document(raw, who, *, scene_id=None):
     canvas_width, canvas_height = canvas_size(doc)
     bound_columns, bound_rows = canvas_width / doc["cellSize"], canvas_height / doc["cellSize"]
     pixels = canvas_width * canvas_height
-    if pixels > min(LIMITS["maxPixels"], settings.GRAVEWRIGHT_MAP_MAX_PIXELS):
+    if pixels > LIMITS["maxPixels"]:
         raise services.MapError("The map exceeds the builder image pixel limit.")
     tiling._validate_size(canvas_width, canvas_height)
     # Existing version-three documents retain their shape until effects are
@@ -823,6 +860,10 @@ def clean_document(raw, who, *, scene_id=None):
     from .builder_dynamic import plan
     if count + len(plan(doc)) + sum(len(doc.get(kind, [])) for kind in ("decorations", "lights", *NATIVE_EFFECT_FIELDS, "regions")) > LIMITS["maxNativeObjects"]:
         raise services.MapError("The map produces too many native objects.")
+    if "procedural" in raw:
+        # Generator provenance; rows of elements the GM deleted are pruned here.
+        from .dungeons.provenance import clean_procedural
+        doc["procedural"] = clean_procedural(raw["procedural"], ids, doc["columns"], doc["rows"])
     return doc
 
 
@@ -994,11 +1035,12 @@ def native_objects(doc, scene, *, dynamic_planes=(), stored=None):
         append(source_id, "walls", data, span["wall"])
     from .extra_objects import image
     layers = {layer["id"]: index for index, layer in enumerate(doc.get("layers", []))}
+    spacing = LIMITS["maxObjects"] + 1
     for index, row in enumerate(doc.get("decorations", [])):
         if row.get("empty"):
             from .empty_objects import native
             data = native(scene, row, cell,
-                          layers.get(row.get("layerId"), 0) + index / (LIMITS["maxObjects"] + 1))
+                          layers.get(row.get("layerId"), 0) + index / spacing)
             append(row["id"], "images", data, row)
             continue
         if not row["assetId"]:
@@ -1032,7 +1074,7 @@ def native_objects(doc, scene, *, dynamic_planes=(), stored=None):
                              "y": (row["y"] + row["height"] / 2) * cell,
                              "scale": scale,
                              "rotation": row["rotation"] + (90 if row.get("torch", {}).get("state") == "on" else 0), "layer": "map",
-                             "z_index": layers.get(row.get("layerId"), 0) + index / (LIMITS["maxObjects"] + 1)}, previous)
+                             "z_index": layers.get(row.get("layerId"), 0) + index / spacing}, previous)
         if "interactionEnabled" in row:
             data["interactionEnabled"] = row["interactionEnabled"]
         if "presenceRadius" in row:

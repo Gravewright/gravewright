@@ -13,7 +13,7 @@ import sqlite3
 from uuid import uuid4
 
 import map_builder_blueprints as harness
-from map_builder import MEASURE, builder_sidebar, builder_tool, change_locale
+from map_builder import builder_category, builder_menu, MEASURE, builder_sidebar, builder_tool, change_locale
 from map_builder_asset_removal import BuilderReview
 from map_builder_reference import close_panel, set_name, upload_asset, wait_ready
 
@@ -125,7 +125,7 @@ def check_browser(base, seed, output, executable):
             review.stroke((8, 15), (8, 15))
             for kind, preset, x in (('particle', 'smoke', 10), ('shader', 'orb-1', 26)):
                 builder_sidebar(page, 'library')
-                page.locator('[data-builder-role=effect]').click()
+                builder_category(page, 'effect')
                 page.locator('[data-builder-collection-filter]').select_option(kind)
                 page.locator(f'[data-builder-{kind}-preset="{preset}"]').click()
                 review.stroke((x, 22), (x, 22))
@@ -214,7 +214,7 @@ def check_browser(base, seed, output, executable):
             expect(page.locator('[data-map-builder]')).not_to_have_attribute('data-save-state', 'saved')
             before_draft = review.draft(project['id'])
             before = persistent_snapshot(output)
-            page.locator('[data-builder-test]').click()
+            builder_menu(page, '[data-builder-test]')
             expect(rehearsal()).to_be_visible()
             rehearsal().locator('[data-playtest-element]').select_option(owner)
             rehearsal().locator('[data-playtest-event]').select_option('interact:closed')
@@ -271,7 +271,7 @@ def check_browser(base, seed, output, executable):
                     page.set_viewport_size({'width': width, 'height': 900 if width == 1440 else 844})
                     page.goto(review.builder + '?project=' + project['id'])
                     wait_ready(page)
-                    page.locator('[data-builder-test]').click()
+                    builder_menu(page, '[data-builder-test]')
                     expect(rehearsal()).to_be_visible()
                     rehearsal().locator('[data-playtest-element]').select_option(owner)
                     metrics = rehearsal().evaluate(MEASURE)

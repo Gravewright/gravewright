@@ -52,7 +52,9 @@ export function createProjectApi({ base, signal, t, csrfUrl = '/__gravewright/cs
             const cause = new Error(t('Request failed ({status}).', { status: response.status })); cause.retryable = true; throw cause;
         }
         if (!response.ok) {
-            const cause = new Error(t(result.error || 'Request failed ({status}).', { status: response.status }));
+            // Diagnostics with numbers arrive as a translatable template and its parameters.
+            const cause = new Error(result.template ? t(result.template, result.params || {})
+                : t(result.error || 'Request failed ({status}).', { status: response.status }));
             cause.status = response.status; cause.conflict = response.status === 409; throw cause;
         }
         return result;

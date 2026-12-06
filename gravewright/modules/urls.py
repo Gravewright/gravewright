@@ -22,6 +22,7 @@ urlpatterns = [
         views.asset,
     ),
     path("api/tables/<uuid:table_id>/modules", views.state),
+    path("api/tables/<uuid:table_id>/modules/system", views.table_system),
     path("api/tables/<uuid:table_id>/modules/ack", views.acknowledge),
     path("api/tables/<uuid:table_id>/modules/<str:module_id>/context", views.context),
     path("api/tables/<uuid:table_id>/modules/<str:module_id>/storage", views.storage),

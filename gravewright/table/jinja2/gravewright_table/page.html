@@ -41,6 +41,8 @@
 <script type="module" src="{{ static('gravewright_table/mindmap-workspace.js') }}"></script>
 <script type="module" src="{{ static('gravewright_dice/tray.js') }}"></script>
 <link rel="stylesheet" href="{{ static('gravewright_table/window-polish.css') }}" />
+{% if assistant_enabled %}<link rel="stylesheet" href="{{ static('gravewright_assistant/assistant.css') }}" />
+<script type="module" src="{{ static('gravewright_assistant/assistant.js') }}"></script>{% endif %}
 {% endblock %}
 {% block content %}
 {% if initial_content is defined %}<script id="table-initial-content" type="application/json">{{ initial_content|tojson }}</script>{% endif %}

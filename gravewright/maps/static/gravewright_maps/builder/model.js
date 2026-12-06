@@ -8,6 +8,7 @@ import { expandTorchSelection, torchChildren, torchOwner, torchComponentState, t
 import { validateRegionGeometry } from './region-model.js';
 import { upgradeBlueprint, validateBlueprintImageTargets } from './blueprint-model.js';
 import { documentBounds } from './document-bounds.js';
+import { builderLimits } from './limits.js';
 export { documentBounds } from './document-bounds.js';
 export { floorContainsPoint, floorShapeRings, floorFreeContours, floorShapeLimits } from './floor-geometry.js';
 
@@ -18,7 +19,8 @@ export const length = wall => Math.hypot(wall.x2 - wall.x1, wall.y2 - wall.y1);
 const geometryEpsilon = 1e-7;
 export const objectKinds = Object.freeze(['floors', 'walls', 'doors', 'decorations', 'lights', 'particles', 'shaders', 'regions']);
 const pointKinds = new Set(['lights', 'particles', 'shaders']);
-const mapLimits = Object.freeze({ maxColumns: 200, maxRows: 200, minCellSize: 16, maxCellSize: 256, maxPixels: 16_777_216 });
+const mapLimits = () => ({ maxColumns: builderLimits.maxColumns, maxRows: builderLimits.maxRows, minCellSize: 16, maxCellSize: 256,
+    maxPixels: builderLimits.maxPixels });
 const imageIdentifier = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
     && value.length === 36;
 function validSceneGeometry(document) {
@@ -33,7 +35,7 @@ function validSceneGeometry(document) {
         && ['gridOffsetX', 'gridOffsetY'].every(key => Number.isFinite(geometry[key]) && Math.abs(geometry[key]) <= 1000000);
 }
 function mapGeometry(value, limits = {}) {
-    const bounds = { ...mapLimits, ...limits };
+    const bounds = { ...mapLimits(), ...limits };
     const pixels = validSceneGeometry(value) ? value.sceneGeometry.width * value.sceneGeometry.height : value.columns * value.rows * value.cellSize ** 2;
     if (!Number.isInteger(value.columns) || value.columns < 1 || value.columns > bounds.maxColumns
         || !Number.isInteger(value.rows) || value.rows < 1 || value.rows > bounds.maxRows
@@ -43,7 +45,7 @@ function mapGeometry(value, limits = {}) {
 }
 /** Suggest a bounded grid while retaining the uploaded map's aspect ratio. */
 export function readyMapGeometry(asset, cellSize = 70, limits = {}) {
-    const bounds = { ...mapLimits, ...limits };
+    const bounds = { ...mapLimits(), ...limits };
     if (![asset?.width, asset?.height].every(value => Number.isInteger(value) && value > 0)
         || !Number.isInteger(cellSize) || cellSize < bounds.minCellSize || cellSize > bounds.maxCellSize
         || !Number.isFinite(bounds.maxPixels) || bounds.maxPixels < cellSize ** 2) throw new TypeError('Invalid map image dimensions.');
@@ -488,7 +490,7 @@ export function floodFloorCells(document, point, { layerId } = {}) {
 export function eraseFloorCells(document, cells, { layerId, maxObjects = 2000, fragmentIds = new Map(),
     makeId = () => crypto.randomUUID() } = {}) {
     const failure = error => ({ ok: false, changed: false, error });
-    if (!floorGrid(document) || !Array.isArray(cells) || !Number.isInteger(maxObjects) || maxObjects < 1 || maxObjects > 2000)
+    if (!floorGrid(document) || !Array.isArray(cells) || !Number.isInteger(maxObjects) || maxObjects < 1 || maxObjects > builderLimits.maxObjects)
         return failure('Invalid floor erase area.');
     if (!floorLayer(document, layerId)) return failure('Choose a visible, unlocked layer before painting.');
     const unique = new Map();
@@ -521,7 +523,7 @@ export function eraseFloorCells(document, cells, { layerId, maxObjects = 2000, f
 export function paintFloorCells(document, cells, { layerId, assetIds = [null], rotation = 0, choices = new Map(),
     random = Math.random, maxObjects = 2000, fragmentIds = new Map(), onError, makeId = () => crypto.randomUUID() } = {}) {
     if (!floorGrid(document) || !Array.isArray(cells) || !assetIds.length || ![0, 90, 180, 270].includes(rotation)
-        || !Number.isInteger(maxObjects) || maxObjects < 1 || maxObjects > 2000) return false;
+        || !Number.isInteger(maxObjects) || maxObjects < 1 || maxObjects > builderLimits.maxObjects) return false;
     const layer = document.layers?.find(value => value.id === layerId);
     if (!layer || layer.locked || layer.visible === false) return false;
     const unique = new Map();
@@ -576,7 +578,7 @@ export function applyFloorContours(document, contours, { layerId, operation = 'p
     const failure = error => ({ ok: false, changed: false, refs: [], error });
     if (!floorGrid(document) || !floorLayer(document, layerId)) return failure('Choose a visible, unlocked layer before painting.');
     if (!Array.isArray(contours) || !['paint', 'erase'].includes(operation) || !assetIds.length || ![0, 90, 180, 270].includes(rotation)
-        || !Number.isInteger(maxObjects) || maxObjects < 1 || maxObjects > 2000) return failure('Invalid floor shape.');
+        || !Number.isInteger(maxObjects) || maxObjects < 1 || maxObjects > builderLimits.maxObjects) return failure('Invalid floor shape.');
     if (!['tiles', 'paint'].includes(editingMode)) return failure('Invalid map editing mode.');
     let profile;
     if (editingMode === 'paint' && operation === 'paint') {
@@ -677,7 +679,7 @@ export function applyTerrainStroke(document, points, { layerId, size = 1, hardne
         || !Number.isFinite(hardness) || hardness < 0 || hardness > 1 || !Number.isFinite(intensity) || intensity < 0 || intensity > 1
         || !['paint', 'erase'].includes(operation) || !Array.isArray(assetIds) || !assetIds.length
         || ![0, 90, 180, 270].includes(rotation) || !(choices instanceof Map)
-        || !Number.isInteger(maxObjects) || maxObjects < 1 || maxObjects > 2000 || typeof makeId !== 'function') return failure('Invalid floor brush.');
+        || !Number.isInteger(maxObjects) || maxObjects < 1 || maxObjects > builderLimits.maxObjects || typeof makeId !== 'function') return failure('Invalid floor brush.');
     if (points.length > terrainBrushLimits.dabs) return failure('The map has too many terrain brush dabs.');
     if (points.some(point => !finitePoint(point))) return failure('Invalid floor brush.');
     if (!points.length || intensity < .5 / 255) return { ok: true, changed: false, refs: [] };

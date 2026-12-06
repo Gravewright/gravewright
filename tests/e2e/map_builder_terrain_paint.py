@@ -12,7 +12,7 @@ import time
 from uuid import uuid4
 
 import map_builder_blueprints as harness
-from map_builder import MEASURE, builder_sidebar, builder_tool, builder_workspace, change_locale
+from map_builder import builder_category, MEASURE, builder_sidebar, builder_tool, builder_workspace, change_locale
 from map_builder_asset_removal import BuilderReview
 from map_builder_free_paint import SVG_RASTER
 from map_builder_reference import set_name, upload_asset, wait_ready
@@ -162,7 +162,7 @@ def check_browser(base, seed, output, executable):
             control('[data-builder-paint-operation]', operation)
             control('[data-builder-terrain-hardness]', hardness)
             control('[data-builder-terrain-intensity]', intensity)
-            field = page.locator('[data-builder-quick-brush-size]')
+            field = page.locator('[data-builder-brush=floorSize]')
             field.fill(str(size)); field.press('Enter')
             expect(page.locator('[data-builder-brush=floorSize]')).to_have_value(str(size))
             builder_workspace(page)
@@ -183,7 +183,7 @@ def check_browser(base, seed, output, executable):
 
         def resize_brush(delta_x, expected, cancel=False, filename=None):
             builder_workspace(page)
-            size = page.locator('[data-builder-quick-brush-size]')
+            size = page.locator('[data-builder-brush=floorSize]')
             original = size.input_value()
             start = point(7.25, 7.25)
             page.mouse.move(*start)
@@ -236,7 +236,7 @@ def check_browser(base, seed, output, executable):
             green, red, blue = identifiers
             assets = dict(zip(identifiers, colors))
             builder_sidebar(page, 'library')
-            page.locator('[data-builder-role=light]').click()
+            builder_category(page, 'light')
             page.locator('[data-builder-light-preset=torch]').click(); stroke([(12, 12)])
             template = deepcopy(review.save()['document'])
             active, protected = str(uuid4()), str(uuid4())
@@ -368,7 +368,7 @@ def check_browser(base, seed, output, executable):
             control('[data-builder-paint-mode]', 'brush')
             control('[data-builder-brush-shape]', 'square')
             page.locator('[data-builder-quick-tool=paint]').click()
-            size = page.locator('[data-builder-quick-brush-size]'); size.fill('1'); size.press('Enter')
+            size = page.locator('[data-builder-brush=floorSize]'); size.fill('1'); size.press('Enter')
             tiles_project = review.save()
             project = tiles_project
             resize_brush(60, 3, filename='tiles-Shift-resize-preview.png')
@@ -466,16 +466,17 @@ def check_browser(base, seed, output, executable):
                 builder_sidebar(page, 'tools')
                 expect(page.locator('[data-builder-terrain-hardness]')).to_be_visible()
                 expect(page.locator('[data-builder-terrain-intensity]')).to_be_visible()
-                page.locator('[data-builder-terrain-intensity]').scroll_into_view_if_needed()
-                expect(page.locator('[data-builder-terrain-hardness]')).to_be_in_viewport()
-                expect(page.locator('[data-builder-terrain-intensity]')).to_be_in_viewport()
+                # The options bar scrolls horizontally on narrow screens; each control can be brought into view.
+                for selector in ('[data-builder-terrain-hardness]', '[data-builder-terrain-intensity]'):
+                    page.locator(selector).scroll_into_view_if_needed()
+                    expect(page.locator(selector)).to_be_in_viewport()
                 metrics = root.evaluate(MEASURE)
                 assert not metrics['tiny'] and not metrics['overflow'], (locale, width, metrics)
                 page.screenshot(path=str(output / f'terrain-tools-{locale}-{width}.png'))
                 builder_workspace(page)
                 page.screenshot(path=str(output / f'terrain-workspace-{locale}-{width}.png'))
                 if locale == 'pt-BR' and width == 1440:
-                    expected_size = float(page.locator('[data-builder-quick-brush-size]').input_value()) + 1
+                    expected_size = float(page.locator('[data-builder-brush=floorSize]').input_value()) + 1
                     resize_brush(40, expected_size, cancel=True, filename='terrain-Shift-resize-preview-pt-BR-1440.png')
                 unchanged(final)
                 records.append({'case': 'localized-terrain-mode-and-live-controls-fit-desktop-and-mobile', 'locale': locale, 'width': width, 'metrics': metrics})

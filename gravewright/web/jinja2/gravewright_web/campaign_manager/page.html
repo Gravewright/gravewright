@@ -45,7 +45,7 @@
     <p role="alert" class="campaign-manager__error" data-manager-error hidden></p>
     <div class="campaign-manager__search-results" data-manager-search-results hidden></div>
     <section data-manager-view="overview">
-      <div class="campaign-manager__welcome"><div><span class="campaign-manager__eyebrow">Behind the screen</span><h2 translate="no">{{ campaign.name }}</h2><p translate="no">{{ campaign.description }}</p></div>{{ icon('Feather') }}</div>
+      <div class="campaign-manager__welcome"><div><h2 translate="no">{{ campaign.name }}</h2><p translate="no">{{ campaign.description }}</p></div>{{ icon('Feather') }}</div>
       <div class="campaign-manager__stats" data-manager-stats></div>
       <div class="campaign-manager__quick" role="group" aria-label="Prepare your campaign">
       {% for kind,label,glyph in [('diary','New journal','BookOpenText'),('quest','New quest','Scroll'),('quest_board','New quest board','Kanban'),('gm-note','GM notebook','LockKey')] %}<button type="button" data-manager-create="{{ kind }}">{{ icon(glyph) }}<span>{{ tr(label) }}</span></button>{% endfor %}
@@ -62,7 +62,7 @@
     <section data-manager-view="clues" hidden><label class="campaign-manager__scene-label">{{ tr('Scene context') }}<select data-manager-clue-scene></select></label><div data-clues-root></div></section>
     <section data-manager-view="mindmaps" hidden><div data-mindmaps-root></div></section>
     <section data-manager-view="maps" hidden><div class="campaign-manager__section-actions"><a href="/game/{{ campaign.pk }}/map-builder">{{ icon('PencilSimple') }}{{ tr('Open Map Builder') }}</a><button type="button" data-manager-uvtt>{{ icon('UploadSimple') }}{{ tr('Import Universal VTT') }}</button></div><div class="campaign-manager__list" data-manager-maps></div></section>
-    <section data-manager-view="library" hidden><h2>Campaign files</h2><p class="campaign-manager__hint">Images, PDF sheets and audio use the same library as the table.</p><div data-manager-library></div></section>
+    <section data-manager-view="library" hidden><h2>Campaign files</h2><div data-manager-library></div></section>
     <section data-manager-view="audio" hidden><div class="campaign-manager__section-actions"><button type="button" data-manager-audio-upload>{{ icon('UploadSimple') }}{{ tr('Upload audio') }}</button><button type="button" data-manager-audio-workspace>Open scene audio</button></div><label class="campaign-manager__scene-label">Scene context<select data-manager-scene></select></label><p class="campaign-manager__hint">Choose a scene to prepare its soundtracks. Playback controls affect the live campaign.</p><div class="campaign-manager__list" data-manager-audio></div><input type="file" data-manager-audio-file accept="audio/*" hidden></section>
     <section data-manager-view="cards" hidden><h2>Campaign decks</h2><div data-manager-decks></div></section>
     <section class="campaign-manager__embedded" data-manager-view="directories" hidden>{% include 'gravewright_table/directories.html' %}</section>

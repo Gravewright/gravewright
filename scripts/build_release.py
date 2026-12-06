@@ -130,6 +130,8 @@ def required_files(notes):
         'scripts/posix/mac_tools.sh', 'scripts/posix/mac_build.py',
         'scripts/windows/create_runner.py', 'scripts/windows/runner.bat',
         'scripts/windows/launch_runner.py', 'scripts/prepare_frontend.py', 'scripts/runtime_storage.py',
+        'scripts/gravewright_launcher.py', 'scripts/launcher_protocol.py',
+        'scripts/launcher/__init__.py', 'scripts/launcher/core.py', 'scripts/launcher/ui.py',
         'gravewright/maps/scripts/build.cjs',
         'config/managed_asgi.py', 'scripts/managed_server.py',
         'scripts/build_release.py', 'scripts/update_supervisor.py',

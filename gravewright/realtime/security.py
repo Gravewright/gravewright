@@ -2,8 +2,7 @@
 
 from urllib.parse import urlsplit
 
-from django.conf import settings
-from django.http.request import split_domain_port, validate_host
+from django.http.request import split_domain_port
 
 
 def origin_tuple(value):
@@ -26,38 +25,32 @@ def origin_tuple(value):
 
 
 class SameOriginWebSocketMiddleware:
-    """Require the configured public origin, or the local transport origin.
+    """Require the socket's browser origin to be the address the page was served from.
 
-    A public origin is an operator-defined browser origin policy, not evidence
-    that the upstream socket uses TLS. It also works when Daphne omits scheme
-    or a TLS proxy connects over plain HTTP. Host and effective port must still
-    match, and the host must be allowed. Headers cannot override this policy.
+    Any domain, IP or tunnel may serve the VTT (see
+    gravewright/administration/network.py), so the origin itself sets the scheme:
+    TLS may end at a tunnel or proxy in front of the server. Host and effective port
+    must match that origin exactly, and the address must be one the owner allows.
+    A page served over HTTP cannot open a socket that arrived over TLS. Headers
+    cannot override this policy.
     """
     def __init__(self, application):
         self.application = application
 
     async def __call__(self, scope, receive, send):
+        from gravewright.administration.network import allowed_domain
         headers = scope.get('headers', [])
         hosts = [v.decode('latin1') for k, v in headers if k.lower() == b'host']
         origins = [v.decode('latin1') for k, v in headers if k.lower() == b'origin']
         valid = False
         if len(hosts) == len(origins) == 1:
             try:
-                public_origin = settings.GRAVEWRIGHT_PUBLIC_ORIGIN
-                if public_origin:
-                    expected = origin_tuple(public_origin)
-                    scheme = expected[0]
-                elif getattr(settings, 'GRAVEWRIGHT_ALLOW_TUNNELS', False):
-                    expected = origin_tuple(origins[0])
-                    scheme = expected[0]
-                else:
-                    scheme = {'ws': 'http', 'wss': 'https'}[scope.get('scheme', 'ws')]
-                    expected = origin_tuple(scheme + '://' + hosts[0])
+                expected = origin_tuple(origins[0])
                 domain, _ = split_domain_port(hosts[0].lower())
-                valid = (bool(domain) and validate_host(domain, settings.ALLOWED_HOSTS)
-                         and origin_tuple(scheme + '://' + hosts[0]) == expected
-                         and origin_tuple(origins[0]) == expected)
-            except (KeyError, ValueError):
+                valid = (bool(domain) and allowed_domain(domain)
+                         and origin_tuple(expected[0] + '://' + hosts[0]) == expected
+                         and not (scope.get('scheme') == 'wss' and expected[0] == 'http'))
+            except ValueError:
                 pass
         if not valid:
             await send({'type': 'websocket.close', 'code': 4403})

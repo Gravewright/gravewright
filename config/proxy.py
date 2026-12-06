@@ -33,7 +33,7 @@ class TrustedProxySchemeMiddleware:
             ):
                 values = [value for name, value in scope.get('headers', [])
                           if name.lower() == b'x-forwarded-proto']
-                if not values and getattr(settings, 'GRAVEWRIGHT_ALLOW_TUNNELS', False):
+                if not values:
                     # Some tunnel agents omit scheme headers. A browser Origin
                     # may establish HTTPS only when it matches this exact Host.
                     from gravewright.realtime.security import origin_tuple

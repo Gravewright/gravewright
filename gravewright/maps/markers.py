@@ -7,6 +7,7 @@ from gravewright.journals.services import identifier
 from .models import SceneObject
 from .objects import number, choice
 from .services import MapError, color
+from gravewright.administration.configuration import runtime
 
 
 def clean(row, who, previous=None):
@@ -66,7 +67,7 @@ def patch(scene, who, env, payload):
     """Edit only named measurements, with independent compare-and-swap revisions."""
     from .objects import entry
     upserts, removed = payload.get('upserts', []), payload.get('removed', [])
-    limit = settings.BOARD_MARKERS_MAX_PER_SCENE
+    limit = runtime.BOARD_MARKERS_MAX_PER_SCENE
     if not isinstance(upserts, list) or not isinstance(removed, list) or not 1 <= len(upserts) + len(removed) <= limit:
         raise MapError('Invalid measurement changes.')
     current = {str(row.pk): row for row in SceneObject.objects.filter(scene=scene, kind='markers')}
@@ -113,12 +114,12 @@ def replace(scene, who, env, payload):
     if type(payload.get('expected_version')) is not int or payload['expected_version'] != env.version:
         raise MapError('Scene markers changed. Refresh before editing.', 'conflict')
     rows = payload.get('rows')
-    if not isinstance(rows, list) or len(rows) > settings.BOARD_MARKERS_MAX_PER_SCENE:
+    if not isinstance(rows, list) or len(rows) > runtime.BOARD_MARKERS_MAX_PER_SCENE:
         raise MapError('This scene has too many markers.')
     all_rows = list(SceneObject.objects.filter(scene=scene, kind='markers'))
     current = {str(row.pk): row for row in all_rows
                if who.role == 'gm' or row.data.get('audience', 'campaign') == 'campaign'}
-    if len(rows) + len(all_rows) - len(current) > settings.BOARD_MARKERS_MAX_PER_SCENE:
+    if len(rows) + len(all_rows) - len(current) > runtime.BOARD_MARKERS_MAX_PER_SCENE:
         raise MapError('This scene has too many markers.')
     incoming = {}
     for row in rows:

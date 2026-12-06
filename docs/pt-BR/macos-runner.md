@@ -2,9 +2,11 @@
 
 [Documentação](../README.pt-BR.md) · [English](../en/macos-runner.md) · [Linux](linux-runner.md) · [Windows](windows-runner.md)
 
+O [launcher gráfico](launcher.md) é a entrada para uso no desktop. Os scripts abaixo continuam disponíveis para terminal, diagnóstico e automação.
+
 ## Instalar, configurar e executar
 
-Use **macOS 13.5 ou superior**, em Intel x64 ou Apple Silicon ARM64, com navegador moderno com WebGL. A alternativa privada do Node.js segue os [requisitos macOS do Node.js 24](https://github.com/nodejs/node/blob/v24.19.0/BUILDING.md#platform-list). A release **0.3.2** inclui estes inicializadores no pacote completo **`Gravewright-0.3.2-django.zip`**, gerado por [build_release.py](../../scripts/build_release.py).
+Use **macOS 13.5 ou superior**, em Intel x64 ou Apple Silicon ARM64, com navegador moderno com WebGL. A alternativa privada do Node.js segue os [requisitos macOS do Node.js 24](https://github.com/nodejs/node/blob/v24.19.0/BUILDING.md#platform-list). A release de código inclui estes scripts no pacote completo **`Gravewright-<versão>-django.zip`**, gerado por [build_release.py](../../scripts/build_release.py).
 
 **Mac Intel exige as Command Line Tools da Apple (ou um Xcode selecionado com compilador e SDK)** para compilar a dependência descrita abaixo. Homebrew não é necessário.
 
@@ -64,7 +66,7 @@ O Runner gerado é executável. Se o macOS bloquear um script baixado, use o flu
 
 ## Configuração e armazenamento
 
-O instalador cria/completa **o `.env` do projeto** a partir de `.env.example`, preservando valores salvos, chave privada e opções extras. Pergunta nome da mesa, idioma, porta, pasta de módulos, códigos de convite, snapshots, exportações e túneis. Caminhos relativos de banco/mídia/módulos partem da raiz do projeto. Escolher `pt-BR` instala e ativa o Translator oficial verificado; o pacote instalado e verificado pode ser reutilizado offline. O Marketplace oficial é configurado automaticamente quando não há catálogo configurado. Catálogos personalizados são preservados, e as configurações oficiais verificadas são reutilizadas offline. O modo `--check` não configura o catálogo.
+O instalador cria/completa **o `.env` do projeto** a partir de `.env.example`, preservando valores salvos, chave privada e opções extras. Pergunta nome da mesa, idioma e porta. Nome e idioma ficam nas Configurações do VTT; a porta fica no `.env`. As demais opções são configuradas dentro do VTT. Caminhos relativos de banco/mídia/módulos partem da raiz do projeto. Escolher `pt-BR` instala e ativa o Translator oficial verificado; o pacote instalado e verificado pode ser reutilizado offline. O Marketplace oficial é configurado automaticamente quando não há catálogo configurado. Catálogos personalizados são preservados, e as configurações oficiais verificadas são reutilizadas offline. O modo `--check` não configura o catálogo.
 
 | Local | Finalidade |
 | --- | --- |
@@ -84,15 +86,15 @@ O instalador cria/completa **o `.env` do projeto** a partir de `.env.example`, p
 
 ## Execução local, atualização e backups
 
-O Runner atende HTTP apenas em `127.0.0.1`, com um processo servidor e Channels em memória. Debug permanece desligado; verificações de host/origem, CSRF, sessão e campanhas continuam ativas. `--no-browser` mostra o endereço sem abrir o navegador padrão. O instalador pode liberar um agente de túnel local administrado separadamente, mas não instala esse software. Para acesso direto pela rede ou HTTPS público, siga [implantação](deployment.md).
+O Runner escuta em `0.0.0.0`; o navegador local usa `http://127.0.0.1:<porta>`. Acesso de outros dispositivos e endereços externos segue as regras de rede nas Configurações do VTT. Validações de host/origem, CSRF, sessões e permissões continuam ativas, com debug desligado. `--no-browser` impede abrir o navegador automaticamente. O launcher não instala túneis nem configura HTTPS. Veja [implantação](deployment.md).
 
 Pare o Runner antes de alterar configurações ou fazer backup. Preserve juntos banco configurado, mídias privadas e `.env`; guarde também o estado do Runner para recuperação de atualizações. Migrações podem tornar versões antigas incompatíveis. Atualizações gerenciadas compatíveis substituem arquivos e regeneram o launcher macOS; cópias imutáveis em `.runner-launchers` separam o launcher em execução dos arquivos substituídos. Em atualização manual ou projeto movido, execute o instalador da nova pasta antes de iniciar. Veja [implantação e rollback](deployment.md).
 
-### Atualizar ou reinstalar a 0.3.2
+### Atualizar ou reinstalar
 
-A versão **0.3.2** mantém o estágio Alpha de desenvolvimento e a convenção de canal das versões numéricas. Use o ZIP completo e seu SHA-256 correspondente. Uma instalação gerenciada compatível pode encontrá-la pela Administração usando o repositório de releases configurado. Hosts que já usam 0.3.2 não recebem atualização automática da mesma versão; reinstale esse pacote manualmente.
+Use o ZIP completo da release e seu SHA-256 correspondente. Atualizações gerenciadas ficam nas configurações de atualização do VTT. Reedições da mesma versão exigem instalação manual porque a descoberta compara versões. Faça backup de `.env`, `data/` e caminhos personalizados antes de atualizar. Veja o [guia de atualização](upgrading.md).
 
-Pare o Runner e faça backup do `.env`, dos caminhos configurados de banco/mídias/módulos e do estado. Substitua os arquivos da aplicação pelo pacote completo na pasta existente, preservando configuração e dados. Abra novamente **`Install macOS.command`** para preparar as dependências fixadas e aplicar migrações; use o Runner regenerado. O script de entrada e seus scripts de apoio precisam ser substituídos juntos. Ao mover o projeto, preserve os caminhos dos dados e prepare a nova pasta com o instalador. Veja o [guia de atualização](upgrading.md) e as [notas da 0.3.2](../releases/0.3.2.md) para as novas migrações.
+Pare o Runner e faça backup do `.env`, dos caminhos configurados de banco/mídias/módulos e do estado. Substitua os arquivos da aplicação pelo pacote completo na pasta existente, preservando configuração e dados. Abra novamente **`Install macOS.command`** para preparar as dependências fixadas e aplicar migrações; use o Runner regenerado. O script de entrada e seus scripts de apoio precisam ser substituídos juntos. Ao mover o projeto, preserve os caminhos dos dados e prepare a nova pasta com o instalador. Veja o [guia de atualização](upgrading.md) e as notas da versão de destino para suas migrações.
 
 `SIGHUP` usa o encerramento ordenado do Runner, incluindo a limpeza do supervisor. Uma transação de atualização interrompida é recuperada na próxima inicialização; preserve `data/.runner-launchers/` e `data/updates/`, ou seus equivalentes em um caminho explicitamente configurado. As [notas históricas do reempacotamento da 0.2.1](../releases/0.2.1.md) continuam específicas daquela reedição antiga. A matriz nativa de CI inclui Intel e Apple Silicon; consulte os resultados do workflow para a validação efetiva de cada plataforma.
 

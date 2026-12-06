@@ -7,9 +7,17 @@
 Este documento propõe como o Map Builder gera masmorras cujo layout, portas e
 mecanismos são conteúdo comum e editável do projeto, e cujos enigmas, portões e
 perigos são Objetos Inteligentes comuns. Ele foi redigido em 2026-11-09 a partir de
-uma análise deste checkout. **Nada descrito aqui está implementado.** O responsável
-pelo projeto ainda não o aprovou; as decisões listadas em
-[Decisões pendentes](#decisões-pendentes) condicionam a etapa 1.
+uma análise deste checkout. O responsável pelo projeto aprovou a direção em
+2026-12-05 com as mudanças registradas em
+[Decisões do responsável](#decisões-do-responsável); onde este documento e essas
+decisões divergem, valem as decisões. As etapas 0 e 1, os doze tipos de mapa da
+decisão 9 e os mecanismos sem arte da etapa 2 estão implementados, refinados com
+variantes e campos de objetos por tipo pela decisão 10;
+[Etapa 1 como construída](#etapa-1-como-construída),
+[Etapa 2 como construída](#etapa-2-como-construída) e
+[Gerador versão 2 como construído](#gerador-versão-2-como-construído) registram
+onde a implementação refina esta proposta. O fluxo para o usuário está no
+[guia do Map Builder](map-builder.md#masmorras-procedurais).
 
 ## Invariantes
 
@@ -100,6 +108,11 @@ flowchart LR
 | Campo | Significado |
 | --- | --- |
 | `seed` | Texto de até 64 caracteres; o editor oferece um aleatório |
+| `type` | `dungeon` (salas e corredores), `cave` (autômato celular) ou `hybrid` (salas ligadas por passagens de caverna) |
+| `doors` | Se as conexões recebem portas, e quantas delas podem ser trancadas |
+| `traps` | Se padrões de perigo são permitidos, e a quantidade máxima |
+| `brief` | Texto de tema opcional para a etapa de preenchimento pela IA; as etapas determinísticas nunca o leem |
+| `aiFill` | Se a etapa de preenchimento pela IA roda depois da geração |
 | `size` | `columns`, `rows`, `cellSize`, conferidos contra os limites do builder e de pixels |
 | `rooms` | Quantidade mínima e máxima de salas |
 | `loops` | Número de ciclos acrescentados ao grafo de missão |
@@ -273,8 +286,8 @@ esquema 3:
 
 ## Experiência no editor
 
-- **Ferramentas do Builder → Gerar masmorra** abre um modal da aplicação com
-  suporte a teclado, foco, rolagem e telas menores.
+- O botão **Masmorras Procedurais** na barra superior do Map Builder refeito abre
+  um modal da aplicação com suporte a teclado, foco, rolagem e telas menores.
 - O formulário oferece seed (com botão de seed aleatória), predefinições de tamanho
   limitadas pelo teto de pixels, quantidade de salas, ciclos, segredos, padrões
   permitidos e um seletor de família para cada slot do tema. Um padrão sem a arte
@@ -332,14 +345,38 @@ Cada etapa entrega um resultado revisável e jogável antes que a próxima comec
 
 | Etapa | Entrega | Dependência |
 | --- | --- | --- |
-| 1 | Núcleo determinístico, layout e geometria | Aprovação desta direção |
+| 0 | Refatoração da tela do Map Builder que recebe o ponto de entrada | Aprovação do responsável (dada) |
+| 1 | Núcleo determinístico: layouts e geometria de masmorra, caverna e híbrida | Etapa 0 |
 | 2 | Fechadura e chave com padrões sem arte | Etapa 1 |
-| 3 | Padrões dependentes de arte e slots do tema | Etapa 2 |
+| 3 | Preenchimento pela IA: catálogo primeiro, Objetos Inteligentes livres validados, balanceamento pelo sistema e pelas fichas | Etapa 2 |
 | 4 | Prova pelo motor e inspeção da proveniência | Etapa 2 |
-| 5 | Nova rolagem parcial e salas fixadas | Etapas 3 e 4 |
-| 6 | Contratos de extensão | Etapa 3 e sua decisão pendente |
+| 5 | Padrões dependentes de arte usando a arte da própria campanha | Etapa 2 |
+| 6 | Nova rolagem parcial e salas fixadas | Etapas 4 e 5 |
+| 7 | Contratos de extensão | Etapa 5 |
+
+### Etapa 0 — Refatoração do Map Builder
+
+**Escopo:** reorganizar o editor atual no layout do responsável, sem remover
+nenhuma capacidade. Barra superior: marca, dropdown do projeto (no lugar da aba
+Projetos), estado de salvamento, **Masmorras Procedurais**, Prévia e Gerar cena
+(Atualizar cena quando o mapa já tem cena) e um menu ☰ com Voltar ao jogo, Testar
+comportamento, Ferramentas do Builder, Configurações e Revisão. Uma segunda barra
+traz o modo Tiles/Pintura (◇), a escolha do pincel, o tamanho do pincel, aderir à
+grade e desfazer/refazer. Um trilho à esquerda traz selecionar, pintar, apagar,
+balde, mão, zoom e seleção em retângulo. Um painel à direita tem as abas Biblioteca,
+com categorias recolhíveis (Chão, Paredes, Portas, Objetos com Objeto vazio, Luzes,
+Efeitos, Região), e Camadas, além de uma aba Seleção enquanto algo está
+selecionado. Uma barra inferior traz o tamanho do mapa e os controles de zoom.
+
+**Aceitação:** toda ação atual continua alcançável por ponteiro e teclado, os
+atalhos existentes continuam funcionando e o layout funciona em desktop e telas
+pequenas, em inglês, português e espanhol.
 
 ### Etapa 1 — Núcleo determinístico, layout e geometria
+
+Os três tipos de layout (`dungeon`, `cave`, `hybrid`) fazem parte desta etapa. Os
+pisos de caverna usam contornos `shape` e paredes simplificadas dentro do limite de
+objetos.
 
 **Escopo:** receita, fluxos do PRNG e derivação de IDs; grafo de missão com entrada,
 objetivo, ramos e ciclos, mas sem portões; layout de salas e corredores; camadas,
@@ -355,6 +392,32 @@ salas com as portas abertas. Receitas grandes demais falham antes do layout; um
 encaixe impossível falha com diagnóstico e sem documento. Jogadores e streamers não
 conseguem chamar o endpoint.
 
+#### Etapa 1 como construída
+
+- **Código:** `gravewright/maps/dungeons/` (`rng.py`, `recipe.py`, `layout.py`,
+  `geometry.py`, `verify.py`, `provenance.py`, `services.py`); o endpoint é
+  `POST /api/containers/<campaign_id>/map-builder/dungeons/preview` e
+  `api.map_builder.dungeon_preview` é o export Python.
+- **Grafo da missão a partir do layout.** As salas são posicionadas primeiro; uma
+  árvore geradora mínima sobre os centros das salas mais os ciclos pedidos
+  (preferindo ligações curtas entre salas distantes na árvore) forma o grafo.
+  Entrada e objetivo são as duas pontas do seu caminho mais longo. A etapa 2
+  distribui os portões sobre esse grafo.
+- **Uma porta por conexão**, na sala mais funda no caminho a partir da entrada; a
+  outra ponta é uma passagem aberta. Cavernas não têm portas.
+- **Geometria.** As paredes seguem o contorno fechado das células caminháveis;
+  cavernas e passagens do híbrido suavizam esse contorno (Ramer–Douglas–Peucker,
+  mantendo exatos as portas e os cantos das salas) e tentam de novo com menos
+  suavização quando a verificação falha. Os pisos de caverna e passagem são
+  recortados dos mesmos contornos, divididos em blocos para respeitar os limites
+  de anéis de piso.
+- **Requisição.** A prévia também aceita o `name` e o `background` do projeto e
+  `labels` traduzidos para nomes de salas e camadas; os materiais seguem a decisão
+  8 do responsável.
+- **Verificação.** Com todas as portas abertas, um token precisa conseguir andar da
+  entrada até cada sala atravessando as paredes geradas. Um teste Django repete
+  isso na cena gerada com a regra de movimento de tokens.
+
 ### Etapa 2 — Fechadura e chave com padrões sem arte
 
 **Escopo:** conexões com portão, secretas, de mão única e de teletransporte; atalho
@@ -367,7 +430,141 @@ solucionável na ordem relatada. Jogadores não conseguem abrir um portão por
 interação direta, enquanto o controle manual do mestre continua funcionando. Gerar
 e editar não executa eventos de jogo.
 
-### Etapa 3 — Padrões dependentes de arte e slots do tema
+#### Etapa 2 como construída
+
+- **Código:** um módulo por família em `gravewright/maps/dungeons/generators/`
+  (`corridors.py`, `caves.py`, `structures.py`, `labyrinth.py`, `ruins.py`,
+  `outdoors.py`, `city.py`, `puzzles.py`), blocos comuns em `graphs.py`
+  (Delaunay, Kruskal, BSP, Voronoi, disco de Poisson, caminhada aleatória) e
+  `noise.py` (ruído simplex e fractal), e os mecanismos em `mechanisms.py`.
+- **Um só modelo de layout para todos os tipos.** O gerador marca as células
+  caminháveis e dá a cada uma uma zona. A geometria emite paredes no contorno
+  (exceto em mapas abertos) e em toda borda entre duas zonas que não esteja
+  listada como abertura, portas nas bordas de porta listadas, pisos por zona ou
+  por contorno, pisos extras pintados (matagais, ruas, biomas, entulho, rios),
+  obstáculos soltos (troncos de árvore), fronteiras de províncias que não
+  bloqueiam nada, luzes e regiões de mecanismo. Zonas ao ar livre (o acesso de um
+  castelo, ruas e quintais da cidade) não recebem paredes entre si. Pisos com
+  formato são divididos em blocos para a caixa de cada bloco ficar perto da área
+  que ele pinta.
+- **Padrões construídos:** armadilha de aviso, placa de pressão (abre sua porta
+  trancada uma vez; a porta mantém `interactionEnabled: false`), atalho de mão
+  única e porta secreta. São grafos de região escritos diretamente por
+  `mechanisms.py` com os nós existentes, não definições de `BlueprintTemplate`;
+  placa mantida, teleportes e mensagem de área ainda não foram construídos.
+  Armadilhas pedem `1d20` ao jogador que as acionou e rearmam depois de 30
+  segundos; a opção `traps` da receita as acrescenta a qualquer tipo, exceto
+  florestas, cidades e mapas-múndi.
+- **Masmorras com enigmas.** Um layout tradicional cujos corredores ficam a uma
+  célula de distância entre si, para o grafo de salas ser exatamente o que os
+  jogadores percorrem. Regras de gramática trancam até três portas no caminho da
+  árvore até o objetivo, transformam ciclos que cruzam uma tranca em atalhos de
+  mão única e escondem metade dos outros ciclos atrás de portas secretas. Um
+  resolvedor com retrocesso e verificação adiante coloca a placa de cada tranca
+  numa sala alcançável antes dela (todas diferentes, nunca a entrada nem o
+  objetivo, preferindo becos sem saída logo antes da tranca).
+- **Verificação.** Além do percurso com todas as portas abertas, um enigma é
+  percorrido sobre as paredes e portas emitidas com as portas trancadas e
+  secretas fechadas: o objetivo precisa estar fora de alcance no início e
+  alcançável depois que cada placa encontrada pelo caminho abrir sua porta. O
+  relatório traz a solução. Um teste Django coloca um token numa placa gerada e
+  confere que a porta trancada abre na cena; a prova por padrão com `run_draft`
+  continua pendente.
+- **Limites.** Prévias ficam em até 1.500 objetos e cerca de 3,5 células pintadas
+  por célula do mapa; pedidos maiores falham com um diagnóstico.
+
+#### Gerador versão 2 como construído
+
+Esta seção registra a versão 2. A decisão 12 abaixo substitui as superfícies
+obrigatórias e a exceção da água do porto na versão 3.
+
+A decisão 10 subiu o gerador para a versão 2 (`recipe.GENERATOR`), então a mesma
+semente gera mapas diferentes dos da versão 1; receitas da versão 1 guardadas
+continuam sendo procedência válida e leem a variante ausente como a primeira do
+tipo.
+
+- **Receita.** Um campo `variant` validado contra `themes.VARIANTS`. `theme` aceita
+  só os campos de `recipe.TYPE_SLOTS[type]`; cada campo usa um papel de asset do
+  Builder (`recipe.SLOT_ROLES`: campos de piso texturizam áreas pintadas, campos de
+  decoração colocam objetos). O editor envia só os campos que a variante escolhida
+  usa. `omit` lista os campos opcionais que o mestre desmarcou (todos os objetos
+  mais água, matagal e entulho, `recipe.OPTIONAL`); `props.omit` os remove depois
+  do planejamento, então deixar um elemento de fora nunca move mais nada. O porto
+  de uma cidade portuária é mantido (`keep`) mesmo quando a água é omitida.
+- **Variantes** (`themes.py`) são dados: paleta (chão, fundo, terreno, líquido),
+  cor e animação da luz e parâmetros lidos pelos geradores (escala de salas e
+  câmaras, custo de curva dos corredores, poças, rios, matagais, densidade de
+  árvores, número de trancas, fração de portas secretas, escala de armadilhas,
+  nível do mar, frio, secura). As listas do editor em `dungeon-generator.js` as
+  espelham, com nomes de campo por variante e campos que só algumas variantes
+  usam.
+- **Geometria orgânica.** `fields.py` amostra campos escalares nos cantos das
+  células e desenha o contorno zero por marching squares; uma célula é caminhável
+  quando seu centro fica dentro desse contorno, e duas células se ligam quando o
+  passo entre os centros não cruza nenhum segmento, o mesmo teste do movimento
+  de tokens. Cavernas são um campo de câmaras com borda ruidosa mais túneis
+  sinuosos traçados com largura variável, rugosos por ruído fractal, com pilares
+  de rocha nas grandes cavernas. Clareiras, trilhas, riachos, terreno alto e
+  matagais da floresta também são campos. Contornos da grade (passagens da
+  híbrida, células pintadas) são arredondados por corte de cantos de Chaikin
+  depois de dividir segmentos longos, e simplificados de novo. Uma prova que
+  falha ou um contorno acima do orçamento tenta de novo com menos
+  arredondamento.
+- **Objetos.** Os geradores planejam objetos (`props.py`): campo, centro, tamanho,
+  rotação, sala, um raio de bloqueio opcional e, para braseiros, postes, velas e
+  alguns cristais e cogumelos, uma luz. `props.place` mantém um objeto por célula.
+  Existem trinta e cinco campos de objeto (decisão 11); cada tipo oferece os seus
+  (`recipe.TYPE_SLOTS`). Só é desenhado o objeto cujo campo tem imagem ou família:
+  ele vira uma decoração numa camada **Objetos**, dimensionada pelas proporções
+  reais da imagem (lidas das linhas `MapAsset` da campanha) e mantida dentro do
+  mapa com sua caixa e seu contorno girado; uma família dá a cada objeto outro
+  membro. Sem arte nada é desenhado, sem luz e sem colisão. Contornos que
+  bloqueiam são paredes com `artwork: false`; `props.settle` os remove de objetos
+  que poderiam cortar um caminho (fora de chão aberto, ao lado do centro de uma
+  sala ou sobre um mecanismo). Bordas de matagal também não pintam nada.
+- **Tipos.** Masmorras têm salas de tamanhos variados, colunatas nos grandes
+  salões e objetos; catacumbas traçam galerias por uma caminhada aleatória com
+  remoção de ciclos em trechos retos, com galerias laterais, nichos com túmulos e
+  sarcófagos nas câmaras; castelos ficam em campos com fosso, muralha externa mais
+  grossa (`layout.outer_zones`), torres nos cantos, construções anexas nomeadas,
+  grande salão e sala do trono; templos ganham colunas na nave, altar e estátuas
+  nas capelas; labirintos põem o objetivo numa praça com fonte no centro, a
+  entrada na borda sul com portão e ajustam os corredores ao tamanho do mapa;
+  ruínas são construções de WFC espalhadas em terreno aberto, com brechas, pisos
+  desabados, entulho e plantas; florestas ganham relevo com encostas na borda do
+  terreno alto, riachos pelos vales e troncos, tocos, flores e juncos; cidades
+  nomeiam edifícios pelo ofício, arborizam quintais, põem fontes, barracas e
+  postes nas praças e ruas e, como porto, terminam num cais com navios;
+  mapas-múndi ganham praias, latitude, águas rasas,
+  biomas arredondados que se sobrepõem aos vizinhos, rios suaves e capitais.
+- **Limites.** Em vez de uma razão fixa de área pintada, a prévia mede a pintura
+  que o Builder conta (caixas de pisos e paredes mais a caixa de cada anel de
+  piso) contra 80 % de `maxPaintPixels`. Mapas grandes começam com menos detalhe
+  opcional e tentam de novo com menos (`services.DETAIL`) até o limite de objetos
+  e o orçamento de pintura caberem. Terreno aberto é o fundo do documento, a
+  menos que seu campo tenha uma textura.
+
+### Etapa 3 — Preenchimento pela IA
+
+**Escopo:** com `aiFill` ligado, o assistente da mesa (a CLI configurada pelo
+mestre) preenche o projeto gerado por ferramentas novas: ler salas, papéis,
+conexões e encaixes livres da masmorra; ler as fichas dos personagens dos jogadores
+e as operações do pacote do sistema da mesa; colocar padrões do catálogo
+(preferidos); acrescentar Objetos Inteligentes livres cujos blueprints passem por
+`clean_definition` e por um ensaio `run_draft` antes de serem aceitos, com os erros
+devolvidos à IA; descrever salas (nome, texto de leitura em voz alta, notas do
+mestre, um diário da masmorra vinculado); e rodar a verificação. A IA balanceia
+expressões de rolagem, dificuldades e textos de consequência pelo sistema da mesa e
+pelas fichas; o núcleo continua independente de sistemas de RPG e só valida o
+formato. Armadilhas mostram a mensagem de consequência e pedem uma rolagem; nada
+aplica dano ainda. A etapa edita o projeto, não a cena, e pode ser desfeita por
+pedido.
+
+**Aceitação:** uma masmorra preenchida pela IA continua passando na verificação; um
+Objeto Inteligente livre inválido é recusado com o motivo; desfazer restaura o
+projeto gerado.
+
+### Etapa 5 — Padrões dependentes de arte e slots do tema
 
 **Escopo:** portão de alavanca, alavanca com contador, trio de tochas, passagem da
 tocha e baú; slots de tema para alavanca, tocha e baú; disponibilidade e motivos de
@@ -385,7 +582,7 @@ salas e portões.
 **Aceite:** a verificação relata o resultado de cada portão sem alterar o projeto
 nem a cena. Excluir um elemento de chave faz a verificação apontar o portão quebrado.
 
-### Etapa 5 — Nova rolagem parcial e salas fixadas
+### Etapa 6 — Nova rolagem parcial e salas fixadas
 
 **Escopo:** rolar de novo apenas mecanismos ou iluminação por meio de seus fluxos;
 fixar salas; preservar objetos que não estão na proveniência.
@@ -394,36 +591,116 @@ fixar salas; preservar objetos que não estão na proveniência.
 mestre inalterados; salas fixadas mantêm seu conteúdo; conflitos são explicados,
 nunca resolvidos em silêncio.
 
-### Etapa 6 — Contratos de extensão
+### Etapa 7 — Contratos de extensão
 
 **Escopo (decisão pendente):** templates da campanha marcados pelo mestre como
 padrões, com papel e encaixes; um contrato validado do host pelo qual pacotes de
 sistema contribuem padrões e preenchem espaços de encontro ou tesouro; salas
 pré-montadas a partir de **Meus objetos**.
 
-## Decisões pendentes
+## Decisões do responsável
 
-1. **Ponto de entrada.** Recomendado: **Ferramentas do Builder → Gerar masmorra**
-   dentro de um projeto, reaproveitando sua biblioteca, salvamento automático e
-   desfazer. Alternativa: um atalho adicional **Nova cena → Masmorra procedural** que
-   cria o projeto antes.
-2. **Armazenamento da proveniência.** Recomendado: o campo opcional `procedural` do
-   documento, que arquivos e cópias carregam sem código novo. Alternativa: um modelo
-   separado, que precisa de migração própria e suporte nos arquivos.
-3. **Nova rolagem após edições manuais.** Recomendado para as etapas 1–4:
-   substituição completa após confirmação; a preservação seletiva fica para a
-   etapa 5.
-4. **Arte padrão.** Recomendado: nenhuma arte de objeto embutida; os padrões sem
-   arte cobrem as primeiras entregas. Embutir qualquer imagem exige antes uma revisão
-   de licenciamento.
-5. **Participação de pacotes de sistema.** Se, e em qual etapa, pacotes de sistema
-   podem acrescentar padrões ou preencher espaços de encontro e tesouro.
+Registradas em 2026-12-05; substituem a lista de pendências anterior.
+
+1. **Ponto de entrada.** Um botão **Masmorras Procedurais** na barra superior de um
+   Map Builder refeito (etapa 0), dentro de um projeto, reaproveitando biblioteca,
+   salvamento automático e desfazer.
+2. **Tipos de layout.** Masmorra, caverna e híbrida, todos na etapa 1 (ampliados
+   pela decisão 9).
+3. **Preenchimento pela IA.** O assistente da mesa preenche a masmorra com Objetos
+   Inteligentes em fluxo livre, preferindo padrões do catálogo sempre que um
+   servir. Objetos Inteligentes livres são validados e ensaiados como qualquer
+   blueprint. Os invariantes determinísticos valem para o gerador; a etapa da IA é
+   um pedido comum do assistente, que pode ser desfeito.
+4. **Balanceamento.** O Gravewright não é preso a um jogo. A IA balanceia pelo
+   sistema da mesa e pelas fichas dos personagens dos jogadores; o núcleo não guarda
+   regras de jogo.
+5. **Armadilhas.** Por enquanto mostram a mensagem de consequência e pedem uma
+   rolagem; o mestre aplica qualquer efeito. Efeitos automáticos exigem um contrato
+   posterior com pacotes de sistema.
+6. **Texturas e sprites pela IA.** Adiados.
+7. A **proveniência** fica no campo opcional `procedural` do documento; a **nova
+   rolagem** após edições manuais substitui o conteúdo depois de confirmação até a
+   etapa 6; **nenhuma arte embutida**; **pacotes de sistema** podem contribuir com
+   padrões na etapa 7.
+8. **Materiais** (acrescentado no mesmo dia, antes da etapa 1). A modal de geração
+   oferece, para cada material (chão, parede, porta): **Padrão**, que deixa os
+   elementos sem imagem para usarem a aparência padrão do Builder (cor sólida do
+   chão, parede simples, porta nativa); ou uma **imagem**, já existente na
+   biblioteca do projeto (imagem ou família) ou enviada ali mesmo pela importação
+   normal. A escolha é por material; Padrão vem selecionado. A receita guarda a
+   escolha como `null`, um ID de asset ou um nome de família; arquivos de campanha
+   remapeiam IDs de assets como qualquer outra referência do documento.
+9. **Tipos de mapa e algoritmos** (acrescentado em 2026-12-05, depois da etapa 1). O
+   gerador oferece doze tipos, cada um com os algoritmos escolhidos pelo
+   responsável: masmorras tradicionais (Delaunay + MST + A*), cavernas (autômatos
+   celulares + flood fill), masmorras híbridas (BSP + autômatos celulares + A*),
+   castelos (BSP + gramática de formas), templos (gramática de grafos + BSP),
+   catacumbas (caminhada aleatória + MST), labirintos (Prim ou Kruskal aleatório),
+   ruínas (WFC + ruído), florestas (ruído simplex + disco de Poisson), cidades
+   (Voronoi + L-system + gramática de formas), mapas-múndi (ruído fractal +
+   Voronoi + erosão) e masmorras com enigmas (gramática de grafos + resolvedor de
+   restrições). As masmorras com enigmas trazem as trancas, placas, armadilhas,
+   portas secretas e atalhos da etapa 2.
+10. **Refinamento, variantes e campos de objetos** (acrescentado em 2026-12-06). O
+    responsável pediu para refinar os doze tipos e seus algoritmos, com cavernas
+    visivelmente mais orgânicas; escolher o tipo numa caixa de seleção; dar a todo
+    tipo **variantes** (subpresets) exclusivas dele (uma caverna de fogo difere de
+    uma de gelo); e dar a todo tipo seus próprios **campos de material**, objetos
+    incluídos (uma floresta recebe árvores, pedras e encostas), cada um aceitando
+    as famílias de assets que o projeto já tem sempre que couberem. Isso amplia a
+    decisão 8: todo campo continua oferecendo Padrão ou uma imagem ou família, e
+    campos de decoração sem forma padrão simples ficam de fora até uma arte ser
+    escolhida.
+11. **Elementos opcionais, mais objetos, sem arte não há objeto** (acrescentado em
+    2026-12-06, depois da decisão 10). Todo campo de objeto e a água, os matagais
+    e o entulho têm uma caixa de seleção que os inclui ou deixa de fora. Cada tipo
+    oferece um conjunto maior de objetos (barris, caixotes, baús, mesas,
+    braseiros, teias, troncos, tocos, flores, cogumelos, juncos, cristais,
+    barracas, carroças, bancos, postes, bancos de igreja, velas, caixões, feno,
+    vilarejos, navios…). O responsável decidiu então que **um objeto sem arte
+    fornecida não é desenhado**: o mapa fica com o layout básico. Isso substitui
+    as formas padrão de objetos da decisão 10 (copas pintadas, pedras, colunas
+    simples, bacias, marcadores de capital); superfícies mantêm suas cores
+    padrão.
+
+12. **Superfícies opcionais, entradas e cobertura de água** (2026-12-06).
+    Somente `recipe.BASE_SLOTS[type]` é obrigatório. Os demais materiais podem
+    ser omitidos, incluindo água do porto, paredes, telhados e biomas.
+    `options.py` abre entradas externas e ajusta a cobertura de líquido, com
+    cobertura efetiva e avisos de capacidade no relatório. `entrance` aceita
+    none/auto/north/south/east/west; `waterPercent` aceita null (padrão da
+    variante) ou inteiros de 0–100 do mapa inteiro. Mapas-múndi ajustam o nível
+    do mar e mantêm terreno básico sob os biomas opcionais. `lighting: "none"`
+    elimina todas as luzes; `mechanisms` controla fechaduras e regiões de
+    enigmas independentemente da arte das placas. Sem portas ou paredes, não
+    há fechaduras de enigmas. O editor oferece um atalho para somente piso.
+    A versão do gerador é 3; `RANDOM_VERSION = 2` preserva os fluxos aleatórios
+    anteriores do layout. Documentos e procedência existentes continuam
+    legíveis. O guia do usuário explica a precisão por célula e os limites
+    de terreno fechado.
+
+13. **Acessos externos e água natural** (2026-12-06). A versão do gerador é 4;
+    a aleatoriedade do layout permanece na versão 2. `entranceStyle` seleciona
+    caminho, escadaria ou ponte da abertura até a borda escolhida do mapa. O
+    acesso segue o espaço externo e respeita paredes e objetos emitidos.
+    `shore.py` arredonda os limites do líquido e mede sua área, compensando a
+    seleção de células pela suavização. `waterBanks` e `waterDepth` ativam,
+    independentemente, margens e sombreamento de águas profundas. `dryRoutes`
+    reserva terreno conectado entre os centros das salas, exclui objetos
+    próximos e verifica as paredes emitidas; isso pode reduzir a cobertura de
+    água possível. `waterCrossings` seleciona nenhuma travessia, pontes ou
+    passagens rasas, desviando das paredes e preservando os estados das portas
+    e enigmas. As travessias mantêm a água por baixo. Caminhos secos e travessias
+    não se aplicam a mapas-múndi. São pisos comuns editáveis, com procedência
+    estável e sem penalidades de movimento específicas de sistemas. A receita
+    salva todas as escolhas. A próxima etapa solicitada é manipular mapas pela
+    integração MCP existente, descrita em [MCP](mcp.md).
 
 ## Fora do escopo
 
 - Geração durante o jogo ou masmorras infinitas; a geração é uma etapa de autoria.
-- Cavernas e layouts orgânicos pelo modo Pintura e pelas formas de piso; um
-  algoritmo de layout posterior pode emiti-los sob o mesmo contrato.
+- Texturas e sprites criados pela IA; adiados pelo responsável.
 - Masmorras de vários níveis; dependem da transferência entre cenas (etapa 8B dos
   Objetos Inteligentes).
 - Monstros, dano, testes e tesouro; pertencem aos pacotes de sistema.

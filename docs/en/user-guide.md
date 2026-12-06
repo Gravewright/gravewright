@@ -57,17 +57,18 @@ For a first Builder project:
 
 1. Choose **New scene → Map Builder** and name the project in the header.
    Entering the Builder preserves the players' current scene.
-2. Use **Panels → Settings** for map dimensions and cell size. The header chooses
-   **Tiles** or **Painting**; **Panels → Tools** holds the active brush options.
-3. Import your own images through **Library → Import**, or choose a ready-made
+2. Use **☰ → Map settings** for map dimensions and cell size. The tool options bar
+   below the header chooses **Tiles** or **Painting** and holds the active brush options.
+3. Import your own images through **Library → Import assets**, or choose a ready-made
    map background. Set the grid dimensions to match the image.
-4. Paint floors and add walls, doors, objects, lights or effects. **Panels → Layers**
-   controls the active layer, visibility, locks and contents. Select an element
-   and use **Panels → Selection** for its properties.
+4. Paint floors with the left tool rail and add walls, doors, objects, lights or
+   effects from the library categories. The **Layers** tab controls the active
+   layer, visibility, locks and contents. Select an element and use the
+   **Selection** tab for its properties.
 5. Wait for the header to report that the project is saved. Edits save
    automatically; the status button and **Ctrl+S** synchronize immediately.
-   Reopen saved work through **Panels → Projects**.
-6. Use **Preview** to inspect the map. Use **Test behavior** for an available
+   Reopen saved work through **Saved projects**, the arrow beside the map name.
+6. Use **Preview** to inspect the map. Use **☰ → Test behavior** for an available
    Smart Object graph; rehearsal reports predictions without committing gameplay
    effects. See the [Map Builder guide](map-builder.md) for supported objects.
 7. Choose **Generate scene** to create a private native scene. After linking,

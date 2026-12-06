@@ -1,9 +1,11 @@
-// Table controls expose the selected system and all ordinary extensions.
-// A compendium module that requires another system stays listed only while
-// selected, so the GM can still deactivate it.
+// Table controls list every installed module, language packages included;
+// systems have their own section because a table uses exactly one. A
+// compendium module that requires another system stays listed only while
+// selected, so the GM can still deactivate it. Django apps run for the whole
+// server and are not table modules.
 export function tablePackages(packages, systemId, modules = []) {
   const active = pkg => modules.some(row => row.id === pkg.id && row.version === pkg.version);
-  return packages.filter(pkg => pkg.system ? pkg.id === systemId && active(pkg) : (
+  return packages.filter(pkg => !pkg.system && !pkg.django && (
     !pkg.content?.requiresSystem || pkg.content.requiresSystem.id === systemId || active(pkg)
   ));
 }

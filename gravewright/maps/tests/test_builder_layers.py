@@ -4,6 +4,7 @@ from copy import deepcopy
 import uuid
 
 from django.test import TestCase, override_settings
+from gravewright.maps.tests import ORIGINAL_BUILDER_LIMITS
 from PIL import Image
 
 from gravewright.maps import builder_render, builder_services, objects
@@ -13,7 +14,7 @@ from . import test_builder_projects as fixtures
 
 
 @override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"],
-                   ALLOWED_HOSTS=["testserver"], GRAVEWRIGHT_MAP_TILER="pillow")
+                   ALLOWED_HOSTS=["testserver"], GRAVEWRIGHT_MAP_TILER="pillow", **ORIGINAL_BUILDER_LIMITS)
 class BuilderLayerTests(TestCase):
     setUp = fixtures.BuilderProjectTests.setUp
     asset = fixtures.BuilderProjectTests.asset

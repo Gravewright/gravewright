@@ -3,6 +3,7 @@
 from gravewright.journals.services import identifier
 from gravewright.maps.services import MapError
 from .schema import normalize
+from gravewright.administration.configuration import runtime
 
 DESCRIPTOR = {
     'systemId': 'gravewright-pdf-system',
@@ -20,7 +21,7 @@ SHEET = {
 
 def validate_upload(file):
     from django.conf import settings
-    limit = settings.PDF_SYSTEM_UPLOAD_MAX_BYTES
+    limit = runtime.PDF_SYSTEM_UPLOAD_MAX_BYTES
     if not file or file.size > limit:
         raise MapError(f'The PDF must be no larger than {limit / (1024 * 1024):g} MB.')
     raw = file.read()

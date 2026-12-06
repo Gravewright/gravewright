@@ -18,7 +18,7 @@ import time
 import traceback
 from urllib.request import urlopen
 
-from map_builder import ROOT, MEASURE, builder_tool, change_locale, fixture_environment, serve
+from map_builder import builder_category, builder_library_tab, ROOT, MEASURE, builder_tool, change_locale, fixture_environment, serve
 from map_builder_reference import reference_geometry, set_name, wait_ready
 
 
@@ -60,6 +60,7 @@ def check_browser(base, seed, output, executable):
             reference_geometry(page)
 
             def open_import():
+                builder_library_tab(page)
                 page.locator('[data-builder-import]').click()
                 modal = page.locator('[data-builder-import-modal]')
                 expect(modal).to_be_visible()
@@ -102,7 +103,7 @@ def check_browser(base, seed, output, executable):
                 }""", {'x': x, 'y': y})
 
             def stroke(points, check_preview=False):
-                is_floor = page.locator('[data-builder-tool=floor]').get_attribute('aria-pressed') == 'true'
+                is_floor = page.locator('[data-map-builder]').get_attribute('data-tool') == 'floor'
                 start, *rest = [point(x, y) for x, y in points]
                 page.mouse.move(start['x'], start['y'])
                 page.mouse.down()
@@ -167,7 +168,7 @@ def check_browser(base, seed, output, executable):
             # Type selection is independent of the currently active Wall tool.
             first = import_files('floor', family, [image_payload('Dungeon A.png', '#7c6a54'),
                                                     image_payload('Dungeon B.png', '#526d71')])
-            expect(page.locator('[data-builder-tool=floor]')).to_have_attribute('aria-pressed', 'true')
+            expect(page.locator('[data-map-builder]')).to_have_attribute('data-tool', 'floor')
             family_card = page.locator('[data-family-name]').filter(has_text=family)
             expect(family_card).to_have_count(1)
             expect(family_card).to_be_visible()
@@ -337,7 +338,7 @@ def check_browser(base, seed, output, executable):
             records.append({'case': 'editing-settings-cancels-polygon-without-losing-new-name', 'name': renamed})
 
             before_type_edit = save()['document']
-            page.locator('[data-builder-role=floor]').click()
+            builder_category(page, 'floor')
             page.locator(f'[data-asset-id="{asset_ids[0]}"]').dblclick()
             editor = page.locator('[data-builder-asset-modal]')
             editor.locator('[data-builder-import-family]').fill('')
@@ -351,7 +352,7 @@ def check_browser(base, seed, output, executable):
             wall_family = 'Crypt walls'
             wall_assets = import_files('wall', wall_family, [image_payload('Crypt wall A.png', '#73766f'),
                                                            image_payload('Crypt wall B.png', '#5d665b')])
-            expect(page.locator('[data-builder-tool=wall]')).to_have_attribute('aria-pressed', 'true')
+            expect(page.locator('[data-map-builder]')).to_have_attribute('data-tool', 'wall')
             page.locator('[data-builder-brush-material]').select_option('family:' + wall_family)
             page.evaluate('() => { window.familyOriginalRandom = Math.random; Math.random = () => .05; }')
             try:
@@ -367,10 +368,10 @@ def check_browser(base, seed, output, executable):
             assert len(walls) == 2 and {wall['assetId'] for wall in walls} == set(wall_assets), walls
 
             door_assets = import_files('door', '', [image_payload('Crypt door.png', '#96673e')])
-            expect(page.locator('[data-builder-tool=door]')).to_have_attribute('aria-pressed', 'true')
+            expect(page.locator('[data-map-builder]')).to_have_attribute('data-tool', 'door')
             stroke([(4, 18), (5, 18)])
             object_assets = import_files('decoration', '', [image_payload('Wooden crate.png', '#8d5c38')])
-            expect(page.locator('[data-builder-tool=decoration]')).to_have_attribute('aria-pressed', 'true')
+            expect(page.locator('[data-map-builder]')).to_have_attribute('data-tool', 'decoration')
             click(25, 20)
             typed = save()['document']
             assert len(typed['doors']) == len(typed['decorations']) == 1, typed
@@ -388,7 +389,7 @@ def check_browser(base, seed, output, executable):
             persisted = page.request.get(api + '/projects/' + project_id).json()['project']
             assert persisted['document'] == project['document'], 'Concrete tile assignments must survive reload.'
             builder_tool(page, 'floor')
-            page.locator('[data-builder-role=floor]').click()
+            builder_category(page, 'floor')
             page.locator('[data-family-name]').filter(has_text=family).click()
             expect(page.locator('[data-builder-brush-material]')).to_have_value('family:' + family)
             reference_geometry(page)
@@ -422,12 +423,12 @@ def check_browser(base, seed, output, executable):
                 wait_ready(page)
                 expect(page.locator('html')).to_have_attribute('lang', locale)
                 builder_tool(page, 'floor')
-                page.locator('[data-builder-role=floor]').click()
+                builder_category(page, 'floor')
                 page.locator('[data-family-name]').filter(has_text=family).click()
                 shape = page.locator('[data-builder-paint-mode]')
                 assert shape.locator('option').all_text_contents() == words['shapes']
                 expect(shape.locator('..')).to_contain_text(words['paintLabel'])
-                expect(page.locator('[data-builder-title]')).to_have_text(renamed)
+                expect(page.locator('[data-builder-title]')).to_have_value(renamed)
                 page.screenshot(path=str(output / f'families-painted-{locale}.png'))
                 page.set_viewport_size({'width': 390, 'height': 844})
                 modal = open_import()

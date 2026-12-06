@@ -17,6 +17,7 @@ from gravewright.maps.models import Receipt
 from gravewright.maps.objects import boolean, choice, number
 
 from .models import Token
+from gravewright.administration.configuration import runtime
 
 
 def control(row, who):
@@ -363,7 +364,7 @@ def _write_command(campaign, user, action, raw, request_id):
             or len(set(map(str, ids))) != len(ids)
         ):
             raise maps.MapError("Invalid token selection.")
-        if action == "duplicate" and len(ids) > settings.TOKEN_CREATE_MANY_MAX:
+        if action == "duplicate" and len(ids) > runtime.TOKEN_CREATE_MANY_MAX:
             raise maps.MapError("Token creation limit exceeded.")
         selected = [get(i, who) for i in ids]
         if any(t.scene_id != scene.pk for t in selected):

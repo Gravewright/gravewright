@@ -782,5 +782,26 @@
     "version": "3.15.1",
     "source": "https://aomedia.googlesource.com/aom/+/refs/tags/v3.15.1/AUTHORS?format=TEXT",
     "sha256": "c31b80ca48fde06ca03aef2f3dec15413fe0c2661fe6b56e86ccd69dbc6f9a1d"
+  },
+  {
+    "file": "LICENSES/third-party/launcher/pyinstaller/COPYING.txt",
+    "package": "pyinstaller",
+    "version": "6.17.0",
+    "source": "https://raw.githubusercontent.com/pyinstaller/pyinstaller/v6.17.0/COPYING.txt",
+    "sha256": "dcf75fdb959db1e3b41c0f8505069d2ece781b5ec6b3d0a4d30975cfc6580245"
+  },
+  {
+    "file": "LICENSES/third-party/launcher/appimagetool/LICENSE",
+    "package": "appimagetool",
+    "version": "1.9.1",
+    "source": "https://raw.githubusercontent.com/AppImage/appimagetool/1.9.1/LICENSE",
+    "sha256": "d726eb47bb96b7e7f8971a1431575ab4fd8780b5d2efde3552c70ef71469015f"
+  },
+  {
+    "file": "LICENSES/third-party/launcher/appimage-runtime/LICENSE",
+    "package": "appimage-type2-runtime",
+    "version": "fedfad51acc2860b2916a1eef32ba4a500ff31ef",
+    "source": "https://raw.githubusercontent.com/AppImage/type2-runtime/fedfad51acc2860b2916a1eef32ba4a500ff31ef/LICENSE",
+    "sha256": "aa154fc9070614bbe7921f89db11efd1dba7a1f3a41685958110e2230f9c0ca1"
   }
 ]

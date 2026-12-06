@@ -4,7 +4,7 @@ from migration_closure import main
 from map_builder_reference import wait_ready
 from table_translator import SEED as LANGUAGE_SEED
 from map_pointer_preferences import environment
-from map_builder import change_locale
+from map_builder import builder_category, builder_menu, change_locale
 
 SEED = LANGUAGE_SEED + """
 import uuid
@@ -41,7 +41,7 @@ def check(gm,player,data,output):
     def point(x,y):
         return gm.evaluate("""p=>{const s=document.querySelector('[data-builder-canvas]'),q=new DOMPoint(p.x,p.y).matrixTransform(s.getScreenCTM());return [q.x,q.y]}""",{'x':x,'y':y})
     def tools():
-        gm.locator('[data-builder-productivity-open]').click()
+        builder_menu(gm, '[data-builder-productivity-open]')
         modal=gm.locator('[data-builder-productivity]');expect(modal).to_be_visible();return modal
     gm.locator('[data-builder-quick-tool=select]').click()
     for index,(x,y) in enumerate(((2.5,2.5),(5.5,4.5),(9.5,6.5))):
@@ -71,7 +71,7 @@ def check(gm,player,data,output):
     modal.locator('[data-builder-scatter-option=spacing]').dispatch_event('change')
     modal.get_by_role('button',name='Close',exact=True).click()
     # Select through the normal Objects library rather than changing saved project data.
-    gm.locator('[data-builder-role=decoration]').click()
+    builder_category(gm, 'decoration')
     gm.locator('[data-asset-id="'+data['asset']+'"]').click()
     a,b=point(3,11),point(8,11)
     gm.mouse.move(*a);gm.mouse.down();gm.mouse.move(*b,steps=12);gm.mouse.up()

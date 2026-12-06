@@ -7,21 +7,17 @@ from gravewright.accounts.client_ip import client_ip
 
 
 class EngineConfigurationTests(SimpleTestCase):
-    def test_projection_concurrency_defaults_to_two_and_can_be_disabled(self):
-        name = 'GRAVEWRIGHT_REALTIME_PROJECTION_CONCURRENCY'
-        with patch.dict(os.environ):
-            os.environ.pop(name, None)
-            self.assertEqual(configure()[name], 2)
-        for value in ('0', '1', '4'):
-            with self.subTest(value=value), patch.dict(os.environ, {name: value}):
-                self.assertEqual(configure()[name], int(value))
-        for value in ('-1', 'invalid', '1.5'):
-            with self.subTest(value=value), patch.dict(os.environ, {name: value}):
-                with self.assertRaises(ValueError):
-                    configure()
+    def test_fixed_limits_ignore_old_env_lines(self):
+        # These limits are no longer configurable; leftover .env lines change nothing.
+        with patch.dict(os.environ, {'GRAVEWRIGHT_REALTIME_PROJECTION_CONCURRENCY': '0', 'WS_MAX_MESSAGE_MB': '9',
+                                     'SCENE_VIEWPORT_MAX_AREA_CHUNKS': '9999', 'DATABASE_POOL_TIMEOUT': 'x'}):
+            values = configure()
+        self.assertEqual(values['GRAVEWRIGHT_REALTIME_PROJECTION_CONCURRENCY'], 2)
+        self.assertEqual(values['WS_MAX_MESSAGE_BYTES'], 65536)
+        self.assertEqual(values['SCENE_VIEWPORT_MAX_AREA_CHUNKS'], 256)
 
     def test_invalid_limits_fail_at_startup(self):
-        for name in ('WS_MAX_MESSAGE_BYTES', 'JOURNAL_IMAGE_MAX_BYTES', 'MAP_MAX_TILE_COUNT', 'CAMPAIGN_SNAPSHOT_RETENTION'):
+        for name in ('JOURNAL_IMAGE_MAX_BYTES', 'MAP_MAX_TILE_COUNT', 'CAMPAIGN_SNAPSHOT_RETENTION'):
             with self.subTest(name=name), patch.dict(os.environ, {name: '0'}):
                 os.environ.pop(name.removesuffix('_BYTES') + '_MB', None)
                 with self.assertRaises(ValueError):
@@ -40,8 +36,8 @@ class EngineConfigurationTests(SimpleTestCase):
         with patch.dict(os.environ, {'MAP_UPLOAD_MAX_MB': '2.5'}):
             self.assertEqual(configure()['MAP_UPLOAD_MAX_BYTES'], 2621440)
 
-    def test_invalid_expiration_and_viewport(self):
-        for values in ({'JOIN_CODE_DEFAULT_EXPIRES_HOURS':'9999'}, {'SCENE_VIEWPORT_MAX_AREA_CHUNKS':'9999'}):
+    def test_default_join_code_lifetime_cannot_exceed_the_longest(self):
+        for values in ({'JOIN_CODE_DEFAULT_EXPIRES_HOURS': '9999'},):
             with patch.dict(os.environ, values):
                 with self.assertRaises(ValueError):
                     configure()

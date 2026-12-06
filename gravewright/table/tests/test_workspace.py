@@ -11,7 +11,7 @@ class WorkspaceTests(TestCase):
         page = self.client.get(self.path)
         for marker in ('data-table-language', 'data-table-ping', 'data-table-conditions', 'data-table-marketplace'):
             self.assertContains(page, marker)
-        account = self.client.get('/inside?section=settings')
+        account = self.client.get('/inside?section=profile')
         self.assertContains(account, 'account-settings__identity')
         for marker in ('data-language-settings', 'class="ping-preferences', 'class="condition-preferences', 'data-default-marketplace'):
             self.assertNotContains(account, marker)
@@ -33,7 +33,7 @@ class WorkspaceTests(TestCase):
             self.assertEqual(response['Location'], self.path)
             self.assertEqual(UserPreference.objects.get(user=self.owner).locale, 'pt-BR')
             response = self.client.post('/inside/language', {'locale': 'en', 'next': 'https://other.test'})
-            self.assertEqual(response['Location'], '/inside?section=settings')
+            self.assertEqual(response['Location'], '/inside?section=profile')
             response = self.client.post('/inside/language', {'locale': 'pt-BR'}, HTTP_ACCEPT='application/json')
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.json(), {'locale': 'pt-BR'})

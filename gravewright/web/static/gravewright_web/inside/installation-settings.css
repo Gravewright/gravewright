@@ -1,0 +1,37 @@
+/* Settings: installation options for the owner, in tabs. */
+.installation-settings{display:grid;gap:var(--space-5);min-width:0;max-width:960px}
+.installation-settings h1,.installation-settings p{margin:var(--space-0)}
+.installation-settings__header{display:grid;gap:var(--space-2)}
+.installation-settings p{font-size:var(--text-md);line-height:var(--leading-relaxed);color:var(--text-muted)}
+.installation-settings__notice,.installation-settings__addresses{display:grid;gap:var(--space-2);padding:var(--space-3) var(--space-4);border:var(--border-hairline);border-radius:var(--radius-md);background:var(--surface-raised)}
+.installation-settings__notice{border-color:color-mix(in srgb,var(--accent) 45%,var(--border))}
+.installation-settings__notice code,.installation-settings__addresses code{font-size:var(--text-md);overflow-wrap:anywhere;color:var(--text)}
+.installation-settings__addresses ul{display:grid;gap:var(--space-1);margin:var(--space-0);padding-left:var(--space-5)}
+.installation-settings__tabs{display:flex;flex-wrap:wrap;gap:var(--space-1);border-bottom:var(--border-hairline)}
+.installation-settings__tabs button{padding:var(--space-2) var(--space-3);border:var(--border-hairline);border-bottom:0;border-radius:var(--radius-sm) var(--radius-sm) 0 0;background:transparent;color:var(--text-muted);font:inherit;font-size:var(--text-md);cursor:pointer}
+.installation-settings__tabs button[aria-selected=true]{background:var(--surface-raised);color:var(--text);border-color:color-mix(in srgb,var(--accent) 55%,var(--border))}
+.installation-settings__tabs button:focus-visible{outline:var(--size-2) solid var(--accent);outline-offset:var(--size-2)}
+.installation-settings__form{display:grid;gap:var(--space-5);min-width:0}
+.installation-settings__panel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-4) var(--space-5);align-items:start}
+.installation-settings__panel[hidden]{display:none}
+.installation-settings__panel>.installation-settings__addresses,.installation-settings__panel>.installation-settings__help{grid-column:1/-1}
+.installation-settings__option{display:grid;gap:var(--space-1);min-width:0}
+.installation-settings__option[data-kind=domains]{grid-column:1/-1}
+.installation-settings__field{display:grid;gap:var(--space-1);font-size:var(--text-md);min-width:0;color:var(--text)}
+.installation-settings__number{display:flex;align-items:center;gap:var(--space-2);min-width:0}
+.installation-settings__unit{flex:0 0 auto;color:var(--text-muted);font-size:var(--text-md)}
+.installation-settings input:not([type=checkbox]),.installation-settings select,.installation-settings textarea{width:100%;box-sizing:border-box;min-width:0;min-height:var(--control-height-sm);background:var(--surface-field);color:var(--text);border:var(--border-hairline);border-radius:var(--radius-sm);padding:var(--space-2);font:inherit;font-size:var(--text-md)}
+.installation-settings textarea{resize:vertical;line-height:var(--leading-normal)}
+.installation-settings [aria-invalid=true]{border-color:var(--danger)}
+.installation-settings__switch{display:flex;align-items:flex-start;gap:var(--space-2);font-size:var(--text-md);line-height:var(--leading-normal);cursor:pointer;color:var(--text)}
+.installation-settings__switch input{flex:0 0 auto;accent-color:var(--accent);margin:var(--space-half) var(--space-0) var(--space-0)}
+.installation-settings input:focus-visible,.installation-settings select:focus-visible,.installation-settings textarea:focus-visible{outline:var(--size-2) solid var(--accent);outline-offset:var(--size-2)}
+.installation-settings__source{color:var(--accent) !important}
+.installation-settings__actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.installation-settings__alert{color:var(--danger-text) !important}
+.installation-settings__status{color:var(--accent) !important}
+.installation-settings [hidden]{display:none}
+.campaign-hub__profile{display:inline-flex;align-items:center;gap:var(--space-1);padding:var(--space-2) var(--space-3);border:var(--border-hairline);border-radius:var(--radius-sm);background:transparent;color:var(--text-muted);font:inherit;font-size:var(--text-md);cursor:pointer}
+.campaign-hub__profile svg{width:16px;height:16px}
+.campaign-hub__profile:hover,.campaign-hub__profile--active{border-color:var(--accent);color:var(--text)}
+@media(max-width:760px){.installation-settings__panel{grid-template-columns:minmax(0,1fr)}.campaign-hub__profile span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}

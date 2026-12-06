@@ -20,7 +20,7 @@ from urllib.request import urlopen
 from uuid import uuid4
 
 from campaign_management import serve, snapshot as control_snapshot
-from map_builder import ROOT, MEASURE, builder_sidebar, builder_tool, builder_workspace, change_locale, fixture_environment
+from map_builder import builder_menu, ROOT, MEASURE, builder_sidebar, builder_tool, builder_workspace, change_locale, fixture_environment
 from map_builder_asset_removal import BuilderReview
 from map_builder_blueprints import artwork
 from map_builder_clocks import snapshot as domain_snapshot
@@ -385,7 +385,7 @@ def check_browser(base, seed, output, executable, read_snapshot):
 
             before = domain_snapshot(output)
             player.evaluate('window.__clueStates=[]')
-            gm.locator('[data-builder-test]').click()
+            builder_menu(gm, '[data-builder-test]')
             rehearsal = gm.locator('[data-playtest]')
             expect(rehearsal).to_be_visible()
             rehearsal.locator('[data-playtest-element]').select_option(owner)

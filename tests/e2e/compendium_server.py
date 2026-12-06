@@ -51,8 +51,7 @@ def main():
         'GRAVEWRIGHT_API_MODULES_ROOT': '', 'GRAVEWRIGHT_DJANGO_MODULES_ROOT': '',
         'GRAVEWRIGHT_DJANGO_REGISTRY': str(fixture / 'modules/server-apps.json'),
         'GRAVEWRIGHT_REDIS_URL': '', 'GRAVEWRIGHT_MARKETPLACE_URL': '',
-        'GRAVEWRIGHT_MARKETPLACE_KEYS_FILE': '', 'GRAVEWRIGHT_RELEASES_REPOSITORY': '',
-        'GRAVEWRIGHT_HOST': '127.0.0.1', 'GRAVEWRIGHT_PORT': str(port),
+        'GRAVEWRIGHT_MARKETPLACE_KEYS_FILE': '', 'GRAVEWRIGHT_RELEASES_REPOSITORY': '', 'GRAVEWRIGHT_PORT': str(port),
         'GRAVEWRIGHT_PUBLIC_ORIGIN': '', 'TRUSTED_PROXIES': '',
     })
     import django
@@ -105,10 +104,6 @@ def main():
         for locale, messages in translations.items():
             archive.writestr(f'locales/{locale}.json', json.dumps(messages, ensure_ascii=False))
     host().install_local(buffer.getvalue(), expected_type='module')
-    client = Client(); client.force_login(users['gm'])
-    response = client.post('/api/module-packages/activation', {'id':language_manifest['id'],'version':'0.1.0','enabled':True}, content_type='application/json')
-    if response.status_code != 200:
-        raise RuntimeError(f'Could not activate synthetic review languages: {response.content!r}')
     archives = [path.resolve().read_bytes() for path in args.archive]
     if not archives:
         manifest = {'id': 'example.compendium-review', 'version': '0.1.0', 'name': 'Synthetic compendium review',
@@ -130,7 +125,9 @@ def main():
         for name, user in users.items():
             membership = Membership.objects.create(campaign=campaign, user=user, role='gm' if name == 'gm' else 'player')
             Onboarding.objects.create(membership=membership, dismissed=True, player_shown_at=timezone.now())
-        ModuleSet.objects.create(campaign=campaign, modules={package['id']: package['version']})
+        # Each review table turns on its system and the synthetic language package.
+        ModuleSet.objects.create(campaign=campaign, modules={package['id']: package['version'],
+                                                             language_manifest['id']: '0.1.0'})
         scene = Scene.objects.create(campaign=campaign, name='Review scene', width=1024, height=768, settings=deepcopy(DEFAULTS))
         Broadcast.objects.create(campaign=campaign, scene=scene)
         types = [(kind, row['id']) for kind, key in [('actor', 'actorTypes'), ('item', 'itemTypes')]

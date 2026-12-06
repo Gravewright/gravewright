@@ -1,4 +1,5 @@
 /** Deterministic radial terrain masks. Source coordinates are floor-bbox local. */
+import { builderLimits } from './limits.js';
 export const terrainBrushLimits = Object.freeze({ dabs: 2048, documentDabs: 8192,
     workPixels: 67108864, minSize: .001, maxRadius: 10000, holdMilliseconds: 50, spacing: .2 });
 const invalid = 'Invalid floor brush.';
@@ -45,13 +46,13 @@ export function terrainBrushError(document, floors = document.floors || []) {
         const error = structureError(item);
         if (error) return error;
         count += item.brush.points.length;
-        if (count > terrainBrushLimits.documentDabs) return tooMany;
+        if (count > builderLimits.maxTerrainDocumentDabs) return tooMany;
         const bounds = terrainBrushBounds(item, document.cellSize);
         for (const point of item.brush.points) {
             if (point[2] === 0) continue;
             const dab = dabBounds(item, point, document.cellSize, bounds);
             work += Math.max(0, dab.right - dab.left) * Math.max(0, dab.bottom - dab.top);
-            if (work > terrainBrushLimits.workPixels) return tooComplex;
+            if (work > builderLimits.maxTerrainBrushPixels) return tooComplex;
         }
     }
     return null;

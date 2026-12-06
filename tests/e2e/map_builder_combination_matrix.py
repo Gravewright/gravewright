@@ -11,7 +11,7 @@ import json
 from uuid import uuid4
 
 import map_builder_blueprints as harness
-from map_builder import builder_sidebar, builder_tool, builder_workspace
+from map_builder import builder_menu, builder_sidebar, builder_tool, builder_workspace
 from map_builder_asset_removal import BuilderReview
 from map_builder_playtest import chain, node
 from map_builder_reference import close_panel, upload_asset, wait_ready
@@ -338,7 +338,7 @@ def check_browser(base, seed, output, executable):
                 records.append({'case': 'owner-event-capability', 'kind': kind, 'events': sorted(actual)})
 
             close_panel(page)
-            page.locator('[data-builder-test]').click()
+            builder_menu(page, '[data-builder-test]')
             rehearsal = page.locator('[data-playtest]')
             rehearsal.locator('[data-playtest-element]').select_option(owner)
             rehearsal.locator('[data-playtest-event]').select_option('signal:Unsupported')

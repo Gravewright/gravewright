@@ -37,18 +37,13 @@ class StaleSidecarTests(SimpleTestCase):
 
 
 class JournalModeSettingTests(SimpleTestCase):
-    def test_wal_is_the_default_and_delete_remains_available(self):
-        with patch.dict(os.environ, {}, clear=False):
-            os.environ.pop('DATABASE_JOURNAL_MODE', None)
-            self.assertEqual(configure()['DATABASE_JOURNAL_MODE'], 'wal')
-        with patch.dict(os.environ, {'DATABASE_JOURNAL_MODE': ' Delete '}):
-            self.assertEqual(configure()['DATABASE_JOURNAL_MODE'], 'delete')
-
-    def test_unknown_journal_modes_are_refused(self):
-        for value in ('memory', 'off', 'truncate', 'wal2'):
-            with self.subTest(value=value), patch.dict(os.environ, {'DATABASE_JOURNAL_MODE': value}):
-                with self.assertRaisesMessage(ValueError, 'DATABASE_JOURNAL_MODE'):
-                    configure()
+    def test_wal_is_always_used_and_an_old_journal_line_changes_nothing(self):
+        for value in (None, 'delete', 'memory', 'wal2'):
+            with self.subTest(value=value), patch.dict(os.environ, {}, clear=False):
+                os.environ.pop('DATABASE_JOURNAL_MODE', None)
+                if value is not None:
+                    os.environ['DATABASE_JOURNAL_MODE'] = value
+                self.assertEqual(configure()['DATABASE_JOURNAL_MODE'], 'wal')
 
 
 class WriteAheadLogTests(TransactionTestCase):

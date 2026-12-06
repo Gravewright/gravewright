@@ -27,6 +27,13 @@ Useful areas to inspect:
 
 Templates carry IDs and `data-*` attributes that native controllers and extension surfaces depend on. Changing one may affect the corresponding controller, Datastar signals, and module attachment. Check all three before renaming selectors or replacing an entire panel.
 
+Keep interface copy focused on actions and state. Do not add decorative
+introductions, descriptions that repeat a heading, or implementation details
+such as the algorithms behind procedural maps. Keep control instructions,
+permissions, errors and consequences of destructive actions visible where needed.
+Empty states should name what is missing and offer the relevant action. Preserve
+descriptions authored by users and content supplied by installed packages.
+
 `modules/static/gravewright_modules/domain-api.js` exposes the generated domain
 contract to pages and leased modules. `file-api.js` keeps file bytes in multipart
 requests and returns authenticated blobs; `global-api.js` owns account, campaign,
@@ -276,11 +283,13 @@ floor artwork remains baked; a dynamic surface carries its source name on the
 native image. The Selection inspector owns one name field per selected element,
 and layers, behavior catalogs and light/door choices prefer authored labels.
 
-The library's persistent tool strip exposes its additional controls through
-`data-builder-dock-tool`; existing panel tool selectors remain distinct. Tool
-changes flush the focused property before returning focus to the canvas. The
-strip scrolls independently on narrow screens and keeps a stable layout when
-the native light/effect library replaces the asset cards.
+Library categories are `data-builder-role` buttons (plus the `data-builder-dock-tool`
+Region button) that work as a single-open accordion: opening one arms its tool,
+and the shared asset list is moved right after the open header so reading and
+Tab order follow it. Tool changes flush the focused property before returning
+focus to the canvas. Search, the filter, the categories and the import footer
+keep a stable layout when the native light/effect library replaces the asset
+cards.
 
 The header mode selector honors optional `editingMode: "tiles" | "paint"`;
 omission defaults to Tiles without changing the source. Tiles and terrain
@@ -305,15 +314,17 @@ Layer duplication reuses atomic object duplication with an exact one-cell
 offset on both axes, new IDs and remapped internal Smart Object references.
 Bounds, global door overlap and project limits can reject the entire copy.
 Isolation is an editor filter; project visibility and native generation retain
-their existing semantics. Drawing controls belong to the auxiliary panel's
-**Tools** tab, leaving the canvas space available when the panel is closed.
+their existing semantics. Drawing controls live in the tool options bar below
+the header, so the canvas keeps its space between the tool rail and side panel.
 
-The **Panels** launcher opens the drawer's six linked tabs in a three-column
-grid. Each tab retains its own scroll position; the heading and tabs stay visible
-above the scrolling content. Arrow keys, Home and End navigate the tabs, while
-closing the drawer returns focus to its opener. Active brush settings precede
-the compact tool palette, and detailed brush help is a separate disclosure.
-Panel navigation and scrolling do not change the saved project or its history.
+The side panel's tabs (Library, Layers and, while something is selected,
+Selection) are linked to their tabpanels. Each tab retains its own scroll
+position; Arrow keys, Home and End navigate the visible tabs. Map settings and
+Scene review open in the same panel under a heading with a close button; closing
+returns to the previous tab and restores focus to the opener (the ☰ menu or the
+status-bar map size). Active brush settings sit in the options bar, and detailed
+brush help is a separate disclosure beside the history buttons. Panel navigation
+and scrolling do not change the saved project or its history.
 
 Tiles repainting compares the topmost floor material before replacing coverage.
 An unchanged cell or completely matching free stroke retains its source rows
@@ -729,37 +740,38 @@ at the start, then retains each cell's image and object ID across previews.
 `workspace.js` handles input and commits each completed gesture once to undo
 history. Cancellation or an object-limit failure preserves the source document.
 
-The Studio has a full-width canvas and a horizontal asset library below it.
-The existing auxiliary drawer's **Tools** tab contains the tool buttons, material,
-brush settings, active layer and snap toggle. These controls retain their
-existing `data-builder-*` hooks and listeners without duplicated DOM controls.
-The header contains the quick map-name input, Select/Paint/Erase shortcuts and
-a brush-size input, then undo/redo before the save status button, preview and
-scene generation. The quick controls use their own hooks and share the existing
-tool and brush state with Tools. Paint restores the freehand floor brush and
-paint operation and selects the Floor library category; Erase retains whole-object
-erasure. The size mirrors Tools and is enabled for the freehand floor brush,
-including floor area erasure. It retains the snapped 1–20 and unsnapped
-0.05–20-cell limits and bracket shortcuts. Selection retains Shift-click and box
-selection. Preview and pending
-requests disable these editing controls. The quick name mirrors Settings: Enter
-or blur commits one history operation, Escape cancels the draft, and Ctrl+S
+The Studio places a header, a tool options bar, a left tool rail, the canvas with
+its status bar and a side panel in one CSS grid; at 900 px and below the side
+panel moves under the canvas and can fold to its tab bar. The header holds the
+quick map-name input with the Saved projects popover, save status, Preview,
+Generate/Update scene and the ☰ menu (Back to game, Test behavior, Builder
+tools, Scene network, Map settings, Scene review). Menus and popovers support
+Escape, outside clicks and arrow-key navigation. The rail's `data-builder-quick-tool`
+buttons are Select, Paint, Erase, Bucket fill, Pan, Zoom and Rectangle selection.
+Paint restores the freehand floor brush and paint operation and opens the Floor
+category; Bucket fill arms the same tool in fill mode and is disabled in
+Painting. Zoom is a viewport tool: a click zooms in around the pointer, while
+Alt/Shift-click or the right button zooms out. Rectangle selection keeps the
+Select tool but always starts a marquee, even over an object. The options bar
+holds the editing mode, the single brush-size input (`data-builder-brush=floorSize`,
+snapped 1–20 or 0.05–20 cells, bracket shortcuts), material, active layer, snap
+and the other brush fields, followed by undo/redo; it scrolls horizontally when
+needed. Selection retains Shift-click and box selection. Preview and pending
+requests disable these editing controls. The quick name mirrors Map settings:
+Enter or blur commits one history operation, Escape cancels the draft, and Ctrl+S
 commits the current name before saving. History shortcuts remain Ctrl+Z,
 Ctrl+Shift+Z and Ctrl+Y.
-The library keeps search, import, collection and type filters accessible when its cards
-are collapsed. Its initial Floor highlight shows all available campaign images;
-choosing a Floor, Wall, Door or Object category also activates its drawing tool.
-Choosing a native light/effect preset activates its placement tool. The material
-selector in Tools follows the active brush and includes individual images, asset families
-and its default appearance. Family cards also appear in the library. Import uses
-the standard application modal to choose files, image type and an optional family;
-double-clicking an image card opens its type and family editor. Lights
-show placement instructions without becoming an image asset classification.
-Panels, at the upper right of the canvas, opens the same auxiliary drawer with
-tools, layers, selection, settings, projects and review. The drawer starts closed; selection and
-painting do not open it. Closing that drawer leaves the library accessible.
-Existing property and setup forms remain in these panels, and hidden legacy DOM
-hooks preserve controller compatibility. Object properties stay in Selection;
+The library keeps search, the collection filter, the categories and Import
+assets with Library settings in a sticky footer. Categories start folded;
+choosing a Floor, Wall, Door or Object category also activates its drawing tool,
+and importing opens the imported type's category. Choosing a native light/effect
+preset activates its placement tool. The material selector in the options bar
+follows the active brush and includes individual images, asset families and its
+default appearance. Family cards also appear in the library. Import uses the
+standard application modal to choose files, image type and an optional family;
+double-clicking an image card opens its type and family editor. Lights show
+placement instructions without becoming an image asset classification.
+Existing property and setup forms remain in these panels. Object properties stay in Selection;
 this layout adds no properties modal. Components remains planned. Review shows
 a summary, generation and the linked-scene update action. View controls and
 dimensions in cells sit at the bottom of the canvas. Drawer,

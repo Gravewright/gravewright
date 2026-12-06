@@ -32,7 +32,7 @@ selecionada acompanha o projeto e a primeira cena gerada. Somente um mestre atua
 da campanha pode abrir ou gerenciar projetos do Builder; jogadores e streamers
 não podem editá-los. Abrir o editor não muda a transmissão dos jogadores.
 
-Para retomar, use **Painéis → Projetos** ou clique com o botão direito em uma
+Para retomar, abra a seta ao lado do nome do mapa (**Projetos salvos**) ou clique com o botão direito em uma
 cena vinculada a um projeto e escolha **Editar com MapBuilder**. Ela tem o ícone
 de mapa vermelho no diretório do mestre. **Editar com MapBuilder** também funciona
 em cenas comuns de imagem e Universal VTT: a primeira abertura cria um projeto
@@ -78,7 +78,7 @@ células da área de trabalho do Builder.
 
 ## Ferramentas do Builder
 
-Abra **Ferramentas do Builder** no cabeçalho. Selecione objetos com Shift-clique
+Abra **☰ → Ferramentas do Builder** no cabeçalho. Selecione objetos com Shift-clique
 ou um retângulo de seleção antes de usar as ações da seleção.
 
 - **Agrupar seleção em uma camada** cria uma camada nomeada e move a seleção para
@@ -113,26 +113,33 @@ ou um retângulo de seleção antes de usar as ações da seleção.
 1. Como mestre da campanha, escolha **Nova cena → Map Builder**. A pasta de cenas
    escolhida acompanha o projeto. Entrar não altera a cena atual nem a transmissão
    dos jogadores.
-2. Informe o nome do mapa diretamente no cabeçalho. Abra
-   **Painéis → Configurações → Configuração do mapa** para escolher dimensões,
+2. Informe o nome do mapa diretamente no cabeçalho. Abra **☰ → Configuração do
+   mapa**, ou o tamanho do mapa na barra de status, para escolher dimensões,
    tamanho da célula e fundo.
-   Volte a **Camadas** para renomear a **Camada 1** ou adicionar outra camada nomeada.
+   Use a aba **Camadas** para renomear a **Camada 1** ou adicionar outra camada nomeada.
 3. Comece com o chão sólido, parede simples e porta nativa padrão, ou escolha
-   **Importar** na **Biblioteca** inferior para usar suas imagens. Na modal de importação, escolha
+   **Importar assets** no fim da aba **Biblioteca** para usar suas imagens. Na modal de importação, escolha
    os arquivos de imagem e seu tipo: **Chão**, **Parede**, **Porta** ou **Objeto**.
    Opcionalmente, associe as imagens a uma família de assets existente ou crie uma
    nova. Selecione uma imagem ou família na biblioteca para usar seu pincel.
-4. Abra **Painéis → Ferramentas**. Com **Chão**, escolha pincel livre, retângulo,
-   círculo ou polígono e pinte o chão. Trace paredes e portas arrastando entre os pontos
+   Para portas, use arte horizontal vista diretamente de cima. A importação e
+   a edição do asset mostram a imagem original e um exemplo de porta 5:1 (o
+   primeiro PNG/JPEG/WebP selecionado ao importar vários arquivos). Ao selecionar
+   uma porta no mapa, **Aparência** mostra sua proporção real entre abertura e
+   espessura e a prévia ajustada. Uma ilustração frontal fica achatada; substitua
+   a arte em vez de alterar a abertura para compensar. Prévias não alteram arquivos.
+4. Escolha **Pintar** no trilho à esquerda ou a categoria **Chão** na biblioteca.
+   Na barra de opções da ferramenta, escolha pincel livre, retângulo, círculo ou
+   polígono em **Pincel** e pinte o chão. Trace paredes e portas arrastando entre os pontos
    de início e fim. A porta é um segmento independente e não exige uma parede.
    Sobrepor uma parede na mesma direção substitui esse trecho.
-5. Use **Selecionar** para mover objetos e abra **Painéis → Seleção** para editar
-   suas propriedades. Pressione **E** para apagar objetos. Paredes e portas são movidas
+5. Use **Selecionar** para mover objetos e a aba **Seleção**, que aparece enquanto
+   há algo selecionado, para editar suas propriedades. Pressione **E** para apagar objetos. Paredes e portas são movidas
    e excluídas independentemente. Desfazer/refazer recupera edições, inclusive objetos
    removidos. Segure Espaço e arraste para mover a câmera; a roda muda o zoom e
    **0** enquadra o mapa.
 6. As alterações são salvas automaticamente; o cabeçalho mostra seu estado.
-   **Painéis → Projetos** lista os projetos salvos para reabri-los.
+   **Projetos salvos**, ao lado do nome do mapa, lista os projetos para reabri-los.
    **Novo projeto** aguarda as mudanças pendentes antes de iniciar um projeto vazio.
 7. Escolha **Gerar cena**. O builder salva o projeto, renderiza a imagem, usa o
    fluxo nativo de fatiamento e cria uma nova cena reservada ao mestre nessa pasta.
@@ -152,23 +159,42 @@ visível somente para o mestre.
 
 ### Controles da área de trabalho
 
-O canvas ocupa o espaço abaixo do cabeçalho, com uma **Biblioteca** horizontal na
-parte inferior. **Painéis → Ferramentas** reúne ferramentas de desenho, material
-ativo, opções de pincel, camada ativa e encaixe na grade. Entre o nome editável
-do mapa e o histórico, o cabeçalho oferece **Selecionar**, **Pintar**, tamanho do
-pincel e **Apagar**. Em seguida ficam **Desfazer**, **Refazer**, estado do
-salvamento, **Prévia** e geração de cena. Controles de visualização e dimensões
-em células ficam abaixo do canvas.
+O cabeçalho reúne a marca Gravewright, o nome editável do mapa com a lista
+**Projetos salvos**, o estado do salvamento, **Prévia**, **Gerar cena** (ou
+**Atualizar cena** numa cena vinculada) e o menu **☰**. O menu contém **Voltar
+ao jogo**, **Testar comportamento**, **Ferramentas do Builder**, **Rede da cena**,
+**Configuração do mapa** e **Revisão da cena**.
+
+Abaixo do cabeçalho, a barra de opções da ferramenta mostra o modo de edição do
+mapa (**Tiles** ou **Pintura**), a ferramenta ativa e suas opções, como
+**Pincel**, **Tamanho**, **Encaixar na grade**, material, camada ativa e
+configurações de luz, seguidas de **Desfazer** e **Refazer**. Quando as opções
+excedem a largura, a barra rola na horizontal. O botão **?** explica os atalhos
+do pincel.
+
+O trilho à esquerda reúne **Selecionar (V)**, **Pintar (F)**, **Apagar (E)**,
+**Preenchimento (G)**, **Mover vista (H)**, **Zoom (Z)** e **Seleção retangular
+(M)**. O canvas fica entre o trilho e o painel lateral; a barra de status abaixo
+dele mostra o tamanho do mapa em células (que abre a **Configuração do mapa**),
+a contagem de objetos, o zoom e **Enquadrar mapa**. O painel lateral tem as abas
+**Biblioteca** e **Camadas**, além de **Seleção** enquanto há algo selecionado.
+**Configuração do mapa** e **Revisão da cena** abrem no mesmo painel com um botão
+de fechar. Em telas de até 900 px de largura o painel lateral passa para baixo do
+canvas, e sua seta o recolhe até as abas.
 
 **Selecionar (V)** permite Shift-clique e arrastar uma caixa de seleção para
-vários objetos. **Pintar (F)** retorna ao pincel livre de chão na operação de
-pintura, usando o material atual e selecionando **Chão** na biblioteca. Seu tamanho
-fica sincronizado com **Ferramentas**: em Tiles, 1–20 células com encaixe na
-grade ou 0,05–20 sem encaixe; Pintura sempre usa 0,05–20 células.
-**[ / ]** também ajusta o tamanho. O campo de tamanho fica disponível para o
-pincel livre de chão, inclusive sua borracha por área. **Apagar (E)** exclui um
-objeto inteiro ao clicar; use **Apagar chão**, em **Ferramentas**, para apagar
-apenas parte do chão.
+vários objetos. **Seleção retangular (M)** sempre arrasta uma caixa de seleção,
+mesmo começando sobre um objeto, para nada se mover por engano. **Pintar (F)**
+retorna ao pincel livre de chão na operação de pintura, usando o material atual
+e abrindo **Chão** na biblioteca. **Preenchimento (G)** arma a mesma ferramenta
+de chão no modo de preenchimento; não fica disponível em Pintura. **Zoom (Z)**
+aproxima em torno do ponto clicado; Alt+clique, Shift+clique ou o botão direito
+afastam. O **Tamanho** do pincel vai de 1–20 células em Tiles com encaixe na
+grade ou 0,05–20 sem encaixe; Pintura sempre usa 0,05–20 células. **[ / ]**
+também ajusta o tamanho. O campo de tamanho fica disponível para o pincel livre
+de chão, inclusive sua borracha por área. **Apagar (E)** exclui um objeto
+inteiro ao clicar; use **Operação → Apagar chão**, na barra de opções, para
+apagar apenas parte do chão.
 Os controles de edição pausam na Prévia ou durante uma operação que exige
 acesso exclusivo. O salvamento automático em segundo plano permite continuar
 editando.
@@ -182,35 +208,37 @@ preferência do pincel, sem editar o mapa ou criar uma etapa de desfazer.
 
 O campo de nome no cabeçalho aplica e salva nomes válidos após uma breve pausa
 na digitação. **Enter** ou **Escape** devolve o foco ao canvas; desfazer reverte
-uma alteração de nome aceita. O campo fica sincronizado com **Configurações**.
-Os botões de histórico no cabeçalho usam **Ctrl+Z** para desfazer e **Ctrl+Shift+Z**
+uma alteração de nome aceita. O campo fica sincronizado com a **Configuração do
+mapa**. Os botões de histórico usam **Ctrl+Z** para desfazer e **Ctrl+Shift+Z**
 ou **Ctrl+Y** para refazer.
 
-### Biblioteca e barra de ferramentas
+### Biblioteca
 
-A barra da biblioteca oferece busca, **Importar**, categorias por tipo e acesso
-direto a **Selecionar**, **Apagar**, **Mover vista**, **Objeto vazio** e **Região**.
-Os pincéis de chão, parede, porta, objeto e luz ficam na mesma faixa; **Efeitos**
-mantém o seletor **Partículas/Shaders**. Esses atalhos fecham o painel auxiliar e
-devolvem o foco ao mapa. Em telas menores a faixa tem rolagem horizontal própria,
-inclusive pelo foco do teclado, sem mudar de posição ao trocar categorias.
-Busca, filtros, categorias e seta de recolher mantêm suas posições ao trocar
-para luzes ou efeitos; o espaço da importação permanece reservado quando ela
-fica oculta. Filtros sem resultados mostram uma mensagem. Os checkboxes usam o
-mesmo controle nativo compacto em configurações, camadas e propriedades, com
-ativação pelo rótulo e pela tecla Espaço.
-Sua seta recolhe os cards, mantendo a barra acessível. Ao entrar, **Chão** aparece
-destacado e a galeria mostra apenas imagens classificadas como Chão neste projeto. Clicar em
-**Chão**, **Parede**, **Porta** ou **Objeto** filtra a galeria e ativa a ferramenta
-correspondente. Escolher um preset de luz ou efeito nativo ativa sua ferramenta
-de posicionamento. O seletor de material em **Ferramentas** acompanha o pincel
-ativo e inclui sua aparência padrão.
+A aba **Biblioteca** oferece busca, o filtro **Coleção**, as categorias de
+assets **Chão**, **Paredes**, **Portas**, **Objetos**, **Luzes**, **Efeitos** e
+**Região**, e no fim **Importar assets** com as **Configurações da biblioteca**
+(a engrenagem). As categorias começam recolhidas com a mensagem *Selecione uma
+categoria para ver os assets*. Abrir uma categoria mostra seus cards logo abaixo
+do cabeçalho dela e arma a ferramenta correspondente; clicar na categoria aberta
+a recolhe sem trocar a ferramenta. Só uma categoria fica aberta por vez.
+**Objetos** inclui o **Objeto vazio**; **Efeitos** transforma o filtro no seletor
+**Partículas/Shaders**; **Região** arma a ferramenta de região. A categoria do
+pincel ativo fica marcada.
+
+Busca, filtro, categorias e botão de importar mantêm suas posições ao trocar de
+categoria, inclusive para luzes e efeitos nativos. Filtros sem resultados
+mostram uma mensagem. Os checkboxes usam o mesmo controle nativo compacto em
+configurações, camadas e propriedades, com ativação pelo rótulo e pela tecla
+Espaço. Ao entrar, cada categoria oferece apenas as imagens classificadas para
+ela neste projeto. Escolher um preset de luz ou efeito nativo ativa sua
+ferramenta de posicionamento. O seletor de material na barra de opções
+acompanha o pincel ativo e inclui sua aparência padrão.
 
 ### Seleção e camadas do projeto
 
-**Painéis**, no canto superior direito do mapa, abre um painel auxiliar com as abas
-**Ferramentas**, **Camadas**, **Seleção**, **Configurações**, **Projetos** e **Revisão**. Fechar o painel
-mantém a biblioteca visível. Selecionar ou pintar não abre o painel automaticamente.
+A aba **Seleção** do painel lateral aparece enquanto há algo selecionado e
+continua aberta, com um estado vazio, se a seleção for limpa enquanto ela está
+ativa. Selecionar ou pintar não troca de aba automaticamente.
 As propriedades dos objetos ficam em **Seleção** e no menu de botão direito do
 objeto. Selecione um objeto e pressione **Shift+F10** ou a tecla de menu de
 contexto para abrir o mesmo menu. Em telas de toque, use **Opções do objeto**
@@ -250,19 +278,17 @@ mapa abrem seu editor de comportamento na
 modal **Objeto Inteligente**. **Revisão**
 mostra o resumo do projeto e a ação de gerar cena.
 
-O cabeçalho do painel mantém o nome do mapa visível. As seis abas identificadas
-ficam disponíveis em duas linhas, inclusive em telas estreitas, e cada aba guarda
-sua própria posição de rolagem. Use as setas para trocar de aba, **Home/End**
-para ir à primeira/última, e **Escape** fora de um campo de texto para fechar o
-painel. Fechar devolve o foco ao controle que o abriu e preserva a seleção;
-clicar na aba atual a mantém aberta.
+Cada aba guarda sua própria posição de rolagem. Use as setas para trocar de aba
+e **Home/End** para ir à primeira/última. **Configuração do mapa** e **Revisão da
+cena** mostram seu título e o nome atual do mapa acima do conteúdo; o botão de
+fechar ou **Escape** fora de um campo de texto volta à aba anterior e devolve o
+foco ao controle que os abriu.
 
-**Ferramentas** coloca material atual, camada ativa e configurações do pincel
-antes da paleta compacta de ferramentas. Dureza e intensidade da Pintura aparecem
-juntas; a ajuda expansível reúne instruções e atalhos do pincel. **Seleção**
-oferece **Selecionar no mapa** quando não há objetos selecionados. **Projetos**
-mantém nomes longos legíveis, e **Revisão** agrupa mapa e contagem de objetos
-antes das ações da cena. Abrir painéis e navegar entre eles não altera o mapa.
+A barra de opções mostra dureza e intensidade da Pintura juntas; o botão **?**
+reúne instruções e atalhos do pincel. **Seleção** oferece **Selecionar no mapa**
+quando não há objetos selecionados. **Projetos salvos** mantém nomes longos
+legíveis, e **Revisão da cena** agrupa mapa e contagem de objetos antes das ações
+da cena. Abrir painéis e navegar entre eles não altera o mapa.
 
 **Seleção** coloca as propriedades editáveis antes das miniaturas de materiais
 para mudar a aparência do objeto selecionado. **Camadas** organiza camadas nomeadas
@@ -270,7 +296,7 @@ do projeto: crie, renomeie,
 reordene, oculte ou bloqueie camadas e escolha a camada ativa para novos objetos.
 Mova os objetos selecionados entre camadas em **Seleção** ou com **Mover para cá**
 na camada de destino. A lista mostra primeiro a camada superior, com contagens
-e estados de ativa, oculta e bloqueada. **Pintar em**, em **Ferramentas**, troca a
+e estados de ativa, oculta e bloqueada. **Pintar em**, na barra de opções, troca a
 camada ativa. **Selecionar** seleciona os objetos editáveis de uma
 camada; **Isolar** a exibe sozinha temporariamente, incluindo luzes e efeitos
 nativos. **Mostrar todas** encerra o isolamento e mostra todas as camadas;
@@ -315,15 +341,227 @@ editor. **Voltar à edição** restaura a visibilidade anterior e retoma a ediç
 | **Pintura** | Transições suaves de terreno e mistura gradual de materiais | Traços e suas máscaras, com os mesmos objetos e camadas do projeto |
 | **Importar mapa pronto** | PNG/JPEG/WebP/TIFF finalizado para traçar ou decorar | Uma imagem de fundo e os objetos colocados sobre ela |
 | **Importar Universal VTT** | `.uvtt`, `.dd2vtt` ou `.df2vtt` com grade/paredes/portas/luzes | Uma cena nova vinculada a um projeto do Builder, com imagem de fundo e objetos compatíveis editáveis |
+| **Masmorras Procedurais** | Uma masmorra, caverna, construção, cidade, floresta ou mapa-múndi completo gerado a partir de poucas opções | Pisos, paredes, portas, luzes e regiões de mecanismo comuns em camadas nomeadas |
 
 Tiles e Pintura são modos do mesmo projeto; alterná-los preserva o trabalho
 existente. Um fundo de mapa pronto pode acompanhar qualquer um deles. Para
 formatos aceitos, avisos e limites de intercâmbio, siga o
 [guia do Universal VTT](universal-vtt.md).
 
+## Masmorras Procedurais
+
+**Masmorras Procedurais**, no cabeçalho, gera um mapa completo dentro do projeto
+atual. Só o mestre da campanha pode usar. O gerador grava conteúdo comum do
+projeto, então tudo o que ele cria pode ser editado, salvo, virar cena e ser
+atualizado como um trabalho feito à mão.
+
+1. Escolha o **Tipo de mapa** e a **Variante** nas duas listas do topo. O quadro
+   abaixo delas descreve o tipo, a variante e os algoritmos que o tipo usa:
+
+   | Tipo | Resultado | Algoritmos |
+   | --- | --- | --- |
+   | **Masmorra** | Salas de tamanhos variados ligadas por corredores; colunas nos grandes salões | Triangulação de Delaunay, árvore geradora mínima, A* |
+   | **Caverna** | Cavernas e grutas irregulares ligadas por túneis sinuosos, pilares de rocha, poças e pedras | Autômatos celulares, flood fill |
+   | **Híbrida** | Salas retangulares ligadas por passagens toscas de caverna | BSP, autômatos celulares, A* |
+   | **Castelo** | Campos, fosso, muralha grossa, torres nos cantos, portaria, pátio com poço, salões da torre de menagem (grande salão, sala do trono) e construções anexas (quartel, estábulos, ferraria…) | BSP, gramática de formas |
+   | **Templo** | Pórtico, nártex, nave com colunatas, pares de capelas com estátuas, santuário com altar, sacristias e tesouraria | Gramática de grafos, BSP |
+   | **Catacumbas** | Câmaras funerárias com sarcófagos, galerias em trechos retos, galerias laterais e nichos | Caminhada aleatória com remoção de ciclos, árvore geradora mínima |
+   | **Labirinto** | Um labirinto com uma praça com fonte no centro, um portão na borda sul e praças com estátuas | Prim aleatório ou Kruskal aleatório |
+   | **Ruínas** | Construções arruinadas em terreno aberto: paredes com brechas, pisos desabados, entulho, colunas, pedras, arbustos e árvores | Wave Function Collapse, ruído |
+   | **Floresta** | Clareiras ligadas por trilhas, colinas com encostas, riachos, matagais, árvores, arbustos e pedras | Ruído simplex, amostragem por disco de Poisson |
+   | **Cidade** | Ruas, praças com fontes, quintais com árvores e edifícios nomeados pelo ofício (taverna, ferraria, sede da guilda…) | Bairros de Voronoi, ruas por L-system, lotes por gramática de formas |
+   | **Mapa-múndi** | Continentes, praias, biomas por altitude, umidade e latitude, rios, águas rasas e províncias com capitais | Ruído fractal, Voronoi, erosão hidráulica |
+   | **Masmorra com enigmas** | Portas trancadas, placas de pressão, armadilhas, portas secretas e atalhos | Gramática de grafos, resolvedor de restrições |
+
+   Todo tipo tem variantes que mudam a paleta, as luzes, os líquidos e os
+   parâmetros do algoritmo; a primeira é a padrão:
+
+   | Tipo | Variantes |
+   | --- | --- |
+   | Masmorra | Clássica · Prisão (celas pequenas, corredores retos) · Esgotos (canais de esgoto e cisternas) |
+   | Caverna | Natural · Vulcânica (poças de lava que brilham) · Gelo (câmaras maiores, poças congeladas, cristais) · Fúngica (cogumelos luminosos) |
+   | Híbrida | Covil de monstros · Mina abandonada (túneis mais estreitos e retos) · Inundada (água em todas as passagens) |
+   | Castelo | Fortaleza de pedra · Castelo de inverno (neve, fosso congelado) · Cidadela do deserto (areia, sem fosso) |
+   | Templo | Catedral · Templo do sol · Santuário das sombras (luz arcana violeta) · Templo na selva (musgo) |
+   | Catacumbas | Ossuário · Tumbas reais (câmaras maiores, velas) · Criptas inundadas (poças) |
+   | Labirinto | Labirinto de pedra · Labirinto de cerca-viva (cercas grossas sobre grama) · Labirinto de gelo |
+   | Ruínas | Tomadas pelo mato · Deserto (areia) · Pântano (água turva) |
+   | Floresta | Temperada · Outono · Inverno (neve e pinheiros) · Selva (copas densas, mais rios) |
+   | Cidade | Medieval · Deserto · Porto (porto com cais) · Inverno |
+   | Mapa-múndi | Continente · Arquipélago (mar mais alto) · Congelado (calotas de gelo) · Árido (desertos) |
+   | Masmorra com enigmas | Cofre · Mecanismo de relojoaria (até quatro trancas) · Arcana (todo ciclo opcional é secreto) · Desafio mortal (o dobro de armadilhas) |
+
+2. Defina largura e altura em células (o tamanho de célula do projeto é mantido),
+   o número de **Salas** (2–32) e de **Conexões extras** (0–8). Conexões extras
+   criam ciclos entre as salas, para os jogadores não precisarem sempre voltar
+   pelo mesmo caminho; num labirinto, abrem mais ciclos. O significado de sala
+   segue o tipo: clareiras numa floresta, os maiores edifícios numa cidade e
+   províncias num mapa-múndi. Um castelo precisa de pelo menos 5 salas e 24 × 22
+   células; um templo precisa de pelo menos 4 salas. Opções que um tipo não usa
+   ficam desativadas, e uma dica abaixo da descrição explica o tipo escolhido.
+3. O labirinto também oferece **Algoritmo do labirinto**: Prim aleatório cresce
+   o labirinto a partir de um ponto e cria muitos becos curtos; Kruskal aleatório
+   une paredes aleatórias por todo o mapa e cria corredores mais longos e
+   uniformes.
+4. Escolha **Portas entre as salas**, **Armadilhas que mostram uma mensagem e
+   pedem uma rolagem** e a **Iluminação**: sem luzes, escura, algumas salas iluminadas ou
+   todas as salas iluminadas. Cavernas, labirintos, ruínas, florestas e
+   mapas-múndi têm passagens abertas, sem portas; florestas, cidades e
+   mapas-múndi não têm armadilhas; um mapa-múndi não tem luzes. Poças de lava e
+   braseiros, postes, velas e cristais ou cogumelos luminosos colocados se
+   iluminam mesmo num mapa escuro. **Sem luzes** desativa também essas luzes.
+5. A **Semente** decide o resultado: a mesma semente com as mesmas opções sempre
+   gera o mesmo mapa. O botão de dado sorteia uma semente nova.
+6. **Materiais** lista os campos do tipo e da variante escolhidos, em dois
+   grupos. **Superfícies** são chão, paredes e portas e as áreas que o mapa pinta
+   (terreno, trilhas, água, telhados, biomas…). **Objetos** são coisas colocadas,
+   diferentes em cada tipo: árvores, arbustos, pedras, encostas, troncos caídos,
+   tocos, flores, cogumelos, juncos e cristais ao ar livre e nas cavernas;
+   colunas, altares, estátuas, bancos de igreja, velas e braseiros em templos e
+   salões; túmulos, caixões, ossos e teias de aranha no subsolo; barris,
+   caixotes, baús, mesas, carroças, fardos de feno, barracas de feira, bancos,
+   postes de luz e fontes em masmorras, castelos e cidades; placas de pressão
+   nos enigmas; povoados, vilarejos, picos de montanha, símbolos de floresta e
+   navios nos mapas-múndi. Uma variante renomeia os campos que muda (a água de
+   uma caverna vulcânica é **Lava**) e mostra só os campos que usa (os navios de
+   um porto, as carroças de uma mina).
+
+   Somente o piso básico é obrigatório: **Chão** em interiores e **Terreno** em
+   florestas, ruínas, cidades e mapas-múndi. Todas as demais superfícies e objetos
+   têm uma caixa de seleção, incluindo paredes, portas, água do porto, telhados,
+   cobertura do solo e biomas. **Somente piso básico** desmarca esses elementos
+   e desativa luzes, armadilhas e mecanismos de enigmas. Retirar paredes também
+   remove suas barreiras de movimento. Superfícies
+   começam marcadas e usam as cores do próprio tipo por padrão. **Objetos começam
+   desmarcados e só são desenhados a partir de uma arte**: marque um e escolha
+   - uma **família de assets** do projeto: cada objeto usa outra imagem da
+     família, então uma família de árvores dá uma floresta variada;
+   - uma **imagem** já classificada para o tipo daquele campo no projeto;
+   - **Outras imagens da biblioteca** da campanha que este projeto ainda não
+     classificou; ao gerar, elas são classificadas para o campo como numa
+     importação; ou
+   - **Enviar imagem**, que importa uma imagem nova ali mesmo e marca o campo.
+
+   Sem arte nenhum objeto é desenhado e o mapa fica com o layout básico; o
+   formulário pede uma arte quando um objeto está marcado sem ela. Os objetos
+   mantêm as proporções da imagem e nunca se empilham na mesma célula. Braseiros,
+   postes de luz e velas trazem a própria luz. Pedras, colunas, fontes, altares,
+   estátuas e túmulos também recebem um contorno que impede o movimento (colunas
+   também bloqueiam a visão) sem pintar linha de parede, e nunca são colocados
+   onde poderiam cortar um caminho. Imagens de encosta devem mostrar o lado baixo
+   embaixo: cada encosta é girada para o lado da descida, ao longo da borda do
+   terreno alto.
+7. Escolha **Gerar prévia**. O mapa aparece na área de trabalho com a edição
+   pausada, como os jogadores veriam. A barra acima do mapa oferece **Aplicar**,
+   **Gerar outra** (mesmas opções, semente nova), **Configurações** (reabre o
+   formulário com os valores atuais) e **Descartar**. Uma prévia não grava nada.
+
+**Aplicar** substitui o conteúdo do projeto pelo mapa gerado em uma única etapa:
+**Desfazer** restaura o mapa anterior. Quando o projeto já tem conteúdo, o
+formulário avisa antes de gerar. O nome do projeto e a biblioteca de imagens são
+mantidos; uma imagem de mapa pronto no fundo é substituída pelo mapa gerado. Um
+mapa-múndi usa o mar como fundo do mapa.
+
+O resultado tem as camadas **Pisos**, **Paredes e portas**, **Objetos** quando
+coloca objetos com imagens, **Luzes** quando iluminado e **Mecanismos** quando
+tem armadilhas ou placas. As salas recebem o
+nome da sua função (**Portaria**, **Nave**, **Torre 2**, **Clareira 3**,
+**Província 1**) ou **Entrada**, **Objetivo** e **Sala 1**…. Áreas pintadas como
+**Matagal**, **Ruas** ou **Montanhas** também são pisos nomeados. Paredes de
+caverna, costas, matagais, clareiras, trilhas, poças e biomas são contornos
+arredondados, não degraus da grade. Matagais bloqueiam visão e luz, mas não o
+movimento, com uma borda que não pinta linha de parede; fronteiras de províncias
+são linhas finas que não bloqueiam nada. Mapas abertos (florestas, ruínas,
+cidades, castelos) usam a cor do terreno como fundo do mapa, a menos que o campo
+**Terreno** tenha uma imagem. O projeto
+registra como foi gerado (tipo, semente, salas e a qual sala pertence cada
+elemento), para que ferramentas futuras possam explicá-lo e ampliá-lo; apagar um
+elemento gerado só o remove desse registro.
+
+### Entradas externas e cobertura de água
+
+**Entrada externa** abre a parede externa de um mapa fechado: escolha Automática,
+Norte, Sul, Leste ou Oeste. **Acesso da entrada** estende um caminho, uma
+escadaria ou uma ponte da abertura até essa borda. A rota evita paredes
+existentes e preserva as salas e portas. O acesso usa pisos editáveis, com
+detalhes de degraus ou tábuas nas escadarias e pontes.
+Sem entrada adicional preserva os portões existentes. A prévia informa o lado
+escolhido. Em enigmas, a abertura fica ligada à sala de entrada para preservar a
+sequência de fechaduras; se o lado pedido não comportar uma abertura, escolha
+Automática ou outra semente. O controle fica desativado ao excluir as paredes.
+
+Nas variantes com água (incluindo gelo, lava e esgoto), **Cobertura de água (%)**
+aceita porcentagens inteiras de 0 a 100 do mapa inteiro. Deixe em branco para usar
+a distribuição habitual da variante. Zero remove o líquido e seu brilho. As
+margens são arredondadas e a área dos polígonos é medida novamente; a seleção
+de células compensa o arredondamento. A prévia informa a cobertura efetiva,
+com precisão de aproximadamente uma célula de área.
+Mapas fechados inundam apenas o piso disponível; cidades preservam os interiores
+dos edifícios. Quando a área solicitada não cabe, a prévia informa a cobertura
+disponível. Florestas, ruínas e terrenos de castelos podem chegar a 100%.
+Mapas-múndi ajustam o nível do mar; metas explícitas omitem rios adicionais
+para preservar a área solicitada. Com 100%, o mapa-múndi
+contém somente oceano; coberturas muito altas podem deixar menos províncias.
+Desmarcar a água também retira o mar e regenera um mundo seco. O terreno básico
+continua visível quando os biomas opcionais são excluídos.
+
+As opções permanecem ao trocar de tipo e reabrir uma prévia. A receita gerada
+registra as escolhas; mapas salvos anteriormente não são regenerados de forma
+automática.
+
+**Margens e praias** e **Mostrar águas rasas e profundas** controlam separadamente
+as superfícies coloridas de margem e profundidade. **Manter caminhos secos entre
+as salas** reserva rotas conectadas pelas passagens existentes e pode reduzir a
+área máxima de água. **Travessias da água** acrescenta pontes ou passagens rasas
+nas rotas entre salas, preferindo travessias curtas. Pontes cobrem a água sem
+retirá-la da porcentagem; passagens rasas continuam molhadas. A profundidade e
+as travessias não acrescentam penalidades de movimento de um sistema de RPG.
+Rotas entre salas e travessias ficam desativadas em mapas-múndi. A prévia informa
+a quantidade de travessias e a preservação de caminhos secos. As superfícies
+continuam editáveis e as opções são mantidas ao salvar e recarregar o projeto.
+
+A versão 4 do gerador preserva os fluxos aleatórios anteriores do layout.
+
+### Mecanismos
+
+Mecanismos são regiões de presença comuns com um grafo de comportamento, então
+podem ser editados no editor de comportamentos como qualquer região criada à mão:
+
+- Uma **armadilha** mostra uma mensagem ao jogador que pisou nela e pede a esse
+  jogador uma rolagem de `1d20`; o mestre decide o que o resultado significa. Ela
+  rearma depois de 30 segundos.
+- Uma **placa de pressão** abre uma porta trancada, uma única vez, e avisa o
+  jogador que a acionou. Jogadores não conseguem abrir portas trancadas à mão.
+- Um **atalho** é uma porta trancada que abre por uma placa do lado de lá, para
+  os jogadores voltarem rápido sem conseguir pular etapas.
+- **Portas secretas** começam não descobertas e só escondem ciclos opcionais.
+
+Uma **Masmorra com enigmas** oferece portas, armadilhas e **Fechaduras e placas
+de pressão do enigma** opcionais. Desativar portas, paredes ou mecanismos remove
+as fechaduras e suas regiões associadas. O material da placa controla apenas sua
+arte; a opção de mecanismos controla seu comportamento. Com mecanismos ativos, as salas formam um
+grafo que uma gramática de grafos reescreve: portas no caminho até o objetivo
+viram trancas, ciclos que pulariam uma tranca viram atalhos e metade dos ciclos
+restantes vira porta secreta. Depois um resolvedor de restrições coloca a placa
+de pressão de cada tranca numa sala que os jogadores alcançam antes dela,
+preferindo becos sem saída. O resumo da prévia lista a solução passo a passo
+(qual placa abre qual porta).
+
+Opções que não funcionam são informadas em vez de produzir um mapa parcial:
+salas demais para o tamanho do mapa, um mapa acima do limite de pixels da imagem
+ou um tipo que precisa de mais salas. Mapas grandes primeiro abrem mão de
+detalhes opcionais (árvores, arbustos, nichos, entulho, encostas, águas rasas)
+até caberem nos limites de objetos e de pintura do Builder; só um mapa que ainda
+assim não cabe é recusado. Todo mapa
+gerado é verificado antes de ser oferecido: com todas as portas abertas, um token
+consegue andar da entrada até cada sala. Um enigma também é percorrido com as
+trancas fechadas: o objetivo precisa ficar fora de alcance até as placas serem
+usadas e ficar alcançável depois delas, usando só as placas encontradas pelo
+caminho.
+
 ## Tiles e Pintura
 
-O seletor de modo no cabeçalho alterna entre **Tiles** e **Pintura** no mesmo
+O seletor de modo no início da barra de opções alterna entre **Tiles** e **Pintura** no mesmo
 projeto. Projetos novos começam em Tiles. Mudar de modo preserva chão, paredes,
 portas, objetos nativos, camadas e câmera; a mudança ocupa um passo de desfazer
 e fica salva no projeto.
@@ -337,20 +575,20 @@ prévia e geração de cenas continuam disponíveis nessa área de trabalho.
 
 Projetos novos começam com uma **Camada 1** vazia e renomeável. Ela pode misturar
 chão, paredes, portas, objetos e efeitos nativos; nenhuma camada é reservada a um
-tipo de objeto. Abra **Painéis → Camadas** para renomeá-la ou adicionar suas próprias
+tipo de objeto. Abra a aba **Camadas** para renomeá-la ou adicionar suas próprias
 camadas nomeadas. Importar assets, salvar e gerar um mapa vazio apenas com seu
 fundo continuam disponíveis. Projetos existentes mantêm suas camadas originais.
 
 ## Pintura de terreno
 
-Escolha **Pintura** no cabeçalho e selecione uma imagem ou família de chão na
+Escolha **Pintura** na barra de opções e selecione uma imagem ou família de chão na
 biblioteca. Arraste no mapa para misturar esse material ao chão existente com
 um pincel circular contínuo. A pintura de terreno usa posições fracionárias,
 independentemente do encaixe usado em Tiles; a visibilidade da grade continua
 sendo sua escolha. Voltar a Tiles restaura seus controles de encaixe sem
 converter os traços existentes.
 
-O campo de tamanho no cabeçalho e **Painéis → Ferramentas** compartilham o
+O campo **Tamanho** na barra de opções define o
 diâmetro do pincel, de 0,05 a 20 células. **Dureza da borda (%)** controla o
 centro sólido e a suavidade da borda externa. **Intensidade do pincel (%)**
 controla quanto cada carimbo acrescenta material. Segurar o ponteiro pressionado
@@ -358,11 +596,11 @@ e parado continua acumulando material; passar pela área novamente aprofunda a
 mistura. As texturas preservam sua escala e orientação no mapa enquanto
 materiais diferentes se misturam.
 
-Em **Ferramentas**, escolha **Operação → Apagar chão** para uma borracha suave
+Na barra de opções, escolha **Operação → Apagar chão** para uma borracha suave
 por área com o mesmo tamanho, dureza e intensidade. Ela apaga pisos anteriores
 da camada ativa, revelando camadas inferiores ou o fundo; outras camadas,
 paredes, portas e objetos nativos são preservados. Pintura adicionada depois
-não é afetada pela borracha anterior. **Apagar (E)** no cabeçalho continua
+não é afetada pela borracha anterior. **Apagar (E)** no trilho continua
 excluindo um objeto inteiro.
 
 Cada gesto concluído ocupa uma etapa de desfazer. **Escape** cancela o traço
@@ -373,8 +611,8 @@ misturadas.
 
 ## Importar um mapa pronto
 
-Escolha **Biblioteca → Importar → Importar mapa pronto**, ou use a mesma ação em
-**Painéis → Configurações** ou **Projetos**. Envie uma imagem PNG, JPEG, WebP ou TIFF
+Escolha **Biblioteca → Importar assets → Importar mapa pronto**, ou use a mesma ação em
+**Configuração do mapa** ou **Projetos salvos**. Envie uma imagem PNG, JPEG, WebP ou TIFF
 (até 25 MB), ou escolha uma imagem já existente nesta campanha. Defina largura e
 altura em células e tamanho da célula. Um projeto vazio sugere uma grade dentro
 dos limites a partir das dimensões da imagem; confira esses valores com a grade
@@ -404,14 +642,13 @@ desse envio. Luzes não usam assets de imagem e ficam fora desse fluxo de import
 
 Cada categoria mostra apenas as imagens deste projeto com o tipo selecionado.
 Imagens da campanha sem tipo no projeto continuam disponíveis em **Imagens sem
-tipo**, em **Painéis → Ferramentas → Material**. Selecione uma ali para atribuir
+tipo**, no **Material** da barra de opções. Selecione uma ali para atribuir
 o tipo da ferramenta ativa; seu card passa a aparecer na categoria correspondente.
 Essa classificação não altera a imagem da campanha nem seu uso em outro projeto.
 
 Use o filtro **Coleção** da biblioteca para mostrar uma coleção ou **Todas as coleções**.
-Abra **Configurações da biblioteca**, abaixo dos cards, para editar o nome, a
-coleção e o tipo da imagem selecionada neste projeto. Role
-dentro da biblioteca para alcançar esses controles; ela mantém a altura configurada.
+Abra **Configurações da biblioteca** (a engrenagem ao lado de **Importar assets**) para editar o nome, a
+coleção e o tipo da imagem selecionada neste projeto.
 Coleções são nomes opcionais de até 80 caracteres, com espaços das bordas removidos.
 O card de uma família aparece quando ao menos um membro pertence à coleção
 selecionada; escolher a família continua pintando com todos os seus membros.
@@ -449,7 +686,7 @@ Em **Tiles**, a ferramenta de chão oferece cinco formas de desenhar:
 - **Círculo:** pressione no centro e arraste para definir o raio.
 - **Polígono:** clique em pelo menos três vértices e pressione **Enter** ou dê dois
   cliques para concluir. **Concluir** e **Cancelar** oferecem as mesmas ações na
-  aba **Ferramentas**. Pressione **Escape** para cancelar a forma inacabada.
+  barra de opções. Pressione **Escape** para cancelar a forma inacabada.
 - **Preenchimento (G):** substitui células conectadas com o mesmo material e
   rotação na camada ativa. Variações da mesma família de chão contam como o mesmo
   material; espaços vazios formam sua própria região. A conexão usa as quatro
@@ -471,7 +708,7 @@ Ao recortar retângulos antigos por células, uma operação que deixaria fragme
 menor que seu mínimo de 0,05 célula é rejeitada sem alterá-lo.
 Use **Conta-gotas (I)** ou **Alt-clique** num chão da camada ativa para
 reutilizar sua imagem específica e a rotação da textura. A captura retorna ao
-pincel de pintura. **Apagar (E)**, em **Ferramentas**, exclui um objeto inteiro ao
+pincel de pintura. **Apagar (E)**, no trilho, exclui um objeto inteiro ao
 clicar; **Mover (H)** desloca a vista.
 
 A pintura com encaixe preenche células da grade. Ao pintar material novo ou
@@ -500,11 +737,11 @@ rejeitada sem mudar o mapa.
 
 ### Luzes, efeitos e janelas de edição nativas
 
-**Painéis → Ferramentas** controla o tamanho do carimbo de chão, a espessura
+A barra de opções controla o tamanho do carimbo de chão, a espessura
 de paredes/portas, a orientação da textura do chão e as dimensões/rotação de objetos
 conforme a ferramenta ativa. Seu seletor de material também escolhe uma família,
 uma imagem da biblioteca ou a aparência padrão. **Encaixar na grade** ativa ou
-desativa o encaixe. **Objeto**, em **Ferramentas**, posiciona uma
+desativa o encaixe. O pincel de **Objetos** posiciona uma
 imagem dentro da caixa configurada, preservando sua proporção. **Luzes** na
 biblioteca oferece os presets **Constante**, **Tocha** e **Pulso** do VTT.
 Escolha um e clique no mapa para posicionar uma luz nativa. A Seleção expõe raios
@@ -621,8 +858,7 @@ porta individual com a ferramenta Selecionar do jogo.
 
 ## Objetos vazios
 
-Escolha **Biblioteca → Objetos → Objeto vazio**, ou **Painéis → Ferramentas → Objeto
-vazio**, e clique ou arraste para colocar um objeto sem imagem. Em Seleção, edite
+Escolha **Biblioteca → Objetos → Objeto vazio** e clique ou arraste para colocar um objeto sem imagem. Em Seleção, edite
 nome, tamanho, rotação e camada. Selecionar, mover, duplicar e selecionar vários
 funcionam como nos demais objetos.
 
@@ -701,7 +937,7 @@ ao projeto vinculado pelas revisões existentes, sem acionar seu mecanismo.
 Guarde o projeto para editar o mapa depois. **Gerar cena** cria a primeira cena;
 depois disso o botão principal do cabeçalho passa a ser **Atualizar cena**.
 Reabrir o projeto pelo diretório de cenas do jogo atualiza essa mesma cena, sem
-criar outra. O botão do cabeçalho e **Painéis → Revisão → Atualizar cena**
+criar outra. O botão do cabeçalho e **☰ → Revisão da cena → Atualizar cena**
 substituem o fundo fatiado e os recursos gerados por este
 projeto na cena vinculada. Tokens, imagens, luzes, partículas, shaders, desenhos, névoa e outros
 conteúdos inseridos manualmente permanecem no lugar. Nome, pasta, visibilidade,
@@ -1622,7 +1858,7 @@ podem lê-las por `GET /api/maps/<scene_id>/automation` ou receber o aviso
 ### Alavancas
 
 Posicione um **Objeto** com uma imagem classificada como **Objeto**, selecione-o
-e abra **Painéis → Seleção**. Escolha **Comportamento → Alavanca** e seu **Estado
+e abra a aba **Seleção**. Escolha **Comportamento → Alavanca** e seu **Estado
 inicial**: **Desativada** ou **Ativada**. A imagem é obrigatória para essa alavanca
 com aparência; escolha **Objeto vazio** para um controlador sem imagem. Voltar o
 Comportamento para **Nenhum** remove o comportamento e seus grafos; desfazer no
@@ -1681,7 +1917,7 @@ do parâmetro no Builder o substitui.
 ### Tochas compostas
 
 Coloque uma imagem de **Objeto**, selecione-a e escolha **Comportamento → Tocha**
-em **Painéis → Seleção**. O builder cria e vincula uma luz nativa; **Componentes
+na aba **Seleção**. O builder cria e vincula uma luz nativa; **Componentes
 da tocha** permite acrescentar partículas e um shader. **Editar** abre a mesma
 janela do jogo para cada componente, mantendo a tocha selecionada. Os componentes
 pertencem à camada da imagem e cada um pertence a uma única tocha.
@@ -1722,7 +1958,7 @@ conflito normal, sem sobrescrita silenciosa.
 
 ### Regiões e placas de pressão
 
-Em **Painéis → Ferramentas**, escolha **Região** e arraste um retângulo sobre o
+Abra **Biblioteca → Região** e arraste um retângulo sobre o
 mapa. Em **Seleção**, dê um nome, ajuste suas dimensões e camada, ative os
 gatilhos de presença ou limite a faixa de elevação. O retângulo é um guia do
 mestre; ele não aparece na imagem gerada, na prévia ou na projeção do jogador.

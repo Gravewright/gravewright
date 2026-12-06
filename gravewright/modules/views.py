@@ -350,7 +350,6 @@ def installed(request):
         [
             {**row.manifest, "revoked": row.revoked,
              **({"tags": row.record["tags"]} if "tags" in row.record else {}),
-             **({"globalEnabled": row.global_enabled} if row.locale_catalogs else {}),
              **({"globalEnabled": server_apps.get(row.module_id, {}).get('version') == row.version}
                 if 'django' in row.manifest else {})}
             for row in Package.objects.order_by("module_id", "version")
@@ -457,23 +456,48 @@ def global_activation(request):
         result = queue_activation(row, data['enabled'])
         audit(request, 'module.django_activation', module=row.module_id, version=row.version, enabled=data['enabled'])
         return JsonResponse(result, status=202)
-    if not row.locale_catalogs:
-        raise ModuleFailure('invalid_data')
-    if data['enabled']:
-        if row.revoked:
-            raise ModuleFailure('permission_denied')
-        host().verify_installed(row)
-        Package.objects.filter(global_enabled=True).update(global_enabled=False)
-    row.global_enabled = data['enabled']
-    row.save(update_fields=['global_enabled'])
-    audit(request, 'module.global_activation', module=row.module_id, version=row.version, enabled=row.global_enabled)
-    return JsonResponse({'enabled': row.global_enabled})
+    # Language packages, like every other module, are turned on in each table.
+    raise ModuleFailure('invalid_data', 'Turn modules on or off in each table.')
+
+
+def table_systems(campaign):
+    """Every installed system, marking the one this table uses."""
+    from gravewright.campaigns.catalog import list_rulesets
+    from gravewright.campaigns.systems import resolve_system_id
+    current = resolve_system_id(campaign.system)
+    return [{"id": row["systemId"], "title": row["title"], "active": row["systemId"] == current}
+            for row in list_rulesets()]
+
+
+def broadcast_modules(table_id, value):
+    from asgiref.sync import async_to_sync
+    from channels.layers import get_channel_layer
+    async_to_sync(get_channel_layer().group_send)(
+        f"table.{table_id.hex}", {"type": "room.modules", "state": value}
+    )
+
+
+@require_POST
+@authenticated
+def table_system(request, table_id):
+    """Switch the table's system from the table modules panel."""
+    data = read_json(request)
+    if set(data) != {"system"} or not isinstance(data["system"], str):
+        raise ModuleFailure("invalid_data")
+    from gravewright.campaigns.services import change_system
+    campaign = change_system(request.user, table_id, data["system"])
+    audit(request, "campaign.system", table=str(table_id), system=data["system"])
+    value = host().state(table_id)
+    broadcast_modules(table_id, value)
+    value["systems"] = table_systems(campaign)
+    value["role"] = Membership.objects.get(campaign_id=table_id, user=request.user).role
+    return JsonResponse(value)
 
 
 @require_http_methods(["GET", "POST"])
 @authenticated
 def state(request, table_id):
-    get_campaign(request.user, table_id, manage=request.method == "POST")
+    campaign = get_campaign(request.user, table_id, manage=request.method == "POST")
     engine = host()
     if request.method == "POST":
         data = read_json(request)
@@ -486,14 +510,10 @@ def state(request, table_id):
             request, "modules.configure", table=str(table_id), modules=data["modules"]
         )
         # The runtime also reconciles after reconnect; state never depends on delivery.
-        from asgiref.sync import async_to_sync
-        from channels.layers import get_channel_layer
-
-        async_to_sync(get_channel_layer().group_send)(
-            f"table.{table_id.hex}", {"type": "room.modules", "state": value}
-        )
+        broadcast_modules(table_id, value)
     else:
         value = engine.state(table_id)
+    value["systems"] = table_systems(campaign)
     value["role"] = Membership.objects.get(campaign_id=table_id, user=request.user).role
     return JsonResponse(value)
 

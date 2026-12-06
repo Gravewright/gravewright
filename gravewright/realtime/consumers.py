@@ -41,6 +41,7 @@ from gravewright.tokens import services as tokens
 from . import access, dispatch, metrics, projection_reads, projections, services
 from .errors import database_busy
 from .scene_stream import SceneStreamMixin
+from gravewright.administration.configuration import runtime
 
 try:  # Daphne's WebSocket transport
     from autobahn.exception import Disconnected as TransportClosed
@@ -375,8 +376,8 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
                 return None
             self.last_cursor_input = now
         else:
-            self.command_tokens = min(float(settings.WS_BURST_COMMANDS),
-                self.command_tokens + (now - self.command_sample) * settings.WS_COMMANDS_PER_SECOND)
+            self.command_tokens = min(float(runtime.WS_BURST_COMMANDS),
+                self.command_tokens + (now - self.command_sample) * runtime.WS_COMMANDS_PER_SECOND)
             self.command_sample = now
             if self.command_tokens < 1:
                 await self.close(code=4429)
@@ -635,7 +636,7 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
         self.remember_authorization(self.member, valid_until, epoch)
         # Envelopes after this number reach this socket; a gap means one was lost.
         self.revision = await db(dispatch.revision)(self.campaign_id)
-        self.command_tokens = float(settings.WS_BURST_COMMANDS)
+        self.command_tokens = float(runtime.WS_BURST_COMMANDS)
         self.command_sample = monotonic()
         self.last_pong = monotonic()
         await self.channel_layer.group_add(self.group, self.channel_name)

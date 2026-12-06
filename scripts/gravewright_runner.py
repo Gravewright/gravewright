@@ -64,10 +64,8 @@ class RunnerLanguage:
             self.messages = json.loads(path.read_text(encoding='utf-8'))
 
     def from_project(self):
-        from dotenv import dotenv_values
-        defaults = dotenv_values(ROOT / '.env.example', interpolate=False)
-        values = dotenv_values(ROOT / '.env', interpolate=False)
-        self.configure(values.get('DEFAULT_LOCALE', defaults.get('DEFAULT_LOCALE', 'en')))
+        """The installation's language: Settings → General, an older .env, or the computer's language."""
+        self.configure(saved_preferences()['default_locale'])
 
     def load_translator(self):
         from gravewright.modules.localization import catalogs
@@ -84,6 +82,57 @@ class RunnerLanguage:
 
 
 LANGUAGE = RunnerLanguage()
+
+
+def database_file(values):
+    """The SQLite database named by .env (or the default), resolved against the project."""
+    path = Path(values.get('GRAVEWRIGHT_DATABASE') or 'data/gravewright.sqlite3').expanduser()
+    return (path if path.is_absolute() else ROOT / path).resolve()
+
+
+def saved_preferences():
+    """The installation name and language from Settings → General, read without starting Django.
+
+    Before Settings holds them, an older .env (or what the Runner carried over
+    from it) provides them; otherwise the defaults apply and the language follows
+    this computer.
+    """
+    import sqlite3
+    from contextlib import closing
+    from dotenv import dotenv_values
+    from config.env_cleanup import legacy
+
+    try:
+        env = dotenv_values(ROOT / '.env', interpolate=False)
+    except (OSError, UnicodeError):
+        env = {}
+    database = database_file(env)
+    name = locale = None
+    if database.exists():
+        try:
+            with closing(sqlite3.connect(f'{database.as_uri()}?mode=ro', uri=True, timeout=1)) as connection:
+                row = connection.execute('SELECT app_name, default_locale FROM '
+                                         'gravewright_administration_hostsettings WHERE id = 1').fetchone()
+            if row:
+                name, locale = row[0] or None, row[1] or None
+        except sqlite3.Error:
+            pass
+
+    def carried(key):
+        try:
+            value = legacy(database.parent / 'configuration.json', key)
+        except OSError:
+            value = None
+        return value or (env.get(key) or '').strip() or None
+
+    name = name or carried('APP_NAME') or 'Gravewright'
+    if locale not in ('en', 'pt-BR'):
+        locale = carried('DEFAULT_LOCALE')
+    if locale not in ('en', 'pt-BR'):
+        import locale as system
+        language = (system.getlocale()[0] or os.environ.get('LANG', '') or '').lower()
+        locale = 'pt-BR' if language.startswith('pt') else 'en'
+    return {'app_name': name, 'default_locale': locale}
 
 
 def tr(source, **values):
@@ -171,32 +220,30 @@ def _update_dotenv(path, values):
 
 
 def configure_environment(directory, *, prompt=input):
-    """Collect installer answers before updating the personal environment file."""
+    """Ask the installer's questions: the port goes to .env, name and language to Settings.
+
+    Returns the installation name and language so the caller can save them once
+    the database is ready.
+    """
     from dotenv import dotenv_values
 
     user = dotenv_values(ROOT / '.env', interpolate=False)
     values = {**dotenv_values(ROOT / '.env.example', interpolate=False), **user}
-    LANGUAGE.configure(values.get('DEFAULT_LOCALE'))
+    saved = saved_preferences()
+    LANGUAGE.configure(saved['default_locale'])
+    current = {'APP_NAME': saved['app_name'], 'DEFAULT_LOCALE': saved['default_locale'],
+               'GRAVEWRIGHT_PORT': values.get('GRAVEWRIGHT_PORT') or '3000'}
     fields = (
         ('APP_NAME', 'Table name', 'text'),
         ('DEFAULT_LOCALE', 'Language (en, pt-BR)', 'locale'),
-        ('GRAVEWRIGHT_PORT', 'Local port (1-65535)', 'port'),
-        ('GRAVEWRIGHT_MODULES_ROOT', 'Modules folder', 'text'),
-        ('CAMPAIGN_JOIN_CODE_ENABLED', 'Join codes', 'bool'),
-        ('CAMPAIGN_SNAPSHOTS_ENABLED', 'Campaign snapshots', 'bool'),
-        ('CAMPAIGN_EXPORT_ENABLED', 'Campaign export', 'bool'),
-        ('GRAVEWRIGHT_ALLOW_TUNNELS', 'Allow access through tunnels', 'bool'),
+        ('GRAVEWRIGHT_PORT', 'Port (1-65535)', 'port'),
     )
     print(tr('Configure: {config}\nEnter = keep current value. Ctrl+C = cancel.', config=ROOT / ".env"), flush=True)
     answers = {}
     try:
         for key, label, kind in fields:
-            current = values.get(key) or ''
-            if key == 'GRAVEWRIGHT_MODULES_ROOT' and not user.get(key):
-                current = values.get(key) or 'data/media/modules'
-            hint = tr(' (y/n)') if kind == 'bool' else ''
             while True:
-                value = prompt(f'{tr(label)}{hint} [{current}]: ').strip() or current
+                value = prompt(f'{tr(label)} [{current[key]}]: ').strip() or current[key]
                 if any(ord(char) < 32 for char in value):
                     print(tr('Invalid value.'), flush=True)
                     continue
@@ -214,15 +261,11 @@ def configure_environment(directory, *, prompt=input):
                     if value is None:
                         print(tr('Use en / pt-BR.'), flush=True)
                         continue
-                elif kind == 'bool':
-                    value = {'s': 'true', 'sim': 'true', 'y': 'true', 'yes': 'true',
-                             'true': 'true', '1': 'true', 'n': 'false', 'nao': 'false',
-                             'não': 'false', 'no': 'false', 'false': 'false', '0': 'false'}.get(value.casefold())
-                    if value is None:
-                        print(tr('Use y/n.'), flush=True)
-                        continue
                 elif not value:
                     print(tr('Enter a value.'), flush=True)
+                    continue
+                elif len(value) > 80:
+                    print(tr('Use at most 80 characters.'), flush=True)
                     continue
                 answers[key] = value
                 if kind == 'locale':
@@ -231,9 +274,9 @@ def configure_environment(directory, *, prompt=input):
     except (EOFError, KeyboardInterrupt):
         raise RunnerError('Configuration cancelled; answers were not saved. '
                           'Run interactively to configure, or use --check for unattended checks.') from None
-    _update_dotenv(ROOT / '.env', answers)
+    _update_dotenv(ROOT / '.env', {'GRAVEWRIGHT_PORT': answers['GRAVEWRIGHT_PORT']})
     print(tr('Configuration saved.'), flush=True)
-    return True
+    return {'app_name': answers['APP_NAME'], 'default_locale': answers['DEFAULT_LOCALE']}
 
 
 def marketplace_directory(directory):
@@ -425,13 +468,16 @@ def instance_lock(directory):
 def prepare_environment(directory, port_override=None):
     """Load project configuration and resolve storage relative to the project.
 
-    Inherited application settings are replaced by the project configuration;
-    the desktop profile still enforces local network bounds. Values are literal;
-    ${...} does not interpolate secrets, and existing configuration is preserved.
+    Inherited application settings are replaced by the project configuration.
+    An older .env is shrunk first: values that moved to Settings are copied into
+    the configuration file beside the database and lines that no longer apply
+    are dropped (config/env_cleanup.py). Values are literal; ${...} does not
+    interpolate secrets, and existing configuration is preserved.
     """
     sys.path.insert(0, str(ROOT))
     from dotenv import dotenv_values
-    from config.size_limits import SIZE_DEFAULTS, migrate_sizes
+    from config.env_cleanup import DEFAULTS as SERVER_DEFAULTS, slim
+    from config.options import ENV_NAMES, RETIRED
 
     config = ROOT / '.env'
     if not config.exists():
@@ -439,15 +485,26 @@ def prepare_environment(directory, port_override=None):
         descriptor = os.open(config, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(descriptor, 'wb') as stream:
             stream.write(content.encode('utf-8'))
+    try:
+        # Settings are kept beside the database, where the server reads them.
+        settings_file = database_file(dotenv_values(config, interpolate=False)).parent / 'configuration.json'
+        removed = slim(config, settings_file, ROOT / '.env.example')
+    except OSError as error:
+        raise RunnerError('Could not update the configuration at {config}: {error}', config=config, error=error) from error
+    if removed:
+        print(tr('Settings moved from .env into the VTT: {names}', names=', '.join(removed)), flush=True)
 
     defaults = {key: value for key, value in
                 dotenv_values(ROOT / '.env.example', interpolate=False).items()
                 if value is not None}
     user = dotenv_values(config, interpolate=False)
-    allowed = set(defaults) | set(SIZE_DEFAULTS) | {'DJANGO_SECRET_KEY', 'DJANGO_SECURE_COOKIES'}
-    values = {**defaults, **{key: value for key, value in migrate_sizes(user).items()
+    # The slim template, plus lines Settings could not convert (in either size
+    # spelling) and customized server paths; the server still honours those.
+    allowed = (set(defaults) | set(ENV_NAMES) | set(ENV_NAMES.values()) | set(SERVER_DEFAULTS)
+               | {'DJANGO_SECRET_KEY'})
+    values = {**defaults, **{key: value for key, value in user.items()
                            if key in allowed and value is not None}}
-    LANGUAGE.configure(values.get('DEFAULT_LOCALE'))
+    LANGUAGE.from_project()
     secret = user.get('DJANGO_SECRET_KEY', '')
     if not secret or len(secret) < 50 or secret.startswith('django-insecure-'):
         raise RunnerError('Set a private DJANGO_SECRET_KEY of at least 50 characters in {config}.', config=config)
@@ -465,10 +522,6 @@ def prepare_environment(directory, port_override=None):
     database = storage('GRAVEWRIGHT_DATABASE', 'data/gravewright.sqlite3')
     media = storage('GRAVEWRIGHT_MEDIA_ROOT', 'data/media')
     modules = storage('GRAVEWRIGHT_MODULES_ROOT', str(Path(media) / 'modules'))
-    tunnels = values.get('GRAVEWRIGHT_ALLOW_TUNNELS', 'false').strip().lower()
-    if tunnels not in {'true', 'false'}:
-        raise RunnerError('GRAVEWRIGHT_ALLOW_TUNNELS must be true or false.')
-    origin = '' if tunnels == 'true' else f'http://127.0.0.1:{port}'
 
     # Generated POSIX launchers retain the installer's private native toolchain
     # for source-only dependencies during future supervised environment builds.
@@ -476,7 +529,7 @@ def prepare_environment(directory, port_override=None):
     tools_root = os.environ.get('GRAVEWRIGHT_RUNNER_ROOT') or 'data/runner'
     # Purge inherited application settings, including undocumented Runner internals.
     for name in tuple(os.environ):
-        if name.startswith(('DJANGO_', 'GRAVEWRIGHT_')) or name in allowed:
+        if name.startswith(('DJANGO_', 'GRAVEWRIGHT_')) or name in allowed or name in RETIRED:
             del os.environ[name]
     os.environ.update(values)
     from scripts.runtime_storage import configure_runtime_storage
@@ -485,12 +538,9 @@ def prepare_environment(directory, port_override=None):
         os.environ['GRAVEWRIGHT_BUILD_TOOLS_PATH'] = build_tools
     os.environ.update(
         DJANGO_SETTINGS_MODULE='config.runner', DJANGO_DEBUG='false',
-        DJANGO_SECRET_KEY=secret, DJANGO_ALLOWED_HOSTS='*' if tunnels == 'true' else '127.0.0.1',
-        DJANGO_SECURE_COOKIES=values.get('DJANGO_SECURE_COOKIES', 'false') if tunnels == 'true' else 'false', DATABASE_ECHO='false',
-        GRAVEWRIGHT_HOST='127.0.0.1', GRAVEWRIGHT_PORT=str(port),
-        GRAVEWRIGHT_PUBLIC_ORIGIN=origin,
-        GRAVEWRIGHT_ALLOW_TUNNELS=tunnels,
-        GRAVEWRIGHT_REDIS_URL='', TRUSTED_PROXIES='127.0.0.1/32,::1/128' if tunnels == 'true' else '',
+        DJANGO_SECRET_KEY=secret,
+        GRAVEWRIGHT_PORT=str(port),
+        GRAVEWRIGHT_REDIS_URL='',
         GRAVEWRIGHT_DATABASE=database,
         GRAVEWRIGHT_MEDIA_ROOT=media,
         GRAVEWRIGHT_MODULES_ROOT=modules,
@@ -512,7 +562,7 @@ def check_port(port):
             # must not prevent restarting; an active listener still owns its port.
             probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
-            probe.bind(('127.0.0.1', port))
+            probe.bind(('0.0.0.0', port))
         except OSError as error:
             raise RunnerError('Port {port} is unavailable. Close the program using it or change GRAVEWRIGHT_PORT in the Runner configuration.', port=port) from error
 
@@ -531,7 +581,9 @@ def configure_logging(directory):
 def ensure_portuguese_translation(directory):
     """Install and globally activate the official signed Portuguese catalogs."""
     from django.conf import settings
-    if settings.DEFAULT_LOCALE != 'pt-BR':
+    # The Runner's language is the installation's (Settings → General, or the
+    # installer's answer that is about to be saved there).
+    if LANGUAGE.locale != 'pt-BR':
         return
     from django.db import transaction
     from gravewright.modules.models import Package
@@ -682,28 +734,42 @@ def serve(port, open_browser=True):
 
 
 def main(argv=None):
-    LANGUAGE.from_project()
+    # Direct script execution exposes scripts/, but preferences import config/
+    # before prepare_environment runs. Resolve imports from this installation.
+    sys.path.insert(0, str(ROOT))
+    try:
+        LANGUAGE.from_project()
+    except RunnerError:
+        LANGUAGE.configure('en')
     parser = argparse.ArgumentParser(description=tr('Gravewright Runner: install data and run locally.'),
                                      allow_abbrev=False)
     parser.add_argument('--data-dir', help=tr('Override the persistent user-data directory.'))
     parser.add_argument('--port', type=int, help=tr('Use this port for this run without editing configuration.'))
     parser.add_argument('--no-browser', action='store_true', help=tr('Print the address without opening a browser.'))
+    parser.add_argument('--launcher-session', help=argparse.SUPPRESS)
+    parser.add_argument('--configure-marketplace', action='store_true', help=argparse.SUPPRESS)
     parser.add_argument('--check', action='store_true', help=tr('Prepare and check the installation, then exit.'))
     parser.add_argument('--configure-default-marketplace', action='store_true',
                         help=tr('Ask personal settings and configure the official marketplace automatically, then exit.'))
     args = parser.parse_args(argv)
     log_path = None
+    from scripts.launcher_protocol import LauncherSession
+    launcher_session = LauncherSession(args.launcher_session)
     try:
         directory = data_directory(args.data_dir)
         with instance_lock(directory):
             port = prepare_environment(directory, args.port)
+            if args.configure_marketplace:
+                ensure_default_marketplace(directory)
             if not args.check and args.configure_default_marketplace:
-                configure_environment(directory)
+                answers = configure_environment(directory)
                 port = prepare_environment(directory, args.port)
+                # prepare_environment reads the saved language; the new answer is saved below.
+                LANGUAGE.configure(answers['default_locale'])
                 ensure_default_marketplace(directory)
                 prepare_application(directory)
                 from gravewright.administration.models import HostSettings
-                HostSettings.objects.update_or_create(pk=1, defaults={'default_locale': os.environ['DEFAULT_LOCALE']})
+                HostSettings.objects.update_or_create(pk=1, defaults=answers)
                 return 0
             if not args.check:
                 check_port(port)
@@ -723,6 +789,7 @@ def main(argv=None):
                 prepare_application(directory)
             def ready():
                 url = f'http://127.0.0.1:{port}'
+                launcher_session.ready(url)
                 print(tr('Gravewright is ready: {url}', url=url), flush=True)
                 print(tr('Keep this window open. Press Ctrl+C to stop the Runner.'), flush=True)
                 if not args.no_browser:
@@ -744,7 +811,11 @@ def main(argv=None):
                     signal.signal(signal.SIGHUP, stop_runner)
                 if hasattr(signal, 'SIGBREAK'):
                     signal.signal(signal.SIGBREAK, stop_runner)
-                supervisor.run()
+                launcher_session.start()
+                try:
+                    supervisor.run()
+                finally:
+                    launcher_session.close()
                 print(tr('Gravewright Runner stopped.'), flush=True)
         return 0
     except KeyboardInterrupt:

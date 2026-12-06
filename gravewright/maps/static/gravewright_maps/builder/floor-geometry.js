@@ -1,6 +1,7 @@
 /** Bounded continuous floor geometry in map cells; saved rings are bbox-local. */
 import { terrainBrushAlpha, terrainBrushError } from './terrain-brush.js';
 import { documentBounds } from './document-bounds.js';
+import { builderLimits } from './limits.js';
 export const floorShapeLimits = Object.freeze({ rings: 128, vertices: 256, points: 4096, documentPoints: 16384,
     minSize: .001, paintPixels: 67108864, edgePixels: 8388608 });
 const epsilon = 1e-9;
@@ -442,9 +443,9 @@ export function floorGeometryError(document, floors = document.floors || []) {
     }
     for (const wall of document.walls || []) paintPixels += (Math.abs(wall.x2 - wall.x1) + wall.thickness)
         * (Math.abs(wall.y2 - wall.y1) + wall.thickness) * cell * cell;
-    if (points > floorShapeLimits.documentPoints) return 'The map has too many floor shape points.';
-    if (paintPixels > floorShapeLimits.paintPixels) return 'The map has too many overlapping painted surfaces.';
-    if (edgePixels > floorShapeLimits.edgePixels) return 'The map floor shapes are too complex.';
-    if (documentJsonSize({ ...document, floors }) > 1000000) return 'The map project is too large.';
+    if (points > builderLimits.maxFloorDocumentPoints) return 'The map has too many floor shape points.';
+    if (paintPixels > builderLimits.maxPaintPixels) return 'The map has too many overlapping painted surfaces.';
+    if (edgePixels > builderLimits.maxFloorShapeWork) return 'The map floor shapes are too complex.';
+    if (documentJsonSize({ ...document, floors }) > builderLimits.maxDocumentBytes) return 'The map project is too large.';
     return null;
 }

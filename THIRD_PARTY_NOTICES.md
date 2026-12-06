@@ -204,3 +204,24 @@ This is a source-tree and package-notice inventory, not a claim that every possi
 5. Third-party modules remain governed by their own licenses. Preserve and review module notices when packaging them; this document does not relicense them or override licenses of code copied into them.
 
 When changing dependencies or vendor assets, update both language versions, preserve upstream license/copyright/NOTICE files, refresh the lock or bundled `packages.json`, and record sources for additional copies in `SOURCES.json`. When distributing compiled or packaged builds, include the applicable license/notice texts and satisfy source-code obligations for the components actually distributed. Ship this file, its Portuguese counterpart, the existing vendor notices and the supplementary `LICENSES/third-party` directory with release archives.
+
+## Graphical launcher packaging
+
+The desktop launcher uses the Python standard library and Tcl/Tk, without a new
+VTT runtime dependency. Its separate build requirements are pinned in
+[scripts/launcher/requirements-build.txt](scripts/launcher/requirements-build.txt).
+[PyInstaller 6.17.0](https://github.com/pyinstaller/pyinstaller/tree/v6.17.0)
+is GPL-2.0-or-later with its distribution/bootloader exception; retain its
+[full terms](LICENSES/third-party/launcher/pyinstaller/COPYING.txt).
+[appimagetool 1.9.1](https://github.com/AppImage/appimagetool/tree/1.9.1) is a
+build-only tool under [MIT](LICENSES/third-party/launcher/appimagetool/LICENSE).
+The AppImage runtime's exact binary is SHA-256 pinned in the build script;
+its [license](LICENSES/third-party/launcher/appimage-runtime/LICENSE) and source
+revision are retained in the third-party source inventory.
+
+Every platform package additionally includes `LICENSES/launcher-runtime/` with
+the upstream CPython, Tcl and Tk license texts, versions, source URLs and hashes
+for the interpreter used by that build. The standalone AppImage also includes
+these notices under `usr/share/licenses/`. PyInstaller itself is a build tool;
+its bootloader and Python/Tcl/Tk runtimes accompany the executable. Native core
+installers retain their existing tool and dependency notices.

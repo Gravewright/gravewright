@@ -1,6 +1,7 @@
 """Independent GM map editor and campaign-scoped editable project endpoints."""
 
 import json
+from django.conf import settings
 
 from django.http import Http404, JsonResponse
 from django.shortcuts import render
@@ -44,6 +45,7 @@ def page(request, campaign_id):
         "back_url": reverse("table:workspace", args=[campaign_id]),
         "owner": True,
         "member_role": who.role,
+        "assistant_enabled": bool(settings.GRAVEWRIGHT_ASSISTANT_CLI),
         **template_context(request),
     }
     response = render(
@@ -68,7 +70,7 @@ def response(request, campaign_id, operation):
 
 
 def body(request):
-    if len(request.body) > builder_services.MAX_DOCUMENT_BYTES + 4096:
+    if len(request.body) > builder_services.LIMITS["maxDocumentBytes"] + 4096:
         raise services.MapError("The map project is too large.")
     try:
         return json.loads(request.body)
@@ -107,6 +109,34 @@ def update(request, campaign_id, project_id):
 def sync(request, campaign_id, project_id):
     return response(request, campaign_id, lambda: builder_services.sync(
         campaign_id, request.user.pk, project_id, body(request)))
+
+
+@require_POST
+def dungeon_preview(request, campaign_id):
+    """Deterministic, read-only dungeon preview for the GM; nothing is written."""
+    from .dungeons import services as dungeons
+    from .dungeons.recipe import DungeonError
+
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "Authentication required.", "code": "forbidden"}, status=403)
+    try:
+        if len(request.body) > dungeons.MAX_PREVIEW_BYTES:
+            raise services.MapError("The dungeon settings are too large.")
+        try:
+            payload = json.loads(request.body)
+        except (ValueError, UnicodeDecodeError, RecursionError):
+            raise services.MapError("Invalid dungeon settings.") from None
+        result = JsonResponse(dungeons.preview(campaign_id, request.user.pk, payload))
+        result["Cache-Control"] = "private, no-store"
+        return result
+    except DungeonError as error:
+        # The editor translates the template and fills in its numbers.
+        return JsonResponse({"error": str(error), "code": error.code, "template": error.template,
+                             "params": error.params}, status=400)
+    except (services.MapError, JournalError) as error:
+        code = getattr(error, "code", "invalid_input")
+        status = {"forbidden": 403, "not_a_member": 404, "not_found": 404}.get(code, 400)
+        return JsonResponse({"error": str(error), "code": code}, status=status)
 
 
 @require_POST

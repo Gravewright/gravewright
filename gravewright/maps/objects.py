@@ -7,6 +7,7 @@ from .models import MapAsset, SceneObject, SceneState
 from .services import MapError, color, manage
 from .element_names import copy_name
 from gravewright.journals.services import identifier
+from gravewright.administration.configuration import runtime
 
 
 def number(value, low=-1e6, high=1e6):
@@ -350,8 +351,8 @@ def layer_state(scene, who):
         'fogExpectedVersion': settings.FOG_REQUIRE_EXPECTED_VERSION,
         'fogMaxOps': settings.FOG_MAX_OPS_PER_COMMAND,
         'fogMaxPoints': settings.FOG_MAX_POLYGON_POINTS,
-        'maxMeasurements': settings.BOARD_MEASUREMENTS_MAX_PER_USER,
-        'maxMarkers': settings.BOARD_MARKERS_MAX_PER_SCENE,
+        'maxMeasurements': runtime.BOARD_MEASUREMENTS_MAX_PER_USER,
+        'maxMarkers': runtime.BOARD_MARKERS_MAX_PER_SCENE,
     }
     if not settings.DYNAMIC_LIGHTING_ENABLED:
         result['lights'] = []

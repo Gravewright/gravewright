@@ -1,9 +1,9 @@
 {% macro settings_label(en, pt, es) %}{{ pt if language.id=='pt-BR' else es if language.id=='es' else en }}{% endmacro %}
 <section data-v-gwaccount class="account-settings" data-signals="{_email:{{ user.email|tojson|forceescape }},_originalEmail:{{ user.email|tojson|forceescape }},_newPassword:'',_currentPassword:'',_confirmPassword:''}">
-<header data-v-gwaccount><h1 data-v-gwaccount>Settings</h1><p data-v-gwaccount>Your account and personal presentation.</p></header>
+<header data-v-gwaccount><h1 data-v-gwaccount>Profile</h1></header>
 <div class="account-settings__columns">
 <form data-v-gwaccount class="account-settings__form account-settings__card account-settings__identity" method="post" action="/inside/account" data-on:submit="@post('/inside/account', {contentType:'form',retry:'never'})" data-indicator:_pending>
-<header><h2>{{ settings_label("Account and security", "Conta e segurança", "Cuenta y seguridad") }}</h2><p>{{ settings_label("Manage your profile and sign-in details.", "Gerencie seu perfil e seus dados de acesso.", "Gestiona tu perfil y tus datos de acceso.") }}</p></header>
+<header><h2>{{ settings_label("Account and security", "Conta e segurança", "Cuenta y seguridad") }}</h2></header>
 <input data-v-gwaccount type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}" />
 <div class="account-settings__profile">
 <label data-v-gwaccount>Display name<input data-v-gwaccount name="name" value="{{ user.name }}" required minlength="2" maxlength="80" autocomplete="name" /></label><label data-v-gwaccount>Email<input data-v-gwaccount name="email" type="email" value="{{ user.email }}" data-bind:_email required maxlength="254" autocomplete="email" spellcheck="false" autocapitalize="none" /></label>

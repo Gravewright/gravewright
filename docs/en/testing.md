@@ -400,7 +400,7 @@ failure/retry with real persistence. It also accepts `--browser-executable`.
 | HTTPS, WSS and proxy trust | `https.py`; Django tests in `config` and `gravewright.realtime` |
 | Local Windows runner | `runner.py`; Django tests in `config.test_runner` and `config.test_frontend_preparation`; Windows CMD runner workflow |
 | Board, tokens and PDF sheets | `maps.py`, `tokens_pdf.py`, `token_routes.py`, `mixed_selection.py` |
-| Map Builder | `map_builder.py`, `map_builder_studio.py`, `map_builder_expansion.py`; Django `gravewright.maps.tests.test_builder_projects`, `test_builder_expansion`, `test_builder_update`, `test_builder_render_expansion`, `test_builder_door_art` and `gravewright.administration.test_builder_archives` |
+| Map Builder | `map_builder.py`, `map_builder_studio.py`, `map_builder_expansion.py`, `map_builder_dungeons.py`; Django `gravewright.maps.tests.test_builder_projects`, `test_dungeons`, `test_builder_expansion`, `test_builder_update`, `test_builder_render_expansion`, `test_builder_door_art` and `gravewright.administration.test_builder_archives` |
 | Effects and rendering | `effects.py`, `effect_editor.py`, `effect_pixels.py`, `light_rendering.py` |
 | Journals and dice | `journals.py`, `journal_types.py`, `dice.py`, `dice_validation.py` |
 | SDK and table modules | `frontend_api.py`, `table_modules.py`, `management.py`, `marketplace.py`, `modal_flush.py` |
@@ -1040,3 +1040,7 @@ Use `"Install Windows.bat" --check --no-pause --data-dir "<temporary-data-direct
 Before publishing a Windows build, run that workflow and check a normal double-click launch, automatic browser opening, Ctrl+C and closing the console on a Windows computer. The [runner guide](windows-runner.md) describes diagnostic mode with an isolated data directory. Tests run on Linux or another operating system verify the Python runtime there, not native Windows CMD or shortcut behavior.
 
 When reporting results, name the commands, versions and failures. A browser scenario that could not launch is not a passing test.
+
+## Graphical launcher
+
+See [launcher validation](launcher.md#build-and-validation). Run `python -m unittest discover -s tests/launcher -v`, `python tests/launcher/gui.py` with a display, and `python tests/launcher/native.py` on each supported native OS. The native scenario performs actual installation, HTTP readiness, orderly shutdown and offline restart in a disposable installation. The packaging workflow additionally opens the frozen executable and checks its GUI startup marker before uploading artifacts.

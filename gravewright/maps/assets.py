@@ -1,5 +1,4 @@
 import json
-from io import BytesIO
 from pathlib import Path
 
 from asgiref.sync import async_to_sync
@@ -11,7 +10,7 @@ from django.db.models import F, Q
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.views.decorators.http import require_GET, require_POST
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, UnidentifiedImageError
 
 from gravewright.campaigns.models import Campaign
 from gravewright.journals.services import JournalError, identifier
@@ -53,19 +52,8 @@ def upload(request, campaign_id):
     try:
         who(request, campaign_id, True)
         file = request.FILES.get("file")
-        if not file or file.size > 25 * 1024 * 1024:
-            raise services.MapError("Choose an image up to 25 MB.")
-        with Image.open(file) as image:
-            if (
-                image.format not in {"PNG", "JPEG", "WEBP", "TIFF"}
-                or image.width * image.height > 40_000_000
-            ):
-                raise services.MapError("Invalid image.")
-            image = ImageOps.exif_transpose(image)
-            image.load()
-            width, height = image.size
-            buf = BytesIO()
-            image.convert("RGBA").save(buf, "PNG")
+        from .image_import import decode
+        decoded = decode(file)
         with transaction.atomic():
             get_object_or_404(Campaign.objects.select_for_update(), pk=campaign_id)
             who(request, campaign_id, True)
@@ -78,10 +66,10 @@ def upload(request, campaign_id):
                 campaign_id=campaign_id,
                 folder=folder,
                 name=Path(file.name).name[:240],
-                width=width,
-                height=height,
+                width=decoded['width'],
+                height=decoded['height'],
             )
-            asset.file.save("image.png", ContentFile(buf.getvalue()), save=False)
+            asset.file.save("image.png", ContentFile(decoded['data']), save=False)
             stored = asset.file
             asset.save()
         stored = None

@@ -8,7 +8,7 @@ import uuid
 LOCAL_DIRECTORIES = {
     '.git', '.venv', 'venv', 'node_modules', '__pycache__', '.pytest_cache',
     '.ruff_cache', '.mypy_cache', 'data', 'media', 'staticfiles', 'backups',
-    'test-results', 'logs', '.direnv',
+    'test-results', 'logs', '.direnv', 'launcher', 'Gravewright.app',
 }
 NESTED_CACHES = {'.git', '.venv', 'venv', 'node_modules', '__pycache__', '.pytest_cache', '.ruff_cache', '.mypy_cache'}
 
@@ -32,7 +32,9 @@ def source_files(root, protected=()):
                 or any(part in NESTED_CACHES for part in relative.parts)
                 or any(path == item or path.is_relative_to(item) for item in protected)
                 or path.name == '.env'
-                or path.name == 'Gravewright Runner.lnk'
+                or path.name in {'Gravewright Runner.lnk', 'Gravewright.exe', 'Gravewright.AppImage'}
+                or (len(relative.parts) == 1 and path.name.startswith('Gravewright-') and path.suffix == '.AppImage')
+                or relative.parts[:2] == ('LICENSES', 'launcher-runtime')
                 or (path.name.startswith('.env.') and path.name != '.env.example')
                 or path.name.endswith(('.sqlite3', '.sqlite3-wal', '.sqlite3-shm', '.log', '.pyc')))
 

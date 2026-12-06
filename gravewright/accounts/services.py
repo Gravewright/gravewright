@@ -16,6 +16,7 @@ from django.utils import timezone
 from django.utils.crypto import salted_hmac
 
 from .models import AuthAttempt, User
+from gravewright.administration.configuration import runtime
 
 
 class AuthError(Exception):
@@ -54,11 +55,11 @@ def reserve_attempt(request):
     with transaction.atomic():
         AuthAttempt.objects.filter(expires_at__lte=now).delete()
         if not AuthAttempt.objects.filter(pk=key).exists() and AuthAttempt.objects.count() >= 5000:
-            raise AuthError("too_many_attempts", 429, settings.GRAVEWRIGHT_AUTH_WINDOW_SECONDS)
+            raise AuthError("too_many_attempts", 429, runtime.GRAVEWRIGHT_AUTH_WINDOW_SECONDS)
         attempt, _ = AuthAttempt.objects.select_for_update().get_or_create(
-            key=key, defaults={"expires_at": now + timedelta(seconds=settings.GRAVEWRIGHT_AUTH_WINDOW_SECONDS)}
+            key=key, defaults={"expires_at": now + timedelta(seconds=runtime.GRAVEWRIGHT_AUTH_WINDOW_SECONDS)}
         )
-        if attempt.count >= settings.GRAVEWRIGHT_AUTH_MAX_ATTEMPTS:
+        if attempt.count >= runtime.GRAVEWRIGHT_AUTH_MAX_ATTEMPTS:
             raise AuthError("too_many_attempts", 429,
                             max(1, ceil((attempt.expires_at - now).total_seconds())))
         attempt.count += 1

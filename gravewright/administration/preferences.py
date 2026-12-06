@@ -32,15 +32,28 @@ CHANNELS = {'stable','testing','dev'}
 SUPPORTED_LOCALES = ('en',)
 
 
+def fallback(name):
+    """The installation name, language or privacy switch before Settings saved one.
+
+    An older .env may still provide it (see configuration.legacy); otherwise the
+    built-in default applies.
+    """
+    from .configuration import legacy
+    value = legacy(name)
+    if name == 'PRIVACY_ENABLED':
+        return value.lower() in {'1', 'true', 'yes', 'y', 'on'} if value else settings.PRIVACY_ENABLED
+    return value or getattr(settings, name)
+
+
 def read():
     from gravewright.modules.localization import catalogs
     supported_locales = tuple(catalogs())
     row=HostSettings.objects.filter(pk=1).first() or HostSettings()
-    locale=row.default_locale or settings.DEFAULT_LOCALE
+    locale=row.default_locale or fallback('DEFAULT_LOCALE')
     if locale not in supported_locales:locale='en'
     privacy={**deepcopy(DEFAULT_PRIVACY),**row.privacy}
-    privacy['enabled']=bool(row.privacy.get('enabled', settings.PRIVACY_ENABLED))
-    return {'app':{'app_name':row.app_name or settings.APP_NAME,
+    privacy['enabled']=bool(row.privacy.get('enabled', fallback('PRIVACY_ENABLED')))
+    return {'app':{'app_name':row.app_name or fallback('APP_NAME'),
                    'default_locale':locale,
                    'supported_locales':list(supported_locales)},
             'updates':{'core_channel':row.channel,'packages_channel':row.channel if row.channels_linked else row.packages_channel,'channels_linked':row.channels_linked},

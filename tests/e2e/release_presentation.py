@@ -107,8 +107,7 @@ def main():
         }), encoding="utf-8")
         env.update({
             "PYTHON_DOTENV_DISABLED": "1", "PYTHONUTF8": "1",
-            "DJANGO_SETTINGS_MODULE": "config.settings", "DJANGO_DEBUG": "true",
-            "GRAVEWRIGHT_HOST": "127.0.0.1", "GRAVEWRIGHT_PORT": address.rsplit(":", 1)[1],
+            "DJANGO_SETTINGS_MODULE": "config.settings", "DJANGO_DEBUG": "true", "GRAVEWRIGHT_PORT": address.rsplit(":", 1)[1],
             "GRAVEWRIGHT_DATABASE": str(work / "browser.sqlite3"),
             "GRAVEWRIGHT_MEDIA_ROOT": str(work / "media"),
             "GRAVEWRIGHT_CONTENT_ROOT": str(work / "content"),

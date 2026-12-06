@@ -1,0 +1,22 @@
+{
+  "name": "Basic checkpoint image",
+  "description": "General image generation using an installed checkpoint. Does not remove backgrounds or guarantee seamless textures. Configure a dedicated workflow for those requirements.",
+  "inputs": {
+    "prompt": ["6", "text"], "negativePrompt": ["7", "text"],
+    "width": ["5", "width"], "height": ["5", "height"], "seed": ["3", "seed"]
+  },
+  "outputNodes": ["9"],
+  "workflow": {
+    "3": {"class_type": "KSampler", "inputs": {
+      "model": ["4", 0], "positive": ["6", 0], "negative": ["7", 0],
+      "latent_image": ["5", 0], "seed": 1, "steps": 20, "cfg": 7,
+      "sampler_name": "euler", "scheduler": "normal", "denoise": 1
+    }},
+    "4": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": "REPLACE_WITH_YOUR_INSTALLED_CHECKPOINT.safetensors"}},
+    "5": {"class_type": "EmptyLatentImage", "inputs": {"width": 512, "height": 512, "batch_size": 1}},
+    "6": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["4", 1], "text": "orthographic overhead medieval stone floor"}},
+    "7": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["4", 1], "text": "text, watermark, grid, perspective, frontal view"}},
+    "8": {"class_type": "VAEDecode", "inputs": {"samples": ["3", 0], "vae": ["4", 2]}},
+    "9": {"class_type": "SaveImage", "inputs": {"images": ["8", 0], "filename_prefix": "Gravewright"}}
+  }
+}

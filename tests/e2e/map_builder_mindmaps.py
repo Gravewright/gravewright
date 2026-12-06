@@ -5,7 +5,7 @@ import json
 from uuid import uuid4
 
 import map_builder_blueprints as harness
-from map_builder import MEASURE, builder_sidebar, builder_tool, builder_workspace, change_locale
+from map_builder import builder_menu, MEASURE, builder_sidebar, builder_tool, builder_workspace, change_locale
 from map_builder_asset_removal import BuilderReview
 from map_builder_clocks import snapshot
 from map_builder_reference import close_panel, set_name, upload_asset, wait_ready
@@ -133,7 +133,7 @@ def check_browser(base, seed, output, executable):
             records.append({'case': 'saved-mind-map-and-topic-bindings-survive-reload'})
 
             before = snapshot(output)
-            page.locator('[data-builder-test]').click()
+            builder_menu(page, '[data-builder-test]')
             rehearsal = page.locator('[data-playtest]')
             rehearsal.locator('[data-playtest-element]').select_option(owner)
             rehearsal.locator('[data-playtest-event]').select_option('interact')

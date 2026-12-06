@@ -16,7 +16,7 @@ import time
 import traceback
 from urllib.request import urlopen
 
-from map_builder import ROOT, MEASURE, builder_library_settings, change_locale, fixture_environment, serve
+from map_builder import builder_category, builder_library_tab, ROOT, MEASURE, builder_library_settings, change_locale, fixture_environment, serve
 from map_builder_families import image_payload
 from map_builder_reference import set_name, wait_ready
 
@@ -51,6 +51,7 @@ def check_browser(base, seed, output, executable):
             set_name(page, 'Collections regression — São João')
 
             def open_import():
+                builder_library_tab(page)
                 page.locator('[data-builder-import]').click()
                 modal = page.locator('[data-builder-import-modal]')
                 expect(modal).to_be_visible()
@@ -125,10 +126,9 @@ def check_browser(base, seed, output, executable):
             original_names = {asset['id']: asset['name'] for asset in page.request.get(api).json()['assets']}
             records.append({'case': 'typed-import-persists-trimmed-project-collections', 'assets': len(metadata)})
 
-            page.locator('[data-builder-role=floor]').click()
+            builder_category(page, 'floor')
             builder_library_settings(page)
-            details = page.locator('.map-builder__asset-details')
-            expect(details.locator('summary')).to_be_visible()
+            expect(page.locator('.map-builder__asset-details')).to_be_visible()
             expect(page.locator('[data-builder-collection-filter]')).to_be_visible()
             values = page.locator('[data-builder-collection-filter] option').evaluate_all('options => options.map(option => option.value)')
             assert set(values) == {'', stone, garden, furniture} and len(values) == len(set(values)), values
@@ -142,9 +142,9 @@ def check_browser(base, seed, output, executable):
             filter_collection(furniture)
             assert individual_ids() == []
             expect(family_cards()).to_have_count(0)
-            page.locator('[data-builder-role=decoration]').click()
+            builder_category(page, 'decoration')
             assert individual_ids() == [table]
-            page.locator('[data-builder-role=floor]').click()
+            builder_category(page, 'floor')
             filter_collection(stone)
             family_cards().click()
             expect(page.locator('[data-builder-brush-material]')).to_have_value('family:' + family)
@@ -312,7 +312,7 @@ def check_browser(base, seed, output, executable):
                     page.screenshot(path=str(output / f'collections-import-{locale}-{width}.png'))
                     page.keyboard.press('Escape')
                     filter_collection(long_collection)
-                    expect(details.locator('summary')).to_have_text(settings_label)
+                    expect(page.locator('[data-builder-library-settings]')).to_have_attribute('aria-label', settings_label)
                     assert individual_ids() == [c]
                     expect(family_cards()).to_have_count(1)
                     page.locator(f'[data-asset-id="{c}"]').click()

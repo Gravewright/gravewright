@@ -9,6 +9,7 @@ from django.http import FileResponse, Http404, JsonResponse
 from django.views.decorators.http import require_GET, require_POST
 from . import services
 from .models import Asset
+from gravewright.administration.configuration import runtime
 
 
 @require_POST
@@ -19,9 +20,9 @@ def upload(request):
         who=services.member(campaign,request.user.pk)
         journal=services.get(request.POST.get('journal_id'),who,edit=True)
         file=request.FILES.get('file')
-        if not file or file.size>max(settings.JOURNAL_IMAGE_MAX_BYTES,settings.JOURNAL_PDF_MAX_BYTES):raise services.JournalError('Choose an image or PDF within the configured upload limit.')
+        if not file or file.size>max(runtime.JOURNAL_IMAGE_MAX_BYTES,runtime.JOURNAL_PDF_MAX_BYTES):raise services.JournalError('Choose an image or PDF within the configured upload limit.')
         raw=file.read()
-        limit=settings.JOURNAL_PDF_MAX_BYTES if raw.startswith(b'%PDF-') else settings.JOURNAL_IMAGE_MAX_BYTES
+        limit=runtime.JOURNAL_PDF_MAX_BYTES if raw.startswith(b'%PDF-') else runtime.JOURNAL_IMAGE_MAX_BYTES
         if len(raw)>limit:raise services.JournalError('Attachment exceeds the configured upload limit.')
         if raw.startswith(b'%PDF-'):
             content_type,extension='application/pdf','.pdf'

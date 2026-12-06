@@ -62,7 +62,6 @@ def main():
             "PYTHONUTF8": "1",
             "DJANGO_SETTINGS_MODULE": "config.settings",
             "DJANGO_DEBUG": "true",
-            "GRAVEWRIGHT_HOST": "127.0.0.1",
             "GRAVEWRIGHT_PORT": address.rsplit(":", 1)[1],
             "GRAVEWRIGHT_DATABASE": str(work / "browser.sqlite3"),
             "GRAVEWRIGHT_MEDIA_ROOT": str(work / "media"),

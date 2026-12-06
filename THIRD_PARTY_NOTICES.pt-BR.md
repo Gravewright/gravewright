@@ -204,3 +204,24 @@ Este documento inventaria a árvore de código e os avisos dos pacotes; não afi
 5. Módulos de terceiros continuam sujeitos às próprias licenças. Preserve e revise seus avisos ao empacotá-los; este documento não altera suas licenças nem substitui os termos de código copiado para eles.
 
 Ao alterar dependências ou arquivos de terceiros, atualize os dois idiomas, preserve os arquivos upstream de licença/direitos autorais/NOTICE, atualize o lock ou `packages.json` do bundle e registre a origem de novas cópias em `SOURCES.json`. Ao distribuir builds compilados ou empacotados, inclua os textos aplicáveis e cumpra as obrigações de código-fonte dos componentes efetivamente distribuídos. Inclua este arquivo, sua versão inglesa, os avisos existentes de fornecedores e o diretório complementar `LICENSES/third-party` nos arquivos de lançamento.
+
+## Empacotamento do launcher gráfico
+
+O launcher usa a biblioteca padrão Python e Tcl/Tk, sem nova dependência de
+execução do VTT. Dependências de compilação são fixadas separadamente em
+[scripts/launcher/requirements-build.txt](scripts/launcher/requirements-build.txt).
+[PyInstaller 6.17.0](https://github.com/pyinstaller/pyinstaller/tree/v6.17.0)
+usa GPL-2.0-or-later com exceção de distribuição/bootloader; seus
+[termos completos](LICENSES/third-party/launcher/pyinstaller/COPYING.txt) são preservados.
+[appimagetool 1.9.1](https://github.com/AppImage/appimagetool/tree/1.9.1) é uma
+ferramenta de compilação sob [MIT](LICENSES/third-party/launcher/appimagetool/LICENSE).
+O binário exato do runtime AppImage tem SHA-256 fixado no script;
+sua [licença](LICENSES/third-party/launcher/appimage-runtime/LICENSE) e revisão
+estão no inventário de fontes de terceiros.
+
+Cada pacote inclui `LICENSES/launcher-runtime/` com textos originais das licenças
+CPython, Tcl e Tk, versões, URLs de origem e hashes do interpretador usado pelo
+build. O AppImage separado também contém esses avisos em `usr/share/licenses/`.
+O PyInstaller é ferramenta de compilação; seu bootloader e os runtimes
+Python/Tcl/Tk acompanham o executável. Os instaladores nativos mantêm seus avisos
+anteriores de ferramentas e dependências.

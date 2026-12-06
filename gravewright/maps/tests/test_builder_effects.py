@@ -1,10 +1,10 @@
 """Builder lights and effects retain native contracts without rasterizing them."""
 
 from copy import deepcopy
-from unittest.mock import patch
 import uuid
 
 from django.test import TestCase, override_settings
+from gravewright.maps.tests import ORIGINAL_BUILDER_LIMITS
 from PIL import Image
 
 from gravewright.maps import builder_render, builder_services, objects, services
@@ -17,7 +17,7 @@ from . import test_builder_projects as fixtures
 
 @override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"],
                    ALLOWED_HOSTS=["testserver"], GRAVEWRIGHT_MAP_TILER="pillow",
-                   DYNAMIC_LIGHTING_ENABLED=True)
+                   DYNAMIC_LIGHTING_ENABLED=True, **ORIGINAL_BUILDER_LIMITS)
 class BuilderEffectTests(TestCase):
     asset = fixtures.BuilderProjectTests.asset
     post = fixtures.BuilderProjectTests.post
@@ -139,9 +139,9 @@ class BuilderEffectTests(TestCase):
             self.assertEqual(self.save(document=doc).status_code, 400)
 
     def test_effects_count_toward_aggregate_object_native_and_document_limits(self):
-        with patch.dict(builder_services.LIMITS, maxObjects=6):
+        with override_settings(BUILDER_MAX_OBJECTS=6):
             self.assertEqual(self.save().status_code, 400)
-        with patch.dict(builder_services.LIMITS, maxNativeObjects=6):
+        with override_settings(BUILDER_MAX_NATIVE_OBJECTS=6):
             self.assertEqual(self.save().status_code, 400)
         large = deepcopy(self.doc)
         shader = large["shaders"][0]

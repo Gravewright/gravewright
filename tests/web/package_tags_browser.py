@@ -153,11 +153,10 @@ def check_browser(base, seed, output, executable):
                 assert identities(root) == expected, (locale, query, identities(root), expected)
             field.fill('')
 
-        for active, locale in [(False, 'en'), (True, 'en'), (True, 'pt-BR'), (True, 'es')]:
+        # Pages outside tables offer every installed language package; there is
+        # no installation-wide switch, so the Translator is active from the start.
+        for active, locale in [(True, 'en'), (True, 'pt-BR'), (True, 'es')]:
             if active:
-                if locale == 'en':
-                    reply = request(page, '/api/module-packages/activation', {'id': 'gravewright.translator', 'version': '0.1.0', 'enabled': True})
-                    assert reply['status'] == 200, reply
                 reply = request(page, '/inside/language', {'locale': locale, 'next': '/inside'}, True)
                 assert reply['status'] == 200, reply
             for kind, section in [('system', 'systems'), ('module', 'addons')]:

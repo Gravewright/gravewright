@@ -10,6 +10,7 @@ import argparse
 from datetime import datetime, timezone
 from io import BytesIO
 import json
+import re
 import os
 from pathlib import Path
 import secrets
@@ -44,8 +45,7 @@ def fixture_environment(fixture, port):
         'GRAVEWRIGHT_DJANGO_REGISTRY': str(fixture / 'modules/server-apps.json'),
         'GRAVEWRIGHT_REDIS_URL': '', 'GRAVEWRIGHT_MARKETPLACE_URL': '',
         'GRAVEWRIGHT_MARKETPLACE_KEYS_FILE': '', 'GRAVEWRIGHT_RELEASES_REPOSITORY': '',
-        'GRAVEWRIGHT_PUBLIC_ORIGIN': '', 'TRUSTED_PROXIES': '',
-        'GRAVEWRIGHT_HOST': '127.0.0.1', 'GRAVEWRIGHT_PORT': str(port),
+        'GRAVEWRIGHT_PUBLIC_ORIGIN': '', 'TRUSTED_PROXIES': '', 'GRAVEWRIGHT_PORT': str(port),
     })
     # Launch the base interpreter directly on Windows so terminating the owned
     # server does not leave the venv redirector's child Daphne process behind.
@@ -114,9 +114,12 @@ def serve(fixture, port):
         for locale in manifest['locales']:
             archive.writestr(f'locales/{locale}.json', json.dumps(common[locale]))
     host().install_local(source.getvalue(), expected_type='module')
+    # Installed language packages are turned on per table by its GM.
     client = Client(); client.force_login(users['gm'])
-    activated = client.post('/api/module-packages/activation', {
-        'id': manifest['id'], 'version': manifest['version'], 'enabled': True,
+    current = client.get(f'/api/tables/{campaign.pk}/modules').json()
+    activated = client.post(f'/api/tables/{campaign.pk}/modules', {
+        'modules': {manifest['id']: manifest['version']}, 'replacements': {},
+        'expectedRevision': current['moduleSetRevision'],
     }, content_type='application/json')
     assert activated.status_code == 200, activated.content
 
@@ -148,9 +151,11 @@ def snapshot():
     import django
     django.setup()
     from django.apps import apps
+    # Autosaved builder projects are expected to change; scenes and navigation are not.
     print(json.dumps({
         model._meta.label: list(model.objects.order_by('pk').values())
         for model in apps.get_app_config('gravewright_maps').get_models()
+        if model._meta.label != 'gravewright_maps.MapBuilderProject'
     }, default=str, sort_keys=True))
 
 
@@ -188,50 +193,100 @@ def change_locale(page, locale, campaign):
 
 
 def builder_workspace(page):
-    """Leave the canvas accessible without changing the library dock."""
+    """Close an auxiliary panel, the menu or the projects list; the canvas stays visible."""
+    for popover, toggle in (('[data-builder-menu]', '[data-builder-menu-toggle]'),
+                            ('[data-builder-projects-panel]', '[data-builder-open]')):
+        if page.locator(popover).is_visible():
+            page.locator(toggle).click()
     close = page.locator('[data-builder-close-panel]')
     if close.is_visible():
         close.click()
 
 
+def builder_menu(page, selector):
+    """Run an item from the header menu."""
+    menu = page.locator('[data-builder-menu]')
+    if not menu.is_visible():
+        page.locator('[data-builder-menu-toggle]').click()
+    menu.locator(selector).click()
+
+
+def builder_panel_expanded(page):
+    """Narrow layouts can fold the side panel down to its tab bar."""
+    toggle = page.locator('[data-builder-library-toggle]')
+    if toggle.is_visible() and toggle.get_attribute('aria-expanded') == 'false':
+        toggle.click()
+
+
+def builder_library_tab(page):
+    """Show the Library tab without opening a category, so the tool stays unchanged."""
+    builder_workspace(page)
+    builder_panel_expanded(page)
+    button = page.locator('[data-builder-sidebar-tab=library][role=tab]')
+    if button.get_attribute('aria-selected') != 'true':
+        button.click()
+
+
 def builder_sidebar(page, tab):
-    """Open the bottom library or an auxiliary panel through visible controls."""
-    if tab == 'library':
+    """Open a side panel tab, an auxiliary panel or the projects list through visible controls."""
+    if tab == 'tools':
+        # Tool options live in the bar below the header and are always visible.
         builder_workspace(page)
-        toggle = page.locator('[data-builder-library-toggle]')
-        if toggle.get_attribute('aria-expanded') == 'false':
-            toggle.click()
         return
-    drawer_tab = page.locator(f'[data-builder-sidebar-tab={tab}][role=tab]:visible')
-    if drawer_tab.is_visible():
-        if drawer_tab.get_attribute('aria-selected') != 'true':
-            drawer_tab.click()
-    else:
-        page.locator('.map-builder__layers-toggle').click()
-        if tab != 'layers':
-            page.locator(f'[data-builder-sidebar-tab={tab}][role=tab]').click()
-    if tab == 'settings':
-        details = page.locator('[data-builder-settings]')
-        if not details.evaluate('el=>el.open'):
-            details.locator('summary').click()
+    if tab == 'projects':
+        if not page.locator('[data-builder-projects-panel]').is_visible():
+            page.locator('[data-builder-open]').click()
+        return
+    builder_panel_expanded(page)
+    root = page.locator('[data-map-builder]')
+    if tab in ('settings', 'review'):
+        if root.get_attribute('data-sidebar-tab') != tab:
+            builder_menu(page, f'[data-builder-sidebar-tab={tab}]')
+        if tab == 'settings':
+            details = page.locator('[data-builder-settings]')
+            if not details.evaluate('el=>el.open'):
+                details.locator('summary').click()
+        return
+    builder_workspace(page)
+    button = page.locator(f'[data-builder-sidebar-tab={tab}][role=tab]')
+    if button.get_attribute('aria-selected') != 'true':
+        button.click()
+    if tab == 'library' and page.locator('#builder-library-content').is_hidden():
+        # Show the assets of the category the library last used.
+        role = root.get_attribute('data-library-role') or 'floor'
+        page.locator(f'[data-builder-role={role}]').click()
+
+
+def builder_category(page, role):
+    """Open a library category; choosing it also selects its tool."""
+    builder_sidebar(page, 'library')
+    header = page.locator(f'[data-builder-role={role}]')
+    if header.get_attribute('aria-expanded') == 'true':
+        header.click()  # folding first makes the next click choose the tool again
+    header.click()
 
 
 def builder_tool(page, tool):
-    """Choose a tool from the editor panel; its contextual options stay open."""
-    if tool in ('erase', 'pan'):
+    """Choose a tool from the rail or the library; its options appear in the options bar."""
+    if tool in ('select', 'erase', 'pan', 'zoom'):
         builder_workspace(page)
-        page.locator('[data-builder-viewport]').focus()
-        page.keyboard.press('e' if tool == 'erase' else 'h')
+        page.locator(f'[data-builder-quick-tool={tool}]').click()
+    elif tool == 'region':
+        builder_sidebar(page, 'library')
+        page.locator('[data-builder-dock-tool=region]').click()
+    elif tool in ('particle', 'shader'):
+        builder_category(page, 'effect')
+        page.locator('[data-builder-collection-filter]').select_option(tool)
     else:
-        builder_sidebar(page, 'tools')
-        page.locator(f'[data-builder-tool={tool}]').click()
+        builder_category(page, tool)
 
 
 def builder_library_settings(page):
+    """Open Library settings (the gear beside Import assets)."""
     builder_sidebar(page, 'library')
-    details = page.locator('.map-builder__asset-details')
-    if not details.evaluate('el=>el.open'):
-        details.locator('summary').click()
+    toggle = page.locator('[data-builder-library-settings]')
+    if toggle.get_attribute('aria-expanded') != 'true':
+        toggle.click()
 
 
 def check_browser(base, seed, output, executable, db_snapshot):
@@ -302,7 +357,7 @@ def check_browser(base, seed, output, executable, db_snapshot):
         expect(dialog.locator('[data-map-create=builder]')).to_have_attribute('href', builder)
         assert dialog.evaluate('el=>el.contains(document.activeElement)')
         dialog.locator('header button').first.focus()
-        page.keyboard.press('Shift+Tab'); expect(dialog.locator('[data-map-create=builder]')).to_be_focused()
+        page.keyboard.press('Shift+Tab'); expect(dialog.locator('.game-scene-create__option').last).to_be_focused()
         page.keyboard.press('Tab'); expect(dialog.locator('header button').first).to_be_focused()
         page.screenshot(path=str(output / 'new-scene-1440.png'))
         page.keyboard.press('Escape'); expect(dialog).to_have_count(0)
@@ -324,13 +379,13 @@ def check_browser(base, seed, output, executable, db_snapshot):
         authored_name = 'Synthetic map — ' + 'long name ' * 10
         form.locator('[name=name]').fill(authored_name)
         form.locator('[name=name]').press('Tab')
-        expect(page.locator('[data-builder-title]')).to_have_text(authored_name.strip())
+        expect(page.locator('[data-builder-title]')).to_have_value(re.compile(re.escape(authored_name.strip()) + r'\s*$'))
         for name, value in [('columns', '12'), ('rows', '8'), ('cellSize', '64')]:
             form.locator(f'[name={name}]').fill(value)
             form.locator(f'[name={name}]').press('Tab')
         expect(page.locator('[data-builder-paper]')).to_have_attribute('width', '12')
         expect(page.locator('[data-builder-paper]')).to_have_attribute('height', '8')
-        expect(page.locator('[data-builder-dimensions]')).to_have_text('12 × 8 · 768 × 512 px')
+        expect(page.locator('[data-builder-dimensions]')).to_have_text('12 × 8 cells')
         form.locator('[name=background]').fill('#344955')
         form.locator('[name=background]').dispatch_event('change')
         expect(page.locator('[data-builder-paper]')).to_have_attribute('fill', '#344955')
@@ -362,13 +417,22 @@ def check_browser(base, seed, output, executable, db_snapshot):
         page.keyboard.press('0'); assert canvas.get_attribute('viewBox') == fitted
         box = viewport.bounding_box()
         x, y = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
-        page.locator('[data-builder-tool=pan]').click()
+        builder_tool(page, 'pan')
         page.mouse.move(x, y); page.mouse.down(); page.mouse.move(x + 60, y + 30, steps=5); page.mouse.up()
         assert canvas.get_attribute('viewBox') != fitted
         assert not viewport.evaluate("el=>el.classList.contains('is-panning')")
         viewport.focus(); page.keyboard.press('Home')
         assert canvas.get_attribute('viewBox') == fitted
-        page.locator('[data-builder-tool=select]').click()
+        # The rail zoom tool zooms around the pointer; Alt-click zooms back out.
+        builder_tool(page, 'zoom')
+        expect(viewport).to_have_attribute('data-tool', 'zoom')
+        page.mouse.click(x, y)
+        zoomed = page.locator('[data-builder-zoom-level]').text_content()
+        assert int(zoomed.strip('%')) > int(fitted_zoom.strip('%')), (zoomed, fitted_zoom)
+        page.keyboard.down('Alt'); page.mouse.click(x, y); page.keyboard.up('Alt')
+        expect(page.locator('[data-builder-zoom-level]')).to_have_text(fitted_zoom)
+        viewport.focus(); page.keyboard.press('Home')
+        builder_tool(page, 'select')
         viewport.focus(); page.keyboard.down('Space')
         page.mouse.move(x, y); page.mouse.down(); page.mouse.move(x + 30, y + 15, steps=5); page.mouse.up()
         page.keyboard.up('Space')
@@ -389,18 +453,20 @@ def check_browser(base, seed, output, executable, db_snapshot):
         page.locator('[data-builder-zoom=in]').click()
         assert canvas.get_attribute('viewBox') == stopped_box, 'Disposed camera retained its controls'
         page.evaluate("dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))")
-        expect(page.locator('[data-builder-title]')).to_have_text('Restored synthetic workspace')
+        expect(page.locator('[data-builder-title]')).to_have_value('Restored synthetic workspace')
         restored_box = canvas.get_attribute('viewBox')
         page.locator('[data-builder-zoom=in]').click()
         assert canvas.get_attribute('viewBox') != restored_box, 'Persisted lifecycle did not remount the camera'
         records.append({'case': 'simulated-persisted-builder-lifecycle', 'controlsDisposedAndRestored': True})
         page.reload(); expect(page.locator('[data-map-builder]')).to_be_visible()
         expect(form.locator('[name=name]')).to_have_value('Restored synthetic workspace')
-        expect(page.locator('[data-builder-title]')).to_have_text('Restored synthetic workspace')
+        expect(page.locator('[data-builder-title]')).to_have_value('Restored synthetic workspace')
         expect(page.locator('[data-builder-paper]')).to_have_attribute('width', '12')
         expect(page.locator('[data-builder-paper]')).to_have_attribute('height', '8')
         expect(page.locator('[data-builder-paper]')).to_have_attribute('fill', '#344955')
-        assert db_snapshot() == baseline, 'Builder entry/reload changed map state'
+        after = db_snapshot()
+        assert after == baseline, ('Builder entry/reload changed map state',
+                                   [label for label in after if after[label] != baseline.get(label)])
         page.go_back(); back_game = returned_game(page)
         assert db_snapshot() == baseline, 'Browser back changed broadcast or private navigation'
         records.append({'case': 'same-tab-entry-reload-back', 'sceneStatePreserved': True, 'websockets': 0, **back_game})
@@ -463,13 +529,15 @@ def check_browser(base, seed, output, executable, db_snapshot):
                 page.screenshot(path=str(output / f'builder-{locale}-{width}.png'), full_page=True)
                 records.append({'case': 'layout', 'locale': locale, 'width': width, **metrics})
                 expect(page.locator('[data-builder-region=workspace]')).to_be_visible()
-                expect(page.locator('.map-builder__library')).to_be_hidden()
+                expect(page.locator('[data-builder-region=library]')).to_be_visible()
+                expect(page.locator('[data-builder-panel-heading]')).to_be_hidden()
+                expect(page.locator('[data-builder-assets-panel]')).to_be_visible()
                 settings = page.locator('[data-builder-sidebar-tab=settings]:visible').first
                 settings.focus(); page.keyboard.press('Enter')
                 expect(settings).to_have_attribute('aria-pressed', 'true')
                 expect(page.locator('[data-builder-viewport]')).to_be_visible()
                 expect(page.locator('[data-builder-form]')).to_be_visible()
-                expect(page.locator('[data-builder-assets-panel]')).to_be_visible()
+                expect(page.locator('[data-builder-panel-title]')).to_be_focused()
                 expanded = root.evaluate(MEASURE)
                 assert not expanded['tiny'] and not expanded['overflow'], (locale, width, expanded)
                 page.screenshot(path=str(output / f'builder-{locale}-{width}-settings.png'), full_page=True)
@@ -480,22 +548,31 @@ def check_browser(base, seed, output, executable, db_snapshot):
                 expect(page.locator('[data-builder-form]')).to_be_visible()
                 close = page.locator('[data-builder-close-panel]')
                 close.focus(); page.keyboard.press('Enter')
-                expect(page.locator('.map-builder__library')).to_be_hidden()
+                expect(page.locator('[data-builder-panel-heading]')).to_be_hidden()
+                expect(page.locator('[data-builder-assets-panel]')).to_be_visible()
+                expect(settings).to_be_focused()
                 library = page.locator('[data-builder-library-toggle]')
-                canvas_height = page.locator('[data-builder-viewport]').bounding_box()['height']
-                library.focus(); page.keyboard.press('Enter')
-                expect(library).to_have_attribute('aria-expanded', 'false')
-                expect(page.locator('#builder-library-content')).to_be_hidden()
-                expect(page.locator('.map-builder__dock-toolbar')).to_be_visible()
-                assert page.locator('[data-builder-viewport]').bounding_box()['height'] > canvas_height
-                expect(page.locator('[data-builder-tool=wall]')).to_be_visible()
-                page.keyboard.press('Enter')
-                expect(library).to_have_attribute('aria-expanded', 'true')
+                if width <= 900:
+                    # Narrow layouts fold the side panel under the canvas.
+                    canvas_height = page.locator('[data-builder-viewport]').bounding_box()['height']
+                    library.focus(); page.keyboard.press('Enter')
+                    expect(library).to_have_attribute('aria-expanded', 'false')
+                    expect(page.locator('#builder-panel-content')).to_be_hidden()
+                    expect(page.locator('[data-builder-sidebar-tab=library][role=tab]')).to_be_visible()
+                    assert page.locator('[data-builder-viewport]').bounding_box()['height'] > canvas_height
+                    page.keyboard.press('Enter')
+                    expect(library).to_have_attribute('aria-expanded', 'true')
+                else:
+                    expect(library).to_be_hidden()
+                expect(page.locator('[data-builder-quick-tool=select]')).to_be_visible()
+                page.locator('[data-builder-role=wall]').click()
+                expect(page.locator('[data-builder-role=wall]')).to_have_attribute('aria-expanded', 'true')
                 expect(page.locator('[data-builder-assets]')).to_be_visible()
                 library_metrics = root.evaluate(MEASURE)
                 assert not library_metrics['tiny'] and not library_metrics['overflow'], (locale, width, library_metrics)
-                records.append({'case': 'dock-and-panel-keyboard', 'locale': locale, 'width': width,
-                                'libraryStaysVisibleWithSettings': True, 'collapsedLibraryExpandsCanvas': True})
+                page.screenshot(path=str(output / f'builder-{locale}-{width}-library.png'), full_page=True)
+                records.append({'case': 'panel-keyboard', 'locale': locale, 'width': width,
+                                'settingsReturnFocus': True, 'collapsedPanelExpandsCanvas': width <= 900})
             ctx.close()
 
         # Preserve the existing upload workflow, including the selected folder,

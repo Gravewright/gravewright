@@ -11,7 +11,7 @@ import json
 from uuid import uuid4
 
 import map_builder_blueprints as harness
-from map_builder import MEASURE, builder_sidebar, builder_workspace, change_locale
+from map_builder import builder_category, builder_library_tab, builder_tool, builder_menu, MEASURE, builder_sidebar, builder_workspace, change_locale
 from map_builder_asset_removal import BuilderReview
 from map_builder_combination_matrix import behavior
 from map_builder_playtest import chain, node
@@ -34,7 +34,7 @@ def check_browser(base, seed, output, executable):
         page.on('dialog', lambda dialog: (dialogs.append(dialog.message), dialog.dismiss()))
         page.on('requestfailed', lambda request: failed.append({'url': request.url, 'error': request.failure}))
         review = BuilderReview(page, campaign)
-        toolbar = page.locator('.map-builder__dock-toolbar')
+        toolbar = page.locator('[data-builder-assets-panel]')
 
         def saved():
             expect(page.locator('[data-map-builder]')).to_have_attribute(
@@ -75,25 +75,30 @@ def check_browser(base, seed, output, executable):
             expect(page.locator('.game-menubar__presence')).to_have_attribute('data-presence', 'seated')
 
         def toolbar_metrics():
-            return toolbar.evaluate('''element=>{
-              const r=element.getBoundingClientRect();
-              return {top:r.top,height:r.height,buttons:[...element.querySelectorAll('button')]
-                .filter(button=>button.checkVisibility()).map(button=>{
-                  const b=button.getBoundingClientRect();return {
-                    text:button.innerText,top:b.top,height:b.height};})};}''')
+            return page.locator('.map-builder__library-search').evaluate('''element=>{
+              const r=element.getBoundingClientRect();return {top:r.top,height:r.height};}''')
 
         def keyboard_tools():
-            tools = toolbar.locator('[data-builder-dock-tools]')
-            tools.locator('button').first.focus()
+            # The rail holds the drawing tools; the library categories arm the brushes.
             seen = []
-            for _ in range(tools.locator('button').count()):
+            rail = page.locator('.map-builder__rail button')
+            rail.first.focus()
+            for _ in range(rail.count()):
                 focused = page.locator(':focus')
                 expect(focused).to_be_in_viewport()
-                key = focused.evaluate('''button=>button.dataset.builderDockTool || button.dataset.builderTool || button.dataset.builderRole
-                  || (button.hasAttribute('data-builder-empty-object')?'empty':'unknown')''')
+                seen.append(focused.get_attribute('data-builder-quick-tool'))
+                page.keyboard.press('Tab')
+            builder_category(page, 'decoration')
+            tools = toolbar.locator('[data-builder-dock-tools]')
+            tools.locator('button').first.focus()
+            for _ in range(tools.locator('button:visible').count()):
+                focused = page.locator(':focus')
+                expect(focused).to_be_in_viewport()
+                key = focused.evaluate('''button=>button.dataset.builderDockTool || button.dataset.builderRole
+                  || (button.hasAttribute('data-builder-empty-object')?'empty':button.dataset.assetId?'asset':'unknown')''')
                 seen.append(key)
                 page.keyboard.press('Tab')
-            assert set(seen) >= {'select', 'erase', 'pan', 'floor', 'wall', 'door',
+            assert set(seen) >= {'select', 'paint', 'erase', 'fill', 'pan', 'zoom', 'box', 'floor', 'wall', 'door',
                                  'decoration', 'empty', 'light', 'effect', 'region'}, seen
 
         try:
@@ -108,7 +113,8 @@ def check_browser(base, seed, output, executable):
             project_id = project['id']
 
             # Both formerly buried tools are usable from the library itself.
-            toolbar.locator('[data-builder-dock-tool=empty]').click()
+            builder_category(page, 'decoration')
+            toolbar.locator('[data-builder-empty-object]').click()
             review.stroke((6, 6), (8, 8))
             project = saved()
             empty, = project['document']['decorations']
@@ -131,7 +137,7 @@ def check_browser(base, seed, output, executable):
             cases.append({'case': 'legacy-unnamed-empty-reopens-with-valid-display-fallback-without-rewriting-source'})
             rename(empty['id'], 'Gatilho invisível da entrada')
             close_panel(page)
-            toolbar.locator('[data-builder-dock-tool=region]').click()
+            builder_tool(page, 'region')
             review.stroke((10, 8), (14, 12))
             project = saved()
             region, = project['document']['regions']
@@ -241,7 +247,7 @@ def check_browser(base, seed, output, executable):
                 f'[data-blueprint-param=targetId] option[value="{ids["lights"]}"]')).to_contain_text(names['lights'])
             modal.locator('[data-blueprint-close]').click()
             builder_sidebar(page, 'tools')
-            page.locator('[data-builder-network]').click()
+            builder_menu(page, '[data-builder-network]')
             network = page.locator('[data-scene-network]')
             expect(network.locator(f'[data-network-element="{ids["decorations"]}"]')).to_contain_text(names['decorations'])
             page.screenshot(path=str(output / 'named-scene-network.png'))
@@ -250,6 +256,7 @@ def check_browser(base, seed, output, executable):
 
             # Category changes keep fixed chrome even when import is inapplicable.
             close_panel(page)
+            builder_library_tab(page)
             baseline = toolbar_metrics()
             for role in ('floor', 'wall', 'door', 'decoration', 'light', 'effect'):
                 toolbar.locator(f'[data-builder-role={role}]').click()
@@ -273,7 +280,10 @@ def check_browser(base, seed, output, executable):
                     wait_ready(page)
                     expect(page.locator('html')).to_have_attribute('lang', locale)
                     close_panel(page)
-                    for selector in ('[data-builder-dock-tool=region]', '[data-builder-dock-tool=empty]'):
+                    builder_library_tab(page)
+                    for selector in ('[data-builder-dock-tool=region]', '[data-builder-empty-object]'):
+                        if selector == '[data-builder-empty-object]':
+                            builder_category(page, 'decoration')
                         button = toolbar.locator(selector)
                         button.scroll_into_view_if_needed()
                         expect(button).to_be_in_viewport()

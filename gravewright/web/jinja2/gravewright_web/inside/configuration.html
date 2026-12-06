@@ -1,0 +1,41 @@
+{# Installation settings (owner only). Controls are English and translated by the page; other text uses label(). #}
+{% from 'gravewright_web/inside/theme.html' import label with context %}
+{% set tabs = [('general','General'),('tables','Tables'),('board','Table and realtime'),('uploads','Uploads'),('maps','Maps'),('builder','Map Builder'),('network','Network'),('security','Security'),('assistant','Assistant'),('diagnostics','Diagnostics')] %}
+{% set choice_labels = {'auto':'Automatic','vips':'libvips','pillow':'Pillow'} %}
+<section class="installation-settings" data-installation-settings data-revision="{{ configuration.revision }}">
+<header class="installation-settings__header"><h1>{{ label('Settings','Configurações','Configuración') }}</h1><p>{{ label('Settings of this installation. Changes apply right away, without restarting.','Configurações desta instalação. As mudanças valem na hora, sem reiniciar.','Configuración de esta instalación. Los cambios se aplican al instante, sin reiniciar.') }}</p></header>
+<p class="installation-settings__alert" role="alert" hidden></p>
+<p class="installation-settings__status" role="status" aria-live="polite" hidden></p>
+{% if configuration.obsoleteEnv %}<aside class="installation-settings__notice" data-obsolete-env><strong>{{ label('Lines you can delete from .env','Linhas que você pode apagar do .env','Líneas que puedes borrar del .env') }}</strong><p>{{ label('These settings now live here or no longer do anything. Deleting them from the .env file changes nothing.','Estas configurações agora ficam aqui ou não fazem mais nada. Apagá-las do arquivo .env não muda nada.','Estos ajustes ahora están aquí o ya no hacen nada. Borrarlos del archivo .env no cambia nada.') }}</p><code translate="no">{{ configuration.obsoleteEnv|join(', ') }}</code></aside>{% endif %}
+<div class="installation-settings__tabs" role="tablist" aria-label="Settings">
+{% for key, title in tabs %}<button type="button" role="tab" id="settings-tab-{{ key }}" aria-controls="settings-panel-{{ key }}" aria-selected="{{ 'true' if loop.first else 'false' }}" tabindex="{{ '0' if loop.first else '-1' }}" data-settings-tab="{{ key }}">{{ title }}</button>{% endfor %}
+</div>
+<form class="installation-settings__form" data-installation-form novalidate>
+<section class="installation-settings__panel" role="tabpanel" id="settings-panel-general" aria-labelledby="settings-tab-general" data-settings-panel="general">
+<label class="installation-settings__field">Installation name<input name="app_name" maxlength="80" required value="{{ host_app.app_name }}" data-initial="{{ host_app.app_name }}" data-general autocomplete="off" /></label>
+<label class="installation-settings__field">Default language<select name="default_locale" data-initial="{{ host_app.default_locale }}" data-general>{% for locale in host_app.supported_locales %}<option value="{{ locale }}"{% if locale == host_app.default_locale %} selected{% endif %}>{{ {'en':'English','pt-BR':'Português (Brasil)','es':'Español'}.get(locale, locale) }}</option>{% endfor %}</select></label>
+<p class="installation-settings__help">Players who have not chosen a language see this one.</p>
+</section>
+{% for group, options in configuration.groups.items() %}
+<section class="installation-settings__panel" role="tabpanel" id="settings-panel-{{ group }}" aria-labelledby="settings-tab-{{ group }}" data-settings-panel="{{ group }}" hidden>
+{% if group == 'network' %}<div class="installation-settings__addresses"><strong>{{ label('How players connect','Como os jogadores se conectam','Cómo se conectan los jugadores') }}</strong><p>{{ label('The VTT listens on every network interface, port','O VTT escuta em todas as interfaces de rede, porta','El VTT escucha en todas las interfaces de red, puerto') }} <span translate="no">{{ configuration.network.port }}</span>. {{ label('Players on this network can open:','Jogadores nesta rede podem abrir:','Los jugadores de esta red pueden abrir:') }}</p>{% if configuration.network.addresses %}<ul>{% for address in configuration.network.addresses %}<li><code translate="no">http://{{ address }}:{{ configuration.network.port }}</code></li>{% endfor %}</ul>{% else %}<p>{{ label('No network address was found on this computer.','Nenhum endereço de rede foi encontrado neste computador.','No se encontró ninguna dirección de red en este equipo.') }}</p>{% endif %}<p>{{ label('From the internet, use a tunnel or a reverse proxy, which also provide HTTPS. Pages and connections must come from the same address they were opened at.','Pela internet, use um túnel ou um proxy reverso, que também dão HTTPS. Páginas e conexões precisam vir do mesmo endereço em que foram abertas.','Desde internet, usa un túnel o un proxy inverso, que también dan HTTPS. Las páginas y conexiones deben venir de la misma dirección en que se abrieron.') }}</p></div>{% endif %}
+{% for option in options %}
+<div class="installation-settings__option" data-option="{{ option.key }}" data-kind="{{ option.kind }}" data-source="{{ option.source }}">
+{% if option.kind == 'bool' %}
+<label class="installation-settings__switch"><input type="checkbox" name="{{ option.key }}" data-initial="{{ 'true' if option.value else 'false' }}"{% if option.value %} checked{% endif %} /><span>{{ option.label }}</span></label>
+{% elif option.kind == 'choice' %}
+<label class="installation-settings__field">{{ option.label }}<select name="{{ option.key }}" data-initial="{{ option.value }}">{% for choice in option.choices %}<option value="{{ choice }}"{% if choice == option.value %} selected{% endif %}>{{ choice_labels.get(choice, choice) }}</option>{% endfor %}</select></label>
+{% elif option.kind == 'domains' %}
+<label class="installation-settings__field">{{ option.label }}<textarea name="{{ option.key }}" rows="4" spellcheck="false" autocapitalize="none" data-initial="{{ option.value|join('\n') }}" placeholder="vtt.example.com">{{ option.value|join('\n') }}</textarea></label>
+{% else %}
+<label class="installation-settings__field">{{ option.label }}<span class="installation-settings__number"><input type="number" name="{{ option.key }}" min="{{ option.minimum }}" max="{{ option.maximum }}" step="{{ 'any' if option.kind == 'bytes' else '1' }}" inputmode="{{ 'decimal' if option.kind == 'bytes' else 'numeric' }}" value="{{ option.value }}" data-initial="{{ option.value }}" required />{% if option.unit %}<span class="installation-settings__unit">{{ option.unit }}</span>{% endif %}</span></label>
+{% endif %}
+{% if option.help %}<p class="installation-settings__help">{{ option.help }}</p>{% endif %}
+{% if option.source == 'env' %}<p class="installation-settings__source">This value comes from the .env file. Saving moves it here.</p>{% endif %}
+</div>
+{% endfor %}
+</section>
+{% endfor %}
+<footer class="installation-settings__actions"><button class="gw-button gw-button--primary" type="submit">Save settings</button><button class="gw-button" type="reset">Discard changes</button></footer>
+</form>
+</section>

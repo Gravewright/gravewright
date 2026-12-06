@@ -4,7 +4,7 @@
 
 Gravewright é uma mesa virtual que você pode hospedar para jogar RPG pelo navegador. Este repositório contém a implementação em Django: páginas renderizadas com Jinja2, interações com Datastar, tabuleiro JavaScript/PixiJS e WebSockets com Django Channels.
 
-A versão atual do projeto é **0.3.10**, uma prévia alpha. O código inclui campanhas, mapas e cenas, fichas independentes por sistema e o PDF System integrado, tokens, chat e dados, diários e missões, relógios de progresso e pistas, mapas mentais colaborativos, áudio, cartas, combate, compêndios e módulos de navegador e apps Django confiáveis instaláveis. Regras e tipos de documento pertencem aos provedores de cada sistema. O [guia de uso](docs/pt-BR/user-guide.md) apresenta os principais fluxos e as limitações atuais; consulte os [identificadores da versão](docs/pt-BR/development.md#identificadores-da-versão) para os nomes de pacotes e tags.
+A versão atual do projeto é **0.4.0**, uma prévia alpha. O código inclui campanhas, mapas e cenas, fichas independentes por sistema e o PDF System integrado, tokens, chat e dados, diários e missões, relógios de progresso e pistas, mapas mentais colaborativos, áudio, cartas, combate, compêndios e módulos de navegador e apps Django confiáveis instaláveis. Regras e tipos de documento pertencem aos provedores de cada sistema. O [guia de uso](docs/pt-BR/user-guide.md) apresenta os principais fluxos e as limitações atuais; consulte os [identificadores da versão](docs/pt-BR/development.md#identificadores-da-versão) para os nomes de pacotes e tags.
 
 ## Preparação da campanha e jogo
 
@@ -26,50 +26,46 @@ explicam autorização, edição concorrente e comportamento dos backups.
 
 ## Instalar e executar localmente
 
-Comece pelo [guia do Map Builder](docs/pt-BR/map-builder.md) para criar um projeto
-de mapa editável ou colocar elementos interativos sobre uma imagem de mapa pronto.
-O [guia do Universal VTT](docs/pt-BR/universal-vtt.md) explica como importar
-arquivos `.uvtt`, `.dd2vtt` e `.df2vtt` como cenas nativas, exportar cenas e conferir
-os limites do formato. As [notas da 0.3.10](docs/releases/0.3.10.md) apresentam
-mensagens de tempo real divididas abaixo do limite de frame do Daphne com
-diretórios de compêndio em cache, comandos grandes demais recusados sem loop de
-reconexão, menos consultas por entrega em tempo real, leituras do armazenamento
-de módulos sem o lock de escrita do banco e diagnósticos com data e hora do
-servidor e do lock do banco.
+O Gravewright 0.4.0 traz launcher gráfico, mapas procedurais, edição MCP limitada
+à campanha e geração opcional de imagens pelo ComfyUI. Leia as
+[notas da release](docs/releases/0.4.0.md) sobre migração e compatibilidade.
 
-Extraia o projeto completo para uma pasta gravável, execute o instalador do seu sistema operacional e depois use o Runner gerado. O instalador prepara ferramentas, dependências, frontend e configurações; o Runner inicia a aplicação já preparada.
+Baixe o ZIP completo da plataforma na [release 0.4.0](https://github.com/Gravewright/gravewright/releases/tag/v0.4.0),
+confira o SHA-256 e extraia para uma pasta gravável. Abra o launcher ao lado dos
+arquivos do projeto e clique em **Preparar e iniciar**.
 
-| Plataforma | Instalador | Executor gerado | Guia |
-| --- | --- | --- | --- |
-| Windows x64 | `Install Windows.bat` | `Gravewright Runner.bat` | [Windows](docs/pt-BR/windows-runner.md) |
-| Linux x64 / ARM64 | `bash "./Install Linux.sh"` | `Gravewright Runner.sh` | [Linux](docs/pt-BR/linux-runner.md) |
-| macOS Intel / Apple Silicon | `Install macOS.command` | `Gravewright Runner.command` | [macOS](docs/pt-BR/macos-runner.md) |
+| Plataforma | Launcher gráfico | Alternativa de terminal |
+| --- | --- | --- |
+| Windows x64 | `Gravewright.exe` | [Instalador e Runner Windows](docs/pt-BR/windows-runner.md) |
+| Linux x64 | `Gravewright.AppImage` | [Instalador e Runner Linux](docs/pt-BR/linux-runner.md), também ARM64 |
+| macOS Intel / Apple Silicon | `Gravewright.app`, conforme sua arquitetura | [Instalador e Runner macOS](docs/pt-BR/macos-runner.md) |
 
-A distribuição do código inclui os instaladores das três plataformas. Os identificadores da release são **`v0.3.10`** e **`Gravewright-0.3.10-django.zip`**, com o arquivo SHA-256 correspondente. Instalações gerenciadas podem consultar o repositório configurado em **Administração → Atualizações → Verificar atualizações**. Faça backup de `.env`, dados configurados e extensões locais antes. Na atualização manual, pare o Runner, substitua os arquivos da aplicação preservando configuração, dados e extensões e execute novamente o instalador da plataforma. Veja [atualização e recuperação](docs/pt-BR/upgrading.md) e as [instruções da release](docs/releases/0.3.10.md#download-e-atualização). Esta versão não acrescenta migrações de banco em relação à 0.3.9; use o fluxo normal de migrações do instalador ao atualizar instalações mais antigas.
+O [launcher](docs/pt-BR/launcher.md) mostra progresso, inicia e para o servidor,
+abre logs e oferece verificação e reparo. Mantenha a pasta extraída completa.
+A primeira preparação precisa de internet para dependências ausentes;
+ferramentas, caches, preferências e campanhas ficam dentro dessa pasta.
+O AppImage exige glibc 2.35+ e FUSE. O macOS exige 13.5+; a preparação no Intel
+exige também as Command Line Tools da Apple. Os pacotes não têm assinatura e
+os de macOS ainda não têm notarização.
 
-Os downloads Linux usam distribuições com glibc; Alpine/musl precisa de uma instalação compatível do Node.js já disponível. O instalador macOS atende ao macOS 13.5 ou superior. Downloads de ferramentas e pacotes ausentes exigem internet. Python 3.14, uv e Node.js são preparados de forma privada quando faltam ferramentas compatíveis, sem alterações permanentes no PATH. Os executores usam um perfil local em `127.0.0.1`, sem precisar de um serviço Redis. Os guias apresentam requisitos e caminhos exatos.
+O ZIP de código **`Gravewright-0.4.0-django.zip`** inclui os três instaladores de
+terminal e continua sendo o pacote usado pelo atualizador gerenciado. Instalações
+existentes podem usar **Administração → Atualizações**. Pare o VTT e faça backup
+conjunto de `.env`, `data/` e extensões locais antes de atualizar; preserve esses
+caminhos na substituição manual. Execute o instalador ou a atualização gerenciada
+para aplicar as novas migrações do assistente e dos pacotes de idioma.
+Depois, recarregue as abas. Veja [atualização e recuperação](docs/pt-BR/upgrading.md).
 
-**Mac Intel também precisa das Command Line Tools e do SDK da Apple.** A primeira instalação compila a dependência cryptography fixada usando Rust/OpenSSL privados, sem Homebrew, e pode demorar mais. Se faltarem as ferramentas Apple, o modo interativo abre o instalador do sistema; conclua-o e execute novamente o instalador Gravewright. `--check` sem perguntas informa o requisito. O [guia macOS](docs/pt-BR/macos-runner.md) explica os limites desse build e o reaproveitamento do cache.
+A maioria das preferências da instalação fica em **Configurações** e
+`data/configuration.json`; o Runner migra valores reconhecidos do `.env` antigo
+com uma cópia privada para recuperação. As configurações de cada mesa continuam
+na própria mesa. O servidor escuta em todas as interfaces; revise as
+[configurações de rede e hospedagem](docs/pt-BR/deployment.md) antes de convidar jogadores.
 
-### Windows
-
-Extraia o projeto completo e dê dois cliques em **`Install Windows.bat`**. Ele instala ferramentas ausentes, prepara dependências e frontend, faz as perguntas de configuração e gera **`Gravewright Runner.bat`**. Abra o runner gerado para iniciar a aplicação sem instalações ou perguntas. Execute o instalador novamente para mudar configurações ou preparar uma versão atualizada do projeto. Mantenha a janela do executor aberta enquanto usar o Gravewright; pressione **Ctrl+C** para encerrar.
-
-O executor funciona diretamente no **CMD do Windows**. Use Windows 10 versão 1803 ou superior, ou Windows 11, em x64; `curl.exe`, `tar.exe` e `certutil.exe` nativos cuidam dos downloads, extração e verificação de integridade.
-
-O instalador salva configurações no `.env` do projeto. Os caminhos do banco e uploads seguem essa configuração; os padrões são `data/gravewright.sqlite3` e `data/media` no projeto. O estado, os logs e os arquivos estáticos coletados do Runner ficam em `data/`; ferramentas gerenciadas, ambientes, caches e arquivos temporários ficam em `data/runner/` nesta instalação. O executor atende apenas este computador e dispensa Redis. Um atalho com o ícone do Gravewright é criado ao lado do launcher. Veja o [guia do executor Windows](docs/pt-BR/windows-runner.md) para requisitos e solução de problemas, e o guia de [implantação e backups](docs/pt-BR/deployment.md).
-
-Antes de atualizar, pare a aplicação e faça backup conjunto do banco configurado,
-mídias privadas e `.env`. Instalações gerenciadas podem usar Administração →
-Atualizações; instalações pelo código-fonte precisam instalar dependências
-fixadas e executar migrações. Depois de mover ou substituir um projeto Windows,
-execute novamente **`Install Windows.bat`** para prepará-lo e regenerar o Runner.
-
-### Linux e macOS
-
-No Linux, abra um terminal na pasta extraída e execute `bash "./Install Linux.sh"`. No macOS, abra **`Install macOS.command`** pelo Finder ou use `bash "./Install macOS.command"` nessa pasta. Responda às perguntas e depois inicie **`Gravewright Runner.sh`** ou **`Gravewright Runner.command`**. Mantenha o terminal aberto; Ctrl+C encerra a aplicação. Execute o instalador novamente após mover o projeto, atualizar seus arquivos ou alterar configurações salvas.
-
-O `.env` permanece no projeto; os padrões de banco e uploads continuam `data/gravewright.sqlite3` e `data/media` dentro dele. O estado, os logs e os arquivos estáticos coletados do Runner ficam em `data/`; ferramentas gerenciadas, ambientes, caches e arquivos temporários ficam em `data/runner/` nesta instalação. `--data-dir` muda o estado do Runner, não os caminhos do banco/mídias no `.env`. Os guias [Linux](docs/pt-BR/linux-runner.md) e [macOS](docs/pt-BR/macos-runner.md) explicam verificações sem perguntas, reaproveitamento offline, permissões, atualização e backups.
+Comece pelo [Map Builder](docs/pt-BR/map-builder.md) para mapas editáveis e pelo
+[Universal VTT](docs/pt-BR/universal-vtt.md) para importações suportadas. O
+[guia do assistente](docs/pt-BR/mcp.md) explica modelos externos, permissões MCP,
+importação de imagens e o fluxo opcional com ComfyUI.
 
 ## Executar localmente pelo terminal
 

@@ -18,12 +18,20 @@ def native_ruleset():
     return deepcopy(provider['descriptor']) if provider else None
 
 
-def activate_selected_system(campaign, previous_system=None):
-    """Select system code alongside document types, retaining unrelated modules."""
+def activate_selected_system(campaign, previous_system=None, *, new=False):
+    """Select system code alongside document types, retaining unrelated modules.
+
+    A new table also starts with the installed language packages on; its GM can
+    turn them off in the table modules panel.
+    """
     from gravewright.modules.packages import host
     current = ModuleSet.objects.filter(campaign=campaign).first()
     modules = dict(current.modules) if current else {}
     replacements = dict(current.replacements) if current else {}
+    if new:
+        for package in Package.objects.filter(revoked=False).exclude(locale_catalogs={}).order_by('pk'):
+            if compatible(package.manifest.get('sdk', {}).get('requires')):
+                modules.setdefault(package.module_id, package.version)
     if previous_system and previous_system != campaign.system:
         modules.pop(previous_system, None)
         replacements = {key: value for key, value in replacements.items() if value != previous_system}

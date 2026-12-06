@@ -57,17 +57,18 @@ Para criar o primeiro projeto no Builder:
 
 1. Escolha **Nova cena → Map Builder** e nomeie o projeto no cabeçalho.
    Entrar no Builder preserva a cena atual dos jogadores.
-2. Use **Painéis → Configurações** para dimensões e tamanho da célula. O cabeçalho
-   escolhe **Tiles** ou **Pintura**; **Painéis → Ferramentas** reúne as opções do pincel.
-3. Importe suas imagens em **Biblioteca → Importar** ou escolha um fundo de mapa
+2. Use **☰ → Configuração do mapa** para dimensões e tamanho da célula. A barra de
+   opções abaixo do cabeçalho escolhe **Tiles** ou **Pintura** e reúne as opções do pincel.
+3. Importe suas imagens em **Biblioteca → Importar assets** ou escolha um fundo de mapa
    pronto. Ajuste as dimensões da grade para corresponder à imagem.
-4. Pinte pisos e adicione paredes, portas, objetos, luzes ou efeitos. **Painéis → Camadas**
+4. Pinte pisos com o trilho de ferramentas à esquerda e adicione paredes, portas,
+   objetos, luzes ou efeitos pelas categorias da biblioteca. A aba **Camadas**
    controla camada ativa, visibilidade, bloqueios e conteúdo. Selecione um elemento
-   e use **Painéis → Seleção** para editar suas propriedades.
+   e use a aba **Seleção** para editar suas propriedades.
 5. Aguarde o cabeçalho indicar que o projeto foi salvo. As edições salvam
    automaticamente; o botão de estado e **Ctrl+S** sincronizam imediatamente.
-   Reabra o trabalho salvo por **Painéis → Projetos**.
-6. Use **Prévia** para conferir o mapa. Use **Testar comportamento** para um grafo
+   Reabra o trabalho salvo por **Projetos salvos**, a seta ao lado do nome do mapa.
+6. Use **Prévia** para conferir o mapa. Use **☰ → Testar comportamento** para um grafo
    de Objeto Inteligente disponível; o ensaio apresenta previsões sem confirmar
    efeitos na partida. Veja os objetos suportados no [guia do Map Builder](map-builder.md).
 7. Escolha **Gerar cena** para criar uma cena nativa privada. Depois do vínculo,

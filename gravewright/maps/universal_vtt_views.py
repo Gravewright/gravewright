@@ -5,6 +5,7 @@ from gravewright.journals.services import member
 from . import services, universal_vtt
 from .builder import response
 from .views import authorized
+from gravewright.administration.configuration import runtime
 
 
 @require_POST
@@ -13,7 +14,7 @@ def import_map(request, campaign_id):
         who = member(campaign_id, request.user.pk)
         services.manage(who)
         upload = request.FILES.get("file")
-        limit = min(universal_vtt.MAX_JSON_BYTES, settings.MAP_UPLOAD_MAX_BYTES)
+        limit = min(universal_vtt.MAX_JSON_BYTES, runtime.MAP_UPLOAD_MAX_BYTES)
         if upload is None:
             raise services.MapError("Choose a valid Universal VTT 0.2 or 0.3 file.")
         if upload.size > limit:

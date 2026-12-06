@@ -285,7 +285,7 @@ def check_browser(base, seed, output, executable):
                     assert not metrics['tiny'] and not metrics['overflow'], (locale, width, metrics)
                     assert metrics['scrollWidth'] <= metrics['viewport'] + 1, (locale, width, metrics)
                     toolbar_status = page.locator('[data-builder-active-layer-status]').evaluate("""status=>{
-                      const text=status.getBoundingClientRect(),bar=status.closest('.map-builder__toolbars').getBoundingClientRect();
+                      const text=status.getBoundingClientRect(),bar=status.closest('.map-builder__options').getBoundingClientRect();
                       return {top:text.top,bottom:text.bottom,barTop:bar.top,barBottom:bar.bottom,
                         contentWidth:status.scrollWidth,visibleWidth:status.clientWidth};
                     }""")

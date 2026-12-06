@@ -4,6 +4,7 @@ from . import views
 
 urlpatterns = [
     path("api/admin/settings", views.preferences),
+    path("api/admin/configuration", views.configuration),
     path("api/admin/settings/<str:section>", views.update_preferences),
     path("api/privacy", views.public_privacy),
     path("api/admin/status", views.status),

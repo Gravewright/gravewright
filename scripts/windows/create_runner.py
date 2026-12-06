@@ -5,6 +5,7 @@ import hashlib
 import os
 from pathlib import Path
 import secrets
+import re
 import sys
 
 
@@ -31,12 +32,13 @@ def create_runner(project, python, data=None, uv=None, runtime_project=None):
     elif bootstrap.read_bytes() != bootstrap_raw:
         raise ValueError('The saved recovery helper has changed')
     template = (project / 'scripts/windows/runner.bat').read_text(encoding='utf-8')
-    content = template.replace('@@PYTHON@@', batch_value(Path(python).resolve()))
-    content = content.replace('@@DATA@@', batch_value(data_path))
-    content = content.replace('@@RUNTIME@@', batch_value(tools))
-    content = content.replace('@@UV@@', batch_value(uv or os.environ.get('GW_UV', '')))
-    content = content.replace('@@PROJECT@@', batch_value(origin))
-    content = content.replace('@@BOOTSTRAP@@', batch_value(bootstrap))
+    substitutions = {
+        'PYTHON': batch_value(Path(os.path.abspath(python))),
+        'DATA': batch_value(data_path), 'RUNTIME': batch_value(tools),
+        'UV': batch_value(uv or os.environ.get('GW_UV', '')),
+        'PROJECT': batch_value(origin), 'BOOTSTRAP': batch_value(bootstrap),
+    }
+    content = re.sub(r'@@([A-Z_]+)@@', lambda match: substitutions[match[1]], template)
     raw = content.replace('\r\n', '\n').replace('\n', '\r\n').encode('utf-8')
     # CMD must not keep executing the project BAT while an update replaces it.
     # Transfer control (without CALL) to an immutable copy in preserved data.

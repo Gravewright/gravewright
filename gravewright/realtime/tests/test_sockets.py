@@ -74,8 +74,7 @@ class SocketTests(TransactionTestCase):
             await self.finish()
         self.assertEqual(await db(PresenceConnection.objects.count)(), 0)
 
-    @override_settings(GRAVEWRIGHT_PUBLIC_ORIGIN='https://testserver')
-    async def test_public_https_origin_preserves_session_and_membership_checks(self):
+    async def test_https_origin_preserves_session_and_membership_checks(self):
         try:
             for socket in (self.socket(origin=b'https://testserver'),
                            self.socket(self.outsider, origin=b'https://testserver')):

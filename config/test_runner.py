@@ -13,7 +13,6 @@ from unittest.mock import Mock, patch
 
 from django.test import SimpleTestCase, override_settings
 
-from config.runner_asgi import LocalOnlyMiddleware
 from scripts import gravewright_runner as runner
 from scripts.gravewright_runner import (
     DEFAULT_MARKETPLACE_URL,
@@ -23,6 +22,56 @@ from scripts.gravewright_runner import (
     ensure_default_marketplace,
     prepare_environment,
 )
+
+
+class RunnerEntrypointTests(SimpleTestCase):
+    def setUp(self):
+        self.work = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.project = self.work / 'Gravewright instalação com espaços'
+        for name in ('scripts/gravewright_runner.py', 'scripts/windows/launch_runner.py',
+                     'scripts/posix/runner.sh', 'config/__init__.py', 'config/env_cleanup.py',
+                     'config/options.py', 'gravewright/modules/locale_overrides/pt-BR.json'):
+            destination = self.project / name
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(runner.ROOT / name, destination)
+
+    def assert_startup(self, command, *, native=False):
+        env = {name: value for name, value in os.environ.items()
+               if name not in {'PYTHONPATH', 'PYTHONHOME', 'PYTHON_DOTENV_DISABLED'}}
+        env['PYTHONDONTWRITEBYTECODE'] = '1'
+        catalog = json.loads((self.project / 'gravewright/modules/locale_overrides/pt-BR.json')
+                             .read_text(encoding='utf-8'))
+        description = 'Gravewright Runner: install data and run locally.'
+        for locale in ('en', 'pt-BR'):
+            with self.subTest(locale=locale):
+                config = self.project / '.env'
+                content = f'DEFAULT_LOCALE={locale}\n'
+                config.write_text(content, encoding='utf-8')
+                # The recovery bootstrap handles --help itself. An invalid port
+                # reaches the real Runner parser without preparing app data.
+                arguments = ['--port', 'invalid'] if native else ['--help']
+                result = subprocess.run([*command, *arguments], cwd=self.work, env=env,
+                                        capture_output=True, text=True, encoding='utf-8', timeout=15)
+                self.assertEqual(result.returncode, 2 if native else 0, result.stdout + result.stderr)
+                if native:
+                    self.assertIn('argument --port:', result.stderr)
+                    self.assertIn('--no-browser', result.stderr)
+                else:
+                    self.assertIn(description if locale == 'en' else catalog[description], result.stdout)
+                    self.assertIn('--check', result.stdout)
+                self.assertEqual(config.read_text(encoding='utf-8'), content)
+                self.assertFalse((self.project / 'data/gravewright.sqlite3').exists())
+
+    def test_direct_script_reads_preferences_before_environment_preparation(self):
+        self.assert_startup([sys.executable, '-X', 'utf8', str(self.project / 'scripts/gravewright_runner.py')])
+
+    def test_native_launcher_reads_preferences_from_another_directory(self):
+        if sys.platform not in {'linux', 'darwin'}:
+            self.skipTest('Native shell launcher requires Linux or macOS.')
+        from scripts.posix.create_runner import create_runner
+        with patch.dict(os.environ, GRAVEWRIGHT_RUNNER_ROOT=str(self.project / 'data/runner')):
+            launcher = create_runner(self.project, sys.executable)
+        self.assert_startup(['/bin/sh', str(launcher)], native=True)
 
 
 class RunnerEnvironmentTests(SimpleTestCase):
@@ -52,18 +101,18 @@ class RunnerEnvironmentTests(SimpleTestCase):
         with tempfile.TemporaryDirectory() as temporary, patch.dict(os.environ), patch.object(sys, 'path', sys.path.copy()):
             directory = Path(temporary)
             prepare_environment(directory)
-            for locale, expected_port, expected_bool, expected_saved in (
-                    ('pt-BR', 'Porta local', '(s/n)', 'Configuração salva.'),
-                    ('en', 'Local port', '(y/n)', 'Configuration saved.')):
-                answers = iter(['', locale, '', '', '', '', '', ''])
+            for locale, expected_port, expected_saved in (
+                    ('pt-BR', 'Porta (1-65535)', 'Configuração salva.'),
+                    ('en', 'Port (1-65535)', 'Configuration saved.')):
+                answers = iter(['', locale, ''])
                 prompts = []
                 def answer(message):
                     prompts.append(message)
                     return next(answers)
                 with patch('sys.stdout', new_callable=StringIO) as output:
                     configure_environment(directory, prompt=answer)
+                self.assertEqual(len(prompts), 3)
                 self.assertIn(expected_port, prompts[2])
-                self.assertIn(expected_bool, prompts[-1])
                 self.assertIn(expected_saved, output.getvalue())
 
     def test_runner_uses_active_translator_and_preserves_formatted_values(self):
@@ -84,23 +133,32 @@ class RunnerEnvironmentTests(SimpleTestCase):
                 self.assertEqual(runner.main(['--no-browser']), 1)
             self.assertIn('A pasta de dados deve ser diferente da raiz do projeto.', output.getvalue())
 
-    def test_legacy_byte_limits_are_migrated_without_changing_sizes(self):
+    def test_legacy_byte_limits_move_to_settings_without_changing_sizes(self):
         from dotenv import dotenv_values
-        from config.size_limits import SIZE_DEFAULTS, size_bytes
+        from config.size_limits import SIZE_DEFAULTS
 
         with tempfile.TemporaryDirectory() as temporary, patch.dict(os.environ), patch.object(sys, 'path', sys.path.copy()):
             config = runner.ROOT / '.env'
+            # 5.5 MB written in bytes by older installations, and one limit Settings cannot hold.
             config.write_text('DJANGO_SECRET_KEY=' + 'x' * 64 + '\n'
-                              + ''.join(f'{name}=12345\n' for name in SIZE_DEFAULTS), encoding='utf-8')
-            prepare_environment(Path(temporary))
+                              + ''.join(f'{name}=5767168\n' for name in SIZE_DEFAULTS)
+                              + 'JOURNAL_IMAGE_MAX_BYTES=12345\n', encoding='utf-8')
+            with patch('sys.stdout', new_callable=StringIO):
+                prepare_environment(Path(temporary))
             saved = config.read_bytes()
             values = dotenv_values(config, interpolate=False)
-            for name, default in SIZE_DEFAULTS.items():
-                key = name.removesuffix('_BYTES') + '_MB'
-                self.assertNotIn(name, values)
-                self.assertNotIn(name, os.environ)
-                self.assertEqual(size_bytes(values, name, default), 12345)
-                self.assertEqual(os.environ[key], values[key])
+            stored = json.loads((runner.ROOT / 'data/configuration.json').read_text(encoding='utf-8'))
+            for name in SIZE_DEFAULTS:
+                with self.subTest(name=name):
+                    if name == 'JOURNAL_IMAGE_MAX_BYTES':
+                        # Kept in .env and still applied, so the operator's limit is not lost.
+                        self.assertNotIn(name, stored['values'])
+                        self.assertEqual(os.environ[name], '12345')
+                        continue
+                    self.assertNotIn(name, values)
+                    self.assertNotIn(name.removesuffix('_BYTES') + '_MB', values)
+                    self.assertNotIn(name, os.environ)
+                    self.assertEqual(stored['values'][name], 5767168)
             prepare_environment(Path(temporary))
             self.assertEqual(config.read_bytes(), saved)
 
@@ -171,7 +229,8 @@ class RunnerEnvironmentTests(SimpleTestCase):
             saved = (runner.ROOT / '.env').read_bytes()
             values = dotenv_values(runner.ROOT / '.env', interpolate=False)
             self.assertNotEqual(values['DJANGO_SECRET_KEY'], 'a' * 64)
-            self.assertEqual(values['DEFAULT_LOCALE'], 'en')
+            self.assertNotIn('DEFAULT_LOCALE', values)
+            self.assertFalse((runner.ROOT / 'data/configuration.json').exists())
             self.assertEqual(legacy.read_text(encoding='utf-8'), content)
             legacy.write_text('invalid legacy configuration', encoding='utf-8')
             self.assertEqual(prepare_environment(directory), 3000)
@@ -190,24 +249,51 @@ class RunnerEnvironmentTests(SimpleTestCase):
             with config.open('a', encoding='utf-8') as stream:
                 stream.write('# Keep this comment\nCUSTOM_OPTION=literal\n')
             secret = os.environ['DJANGO_SECRET_KEY']
-            answers = iter(['Mesa "São Paulo" ${literal}', 'invalid', 'pt-br', '0', '65536',
-                            'abc', '3001', 'C:\\My modules', 'maybe', 's', 'n', 'yes', 'n'])
-            self.assertTrue(configure_environment(directory, prompt=lambda _: next(answers)))
+            answers = iter(['x' * 81, 'Mesa "São Paulo" ${literal}', 'invalid', 'pt-br',
+                            '0', '65536', 'abc', '3001'])
+            with patch('sys.stdout', new_callable=StringIO):
+                chosen = configure_environment(directory, prompt=lambda _: next(answers))
+            # Name and language belong to Settings → General; only the port goes to .env.
+            self.assertEqual(chosen, {'app_name': 'Mesa "São Paulo" ${literal}', 'default_locale': 'pt-BR'})
             values = dotenv_values(config, interpolate=False)
-            self.assertEqual(values['APP_NAME'], 'Mesa "São Paulo" ${literal}')
-            self.assertEqual(values['DEFAULT_LOCALE'], 'pt-BR')
             self.assertEqual(values['GRAVEWRIGHT_PORT'], '3001')
-            self.assertEqual(values['GRAVEWRIGHT_MODULES_ROOT'], 'C:\\My modules')
-            self.assertEqual(values['CAMPAIGN_JOIN_CODE_ENABLED'], 'true')
-            self.assertEqual(values['CAMPAIGN_SNAPSHOTS_ENABLED'], 'false')
-            self.assertEqual(values['CAMPAIGN_EXPORT_ENABLED'], 'true')
+            self.assertNotIn('APP_NAME', values)
+            self.assertNotIn('DEFAULT_LOCALE', values)
             self.assertEqual(values['DJANGO_SECRET_KEY'], secret)
             self.assertEqual(values['CUSTOM_OPTION'], 'literal')
             self.assertIn('# Keep this comment', config.read_text(encoding='utf-8'))
-            with patch('builtins.input', return_value='') as prompt:
-                self.assertTrue(configure_environment(directory, prompt=prompt))
-                self.assertEqual(prompt.call_count, 8)
+            with patch('builtins.input', return_value='') as prompt, patch('sys.stdout', new_callable=StringIO):
+                configure_environment(directory, prompt=prompt)
+                self.assertEqual(prompt.call_count, 3)
             self.assertEqual(dotenv_values(config, interpolate=False), values)
+
+    def test_installer_offers_the_saved_name_and_language_so_enter_keeps_them(self):
+        import sqlite3
+        from contextlib import closing
+
+        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ), patch.object(sys, 'path', sys.path.copy()):
+            directory = Path(temp)
+            # A database path with spaces and accents, read without starting Django.
+            (runner.ROOT / '.env').write_text('DJANGO_SECRET_KEY=' + 'x' * 64
+                                              + '\nGRAVEWRIGHT_DATABASE="mesa de jogo/ção.sqlite3"\n',
+                                              encoding='utf-8')
+            database = runner.ROOT / 'mesa de jogo/ção.sqlite3'
+            database.parent.mkdir()
+            with closing(sqlite3.connect(database)) as connection:
+                connection.execute('CREATE TABLE gravewright_administration_hostsettings '
+                                   '(id integer primary key, app_name text, default_locale text)')
+                connection.execute("INSERT INTO gravewright_administration_hostsettings VALUES (1, 'Mesa Salva', 'pt-BR')")
+                connection.commit()
+            prepare_environment(directory)
+            prompts = []
+            def answer(message):
+                prompts.append(message)
+                return ''
+            with patch('sys.stdout', new_callable=StringIO):
+                chosen = configure_environment(directory, prompt=answer)
+            self.assertEqual(chosen, {'app_name': 'Mesa Salva', 'default_locale': 'pt-BR'})
+            self.assertIn('[Mesa Salva]', prompts[0])
+            self.assertIn('Porta (1-65535)', prompts[2])
 
     def test_cancelled_configuration_can_be_retried_without_partial_answers(self):
         with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ), patch.object(sys, 'path', sys.path.copy()):
@@ -254,35 +340,77 @@ class RunnerEnvironmentTests(SimpleTestCase):
             self.assertEqual(os.environ['DJANGO_SECRET_KEY'], secret)
             self.assertEqual((runner.ROOT / '.env').read_bytes(), original)
 
-    def test_user_features_survive_while_external_settings_cannot_replace_local_bounds(self):
+    def test_older_env_shrinks_while_external_settings_cannot_replace_local_bounds(self):
+        from dotenv import dotenv_values
+
         with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, {
             'DJANGO_SETTINGS_MODULE': 'unsafe.settings', 'GRAVEWRIGHT_RUNNER_TOKEN': 'inherited',
             'GRAVEWRIGHT_DATABASE': '/do-not-use.sqlite3', 'TRUSTED_PROXIES': '0.0.0.0/0',
-            'GRAVEWRIGHT_MARKETPLACE_KEYS_FILE': '/do-not-read.json',
+            'GRAVEWRIGHT_MARKETPLACE_KEYS_FILE': '/do-not-read.json', 'GRAVEWRIGHT_HOST': '127.0.0.1',
         }), patch.object(sys, 'path', sys.path.copy()):
             directory = Path(temp)
-            content = ('DJANGO_SECRET_KEY=' + 'a' * 64 + '\nAPP_NAME=Mesa São Paulo\n'
-                       'GRAVEWRIGHT_MODULES_ROOT=meus-modulos\n'
-                       'GRAVEWRIGHT_HOST=0.0.0.0\nDJANGO_DEBUG=true\n'
-                       'GRAVEWRIGHT_PUBLIC_ORIGIN=https://foreign.example\n'
+            content = ('# Owner note\nDJANGO_SECRET_KEY=' + 'a' * 64 + '\nAPP_NAME=Mesa São Paulo\n'
+                       'GRAVEWRIGHT_MODULES_ROOT=meus-modulos\nCUSTOM_OPTION="keep ${literal}"\n'
+                       'GRAVEWRIGHT_HOST=0.0.0.0\nDJANGO_DEBUG=true\nGRAVEWRIGHT_ALLOW_TUNNELS=true\n'
+                       'GRAVEWRIGHT_PUBLIC_ORIGIN=https://foreign.example\nDJANGO_ALLOWED_HOSTS=localhost\n'
+                       'CAMPAIGN_SNAPSHOT_RETENTION=7\nBUILDER_MAX_CELLS=oops\n'
                        'GRAVEWRIGHT_REDIS_URL=redis://foreign.example/0\n')
             (runner.ROOT / '.env').write_text(content, encoding='utf-8')
-            prepare_environment(directory)
-            self.assertEqual(os.environ['APP_NAME'], 'Mesa São Paulo')
+            with patch('sys.stdout', new_callable=StringIO) as output:
+                prepare_environment(directory)
+            self.assertIn('Settings moved from .env into the VTT:', output.getvalue())
+            self.assertIn('GRAVEWRIGHT_HOST', output.getvalue())
             self.assertEqual(os.environ['DJANGO_DEBUG'], 'false')
             self.assertEqual(os.environ['DJANGO_SETTINGS_MODULE'], 'config.runner')
-            self.assertEqual(os.environ['DJANGO_ALLOWED_HOSTS'], '127.0.0.1')
-            self.assertEqual(os.environ['GRAVEWRIGHT_PUBLIC_ORIGIN'], 'http://127.0.0.1:3000')
+            for name in ('GRAVEWRIGHT_HOST', 'DJANGO_ALLOWED_HOSTS', 'GRAVEWRIGHT_PUBLIC_ORIGIN',
+                         'TRUSTED_PROXIES', 'GRAVEWRIGHT_ALLOW_TUNNELS', 'APP_NAME', 'CAMPAIGN_SNAPSHOT_RETENTION'):
+                self.assertNotIn(name, os.environ)
             self.assertEqual(os.environ['GRAVEWRIGHT_DATABASE'], str(runner.ROOT / 'data/gravewright.sqlite3'))
             self.assertEqual(os.environ['GRAVEWRIGHT_MODULES_ROOT'], str(runner.ROOT / 'meus-modulos'))
             self.assertEqual(os.environ['GRAVEWRIGHT_REDIS_URL'], '')
             self.assertEqual(os.environ['GRAVEWRIGHT_MARKETPLACE_KEYS_FILE'], '')
-            self.assertEqual(os.environ['TRUSTED_PROXIES'], '')
+            # A value Settings cannot hold stays in .env and keeps its meaning (the server rejects it).
+            self.assertEqual(os.environ['BUILDER_MAX_CELLS'], 'oops')
             self.assertNotEqual(os.environ['GRAVEWRIGHT_RUNNER_TOKEN'], 'inherited')
-            from dotenv import dotenv_values
             saved = dotenv_values(runner.ROOT / '.env', interpolate=False)
-            for key, value in dotenv_values(stream=StringIO(content), interpolate=False).items():
-                self.assertEqual(saved[key], value)
+            self.assertEqual(saved['DJANGO_SECRET_KEY'], 'a' * 64)
+            self.assertEqual(saved['GRAVEWRIGHT_MODULES_ROOT'], 'meus-modulos')
+            self.assertEqual(saved['CUSTOM_OPTION'], 'keep ${literal}')
+            self.assertEqual(saved['GRAVEWRIGHT_REDIS_URL'], 'redis://foreign.example/0')
+            self.assertEqual(saved['BUILDER_MAX_CELLS'], 'oops')
+            for name in ('APP_NAME', 'GRAVEWRIGHT_HOST', 'DJANGO_DEBUG', 'GRAVEWRIGHT_ALLOW_TUNNELS',
+                         'GRAVEWRIGHT_PUBLIC_ORIGIN', 'DJANGO_ALLOWED_HOSTS', 'CAMPAIGN_SNAPSHOT_RETENTION'):
+                self.assertNotIn(name, saved)
+            self.assertEqual(set(dotenv_values(runner.ROOT / '.env.example')) - set(saved), set())
+            stored = json.loads((runner.ROOT / 'data/configuration.json').read_text(encoding='utf-8'))
+            self.assertEqual(stored['values'], {'CAMPAIGN_SNAPSHOT_RETENTION': 7})
+            self.assertEqual(stored['legacy'], {'APP_NAME': 'Mesa São Paulo'})
+            backups = list((runner.ROOT / 'data').glob('.env.before-settings-*'))
+            self.assertEqual(len(backups), 1)
+            self.assertEqual(backups[0].read_text(encoding='utf-8'), content)
+            if os.name != 'nt':
+                self.assertEqual(backups[0].stat().st_mode & 0o777, 0o600)
+            # Starting again changes nothing and keeps the single backup.
+            shrunk = (runner.ROOT / '.env').read_bytes()
+            with patch('sys.stdout', new_callable=StringIO) as output:
+                prepare_environment(directory)
+            self.assertNotIn('Settings moved', output.getvalue())
+            self.assertEqual((runner.ROOT / '.env').read_bytes(), shrunk)
+            self.assertEqual(len(list((runner.ROOT / 'data').glob('.env.before-settings-*'))), 1)
+
+    def test_settings_already_saved_win_over_an_older_env_line(self):
+        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ), patch.object(sys, 'path', sys.path.copy()):
+            settings_file = runner.ROOT / 'data/configuration.json'
+            settings_file.parent.mkdir()
+            settings_file.write_text(json.dumps({'revision': 4, 'values': {'BUILDER_MAX_CELLS': 400},
+                                                 'legacy': {}}), encoding='utf-8')
+            (runner.ROOT / '.env').write_text('DJANGO_SECRET_KEY=' + 'x' * 64 + '\nBUILDER_MAX_CELLS=300\n'
+                                              'BUILDER_MAX_OBJECTS=9000\n', encoding='utf-8')
+            with patch('sys.stdout', new_callable=StringIO):
+                prepare_environment(Path(temp))
+            stored = json.loads(settings_file.read_text(encoding='utf-8'))
+            self.assertEqual(stored['revision'], 4)
+            self.assertEqual(stored['values'], {'BUILDER_MAX_CELLS': 400, 'BUILDER_MAX_OBJECTS': 9000})
 
     def test_incomplete_configuration_gets_example_sections_without_losing_custom_settings(self):
         from dotenv import dotenv_values
@@ -290,47 +418,28 @@ class RunnerEnvironmentTests(SimpleTestCase):
         with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ), patch.object(sys, 'path', sys.path.copy()):
             config = runner.ROOT / '.env'
             config.write_text('# Owner note\nDJANGO_SECRET_KEY=' + 'b' * 64
-                              + '\nAPP_NAME="Mesa ${literal}"\nCUSTOM_OPTION=keep\n', encoding='utf-8')
+                              + '\nCUSTOM_OPTION="keep ${literal}"\n', encoding='utf-8')
             prepare_environment(Path(temp))
             values = dotenv_values(config, interpolate=False)
             self.assertEqual(values['DJANGO_SECRET_KEY'], 'b' * 64)
-            self.assertEqual(values['APP_NAME'], 'Mesa ${literal}')
-            self.assertEqual(values['CUSTOM_OPTION'], 'keep')
+            self.assertEqual(values['CUSTOM_OPTION'], 'keep ${literal}')
             self.assertIn('# Owner note', config.read_text(encoding='utf-8'))
             self.assertTrue(set(dotenv_values(runner.ROOT / '.env.example')).issubset(values))
             original = config.read_bytes()
             prepare_environment(Path(temp))
             self.assertEqual(config.read_bytes(), original)
 
-    def test_installer_enables_all_tunnels_without_asking_for_a_url(self):
-        from dotenv import dotenv_values
-
+    def test_runner_answers_any_address_on_every_interface(self):
         with tempfile.TemporaryDirectory() as temporary, patch.dict(os.environ), patch.object(sys, 'path', sys.path.copy()):
-            directory = Path(temporary)
-            prepare_environment(directory)
-            answers = iter([''] * 7 + ['y'])
-            configure_environment(directory, prompt=lambda _: next(answers))
-            values = dotenv_values(runner.ROOT / '.env', interpolate=False)
-            self.assertEqual(values['GRAVEWRIGHT_ALLOW_TUNNELS'], 'true')
-            self.assertEqual(values['GRAVEWRIGHT_PUBLIC_ORIGIN'], '')
-            prepare_environment(directory)
-            self.assertEqual(os.environ['GRAVEWRIGHT_HOST'], '127.0.0.1')
-            self.assertEqual(os.environ['DJANGO_SECURE_COOKIES'], 'false')
-            self.assertEqual(os.environ['TRUSTED_PROXIES'], '127.0.0.1/32,::1/128')
+            prepare_environment(Path(temporary))
             result = subprocess.run([sys.executable, '-X', 'utf8', '-c',
                 'import django, json; django.setup(); from django.conf import settings; '
-                'print(json.dumps([settings.GRAVEWRIGHT_ALLOW_TUNNELS, settings.SESSION_COOKIE_SECURE, '
-                'settings.CSRF_TRUSTED_ORIGINS, settings.ALLOWED_HOSTS]))'],
+                'print(json.dumps([settings.GRAVEWRIGHT_LISTEN_ADDRESS, settings.SESSION_COOKIE_SECURE, '
+                'settings.CSRF_TRUSTED_ORIGINS, settings.ALLOWED_HOSTS, '
+                'str(settings.GRAVEWRIGHT_CONFIGURATION_FILE), str(settings.GRAVEWRIGHT_ENV_FILE)]))'],
                 capture_output=True, text=True, check=True)
-            self.assertEqual(json.loads(result.stdout), [True, False, [], ['*']])
-
-    def test_tunnels_do_not_require_or_pin_a_public_origin(self):
-        with tempfile.TemporaryDirectory() as temporary, patch.dict(os.environ), patch.object(sys, 'path', sys.path.copy()):
-            config = runner.ROOT / '.env'
-            config.write_text('DJANGO_SECRET_KEY=' + 'x' * 64 + '\nGRAVEWRIGHT_ALLOW_TUNNELS=true\n', encoding='utf-8')
-            prepare_environment(Path(temporary))
-            self.assertEqual(os.environ['GRAVEWRIGHT_PUBLIC_ORIGIN'], '')
-            self.assertEqual(os.environ['DJANGO_ALLOWED_HOSTS'], '*')
+            self.assertEqual(json.loads(result.stdout), [
+                '0.0.0.0', False, [], ['*'], str(runner.ROOT / 'data/configuration.json'), str(runner.ROOT / '.env')])
 
     def test_invalid_port_and_missing_secret_fail_without_replacing_user_configuration(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -590,7 +699,8 @@ class RunnerEnvironmentTests(SimpleTestCase):
             with patch.object(runner, 'data_directory', return_value=Path(temporary)), \
                     patch.object(runner, 'instance_lock'), \
                     patch.object(runner, 'prepare_environment', return_value=3000), \
-                    patch.object(runner, 'configure_environment', side_effect=lambda _: events.append('configure')), \
+                    patch.object(runner, 'configure_environment', side_effect=lambda _: events.append('configure') or {
+                        'app_name': 'Gravewright', 'default_locale': 'pt-BR'}), \
                     patch.object(runner, 'ensure_default_marketplace', side_effect=lambda _: events.append('marketplace')), \
                     patch.object(runner, 'prepare_application', side_effect=lambda _: events.append('application')), \
                     patch('gravewright.administration.models.HostSettings.objects.update_or_create'):
@@ -726,7 +836,8 @@ class RunnerPortugueseMarketplaceTests(SimpleTestCase):
             row = Mock(pk=1, version='0.2.2', locale_catalogs={'pt-BR': 'pt-BR.json'})
             record = {'id': 'gravewright.translator', 'version': '0.2.2', 'sdk': '>=1.0.0',
                       'download': 'https://example.org/translator.zip'}
-            with override_settings(DEFAULT_LOCALE='pt-BR', GRAVEWRIGHT_MARKETPLACE_URL='',
+            runner.LANGUAGE.configure('pt-BR')
+            with override_settings(GRAVEWRIGHT_MARKETPLACE_URL='',
                                    GRAVEWRIGHT_MARKETPLACE_KEYS_FILE=''), \
                     patch('gravewright.modules.models.Package') as package, \
                     patch('gravewright.modules.packages.host') as host, \
@@ -787,69 +898,8 @@ class RunnerDefaultKeysTests(SimpleTestCase):
             runner._download_default_keys()
 
 
-@override_settings(GRAVEWRIGHT_PORT=3000)
 class RunnerTransportTests(SimpleTestCase):
-    async def request(self, *, peer='127.0.0.1', kind='http', hosts=(b'127.0.0.1:3000',), extra=()):
-        messages = []
-
-        async def accepted(scope, receive, send):
-            messages.append({'type': 'accepted'})
-
-        async def send(message):
-            messages.append(message)
-
-        scope = {'type': kind, 'client': (peer, 1234) if peer else None,
-                 'headers': [(b'host', host) for host in hosts] + list(extra)}
-        await LocalOnlyMiddleware(accepted)(scope, None, send)
-        return messages
-
-    async def test_loopback_with_exact_host_and_port_reaches_the_application(self):
-        for kind in ('http', 'websocket'):
-            self.assertEqual(await self.request(kind=kind), [{'type': 'accepted'}])
-
-    async def test_forwarded_headers_cannot_make_remote_peer_local(self):
-        for peer in ('192.0.2.1', None):
-            for kind in ('http', 'websocket'):
-                response = await self.request(peer=peer, kind=kind, extra=[
-                    (b'x-forwarded-for', b'127.0.0.1'), (b'x-forwarded-proto', b'http'),
-                ])
-                self.assertEqual(response[0].get('status', response[0].get('code')),
-                                 403 if kind == 'http' else 4403)
-
-    async def test_missing_duplicate_foreign_or_wrong_port_host_is_rejected(self):
-        for hosts in ((), (b'127.0.0.1:3000',) * 2, (b'evil.example:3000',),
-                      (b'127.0.0.1:3001',), (b'127.0.0.1',)):
-            with self.subTest(hosts=hosts):
-                self.assertEqual((await self.request(hosts=hosts))[0]['status'], 400)
-
-    @override_settings(GRAVEWRIGHT_ALLOW_TUNNELS=True, GRAVEWRIGHT_PUBLIC_ORIGIN='')
-    async def test_tunnels_accept_any_public_host_from_local_agents(self):
-        for kind in ('http', 'websocket'):
-            for host in (b'table.example', b'any.ngrok-free.app', b'changing.trycloudflare.com', b'custom.example:8080'):
-                self.assertEqual(await self.request(kind=kind, hosts=(host,)), [{'type': 'accepted'}])
-            rejected = await self.request(kind=kind, hosts=(b'table.example',), peer='192.0.2.1')
-            self.assertEqual(rejected[0].get('status', rejected[0].get('code')), 403 if kind == 'http' else 4403)
-            for hosts in ((), (b'table.example', b'other.example')):
-                rejected = await self.request(kind=kind, hosts=hosts)
-                self.assertEqual(rejected[0].get('status', rejected[0].get('code')), 400 if kind == 'http' else 4403)
-
-    @override_settings(GRAVEWRIGHT_ALLOW_TUNNELS=True, GRAVEWRIGHT_PUBLIC_ORIGIN='', ALLOWED_HOSTS=['*'])
-    async def test_tunnel_websocket_origins_follow_each_host_without_pinning_a_url(self):
-        from gravewright.realtime.security import SameOriginWebSocketMiddleware
-
-        for host in ('first.example', 'second.example', 'third.example:8080'):
-            for scheme in ('http', 'https'):
-                messages = []
-                async def accepted(scope, receive, send):
-                    messages.append('accepted')
-                async def send(message):
-                    messages.append(message)
-                scope = {'type': 'websocket', 'scheme': 'ws', 'client': ('127.0.0.1', 1234),
-                         'headers': [(b'host', host.encode()), (b'origin', f'{scheme}://{host}'.encode())]}
-                application = LocalOnlyMiddleware(SameOriginWebSocketMiddleware(accepted))
-                await application(scope, None, send)
-                self.assertEqual(messages, ['accepted'])
-                messages.clear()
-                scope['headers'][1] = (b'origin', b'https://other.example')
-                await application(scope, None, send)
-                self.assertEqual(messages, [{'type': 'websocket.close', 'code': 4403}])
+    def test_runner_serves_the_same_application_as_direct_hosting(self):
+        import config.asgi
+        import config.runner_asgi
+        self.assertIs(config.runner_asgi.application, config.asgi.application)

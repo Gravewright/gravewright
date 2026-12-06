@@ -84,3 +84,11 @@ Desktop.ini
 
 # Keep application static assets/bundles, vendor code and notices, migrations,
 # test fixtures, generated API contracts, uv.lock and package-lock.json versioned.
+
+# Native graphical launcher bundles; generated in GitHub Actions.
+/launcher/
+/Gravewright.exe
+/Gravewright.AppImage
+/Gravewright-*.AppImage
+/Gravewright.app/
+/LICENSES/launcher-runtime/

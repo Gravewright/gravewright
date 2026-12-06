@@ -614,7 +614,7 @@ Public imports and signatures, with `campaign_id`/`user_id` denoting identifiers
 | `api.actors` | `state(campaign_id, user_id)`, `command(campaign_id, user_id, action, data, request_id)`, `sheet(campaign_id, user_id, actor_id, token_id=None)` |
 | `api.tokens` | `state(campaign_id, user_id, map_id)`, `command(campaign_id, user_id, action, data, request_id)` |
 | `api.maps` | `state(campaign_id, user_id)`, `command(campaign_id, user_id, action, data, request_id)`, `layer_state(campaign_id, user_id, scene_id)` |
-| `api.map_builder` | Editable project catalog, revisions, generation, scene updates and adoption; [public exports](../../api/map_builder.py), [project signatures](../../gravewright/maps/builder_services.py), [adoption signature](../../gravewright/maps/builder_import.py) |
+| `api.map_builder` | Editable project catalog, revisions, generation, scene updates, adoption and read-only procedural dungeon previews; [public exports](../../api/map_builder.py), [project signatures](../../gravewright/maps/builder_services.py), [adoption signature](../../gravewright/maps/builder_import.py), [dungeon preview signature](../../gravewright/maps/dungeons/services.py) |
 | `api.map_blueprints` | Campaign templates, scene networks, controls and rehearsals; [public exports and owning signature references](../../api/map_blueprints.py) |
 | `api.universal_vtt` | Native map import/export; [public exports](../../api/universal_vtt.py) and [call signatures](../../gravewright/maps/universal_vtt.py) |
 | `api.pdf_system` | Sheets, mapping configuration, diagnostics, saved rolls and mapping templates; [public exports](../../api/pdf_system.py) and [call signatures](../../gravewright/pdf_system/public.py) |

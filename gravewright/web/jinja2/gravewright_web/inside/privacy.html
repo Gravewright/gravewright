@@ -1,6 +1,6 @@
 {% from 'gravewright_web/inside/privacy-fields.html' import fields, label with context %}
 <section class="privacy-settings" data-privacy-settings>
-<header><h1>{{ label('Privacy','Privacidade','Privacidad') }}</h1><p>{{ label('Configure the privacy notice for this installation.','Configure o aviso de privacidade desta instalação.','Configura el aviso de privacidad de esta instalación.') }}</p></header>
+<header><h1>{{ label('Privacy','Privacidade','Privacidad') }}</h1></header>
 <form data-privacy-form>
 <div class="privacy-settings__publication"><label><input type="checkbox" name="enabled" {{ 'checked' if privacy_policy.enabled else '' }} />{{ label('Show privacy policy on login','Exibir política de privacidade no login','Mostrar la política de privacidad al iniciar sesión') }}</label><p>{{ label('Turning this off keeps your saved text.','Desativar mantém o texto salvo.','Desactivar conserva el texto guardado.') }}</p></div>
 <label>{{ label('Policy title','Título da política','Título de la política') }}<input name="title" maxlength="120" required value="{{ privacy_policy.title }}" /></label>

@@ -6,7 +6,7 @@ The only delayed request is an owned save used to inspect the busy state.
 from __future__ import annotations
 
 import map_builder_blueprints as harness
-from map_builder import MEASURE, builder_sidebar, builder_tool, builder_workspace, change_locale
+from map_builder import builder_category, builder_library_tab, MEASURE, builder_sidebar, builder_tool, builder_workspace, change_locale
 from map_builder_asset_removal import BuilderReview
 from map_builder_reference import set_name, wait_ready
 
@@ -29,7 +29,7 @@ def check_browser(base, seed, output, executable):
 
         def role(value):
             builder_sidebar(page, 'library')
-            page.locator(f'[data-builder-role={value}]').click()
+            builder_category(page, value)
 
         def effect(tool):
             role('effect')
@@ -47,6 +47,7 @@ def check_browser(base, seed, output, executable):
             page.mouse.click(*position)
 
         def import_floor(collection, color):
+            builder_library_tab(page)
             page.locator('[data-builder-import]').click()
             modal = page.locator('[data-builder-import-modal]')
             modal.locator('[data-builder-import-role]').select_option('floor')

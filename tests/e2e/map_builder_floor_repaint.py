@@ -12,7 +12,7 @@ from io import BytesIO
 from uuid import uuid4
 
 import map_builder_blueprints as harness
-from map_builder import builder_sidebar, builder_workspace
+from map_builder import builder_tool, builder_sidebar, builder_workspace
 from map_builder_asset_removal import BuilderReview
 from map_builder_free_paint import SVG_RASTER, artwork
 from map_builder_reference import upload_asset, wait_ready
@@ -78,13 +78,13 @@ def check_browser(base, seed, output, executable):
             tools()
             if page.locator('[data-builder-toggle-snap]').get_attribute('aria-pressed') != str(snap).lower():
                 page.locator('[data-builder-toggle-snap]').click()
-            page.locator('[data-builder-tool=floor]').click()
+            builder_tool(page, 'floor')
             page.locator('[data-builder-brush-material]').select_option(material)
             page.locator('[data-builder-brush-shape]').select_option(shape)
             page.locator('[data-builder-brush=rotation]').fill('0')
             page.locator('[data-builder-brush=rotation]').dispatch_event('change')
             page.locator('[data-builder-quick-tool=paint]').click()
-            field = page.locator('[data-builder-quick-brush-size]')
+            field = page.locator('[data-builder-brush=floorSize]')
             field.fill(str(size)); field.press('Enter')
 
         def no_op(project, action, label):

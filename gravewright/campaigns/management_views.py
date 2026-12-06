@@ -20,6 +20,7 @@ from gravewright.web.responses import navigate
 
 from . import management
 from .systems import resolve_system_id, sheet_provider
+from gravewright.administration.configuration import runtime
 
 
 @cache_control(private=True, no_store=True)
@@ -51,7 +52,7 @@ def page(request, campaign_id):
         'actor_sheet_provider': sheet_provider(campaign.system),
         'system_id': resolve_system_id(campaign.system),
         'ruleset': ruleset,
-        'renderer_debug': settings.APP_DEBUG,
+        'renderer_debug': runtime.APP_DEBUG,
         'command_palette_enabled': settings.COMMAND_PALETTE_ENABLED,
         'lobby_enabled': settings.LOBBY_READY_CHECK_ENABLED,
         'detached_chat': False,

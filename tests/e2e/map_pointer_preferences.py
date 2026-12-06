@@ -21,8 +21,10 @@ with ZipFile(archive_data,'w') as archive:
     archive.writestr('locales/pt-BR.json',json.dumps({'Close':'Fechar'}))
 host().install_local(archive_data.getvalue(),expected_type='module')
 language_client=Client();language_client.force_login(owner)
-activated=language_client.post('/api/module-packages/activation',{
-    'id':manifest['id'],'version':manifest['version'],'enabled':True},content_type='application/json')
+# Installed language packages are turned on per table by its GM.
+current=language_client.get(f'/api/tables/{c.pk}/modules').json()
+activated=language_client.post(f'/api/tables/{c.pk}/modules',{'modules':{manifest['id']:manifest['version']},
+    'replacements':{},'expectedRevision':current['moduleSetRevision']},content_type='application/json')
 assert activated.status_code==200,activated.content
 """
 

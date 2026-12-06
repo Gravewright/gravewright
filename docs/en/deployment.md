@@ -4,17 +4,17 @@
 
 This guide covers server deployments. For local play, use the separate Gravewright Runner for [Windows](windows-runner.md), [Linux](linux-runner.md) or [macOS](macos-runner.md), which manages installation-local storage and a single-process local profile. Before upgrading to **0.3.2**, follow the [upgrade and recovery guide](upgrading.md).
 
-## HTTPS and WebSockets
+## Network, HTTPS and WebSockets
 
-Gravewright supports HTTPS pages and secure WebSockets (WSS). Set `GRAVEWRIGHT_PUBLIC_ORIGIN` to the browser-facing origin, such as `https://vtt.example.com`. [SameOriginWebSocketMiddleware](../../gravewright/realtime/security.py) uses that configured origin to validate the browser's `Origin` and the request's `Host`, including the effective port. This also works with Daphne **4.2.3**, whose WebSocket scope omits `scheme`.
+Gravewright listens on every network interface at `GRAVEWRIGHT_PORT` and answers any address: a domain, an IP address on the local network, a tunnel or a reverse proxy. Pages, forms and sockets must still come from the address that served them: CSRF tokens are tied to the session, and [SameOriginWebSocketMiddleware](../../gravewright/realtime/security.py) accepts a socket only when the browser's `Origin` has the same host and effective port as the request, and refuses an HTTP page opening a socket that arrived over TLS. This also works with Daphne **4.2.3**, whose WebSocket scope omits `scheme`. The installation owner can restrict the accepted addresses in **Settings → Network**; this computer is always accepted. See [configuration](configuration.md#network).
 
-Behind a TLS-terminating reverse proxy, [TrustedProxySchemeMiddleware](../../config/proxy.py) restores the HTTP/HTTPS or WS/WSS scheme before the ASGI router handles the request. It accepts exactly one `X-Forwarded-Proto: http` or `https` header only when the socket peer belongs to `TRUSTED_PROXIES`. Untrusted, duplicate, comma-separated or malformed values leave the original scheme unchanged. This lets Django correctly recognize HTTPS for CSRF checks and HSTS responses.
+Behind a TLS-terminating reverse proxy or tunnel agent, [TrustedProxySchemeMiddleware](../../config/proxy.py) restores the HTTP/HTTPS or WS/WSS scheme before the ASGI router handles the request. It accepts exactly one `X-Forwarded-Proto: http` or `https` header only when the socket peer is on this computer or a private network (`127.0.0.0/8`, `::1`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`). Untrusted, duplicate, comma-separated or malformed values leave the original scheme unchanged. This lets Django recognize HTTPS for CSRF checks, and cookies are then marked `Secure`.
 
-The public origin is an allowlist, not a TLS listener or permission grant. Table WebSockets still require an allowed host, one valid matching browser origin, a valid session and campaign authorization. With no configured public origin, WebSocket checks use the ASGI `ws`/`wss` scheme; an omitted scheme defaults to local HTTP. Direct TLS with Daphne therefore requires the public HTTPS origin. `DJANGO_SECURE_COOKIES=true` alone does not supply it.
+Table WebSockets still require a valid matching browser origin, a valid session and campaign authorization. Keep Daphne's port reachable only by the proxy when the installation must be reached through it alone, or list the public domain in **Settings → Network**.
 
 ## Runtime configuration
 
-Run from a versioned source checkout as an account that can write the configured database and private storage. Use a persistent, private `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=false`, an explicit allowed-host list, the intended public origin and a Redis URL. A public origin must be an HTTP(S) origin with no path or trailing slash. HTTPS enables secure session/CSRF cookies and HSTS in settings.
+Run from a versioned source checkout as an account that can write the configured database and private storage. Use a persistent, private `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=false` and a Redis URL. Installation settings, including the accepted addresses, are edited in the VTT by the owner and stored in `configuration.json` beside the database.
 
 Before invoking uv, configure [installation-local tool storage](upgrading.md#local-tool-storage) in the same shell. Generate a secret locally and put it in protected configuration, preserving it across restarts:
 
@@ -32,7 +32,7 @@ uv run --locked --no-dev python manage.py check --deploy
 uv run --locked --no-dev daphne -b 127.0.0.1 -p 3000 config.asgi:application
 ```
 
-These commands assume production values have already been set and storage directories exist. `check --deploy` can report settings requiring an operator decision; verify the public endpoint as described below as well. The last command binds plain HTTP to loopback behind the TLS proxy. Normal `main.py` execution starts the managed supervisor and Daphne; `main.py --dev` invokes Django's development `runserver`. Direct Daphne execution above leaves process supervision and upgrades to the operator. `config.wsgi` cannot serve WebSockets. Keep Daphne's `--websocket-max-message-size` at its 1 MiB default or higher: realtime messages over 512 KiB travel in parts that fit within it (see [architecture](architecture.md#commands-retries-and-revisions)).
+These commands assume production values have already been set and storage directories exist. `check --deploy` can report settings requiring an operator decision. It reports the session and CSRF cookie `Secure` flags and HSTS as unset: Gravewright marks cookies `Secure` on each HTTPS response, and HSTS belongs on the TLS endpoint (see the Nginx example). Verify the public endpoint as described below as well. The last command binds plain HTTP to loopback behind the TLS proxy. Normal `main.py` execution starts the managed supervisor and Daphne; `main.py --dev` invokes Django's development `runserver`. Direct Daphne execution above leaves process supervision and upgrades to the operator. `config.wsgi` cannot serve WebSockets. Keep Daphne's `--websocket-max-message-size` at its 1 MiB default or higher: realtime messages over 512 KiB travel in parts that fit within it (see [architecture](architecture.md#commands-retries-and-revisions)).
 
 ## Nginx reverse proxy
 
@@ -40,13 +40,12 @@ For Nginx and Daphne on the same host, configure these values in protected appli
 
 ```dotenv
 DJANGO_DEBUG=false
-DJANGO_ALLOWED_HOSTS=vtt.example.com
-GRAVEWRIGHT_PUBLIC_ORIGIN=https://vtt.example.com
-TRUSTED_PROXIES=127.0.0.1/32
 GRAVEWRIGHT_REDIS_URL=redis://127.0.0.1:6379/0
 ```
 
-Use the loopback Daphne command above **without `--proxy-headers`**. That option rewrites the socket peer before Gravewright checks it and conflicts with application-managed proxy trust. `TRUSTED_PROXIES` controls both forwarded client-IP resolution and the ASGI scheme adapter. Trust only the proxy addresses that can connect to Daphne; keep its upstream port private. In a container topology, replace loopback with the actual immediate proxy address or a narrowly scoped trusted network.
+To accept only the public domain, add `vtt.example.com` in **Settings → Network → Only these addresses** after the first sign-in.
+
+Use the loopback Daphne command above **without `--proxy-headers`**. That option rewrites the socket peer before Gravewright checks it and conflicts with application-managed proxy trust. Forwarded client addresses and schemes are trusted only from peers on this computer or a private network, which covers a proxy on the same host or in a container network. Keep Daphne's upstream port private, so that only the proxy can connect to it.
 
 The following Nginx example belongs inside its `http` context. Replace the domain, existing certificate/key files and absolute checkout path before enabling it. The 100 MiB request-body limit is an example operational limit; size it for your uploads and server capacity. The TLS directives and WebSocket upgrade handling follow the [Nginx HTTPS guide](https://nginx.org/en/docs/http/configuring_https_servers.html) and [WebSocket proxy guide](https://nginx.org/en/docs/http/websocket.html).
 
@@ -91,13 +90,14 @@ server {
         proxy_buffering off;
         proxy_read_timeout 300s;
         proxy_send_timeout 300s;
+        add_header Strict-Transport-Security "max-age=31536000" always;
     }
 }
 ```
 
-`Host $http_host` preserves the browser-facing port; Nginx passes `Origin` through unchanged. The proxy overwrites the trusted forwarding values rather than appending client-supplied data. See [Nginx proxy header configuration](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_set_header). For a public port other than 443, include it in `GRAVEWRIGHT_PUBLIC_ORIGIN`, the TLS listener and redirect target. `DJANGO_ALLOWED_HOSTS` contains hostnames without ports.
+`Host $http_host` preserves the browser-facing port; Nginx passes `Origin` through unchanged. The proxy overwrites the trusted forwarding values rather than appending client-supplied data. See [Nginx proxy header configuration](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_set_header). For a public port other than 443, include it in the TLS listener and redirect target; `Host $http_host` passes it on, so origins keep matching. Add HSTS only for a domain that is never served over plain HTTP.
 
-Nginx handles the HTTP-to-HTTPS redirect; this checkout does not enable Django's global SSL redirect. Install a valid certificate and arrange renewal, validate the configuration with `nginx -t`, then reload Nginx through your service manager. After configuration changes, verify login, Secure session/CSRF cookies, HSTS on an application response and an authenticated table connection with status `101` over WSS. Check two browser sessions and rejection of a foreign WebSocket origin. The automated direct-TLS and proxy regression is documented in [testing](testing.md).
+Nginx handles the HTTP-to-HTTPS redirect; this checkout does not enable Django's global SSL redirect. Install a valid certificate and arrange renewal, validate the configuration with `nginx -t`, then reload Nginx through your service manager. After configuration changes, verify login, Secure session/CSRF cookies, the HSTS header from the proxy and an authenticated table connection with status `101` over WSS. Check two browser sessions and rejection of a foreign WebSocket origin. The automated direct-TLS and proxy regression is documented in [testing](testing.md).
 
 ## Static files and private storage
 
@@ -161,7 +161,7 @@ Neither format is a full instance backup: user accounts, host settings, installe
 For a consistent full backup:
 
 1. Stop application writes, including every ASGI process and any maintenance process.
-2. Copy the configured SQLite database and associated journal/WAL files if present, all private media, optional content collections, and required configuration/trust-key files. A SQLite backup operation is also suitable for the database, but it must be coordinated with the media snapshot.
+2. Copy the configured SQLite database and associated journal/WAL files if present, the Settings file `configuration.json` beside it, all private media, optional content collections, and required configuration/trust-key files. A SQLite backup operation is also suitable for the database, but it must be coordinated with the media snapshot.
 3. Keep the matching source version, lock file and licenses with the backup record. Protect secrets separately and restrict access to the backup.
 4. Restore into a separate directory first, with the same configuration paths adjusted for that environment. Verify login, a campaign, representative uploads and installed modules before switching traffic.
 

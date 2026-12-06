@@ -62,7 +62,8 @@ export function createLayerController({ root, state, t, signal, selection, libra
             active.setAttribute('aria-pressed', String(layer.id === state.activeLayer));
             active.textContent = layer.id === state.activeLayer ? '\u25cf' : '\u25cb';
             row.querySelector('[data-builder-layer-active-badge]').hidden = layer.id !== state.activeLayer;
-            row.querySelector('[data-builder-layer-count-for]').textContent = t('{count} objects', { count: layer.count });
+            const count = row.querySelector('[data-builder-layer-count-for]');
+            count.textContent = count.title = t('{count} objects', { count: layer.count });
             const transfer = row.querySelector('[data-builder-layer-transfer]');
             transfer.disabled = isBusy() || state.preview || !layer.visible || layer.locked || !state.selections.some(ref => selection.item(ref)?.layerId !== layer.id);
             row.querySelector('[data-builder-layer-select]').disabled = isBusy() || state.preview || !layer.visible || layer.locked || !layer.count;
@@ -144,6 +145,7 @@ export function createLayerController({ root, state, t, signal, selection, libra
             if (layer.locked) meta.append(node('span', {}, t('Locked layer')));
             if (!layer.visible) meta.append(node('span', {}, t('Hidden layer')));
             if (state.soloLayer === layer.id) meta.append(node('span', { class: 'map-builder__layer-badge' }, t('Isolated')));
+            for (const label of meta.children) label.title = label.textContent;
             row.append(meta);
             const actions = node('div', { class: 'map-builder__layer-actions' });
             for (const [key, label] of [['visible', 'Show layer'], ['locked', 'Lock layer']]) {

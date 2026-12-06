@@ -26,6 +26,7 @@ from gravewright.campaigns.models import Campaign
 from gravewright.journals.services import identifier
 from . import objects, services, tiling
 from .models import MapAsset, Scene, SceneNavigation, SceneObject, SceneState, Tile
+from gravewright.administration.configuration import runtime
 
 MAX_JSON_BYTES = 64 * 1024 * 1024
 MAX_IMAGE_BYTES = 48 * 1024 * 1024
@@ -74,7 +75,7 @@ def _argb(value):
 
 
 def _size(width, height):
-    if min(width, height) < 1 or width * height > min(MAX_PIXELS, settings.GRAVEWRIGHT_MAP_MAX_PIXELS,
+    if min(width, height) < 1 or width * height > min(MAX_PIXELS, runtime.GRAVEWRIGHT_MAP_MAX_PIXELS,
                                                      settings.GRAVEWRIGHT_MAP_PILLOW_MAX_PIXELS):
         raise services.MapError("This Universal VTT image exceeds the interchange pixel limit.")
     tiling._validate_size(width, height)
@@ -90,7 +91,7 @@ def _pairs(pairs):
 
 
 def _read(raw):
-    if not isinstance(raw, bytes) or not raw or len(raw) > min(MAX_JSON_BYTES, settings.MAP_UPLOAD_MAX_BYTES):
+    if not isinstance(raw, bytes) or not raw or len(raw) > min(MAX_JSON_BYTES, runtime.MAP_UPLOAD_MAX_BYTES):
         raise services.MapError("The Universal VTT file exceeds the interchange size limit.")
     try:
         result = json.loads(raw, object_pairs_hook=_pairs, parse_constant=lambda _: _invalid())
@@ -298,7 +299,7 @@ def import_map(campaign_id, user_id, raw, *, name, request_id, folder_id=None, a
     name, rid = services.title(name), identifier(request_id)
     if type(activate) is not bool or type(builder_editable) is not bool or not isinstance(raw, bytes):
         _invalid()
-    if not raw or len(raw) > min(MAX_JSON_BYTES, settings.MAP_UPLOAD_MAX_BYTES):
+    if not raw or len(raw) > min(MAX_JSON_BYTES, runtime.MAP_UPLOAD_MAX_BYTES):
         raise services.MapError("The Universal VTT file exceeds the interchange size limit.")
     target = services.folder(folder_id, who)
     digest = fingerprint("uvtt-import", campaign_id, {"content": hashlib.sha256(raw).hexdigest(), "name": name,

@@ -1,6 +1,6 @@
 {% extends 'gravewright_web/base.html' %}
 {% block styles %}{{ super() }}<link rel="stylesheet" href="{{ static('gravewright_table/permissions.css') }}"><link rel="stylesheet" href="{{ static('gravewright_table/window-polish.css') }}"><link rel="stylesheet" href="{{ static('gravewright_maps/tools.css') }}"><link rel="stylesheet" href="{{ static('gravewright_maps/walls.css') }}"><link rel="stylesheet" href="{{ static('gravewright_maps/builder/workspace.css') }}"><link rel="stylesheet" href="{{ static('gravewright_maps/builder/blueprint-editor.css') }}">{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{{ static('gravewright_maps/builder/productivity.css') }}"><script type="module" src="{{ static('gravewright_maps/builder/workspace.js') }}"></script>{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{{ static('gravewright_maps/builder/productivity.css') }}">{% if assistant_enabled %}<link rel="stylesheet" href="{{ static('gravewright_assistant/assistant.css') }}">{% endif %}<script type="module" src="{{ static('gravewright_maps/builder/workspace.js') }}"></script>{% endblock %}
 {% macro builder_icon(name) -%}
 <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
   {% if name == 'select' %}<path d="M5 2v20l5-6 4 7 4-2-4-7h8Z"/>
@@ -13,6 +13,11 @@
   {% elif name == 'shader' %}<path fill-rule="evenodd" d="m12 1 11 11-11 11L1 12Zm0 5-6 6 6 6 6-6Zm0 3 3 3-3 3-3-3Z"/>
   {% elif name == 'layers' %}<path d="m12 1 11 6-11 6L1 7Zm-9 9 9 5 9-5 2 2-11 6L1 12Zm0 5 9 5 9-5 2 2-11 6L1 17Z"/>
   {% elif name == 'fit' %}<path d="M3 3h6v2H5v4H3Zm12 0h6v6h-2V5h-4ZM3 15h2v4h4v2H3Zm16 0h2v6h-6v-2h4Z"/>
+  {% elif name == 'bucket' %}<path fill-rule="evenodd" d="m10 2 8.5 8.5L10 19l-8.5-8.5Zm0 3.2-5.3 5.3h10.6Z"/><path d="M20 13.5s-2.5 3-2.5 4.75a2.5 2.5 0 0 0 5 0C22.5 16.5 20 13.5 20 13.5Z"/>
+  {% elif name == 'marquee' %}<path d="M2 2h4v2H4v2H2Zm6 0h3v2H8Zm5 0h3v2h-3Zm5 0h4v4h-2V4h-2ZM2 8h2v3H2Zm18 0h2v2h-2ZM2 13h2v3H2Zm0 5h2v2h2v2H2Zm6 2h3v2H8Z"/><path d="M13 12v10l3-3 2.4 4.2 2-1.1L18 18h4Z"/>
+  {% elif name == 'dungeon' %}<path d="M2 21h20v2H2Zm2-2h4v-4h4v-4h4V7h4v12H4Z"/><path d="M3 2h4v2H5v3H3Zm14 0h4v5h-2V4h-2Z" opacity=".75"/>
+  {% elif name == 'dice' %}<path fill-rule="evenodd" d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm3 3a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Zm8 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Zm-4 4.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3ZM8 15a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Zm8 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z"/>
+  {% elif name == 'mode' %}<path fill-rule="evenodd" d="m12 1 11 11-11 11L1 12Zm0 3.5L4.5 12l7.5 7.5 7.5-7.5Z"/>
   {% endif %}
 </svg>
 {%- endmacro %}
@@ -21,31 +26,81 @@
   {% include 'gravewright_maps/wall_editor.html' %}
   {% include 'gravewright_maps/native.html' %}
   <header class="map-builder__header">
-    <a class="map-builder__back" href="{{ back_url }}" title="Back to game">{{ icon('ArrowLeft') }}<span>Back to game</span></a>
-    <div class="map-builder__identity"><span class="map-builder__brand" translate="no">Gravewright</span><h1>Map Builder</h1><input class="map-builder__quick-name" data-builder-title data-builder-quick-name type="text" aria-label="Map name" maxlength="120" value="{{ tr('Untitled map') }}" autocomplete="off" translate="no" required></div>
-    <div class="map-builder__quick-tools" role="group" aria-label="Drawing tools">
-      <button type="button" data-builder-quick-tool="select" aria-pressed="false" aria-label="Select" title="Select (V) · Shift-click or drag to select multiple objects.">{{ builder_icon('select') }}</button>
-      <div class="map-builder__quick-paint">
-        <label class="map-builder__editing-mode"><span class="map-builder__sr-only">Map editing mode</span><select data-builder-editing-mode aria-label="Map editing mode"><option value="tiles">Tiles</option><option value="paint">Painting</option></select></label>
-        <button type="button" data-builder-quick-tool="paint" aria-pressed="false" aria-label="Paint" title="Paint (F)">{{ icon('PaintBrush') }}</button>
-        <label class="map-builder__quick-brush"><span class="map-builder__sr-only">Brush size (cells)</span><input type="number" data-builder-quick-brush-size aria-label="Brush size (cells)" title="Shift + left-drag: resize the brush. Right increases; left decreases." min="1" max="20" step="1" value="1" inputmode="decimal"></label>
+    <div class="map-builder__identity">
+      <span class="map-builder__brand" translate="no">Gravewright</span>
+      <h1>Map Builder</h1>
+      <div class="map-builder__project-picker" data-builder-project-picker>
+        <input class="map-builder__quick-name" data-builder-title data-builder-quick-name type="text" aria-label="Map name" maxlength="120" value="{{ tr('Untitled map') }}" autocomplete="off" translate="no" required>
+        <button type="button" class="map-builder__icon-button map-builder__project-toggle" data-builder-open aria-haspopup="dialog" aria-expanded="false" aria-controls="builder-projects-panel" aria-label="Saved projects" title="Saved projects">{{ icon('CaretRight') }}</button>
+        <section class="map-builder__popover map-builder__projects" id="builder-projects-panel" role="dialog" aria-labelledby="builder-projects-title" data-builder-projects-panel hidden>
+          <div class="map-builder__panel-heading"><h2 id="builder-projects-title" tabindex="-1">Saved projects</h2><button type="button" data-builder-new title="New project">{{ icon('Plus') }}<span>New project</span></button></div>
+          <div class="map-builder__project-imports"><button type="button" data-builder-ready-map>{{ icon('UploadSimple') }}<span>Import ready-made map</span></button><button type="button" data-builder-uvtt-import>{{ icon('UploadSimple') }}<span>Import Universal VTT</span></button></div>
+          <div class="map-builder__project-list" data-builder-projects></div>
+          <p class="map-builder__empty" data-builder-projects-empty>No saved projects yet.</p>
+        </section>
       </div>
-      <button type="button" data-builder-quick-tool="erase" aria-pressed="false" aria-label="Erase objects" title="Erase objects (E)">{{ icon('Eraser') }}</button>
+      <button type="button" class="map-builder__save-state" data-builder-save title="Autosave" aria-label="Autosave">{{ icon('Check') }}<span data-builder-save-state role="status" aria-live="polite">Not saved</span></button>
     </div>
     <div class="map-builder__header-actions" role="group" aria-label="Project actions">
-      <div class="map-builder__history-tools" role="group" aria-label="History"><button type="button" class="map-builder__icon-button" data-builder-undo title="Undo (Ctrl+Z)" aria-label="Undo">{{ icon('ArrowCounterClockwise') }}</button><button type="button" class="map-builder__icon-button" data-builder-redo title="Redo (Ctrl+Shift+Z)" aria-label="Redo">{{ icon('ArrowClockwise') }}</button></div>
-      <button type="button" class="map-builder__save-state" data-builder-save title="Autosave" aria-label="Autosave">{{ icon('Check') }}<span data-builder-save-state role="status" aria-live="polite">Not saved</span></button>
-      <button type="button" data-builder-test title="Test behavior" aria-label="Test behavior">{{ icon('CaretRight') }}<span>Test behavior</span></button>
-      <button type="button" data-builder-productivity-open>{{ icon('Gear') }}<span>{{ tr('Builder tools') }}</span></button>
+      <button type="button" class="map-builder__dungeons" data-builder-dungeons title="Procedural dungeons">{{ builder_icon('dungeon') }}<span>Procedural dungeons</span></button>
       <button type="button" data-builder-preview aria-pressed="false">Preview</button>
       <button type="button" data-builder-update hidden>Update scene</button>
       <button type="button" class="map-builder__generate" data-builder-generate>Generate scene</button>
+      <div class="map-builder__menu">
+        <button type="button" class="map-builder__icon-button map-builder__menu-toggle" data-builder-menu-toggle aria-haspopup="menu" aria-expanded="false" aria-controls="builder-menu" aria-label="Builder menu" title="Builder menu">{{ icon('List') }}</button>
+        <div class="map-builder__popover map-builder__menu-list" id="builder-menu" role="menu" aria-label="Builder menu" data-builder-menu hidden>
+          <a class="map-builder__back" role="menuitem" href="{{ back_url }}">{{ icon('ArrowLeft') }}<span>Back to game</span></a>
+          <button type="button" role="menuitem" data-builder-test>{{ icon('Play') }}<span>Test behavior</span></button>
+          {% if assistant_enabled %}<button type="button" role="menuitem" data-builder-assistant>{{ icon('Sparkle') }}<span>{{ tr('GM assistant') }}</span></button>{% endif %}
+          <button type="button" role="menuitem" data-builder-productivity-open>{{ icon('Gear') }}<span>{{ tr('Builder tools') }}</span></button>
+          <button type="button" role="menuitem" data-builder-network>{{ icon('MapTrifold') }}<span>Scene network</span></button>
+          <button type="button" role="menuitem" data-builder-sidebar-tab="settings">{{ icon('SlidersHorizontal') }}<span>Map settings</span></button>
+          <button type="button" role="menuitem" data-builder-sidebar-tab="review">{{ icon('Clipboard') }}<span>Scene review</span></button>
+        </div>
+      </div>
     </div>
   </header>
+  <div class="map-builder__options" role="toolbar" aria-label="Tool options" data-builder-tool-options>
+    <label class="map-builder__editing-mode" title="Map editing mode">{{ builder_icon('mode') }}<span class="map-builder__sr-only">Map editing mode</span><select data-builder-editing-mode aria-label="Map editing mode"><option value="tiles">Tiles</option><option value="paint">Painting</option></select></label>
+    <div class="map-builder__tool-options" role="group" aria-label="Drawing tools">
+      <div class="map-builder__tool-heading"><span class="map-builder__active-tool" data-builder-active-tool>Select</span><kbd data-builder-active-shortcut hidden></kbd></div>
+      <p class="map-builder__hint" data-builder-panel-tool-help hidden></p>
+      <div class="map-builder__paint-control" data-builder-brush-context="floor" data-builder-tile-tools><label>Brush<select data-builder-paint-mode aria-label="Paint tool"><option value="brush">Freehand brush</option><option value="rectangle">Rectangle</option><option value="circle">Circle</option><option value="polygon">Polygon</option><option value="fill">Bucket fill</option></select></label></div>
+      <div class="map-builder__paint-control" data-builder-brush-context="floor" data-builder-stamp-size><label for="builder-brush-size">Size</label><div class="map-builder__brush-stepper"><button type="button" data-builder-brush-adjust="-1" aria-label="Decrease brush size" title="Decrease brush size">{{ icon('Minus') }}</button><input id="builder-brush-size" type="number" data-builder-brush="floorSize" aria-label="Brush size (cells)" title="Shift + left-drag: resize the brush. Right increases; left decreases." min="1" max="20" step="1" value="1" inputmode="decimal"><button type="button" data-builder-brush-adjust="1" aria-label="Increase brush size" title="Increase brush size">{{ icon('Plus') }}</button></div></div>
+      <div class="map-builder__grid-tools"><button type="button" class="map-builder__snap" data-builder-toggle-snap aria-pressed="true"><span class="map-builder__switch" aria-hidden="true"></span><span>Snap to the grid</span></button><select class="map-builder__snap-step" hidden data-builder-snap-step aria-label="Snap increment"><option value="1">1</option><option value="0.5">½</option><option value="0.25">¼</option><option value="0.1">0.1</option></select></div>
+      <div class="map-builder__brush-source">
+        <label class="map-builder__brush-material" data-builder-brush-material-context><span>Material</span><span class="map-builder__material-control"><img data-builder-brush-thumbnail alt="" hidden><select data-builder-brush-material aria-label="Material"></select></span></label>
+        <label class="map-builder__native-brush" data-builder-native-brush hidden><span>Preset</span><select data-builder-native-preset aria-label="Preset"></select></label>
+        <label class="map-builder__painting-layer"><span>Paint on</span><select data-builder-active-layer-select aria-label="Active painting layer"></select><span class="map-builder__painting-layer-status" data-builder-active-layer-status role="status" aria-live="polite"></span></label>
+      </div>
+      <div class="map-builder__brush-fields">
+        <div class="map-builder__paint-control" data-builder-brush-context="floor"><label>Operation<select data-builder-paint-operation><option value="paint">Paint</option><option value="erase">Erase floor</option></select></label></div>
+        <div class="map-builder__paint-control" data-builder-brush-context="floor" data-builder-stamp-shape><label>Brush shape<select data-builder-brush-shape><option value="square">Square</option><option value="circle">Circle</option></select></label></div>
+        <div class="map-builder__terrain-controls" data-builder-brush-context="floor" data-builder-terrain-controls hidden><label>Edge hardness (%)<input type="number" data-builder-terrain-hardness min="0" max="100" step="1" value="50" inputmode="numeric"></label><label>Brush intensity (%)<input type="number" data-builder-terrain-intensity min="0" max="100" step="1" value="35" inputmode="numeric"></label></div>
+        <div class="map-builder__paint-control" data-builder-brush-context="floor"><button type="button" class="map-builder__sample-material" data-builder-sample-material aria-pressed="false" title="Sample material (I)">{{ icon('Drop') }}<span>Sample</span><kbd>I</kbd></button></div>
+        <div class="map-builder__polygon-actions" data-builder-brush-context="floor" data-builder-polygon-actions hidden><button type="button" data-builder-polygon-finish title="Finish polygon (Enter)">{{ icon('Check') }}<span>Finish</span></button><button type="button" data-builder-polygon-cancel title="Cancel polygon (Esc)">{{ icon('X') }}<span>Cancel</span></button></div>
+        <div data-builder-brush-context="structure"><label>Thickness<input type="number" data-builder-brush="thickness" min=".05" max="2" step=".01" value=".2" inputmode="decimal"></label></div>
+        <div class="map-builder__fields" data-builder-brush-context="decoration"><label>Width<input type="number" data-builder-brush="width" min=".05" max="100" step=".05" value="1" inputmode="decimal"></label><label>Height<input type="number" data-builder-brush="height" min=".05" max="100" step=".05" value="1" inputmode="decimal"></label></div>
+        <label data-builder-brush-context="rotation">Rotation<input type="number" data-builder-brush="rotation" min="0" max="359" step="90" value="0" inputmode="numeric"></label>
+        <div class="map-builder__light-brush" data-builder-brush-context="light"><div class="map-builder__fields"><label>Bright radius (cells)<input type="number" data-builder-brush="lightRadius" min="0" max="200" step=".1" value="6" inputmode="decimal"></label><label>Dim radius (cells)<input type="number" data-builder-brush="lightDimRadius" min="0" max="200" step=".1" value="10" inputmode="decimal"></label></div><div class="map-builder__fields"><label>Light color<input type="color" data-builder-brush="lightColor" value="#ffc977"></label><label>Intensity<input type="number" data-builder-brush="lightIntensity" min="0" max="1" step=".05" value=".8" inputmode="decimal"></label></div><label>Animation<select data-builder-brush="lightAnimation"><option value="none">Steady</option><option value="torch">Torch</option><option value="pulse">Pulse</option><option value="candle">Candle</option><option value="fire">Fire</option><option value="arcane">Arcane</option><option value="smoke">Smoke</option></select></label><label>Angle<input type="number" data-builder-brush="lightAngle" min="5" max="360" step="any" value="360"></label><label>Rotation<input type="number" data-builder-brush="lightRotation" min="0" max="359.999" step="any" value="0"></label><label>Elevation<input type="number" data-builder-brush="lightElevation" min="-1000000" max="1000000" step="any" value="0"></label></div>
+      </div>
+      <span class="map-builder__selection-label" hidden data-builder-tool-help data-builder-selection-label translate="no">{{ tr('Select an object to edit its properties.') }}</span>
+    </div>
+    <details class="map-builder__brush-help" data-builder-brush-context="floor"><summary title="Brush help and shortcuts">{{ icon('Question') }}<span class="map-builder__sr-only">Brush help and shortcuts</span></summary><div><p>Shift + left-drag: resize the brush. Right increases; left decreases.</p><p data-builder-terrain-help hidden>Paint freely. Hold the brush to build up intensity; lower hardness softens the edges.</p></div></details>
+    <div class="map-builder__history-tools" role="group" aria-label="History"><button type="button" class="map-builder__icon-button" data-builder-undo title="Undo (Ctrl+Z)" aria-label="Undo">{{ icon('ArrowCounterClockwise') }}</button><button type="button" class="map-builder__icon-button" data-builder-redo title="Redo (Ctrl+Shift+Z)" aria-label="Redo">{{ icon('ArrowClockwise') }}</button></div>
+  </div>
   <div class="map-builder__body">
+    <nav class="map-builder__rail" role="toolbar" aria-orientation="vertical" aria-label="Map tools">
+      <button type="button" data-builder-quick-tool="select" aria-pressed="false" aria-label="Select" title="Select (V) · Shift-click or drag to select multiple objects.">{{ builder_icon('select') }}</button>
+      <button type="button" data-builder-quick-tool="paint" aria-pressed="false" aria-label="Paint" title="Paint (F)">{{ icon('PaintBrush') }}</button>
+      <button type="button" data-builder-quick-tool="erase" aria-pressed="false" aria-label="Erase objects" title="Erase objects (E)">{{ icon('Eraser') }}</button>
+      <button type="button" data-builder-quick-tool="fill" aria-pressed="false" aria-label="Bucket fill" title="Bucket fill (G)">{{ builder_icon('bucket') }}</button>
+      <button type="button" data-builder-quick-tool="pan" aria-pressed="false" aria-label="Pan" title="Pan (H)">{{ icon('Hand') }}</button>
+      <button type="button" data-builder-quick-tool="zoom" aria-pressed="false" aria-label="Zoom" title="Zoom (Z) · Click zooms in; Alt-click, Shift-click or right-click zooms out.">{{ icon('MagnifyingGlassPlus') }}</button>
+      <button type="button" data-builder-quick-tool="box" aria-pressed="false" aria-label="Rectangle selection" title="Rectangle selection (M)">{{ builder_icon('marquee') }}</button>
+    </nav>
     <section class="map-builder__workspace" data-builder-region="workspace" aria-label="Map workspace">
       <div class="map-builder__canvas-wrap">
-        <button type="button" class="map-builder__layers-toggle" data-builder-sidebar-tab="layers" aria-pressed="false" aria-expanded="false" aria-controls="builder-editor-panels" title="Editor panels">{{ icon('SlidersHorizontal') }}<span>Panels</span></button>
         <button type="button" class="map-builder__first-layer" data-builder-create-first-layer hidden>{{ icon('Plus') }}<span>Create your first layer</span></button>
         <span class="map-builder__map-name" data-builder-map-name translate="no" aria-hidden="true">{{ tr('Untitled map') }}</span>
         <div class="map-builder__viewport" data-builder-viewport tabindex="0" role="region" aria-label="Map preview" aria-describedby="builder-navigation-help">
@@ -59,66 +114,58 @@
           <div class="map-builder__native-effects" data-builder-native-effects data-builder-native-preview aria-hidden="true"></div>
           <svg class="map-builder__guides" data-builder-guides role="group" aria-label="Wall nodes" xmlns="http://www.w3.org/2000/svg"><g data-builder-lights aria-hidden="true"></g><g data-builder-particles aria-hidden="true"></g><g data-builder-shaders aria-hidden="true"></g><g data-builder-selection pointer-events="none"></g><g data-builder-ghost pointer-events="none" aria-hidden="true"></g></svg>
         </div>
+        <div class="map-builder__dungeon-bar" data-builder-dungeon-bar role="group" aria-label="Dungeon preview" hidden>
+          <p data-builder-dungeon-summary role="status" aria-live="polite"></p>
+          <div><button type="button" class="map-builder__generate" data-builder-dungeon-apply>Apply</button><button type="button" data-builder-dungeon-reroll>{{ builder_icon('dice') }}<span>Generate another</span></button><button type="button" data-builder-dungeon-settings>Settings</button><button type="button" data-builder-dungeon-discard>Discard</button></div>
+        </div>
+        <div class="map-builder__notice" data-builder-notice hidden role="status" aria-live="polite"><span data-builder-notice-text></span><div data-builder-notice-actions></div><button type="button" data-builder-dismiss aria-label="Dismiss">{{ icon('X') }}</button></div>
       </div>
       <footer class="map-builder__status">
-        <div class="map-builder__notice" data-builder-notice hidden role="status" aria-live="polite"><span data-builder-notice-text></span><div data-builder-notice-actions></div><button type="button" data-builder-dismiss aria-label="Dismiss">{{ icon('X') }}</button></div>
+        <button type="button" class="map-builder__map-size" data-builder-sidebar-tab="settings" aria-pressed="false" title="Map settings">{{ icon('GridFour') }}<span data-builder-dimensions>40 × 30</span>{{ icon('CaretRight') }}</button>
+        <span class="map-builder__object-count" data-builder-object-count>0 objects</span>
         <div class="map-builder__view-controls">
-          <div class="map-builder__map-size">{{ icon('GridFour') }}<span data-builder-dimensions>40 × 30</span><span class="map-builder__object-count" data-builder-object-count>0 objects</span></div>
           <div class="map-builder__viewport-tools" role="group" aria-label="Map view"><button type="button" data-builder-zoom="out" aria-label="Zoom out" title="Zoom out">{{ icon('Minus') }}</button><output data-builder-zoom-level aria-label="Zoom level">100%</output><button type="button" data-builder-zoom="in" aria-label="Zoom in" title="Zoom in">{{ icon('Plus') }}</button></div><button type="button" class="map-builder__fit" data-builder-fit aria-label="Fit map" title="Fit map">{{ builder_icon('fit') }}</button><button type="button" data-builder-toggle-grid hidden aria-pressed="true" title="Show grid" aria-label="Show grid">{{ icon('GridFour') }}</button>
-          <span class="map-builder__sr-only" id="builder-navigation-help">Space + drag to pan · Scroll to zoom · 0 to fit</span>
         </div>
+        <span class="map-builder__sr-only" id="builder-navigation-help">Space + drag to pan · Scroll to zoom · 0 to fit</span>
       </footer>
     </section>
-    <aside class="map-builder__library" id="builder-editor-panels" data-builder-region="library" aria-labelledby="builder-editor-panels-title" hidden>
-      <div class="map-builder__drawer-heading"><div class="map-builder__drawer-title"><span class="map-builder__drawer-icon">{{ icon('SlidersHorizontal') }}</span><div><h2 id="builder-editor-panels-title">Editor panels</h2><span data-builder-panel-context translate="no"></span></div></div><button type="button" class="map-builder__icon-button" data-builder-close-panel aria-label="Close panel" title="Close panel (Esc)">{{ icon('X') }}</button></div>
-      <nav class="map-builder__sidebar-tabs" role="tablist" aria-label="Sidebar panels">
-        {% for key, label, symbol in [('tools', 'Tools', 'SlidersHorizontal'), ('layers', 'Layers', 'Stack'), ('selection', 'Selection', 'Cursor'), ('settings', 'Settings', 'Gear'), ('projects', 'Projects', 'FolderOpen'), ('review', 'Review', 'Clipboard')] %}
-        <button type="button" id="builder-{{ key }}-tab" role="tab" aria-controls="builder-{{ key }}-panel" data-builder-sidebar-tab="{{ key }}" aria-selected="false">{{ icon(symbol) }}<span>{{ label }}</span></button>
-        {% endfor %}
-      </nav>
-      <div class="map-builder__sidebar-content">
-        <section class="map-builder__sidebar-panel map-builder__tools-panel" id="builder-tools-panel" role="tabpanel" aria-labelledby="builder-tools-tab" data-builder-sidebar-panel="tools" hidden>
-          <button type="button" data-builder-network>Scene network</button>
-          <div class="map-builder__tool-options" role="group" aria-label="Drawing tools">
-            <div class="map-builder__tool-heading"><span class="map-builder__active-tool" data-builder-active-tool>Select</span><kbd data-builder-active-shortcut hidden></kbd></div>
-            <p class="map-builder__hint" data-builder-panel-tool-help hidden></p>
-            <div class="map-builder__brush-source">
-              <label class="map-builder__brush-material" data-builder-brush-material-context><span>Material</span><span class="map-builder__material-control"><img data-builder-brush-thumbnail alt="" hidden><select data-builder-brush-material aria-label="Material"></select></span></label>
-              <label class="map-builder__native-brush" data-builder-native-brush hidden><span>Preset</span><select data-builder-native-preset aria-label="Preset"></select></label>
-              <label class="map-builder__painting-layer"><span>Paint on</span><select data-builder-active-layer-select aria-label="Active painting layer"></select><span class="map-builder__painting-layer-status" data-builder-active-layer-status role="status" aria-live="polite"></span></label>
-            </div>
-            <div class="map-builder__brush-fields">
-                    <div class="map-builder__paint-control" data-builder-brush-context="floor"><label>Operation<select data-builder-paint-operation><option value="paint">Paint</option><option value="erase">Erase floor</option></select></label></div>
-                    <div class="map-builder__paint-control" data-builder-brush-context="floor" data-builder-tile-tools><label>Paint tool<select data-builder-paint-mode><option value="brush">Freehand brush</option><option value="rectangle">Rectangle</option><option value="circle">Circle</option><option value="polygon">Polygon</option><option value="fill">Bucket fill</option></select></label></div>
-                    <div class="map-builder__paint-control" data-builder-brush-context="floor" data-builder-stamp-shape><label>Brush shape<select data-builder-brush-shape><option value="square">Square</option><option value="circle">Circle</option></select></label></div>
-                    <div class="map-builder__paint-control" data-builder-brush-context="floor" data-builder-stamp-size><label for="builder-brush-size">Brush size (cells)</label><div class="map-builder__brush-stepper"><button type="button" data-builder-brush-adjust="-1" aria-label="Decrease brush size" title="Decrease brush size">{{ icon('Minus') }}</button><input id="builder-brush-size" type="number" data-builder-brush="floorSize" min="1" max="20" step="1" value="1" inputmode="numeric"><button type="button" data-builder-brush-adjust="1" aria-label="Increase brush size" title="Increase brush size">{{ icon('Plus') }}</button></div></div>
-                    <div class="map-builder__terrain-controls" data-builder-brush-context="floor" data-builder-terrain-controls hidden><label>Edge hardness (%)<input type="number" data-builder-terrain-hardness min="0" max="100" step="1" value="50" inputmode="numeric"></label><label>Brush intensity (%)<input type="number" data-builder-terrain-intensity min="0" max="100" step="1" value="35" inputmode="numeric"></label></div>
-                    <div class="map-builder__paint-control" data-builder-brush-context="floor"><button type="button" class="map-builder__sample-material" data-builder-sample-material aria-pressed="false" title="Sample material (I)">{{ icon('Drop') }}<span>Sample</span><kbd>I</kbd></button></div>
-                    <div class="map-builder__polygon-actions" data-builder-brush-context="floor" data-builder-polygon-actions hidden><button type="button" data-builder-polygon-finish title="Finish polygon (Enter)">{{ icon('Check') }}<span>Finish</span></button><button type="button" data-builder-polygon-cancel title="Cancel polygon (Esc)">{{ icon('X') }}<span>Cancel</span></button></div>
-                    <div data-builder-brush-context="structure"><label>Thickness<input type="number" data-builder-brush="thickness" min=".05" max="2" step=".01" value=".2" inputmode="decimal"></label></div>
-                    <div class="map-builder__fields" data-builder-brush-context="decoration"><label>Width<input type="number" data-builder-brush="width" min=".05" max="100" step=".05" value="1" inputmode="decimal"></label><label>Height<input type="number" data-builder-brush="height" min=".05" max="100" step=".05" value="1" inputmode="decimal"></label></div>
-                    <label data-builder-brush-context="rotation">Rotation<input type="number" data-builder-brush="rotation" min="0" max="359" step="90" value="0" inputmode="numeric"></label>
-                    <div class="map-builder__light-brush" data-builder-brush-context="light"><div class="map-builder__fields"><label>Bright radius (cells)<input type="number" data-builder-brush="lightRadius" min="0" max="200" step=".1" value="6" inputmode="decimal"></label><label>Dim radius (cells)<input type="number" data-builder-brush="lightDimRadius" min="0" max="200" step=".1" value="10" inputmode="decimal"></label></div><div class="map-builder__fields"><label>Light color<input type="color" data-builder-brush="lightColor" value="#ffc977"></label><label>Intensity<input type="number" data-builder-brush="lightIntensity" min="0" max="1" step=".05" value=".8" inputmode="decimal"></label></div><label>Animation<select data-builder-brush="lightAnimation"><option value="none">Steady</option><option value="torch">Torch</option><option value="pulse">Pulse</option><option value="candle">Candle</option><option value="fire">Fire</option><option value="arcane">Arcane</option><option value="smoke">Smoke</option></select></label><label>Angle<input type="number" data-builder-brush="lightAngle" min="5" max="360" step="any" value="360"></label><label>Rotation<input type="number" data-builder-brush="lightRotation" min="0" max="359.999" step="any" value="0"></label><label>Elevation<input type="number" data-builder-brush="lightElevation" min="-1000000" max="1000000" step="any" value="0"></label></div>
-            </div>
-            <div class="map-builder__grid-tools" role="group" aria-label="Map view"><button type="button" class="map-builder__snap" data-builder-toggle-snap aria-pressed="true"><span class="map-builder__switch" aria-hidden="true"></span><span>Snap to the grid</span></button><select class="map-builder__snap-step" hidden data-builder-snap-step aria-label="Snap increment"><option value="1">1</option><option value="0.5">½</option><option value="0.25">¼</option><option value="0.1">0.1</option></select></div>
-            <details class="map-builder__brush-help" data-builder-brush-context="floor"><summary>{{ icon('CaretRight') }}<span>Brush help and shortcuts</span></summary><div><p>Shift + left-drag: resize the brush. Right increases; left decreases.</p><p data-builder-terrain-help hidden>Paint freely. Hold the brush to build up intensity; lower hardness softens the edges.</p></div></details>
-            <span class="map-builder__selection-label" hidden data-builder-tool-help data-builder-selection-label translate="no">{{ tr('Select an object to edit its properties.') }}</span>
+    <aside class="map-builder__panel" id="builder-editor-panels" data-builder-region="library" aria-label="Editor panels">
+      <div class="map-builder__panel-bar">
+        <nav class="map-builder__sidebar-tabs" role="tablist" aria-label="Sidebar panels">
+          {% for key, label, symbol in [('library', 'Library', 'object'), ('layers', 'Layers', 'layers'), ('selection', 'Selection', 'select')] %}
+          <button type="button" id="builder-{{ key }}-tab" role="tab" aria-controls="builder-{{ key }}-panel" data-builder-sidebar-tab="{{ key }}" aria-selected="false"{% if key == 'selection' %} hidden{% endif %}>{{ builder_icon(symbol) }}<span>{{ label }}</span></button>
+          {% endfor %}
+        </nav>
+        <button type="button" class="map-builder__icon-button map-builder__library-toggle" data-builder-library-toggle aria-expanded="true" aria-controls="builder-panel-content" aria-label="Toggle panel" title="Toggle panel">{{ icon('CaretRight') }}</button>
+      </div>
+      <div class="map-builder__drawer-heading" data-builder-panel-heading hidden><div class="map-builder__drawer-title"><span class="map-builder__drawer-icon"><span data-builder-panel-icon="settings">{{ icon('Gear') }}</span><span data-builder-panel-icon="review" hidden>{{ icon('Clipboard') }}</span></span><div><h2 id="builder-editor-panels-title" data-builder-panel-title tabindex="-1"></h2><span data-builder-panel-context translate="no"></span></div></div><button type="button" class="map-builder__icon-button" data-builder-close-panel aria-label="Close panel" title="Close panel (Esc)">{{ icon('X') }}</button></div>
+      <div class="map-builder__sidebar-content" id="builder-panel-content">
+        <section class="map-builder__sidebar-panel map-builder__library-panel" id="builder-library-panel" role="tabpanel" aria-labelledby="builder-library-tab" data-builder-sidebar-panel="library" data-builder-assets-panel>
+          <span class="map-builder__sr-only" data-builder-asset-count>0</span>
+          <div class="map-builder__library-search">
+            <label class="map-builder__search">{{ icon('MagnifyingGlass') }}<span class="map-builder__sr-only">Search assets</span><input type="search" data-builder-search placeholder="Search assets..." autocomplete="off"></label>
+            <label class="map-builder__collection-filter"><span class="map-builder__sr-only">Collection</span><select data-builder-collection-filter aria-label="Collection"><option value="">All collections</option></select></label>
           </div>
-          <div class="map-builder__tool-palette"><h2>Change tool</h2><nav class="map-builder__tools-grid" aria-label="Map tools">
-            <button type="button" data-builder-tool="select" aria-pressed="true" title="Select (V)" aria-label="Select">{{ builder_icon('select') }}<span>Select</span></button>
-            <button type="button" data-builder-tool="floor" title="Floor brush (F)">{{ builder_icon('floor') }}<span>Floor</span></button>
-            <button type="button" data-builder-tool="wall" title="Wall brush (W)">{{ builder_icon('wall') }}<span>Wall</span></button>
-            <button type="button" data-builder-tool="door" title="Door brush (D)">{{ builder_icon('door') }}<span>Door</span></button>
-            <button type="button" data-builder-tool="erase" title="Erase objects (E)" aria-label="Erase objects">{{ icon('Eraser') }}<span>Erase</span></button>
-            <button type="button" data-builder-tool="pan" title="Pan (H)" aria-label="Pan">{{ icon('Hand') }}<span>Pan</span></button>
-            <button type="button" data-builder-tool="decoration" title="Place decoration">{{ builder_icon('object') }}<span>Object</span></button>
-            <button type="button" data-builder-empty-object title="Place an Empty Object">{{ icon('Plus') }}<span>Empty Object</span></button>
-            <button type="button" data-builder-tool="light" title="Place light">{{ builder_icon('light') }}<span>Light</span></button>
-            <button type="button" data-builder-tool="particle" title="Place particles">{{ builder_icon('particle') }}<span>Particles</span></button>
-            <button type="button" data-builder-tool="shader" title="Place shader">{{ builder_icon('shader') }}<span>Shader</span></button>
-            <button type="button" data-builder-tool="region" title="Draw region">{{ icon('Rectangle') }}<span>Region</span></button>
-          </nav></div>
-          <div class="map-builder__utility-tools" hidden><button type="button" data-builder-sidebar-tab="settings" aria-pressed="false" title="Map settings" aria-label="Map settings">{{ icon('Gear') }}</button><button type="button" data-builder-sidebar-tab="selection" aria-pressed="false" title="Selection" aria-label="Selection">{{ icon('Cursor') }}</button><button type="button" data-builder-open aria-label="Open project" title="Open project">{{ icon('FolderOpen') }}</button></div>
+          <div class="map-builder__categories" data-builder-dock-tools role="group" aria-label="Asset categories">
+            {% for role, label, symbol in [('floor', 'Floor', 'floor'), ('wall', 'Walls', 'wall'), ('door', 'Doors', 'door'), ('decoration', 'Objects', 'object'), ('light', 'Lights', 'light'), ('effect', 'Effects', 'particle')] %}
+            <button type="button" class="map-builder__category" data-builder-role="{{ role }}" aria-pressed="false" aria-expanded="false" aria-controls="builder-library-content">{{ builder_icon(symbol) }}<span>{{ label }}</span>{{ icon('CaretRight') }}</button>
+            {% endfor %}
+            <button type="button" class="map-builder__category" data-builder-dock-tool="region" aria-pressed="false" title="Draw region">{{ icon('Rectangle') }}<span>Region</span></button>
+            <div class="map-builder__dock-content" id="builder-library-content" role="region" aria-label="Asset library">
+              <div class="map-builder__asset-list" data-builder-assets></div>
+              <p class="map-builder__empty" data-builder-assets-empty>Upload your own textures and choose a brush to start.</p>
+              <p class="map-builder__hint" data-builder-library-help hidden></p>
+            </div>
+          </div>
+          <p class="map-builder__library-choose" data-builder-library-choose>Select a category to see its assets.</p>
+          <div class="map-builder__library-footer">
+            <div class="map-builder__asset-details" id="builder-library-settings" role="group" aria-label="Library settings" data-builder-library-settings-panel hidden><div class="map-builder__asset-details-fields">
+              <div class="map-builder__asset-classify" data-builder-classify hidden><label>Asset name<input type="text" data-builder-asset-name maxlength="120" autocomplete="off" translate="no"></label><label>Collection<input type="text" data-builder-asset-collection maxlength="80" autocomplete="off" translate="no"></label><label>Use selected asset as<select data-builder-asset-role><option value="floor">Floor</option><option value="wall">Wall</option><option value="door">Door</option><option value="decoration">Object</option></select></label></div><p class="map-builder__library-note">Private campaign library</p>
+            </div></div>
+            <button type="button" class="map-builder__upload" data-builder-import title="PNG, JPG, WebP or TIFF · up to 25 MB each">{{ icon('Plus') }}<span>Import assets</span></button>
+            <button type="button" class="map-builder__icon-button map-builder__library-settings" data-builder-library-settings aria-expanded="false" aria-controls="builder-library-settings" aria-label="Library settings" title="Library settings">{{ icon('Gear') }}</button>
+          </div>
+          <template data-builder-empty-icon>{{ icon('Plus') }}</template>
         </section>
         <section class="map-builder__sidebar-panel" id="builder-layers-panel" role="tabpanel" aria-labelledby="builder-layers-tab" data-builder-sidebar-panel="layers" hidden>
           <div class="map-builder__panel-heading map-builder__layers-heading"><div><h2>Project layers</h2><span data-builder-layer-total></span></div>{{ icon('Stack') }}</div>
@@ -135,7 +182,7 @@
           <div class="map-builder__materials" data-builder-materials><div class="map-builder__material-heading"><h2>Material</h2><span data-builder-material-name translate="no"></span></div><div class="map-builder__material-list" data-builder-material-list></div></div>
           <div class="map-builder__inspector-note"><strong>Walls are playable geometry</strong><p>Wall and door brushes also create movement and vision boundaries when you generate the scene.</p></div>
         </section>
-        <section class="map-builder__sidebar-panel map-builder__inspector" id="builder-settings-panel" role="tabpanel" aria-labelledby="builder-settings-tab" data-builder-sidebar-panel="settings" hidden>
+        <section class="map-builder__sidebar-panel map-builder__inspector" id="builder-settings-panel" role="region" aria-labelledby="builder-editor-panels-title" data-builder-sidebar-panel="settings" hidden>
           <details open data-builder-settings><summary>Map settings{{ icon('CaretRight') }}</summary>
             <form id="builder-settings-form" class="map-builder__settings" data-builder-form>
               <label>Map name<input name="name" type="text" maxlength="120" value="{{ tr('Untitled map') }}" autocomplete="off" translate="no" required></label>
@@ -148,43 +195,12 @@
           <div class="map-builder__background-settings"><button type="button" data-builder-ready-map>{{ icon('UploadSimple') }}<span>Import ready-made map</span></button><span data-builder-background-name translate="no"></span><button type="button" data-builder-background-remove hidden>Remove map image</button></div>
           <div class="map-builder__inspector-note"><p>Generate a new private scene or update the scene linked to this project. Your project stays editable.</p></div>
         </section>
-        <section class="map-builder__sidebar-panel" id="builder-projects-panel" role="tabpanel" aria-labelledby="builder-projects-tab" data-builder-sidebar-panel="projects" data-builder-projects-panel hidden><div class="map-builder__panel-heading"><h2>Saved projects</h2><button type="button" data-builder-new title="New project">{{ icon('Plus') }}<span>New project</span></button></div><button type="button" data-builder-ready-map>Import ready-made map</button><button type="button" data-builder-uvtt-import>Import Universal VTT</button><div class="map-builder__project-list" data-builder-projects></div><p class="map-builder__empty" data-builder-projects-empty>No saved projects yet.</p></section>
-        <section class="map-builder__sidebar-panel" id="builder-review-panel" role="tabpanel" aria-labelledby="builder-review-tab" data-builder-sidebar-panel="review" data-builder-review-panel hidden>
-          <div class="map-builder__panel-heading"><h2>Scene review</h2>{{ icon('Clipboard') }}</div><p class="map-builder__hint">Your scene will include the painted map, walls, doors, objects and lights.</p><div class="map-builder__review-summary" data-builder-review-summary></div><p class="map-builder__hint" data-builder-update-status></p><p class="map-builder__hint map-builder__section-note">Generate a new private scene or update the scene linked to this project. Your project stays editable.</p><button type="button" class="map-builder__review-update" data-builder-review-update hidden>Update scene</button><button type="button" class="map-builder__generate map-builder__review-generate" data-builder-review-generate>Generate a private scene</button>
+        <section class="map-builder__sidebar-panel" id="builder-review-panel" role="region" aria-labelledby="builder-editor-panels-title" data-builder-sidebar-panel="review" data-builder-review-panel hidden>
+          <div class="map-builder__review-summary" data-builder-review-summary></div><p class="map-builder__hint" data-builder-update-status></p><p class="map-builder__hint map-builder__section-note">Generate a new private scene or update the scene linked to this project. Your project stays editable.</p><button type="button" class="map-builder__review-update" data-builder-review-update hidden>Update scene</button><button type="button" class="map-builder__generate map-builder__review-generate" data-builder-review-generate>Generate a private scene</button>
         </section>
       </div>
     </aside>
   </div>
-  <section class="map-builder__asset-dock" data-builder-sidebar-panel="library" data-builder-assets-panel aria-label="Asset library">
-    <div class="map-builder__dock-toolbar">
-      <button type="button" class="map-builder__dock-title" data-builder-sidebar-tab="library">{{ builder_icon('object') }}<span>Library</span><span class="map-builder__sr-only" data-builder-asset-count>0</span></button>
-      <label class="map-builder__search">{{ icon('MagnifyingGlass') }}<span class="map-builder__sr-only">Search assets</span><input type="search" data-builder-search placeholder="Search assets..." autocomplete="off"></label>
-      <label class="map-builder__collection-filter"><span class="map-builder__sr-only">Collection</span><select data-builder-collection-filter aria-label="Collection"><option value="">All collections</option></select></label>
-      <div class="map-builder__import-slot"><button type="button" class="map-builder__upload" data-builder-import aria-label="Import" title="PNG, JPG, WebP or TIFF · up to 25 MB each">{{ icon('Plus') }}<span>Import</span></button></div>
-      <div class="map-builder__role-picker" data-builder-dock-tools role="group" aria-label="Map tools">
-        <button type="button" class="map-builder__dock-tool-icon" data-builder-dock-tool="select" aria-pressed="false" aria-label="Select" title="Select (V)">{{ builder_icon('select') }}</button>
-        <button type="button" class="map-builder__dock-tool-icon" data-builder-dock-tool="erase" aria-pressed="false" aria-label="Erase objects" title="Erase objects (E)">{{ icon('Eraser') }}</button>
-        <button type="button" class="map-builder__dock-tool-icon" data-builder-dock-tool="pan" aria-pressed="false" aria-label="Pan" title="Pan (H)">{{ icon('Hand') }}</button>
-        <button type="button" data-builder-role="floor" aria-pressed="false">Floor</button>
-        <button type="button" data-builder-role="wall" aria-pressed="false">Walls</button>
-        <button type="button" data-builder-role="door" aria-pressed="false">Doors</button>
-        <button type="button" data-builder-role="decoration" aria-pressed="false">Objects</button>
-        <button type="button" data-builder-dock-tool="empty" aria-pressed="false" title="Place an Empty Object">Empty Object</button>
-        <button type="button" data-builder-role="light" aria-pressed="false">Lights</button>
-        <button type="button" data-builder-role="effect" aria-pressed="false">Effects</button>
-        <button type="button" data-builder-dock-tool="region" aria-pressed="false" title="Draw region">Region</button>
-      </div>
-      <button type="button" class="map-builder__icon-button map-builder__library-toggle" data-builder-library-toggle aria-expanded="true" aria-controls="builder-library-content" aria-label="Toggle library" title="Toggle library">{{ icon('CaretRight') }}</button>
-    </div>
-    <div class="map-builder__dock-content" id="builder-library-content">
-      <div class="map-builder__asset-list" data-builder-assets></div>
-      <p class="map-builder__empty" data-builder-assets-empty>Upload your own textures and choose a brush to start.</p>
-      <p class="map-builder__hint" data-builder-library-help hidden></p>
-      <details class="map-builder__asset-details"><summary>Library settings{{ icon('CaretRight') }}</summary><div class="map-builder__asset-details-fields">
-        <div class="map-builder__asset-classify" data-builder-classify hidden><label>Asset name<input type="text" data-builder-asset-name maxlength="120" autocomplete="off" translate="no"></label><label>Collection<input type="text" data-builder-asset-collection maxlength="80" autocomplete="off" translate="no"></label><label>Use selected asset as<select data-builder-asset-role><option value="floor">Floor</option><option value="wall">Wall</option><option value="door">Door</option><option value="decoration">Object</option></select></label></div><p class="map-builder__library-note">Private campaign library</p>
-      </div></details>
-    </div>
-  </section>
   <template data-builder-import-template>
     <section class="table-form-modal map-builder-import" data-builder-import-modal aria-labelledby="builder-import-title">
       <form>
@@ -203,12 +219,66 @@
       </form>
     </section>
   </template>
+  <template data-builder-dungeon-template>
+    <section class="table-form-modal map-builder-import map-builder-dungeon" data-builder-dungeon-modal aria-labelledby="builder-dungeon-title">
+      <form novalidate>
+        <header><strong id="builder-dungeon-title">Procedural dungeons</strong><button type="button" data-builder-dungeon-close aria-label="Close">×</button></header>
+        <div class="table-form-modal__body">
+          <p role="alert" hidden></p>
+          <div class="map-builder__fields map-builder-dungeon__kind">
+            <label>Map type<select name="type">
+              {% for value, name in [('dungeon', 'Dungeon'), ('cave', 'Cave'), ('hybrid', 'Hybrid'), ('castle', 'Castle'),
+                ('temple', 'Temple'), ('catacombs', 'Catacombs'), ('labyrinth', 'Labyrinth'), ('ruins', 'Ruins'),
+                ('forest', 'Forest'), ('city', 'City'), ('world', 'World map'), ('puzzle', 'Puzzle dungeon')] %}
+              <option value="{{ value }}">{{ name }}</option>
+              {% endfor %}
+            </select></label>
+            <label>Variant<select name="variant" data-builder-dungeon-variant></select></label>
+          </div>
+
+          <p class="map-builder-import__hint" data-builder-dungeon-type-hint hidden></p>
+          <div class="map-builder__fields"><label>Width (cells)<input name="columns" type="number" min="12" max="200" step="1" required inputmode="numeric"></label><label>Height (cells)<input name="rows" type="number" min="12" max="200" step="1" required inputmode="numeric"></label></div>
+          <div class="map-builder__fields"><label>Rooms<input name="rooms" type="number" min="2" max="32" step="1" required inputmode="numeric"></label><label>Extra connections<input name="loops" type="number" min="0" max="8" step="1" required inputmode="numeric"></label></div>
+          <label data-builder-dungeon-algorithm hidden>Maze algorithm<select name="algorithm"><option value="prim">Randomized Prim</option><option value="kruskal">Randomized Kruskal</option></select></label>
+          <label class="map-builder-dungeon__check"><input name="doors" type="checkbox" checked><span>Doors between rooms</span></label>
+          <p class="map-builder-import__hint" data-builder-dungeon-cave-doors hidden>This map type has open passages without doors.</p>
+          <label class="map-builder-dungeon__check"><input name="traps" type="checkbox"><span>Traps that show a message and request a roll</span></label>
+          <label class="map-builder-dungeon__check" data-builder-dungeon-mechanisms hidden><input name="mechanisms" type="checkbox" checked><span>Puzzle locks and pressure plates</span></label>
+          <label data-builder-dungeon-entrance>Exterior entrance<select name="entrance"><option value="none">No additional entrance</option><option value="auto">Automatic</option><option value="north">North</option><option value="south">South</option><option value="east">East</option><option value="west">West</option></select></label>
+          <label data-builder-dungeon-access hidden>Entrance access<select name="entranceStyle"><option value="path">Path to map edge</option><option value="stairs">Stairs to map edge</option><option value="bridge">Bridge to map edge</option></select></label>
+          <label data-builder-dungeon-water hidden>Water coverage (%)<input name="waterPercent" type="number" min="0" max="100" step="1" placeholder="Variant default" inputmode="numeric"><small class="map-builder-import__hint">Percentage of the whole map. Available terrain may limit coverage; the preview shows the result.</small></label>
+          <fieldset data-builder-dungeon-water-details hidden><legend>Water terrain</legend>
+            <label class="map-builder-dungeon__check"><input type="checkbox" name="waterBanks"><span>Banks and beaches</span></label>
+            <label class="map-builder-dungeon__check"><input type="checkbox" name="waterDepth"><span>Show shallow and deep water</span></label>
+            <label class="map-builder-dungeon__check"><input type="checkbox" name="dryRoutes"><span>Keep dry paths between rooms</span></label>
+            <label>Water crossings<select name="waterCrossings"><option value="none">No crossings</option><option value="bridge">Bridges</option><option value="ford">Shallow crossings</option></select></label>
+            <p class="map-builder-import__hint">Dry paths may reduce water coverage. Bridges keep water underneath; shallow crossings remain wet. These surfaces do not add movement penalties.</p>
+          </fieldset>
+          <label>Lighting<select name="lighting"><option value="none">No lights</option><option value="dark">Dark</option><option value="sparse">Some rooms lit</option><option value="lit">Every room lit</option></select></label>
+          <label>Seed<span class="map-builder-dungeon__seed"><input name="seed" type="text" maxlength="64" required autocomplete="off" translate="no"><button type="button" data-builder-dungeon-seed aria-label="Random seed" title="Random seed">{{ builder_icon('dice') }}</button></span></label>
+          <p class="map-builder-import__hint">The same seed and settings always produce the same dungeon.</p>
+          <fieldset class="map-builder-dungeon__materials"><legend>Materials</legend>
+            <p class="map-builder-import__hint">Only the base floor is required. Uncheck any other feature to leave it out.</p>
+            <button type="button" data-builder-dungeon-basic>Base floor only</button>
+            <p class="map-builder-dungeon__group">Surfaces</p>
+            <div class="map-builder-dungeon__slots" data-builder-dungeon-slots="surfaces"></div>
+            <p class="map-builder-dungeon__group">Objects</p>
+            <div class="map-builder-dungeon__slots" data-builder-dungeon-slots="objects"></div>
+            <p class="map-builder-import__hint">Each slot takes an image or an asset family from the library; a family places a different image of it on each object. Surfaces use the map's own colors by default. Objects are placed only when checked and given an image or family; without them the map keeps its basic layout. Unchecking removes that feature from the generated map.</p>
+            <template data-builder-dungeon-slot-template><div class="map-builder-dungeon__material"><label class="map-builder-dungeon__include"><input type="checkbox" data-builder-dungeon-include><span data-builder-dungeon-slot-name></span></label><span class="map-builder-dungeon__choice"><select data-builder-dungeon-material></select><label class="map-builder__upload map-builder-dungeon__upload" title="PNG, JPG, WebP or TIFF · up to 25 MB each">{{ icon('UploadSimple') }}<span>Upload image</span><input type="file" data-builder-dungeon-upload accept="image/png,image/jpeg,image/webp,image/tiff"></label></span></div></template>
+          </fieldset>
+          <p class="map-builder-import__hint map-builder-dungeon__replace" data-builder-dungeon-replace hidden>Applying replaces the map's current content. You can undo it.</p>
+        </div>
+        <footer><button type="button" data-builder-dungeon-cancel>Cancel</button><button type="submit" data-builder-dungeon-submit>Generate preview</button></footer>
+      </form>
+    </section>
+  </template>
   <template data-builder-map-import-template>
     <section class="table-form-modal map-builder-import" data-builder-map-import-modal aria-labelledby="builder-map-import-title">
       <form>
         <header><strong id="builder-map-import-title">Import ready-made map</strong><button type="button" data-builder-map-import-close aria-label="Close">×</button></header>
         <div class="table-form-modal__body">
-          <p class="map-builder-import__hint">Use a finished map as the background, then add walls, objects, lights and behaviors over it.</p>
+
           <p role="alert" hidden></p>
           <label>Map image<input data-builder-map-upload type="file" accept="image/png,image/jpeg,image/webp,image/tiff"><span class="map-builder-import__hint">PNG, JPG, WebP or TIFF · up to 25 MB each</span></label>
           <label>Or choose an existing image<select data-builder-map-asset><option value="">Choose an image</option></select></label>

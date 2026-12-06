@@ -10,7 +10,7 @@ from copy import deepcopy
 from uuid import uuid4
 
 import map_builder_blueprints as harness
-from map_builder import MEASURE, builder_sidebar, builder_tool, builder_workspace, change_locale
+from map_builder import builder_category, builder_library_tab, MEASURE, builder_sidebar, builder_tool, builder_workspace, change_locale
 from map_builder_asset_removal import BuilderReview
 from map_builder_reference import create_layer, set_name, synthetic_texture, wait_ready
 
@@ -52,6 +52,7 @@ def check_browser(base, seed, output, executable):
 
         def import_floor(name, collection, kind):
             builder_workspace(page)
+            builder_library_tab(page)
             page.locator('[data-builder-import]').click()
             modal = page.locator('[data-builder-import-modal]')
             modal.locator('[data-builder-import-role]').select_option('floor')
@@ -151,9 +152,9 @@ def check_browser(base, seed, output, executable):
             accent = import_floor('Synthetic accent collection material.png', 'Accent collection', 'wall')
             collection = page.locator('[data-builder-collection-filter]')
             expect(collection).to_have_count(1)
-            assert collection.evaluate('el=>el.closest(".map-builder__dock-toolbar")!==null')
-            assert not page.locator('.map-builder__asset-details').evaluate('el=>el.open')
-            page.locator('[data-builder-role=floor]').click()
+            assert collection.evaluate('el=>el.closest(".map-builder__library-search")!==null')
+            expect(page.locator('[data-builder-library-settings]')).to_have_attribute('aria-expanded', 'false')
+            builder_category(page, 'floor')
             collection.select_option('Stone collection')
             expect(page.locator('[data-builder-assets] [data-asset-id]')).to_have_count(1)
             expect(page.locator(f'[data-builder-assets] [data-asset-id="{stone}"]')).to_be_visible()
@@ -173,9 +174,9 @@ def check_browser(base, seed, output, executable):
             review.stroke((2, 2), (3, 3))
             builder_tool(page, 'wall'); review.stroke((2, 7), (6, 7))
             builder_tool(page, 'door'); review.stroke((10, 9), (12, 9))
-            page.locator('[data-builder-role=light]').click()
+            builder_category(page, 'light')
             page.locator('[data-builder-light-preset=torch]').click(); click(14, 5)
-            page.locator('[data-builder-role=effect]').click()
+            builder_category(page, 'effect')
             page.locator('[data-builder-collection-filter]').select_option('particle')
             page.locator('[data-builder-particle-preset=smoke]').click(); click(16, 6)
             page.locator('[data-builder-collection-filter]').select_option('shader')
@@ -302,7 +303,7 @@ def check_browser(base, seed, output, executable):
                 page.reload(); wait_ready(page)
                 builder_tool(page, 'floor')
                 builder_workspace(page)
-                page.locator('[data-builder-role=floor]').click()
+                builder_category(page, 'floor')
                 collection = page.locator('[data-builder-collection-filter]')
                 expect(collection).to_be_visible()
                 collection.select_option('Stone collection')

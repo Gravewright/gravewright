@@ -1,0 +1,2861 @@
+{
+  "objects": [
+    {
+      "id": "switch",
+      "name": "Interactive switch",
+      "description": "Toggle a switch and optionally open or close a linked door.",
+      "group": "Mechanisms",
+      "door": "optional",
+      "blueprint": {
+        "version": 2,
+        "kind": "lever",
+        "states": {
+          "off": {
+            "appearance": "inherit"
+          },
+          "on": {
+            "appearance": "inherit"
+          }
+        },
+        "graphs": {
+          "interact": {
+            "nodes": [
+              {
+                "id": "event",
+                "type": "event",
+                "event": "interact",
+                "x": 40,
+                "y": 60
+              },
+              {
+                "id": "check",
+                "type": "condition",
+                "state": "off",
+                "x": 360,
+                "y": 60
+              },
+              {
+                "id": "activate",
+                "type": "state",
+                "targetState": "on",
+                "x": 680,
+                "y": 60
+              },
+              {
+                "id": "deactivate",
+                "type": "state",
+                "targetState": "off",
+                "x": 680,
+                "y": 380
+              },
+              {
+                "id": "door",
+                "type": "reference",
+                "targetId": "00000000-0000-4000-8000-000000000001",
+                "x": 680,
+                "y": 700
+              },
+              {
+                "id": "open",
+                "type": "state",
+                "targetState": "open",
+                "x": 1000,
+                "y": 60
+              },
+              {
+                "id": "close",
+                "type": "state",
+                "targetState": "closed",
+                "x": 1000,
+                "y": 380
+              }
+            ],
+            "edges": [
+              {
+                "from": "event",
+                "output": "next",
+                "to": "check",
+                "kind": "execution"
+              },
+              {
+                "from": "check",
+                "output": "true",
+                "to": "activate",
+                "kind": "execution"
+              },
+              {
+                "from": "check",
+                "output": "false",
+                "to": "deactivate",
+                "kind": "execution"
+              },
+              {
+                "from": "activate",
+                "output": "next",
+                "to": "open",
+                "kind": "execution"
+              },
+              {
+                "from": "door",
+                "output": "door",
+                "to": "open",
+                "input": "target",
+                "kind": "data"
+              },
+              {
+                "from": "deactivate",
+                "output": "next",
+                "to": "close",
+                "kind": "execution"
+              },
+              {
+                "from": "door",
+                "output": "door",
+                "to": "close",
+                "input": "target",
+                "kind": "data"
+              }
+            ]
+          }
+        }
+      },
+      "initialState": "off",
+      "unlinkedBlueprint": {
+        "version": 2,
+        "kind": "lever",
+        "states": {
+          "off": {
+            "appearance": "inherit"
+          },
+          "on": {
+            "appearance": "inherit"
+          }
+        },
+        "graphs": {
+          "interact": {
+            "nodes": [
+              {
+                "id": "event",
+                "type": "event",
+                "event": "interact",
+                "x": 40,
+                "y": 60
+              },
+              {
+                "id": "check",
+                "type": "condition",
+                "state": "off",
+                "x": 360,
+                "y": 60
+              },
+              {
+                "id": "activate",
+                "type": "state",
+                "targetState": "on",
+                "x": 680,
+                "y": 60
+              },
+              {
+                "id": "deactivate",
+                "type": "state",
+                "targetState": "off",
+                "x": 680,
+                "y": 380
+              }
+            ],
+            "edges": [
+              {
+                "from": "event",
+                "output": "next",
+                "to": "check",
+                "kind": "execution"
+              },
+              {
+                "from": "check",
+                "output": "true",
+                "to": "activate",
+                "kind": "execution"
+              },
+              {
+                "from": "check",
+                "output": "false",
+                "to": "deactivate",
+                "kind": "execution"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "chest",
+      "name": "Chest",
+      "description": "Open and close a chest. Show a message the first time it opens.",
+      "group": "Objects",
+      "message": "The chest is open.",
+      "blueprint": {
+        "version": 2,
+        "kind": "lever",
+        "states": {
+          "off": {
+            "appearance": "inherit"
+          },
+          "on": {
+            "appearance": "inherit"
+          }
+        },
+        "graphs": {
+          "interact": {
+            "nodes": [
+              {
+                "id": "event",
+                "type": "event",
+                "event": "interact",
+                "x": 40,
+                "y": 60
+              },
+              {
+                "id": "check",
+                "type": "condition",
+                "state": "off",
+                "x": 360,
+                "y": 60
+              },
+              {
+                "id": "activate",
+                "type": "state",
+                "targetState": "on",
+                "x": 680,
+                "y": 60
+              },
+              {
+                "id": "deactivate",
+                "type": "state",
+                "targetState": "off",
+                "x": 680,
+                "y": 380
+              },
+              {
+                "id": "firstOpen",
+                "type": "once",
+                "x": 1000,
+                "y": 60
+              },
+              {
+                "id": "message",
+                "type": "showMessage",
+                "text": "The chest is open.",
+                "audience": {
+                  "scope": "trigger"
+                },
+                "x": 1320,
+                "y": 60
+              }
+            ],
+            "edges": [
+              {
+                "from": "event",
+                "output": "next",
+                "to": "check",
+                "kind": "execution"
+              },
+              {
+                "from": "check",
+                "output": "true",
+                "to": "activate",
+                "kind": "execution"
+              },
+              {
+                "from": "check",
+                "output": "false",
+                "to": "deactivate",
+                "kind": "execution"
+              },
+              {
+                "from": "activate",
+                "output": "next",
+                "to": "firstOpen",
+                "kind": "execution"
+              },
+              {
+                "from": "firstOpen",
+                "output": "true",
+                "to": "message",
+                "kind": "execution"
+              }
+            ]
+          }
+        }
+      },
+      "initialState": "off"
+    },
+    {
+      "id": "secret-passage",
+      "name": "Secret passage",
+      "description": "Toggle a linked door from an interactive object.",
+      "group": "Mechanisms",
+      "door": "required",
+      "blueprint": {
+        "version": 2,
+        "kind": "lever",
+        "states": {
+          "off": {
+            "appearance": "inherit"
+          },
+          "on": {
+            "appearance": "inherit"
+          }
+        },
+        "graphs": {
+          "interact": {
+            "nodes": [
+              {
+                "id": "event",
+                "type": "event",
+                "event": "interact",
+                "x": 40,
+                "y": 60
+              },
+              {
+                "id": "check",
+                "type": "condition",
+                "state": "off",
+                "x": 360,
+                "y": 60
+              },
+              {
+                "id": "activate",
+                "type": "state",
+                "targetState": "on",
+                "x": 680,
+                "y": 60
+              },
+              {
+                "id": "deactivate",
+                "type": "state",
+                "targetState": "off",
+                "x": 680,
+                "y": 380
+              },
+              {
+                "id": "door",
+                "type": "reference",
+                "targetId": "00000000-0000-4000-8000-000000000001",
+                "x": 680,
+                "y": 700
+              },
+              {
+                "id": "open",
+                "type": "state",
+                "targetState": "open",
+                "x": 1000,
+                "y": 60
+              },
+              {
+                "id": "close",
+                "type": "state",
+                "targetState": "closed",
+                "x": 1000,
+                "y": 380
+              }
+            ],
+            "edges": [
+              {
+                "from": "event",
+                "output": "next",
+                "to": "check",
+                "kind": "execution"
+              },
+              {
+                "from": "check",
+                "output": "true",
+                "to": "activate",
+                "kind": "execution"
+              },
+              {
+                "from": "check",
+                "output": "false",
+                "to": "deactivate",
+                "kind": "execution"
+              },
+              {
+                "from": "activate",
+                "output": "next",
+                "to": "open",
+                "kind": "execution"
+              },
+              {
+                "from": "door",
+                "output": "door",
+                "to": "open",
+                "input": "target",
+                "kind": "data"
+              },
+              {
+                "from": "deactivate",
+                "output": "next",
+                "to": "close",
+                "kind": "execution"
+              },
+              {
+                "from": "door",
+                "output": "door",
+                "to": "close",
+                "input": "target",
+                "kind": "data"
+              }
+            ]
+          }
+        }
+      },
+      "initialState": "off"
+    },
+    {
+      "id": "book",
+      "name": "Readable book",
+      "description": "Open a journal handout for the chosen players.",
+      "group": "Journal and quests",
+      "handout": true,
+      "blueprint": {
+        "version": 2,
+        "kind": "lever",
+        "states": {
+          "off": {
+            "appearance": "inherit"
+          },
+          "on": {
+            "appearance": "inherit"
+          }
+        },
+        "graphs": {
+          "interact": {
+            "nodes": [
+              {
+                "id": "event",
+                "type": "event",
+                "event": "interact",
+                "x": 40,
+                "y": 60
+              },
+              {
+                "id": "read",
+                "type": "showHandout",
+                "journalId": "00000000-0000-4000-8000-000000000002",
+                "audience": {
+                  "scope": "trigger"
+                },
+                "x": 360,
+                "y": 60
+              },
+              {
+                "id": "activate",
+                "type": "state",
+                "targetState": "on",
+                "x": 680,
+                "y": 60
+              }
+            ],
+            "edges": [
+              {
+                "from": "event",
+                "output": "next",
+                "to": "read",
+                "kind": "execution"
+              },
+              {
+                "from": "read",
+                "output": "next",
+                "to": "activate",
+                "kind": "execution"
+              }
+            ]
+          }
+        }
+      },
+      "initialState": "off"
+    },
+    {
+      "id": "altar",
+      "name": "Altar",
+      "description": "Show a message on interaction, with a five-second cooldown.",
+      "group": "Objects",
+      "message": "The altar responds to your touch.",
+      "blueprint": {
+        "version": 2,
+        "kind": "lever",
+        "states": {
+          "off": {
+            "appearance": "inherit"
+          },
+          "on": {
+            "appearance": "inherit"
+          }
+        },
+        "graphs": {
+          "interact": {
+            "nodes": [
+              {
+                "id": "event",
+                "type": "event",
+                "event": "interact",
+                "x": 40,
+                "y": 60
+              },
+              {
+                "id": "cooldown",
+                "type": "cooldown",
+                "seconds": 5,
+                "x": 360,
+                "y": 60
+              },
+              {
+                "id": "activate",
+                "type": "state",
+                "targetState": "on",
+                "x": 680,
+                "y": 60
+              },
+              {
+                "id": "message",
+                "type": "showMessage",
+                "text": "The altar responds to your touch.",
+                "audience": {
+                  "scope": "trigger"
+                },
+                "x": 1320,
+                "y": 60
+              }
+            ],
+            "edges": [
+              {
+                "from": "event",
+                "output": "next",
+                "to": "cooldown",
+                "kind": "execution"
+              },
+              {
+                "from": "cooldown",
+                "output": "true",
+                "to": "activate",
+                "kind": "execution"
+              },
+              {
+                "from": "activate",
+                "output": "next",
+                "to": "message",
+                "kind": "execution"
+              }
+            ]
+          }
+        }
+      },
+      "initialState": "off"
+    },
+    {
+      "id": "trap",
+      "name": "Warning trap",
+      "description": "Warn players when a token enters the armed object. Interact to arm or disarm it.",
+      "group": "Mechanisms",
+      "message": "A trap has been triggered!",
+      "initialState": "on",
+      "blueprint": {
+        "version": 2,
+        "kind": "lever",
+        "states": {
+          "off": {
+            "appearance": "inherit"
+          },
+          "on": {
+            "appearance": "inherit"
+          }
+        },
+        "graphs": {
+          "presence:enter": {
+            "nodes": [
+              {
+                "id": "event",
+                "type": "event",
+                "event": "presence:enter",
+                "x": 40,
+                "y": 60
+              },
+              {
+                "id": "armed",
+                "type": "condition",
+                "state": "on",
+                "x": 360,
+                "y": 60
+              },
+              {
+                "id": "cooldown",
+                "type": "cooldown",
+                "seconds": 5,
+                "x": 680,
+                "y": 60
+              },
+              {
+                "id": "message",
+                "type": "showMessage",
+                "text": "A trap has been triggered!",
+                "audience": {
+                  "scope": "trigger"
+                },
+                "x": 1320,
+                "y": 60
+              }
+            ],
+            "edges": [
+              {
+                "from": "event",
+                "output": "next",
+                "to": "armed",
+                "kind": "execution"
+              },
+              {
+                "from": "armed",
+                "output": "true",
+                "to": "cooldown",
+                "kind": "execution"
+              },
+              {
+                "from": "cooldown",
+                "output": "true",
+                "to": "message",
+                "kind": "execution"
+              }
+            ]
+          },
+          "interact": {
+            "nodes": [
+              {
+                "id": "event",
+                "type": "event",
+                "event": "interact",
+                "x": 40,
+                "y": 60
+              },
+              {
+                "id": "check",
+                "type": "condition",
+                "state": "off",
+                "x": 360,
+                "y": 60
+              },
+              {
+                "id": "activate",
+                "type": "state",
+                "targetState": "on",
+                "x": 680,
+                "y": 60
+              },
+              {
+                "id": "deactivate",
+                "type": "state",
+                "targetState": "off",
+                "x": 680,
+                "y": 380
+              }
+            ],
+            "edges": [
+              {
+                "from": "event",
+                "output": "next",
+                "to": "check",
+                "kind": "execution"
+              },
+              {
+                "from": "check",
+                "output": "true",
+                "to": "activate",
+                "kind": "execution"
+              },
+              {
+                "from": "check",
+                "output": "false",
+                "to": "deactivate",
+                "kind": "execution"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "bell",
+      "name": "Bell",
+      "description": "Ring a bell and notify the chosen players, with a short cooldown.",
+      "group": "Objects",
+      "message": "The bell rings.",
+      "blueprint": {
+        "version": 2,
+        "kind": "lever",
+        "states": {
+          "off": {
+            "appearance": "inherit"
+          },
+          "on": {
+            "appearance": "inherit"
+          }
+        },
+        "graphs": {
+          "interact": {
+            "nodes": [
+              {
+                "id": "event",
+                "type": "event",
+                "event": "interact",
+                "x": 40,
+                "y": 60
+              },
+              {
+                "id": "cooldown",
+                "type": "cooldown",
+                "seconds": 2,
+                "x": 360,
+                "y": 60
+              },
+              {
+                "id": "activate",
+                "type": "state",
+                "targetState": "on",
+                "x": 680,
+                "y": 60
+              },
+              {
+                "id": "message",
+                "type": "showMessage",
+                "text": "The bell rings.",
+                "audience": {
+                  "scope": "trigger"
+                },
+                "x": 1320,
+                "y": 60
+              }
+            ],
+            "edges": [
+              {
+                "from": "event",
+                "output": "next",
+                "to": "cooldown",
+                "kind": "execution"
+              },
+              {
+                "from": "cooldown",
+                "output": "true",
+                "to": "activate",
+                "kind": "execution"
+              },
+              {
+                "from": "activate",
+                "output": "next",
+                "to": "message",
+                "kind": "execution"
+              }
+            ]
+          }
+        }
+      },
+      "initialState": "off"
+    },
+    {
+      "id": "pressure-plate",
+      "name": "Pressure plate",
+      "description": "Open a linked door on area entry and close it when the last token leaves. Interaction also opens it.",
+      "group": "Mechanisms",
+      "door": "required",
+      "blueprint": {
+        "version": 2,
+        "kind": "lever",
+        "states": {
+          "off": {
+            "appearance": "inherit"
+          },
+          "on": {
+            "appearance": "inherit"
+          }
+        },
+        "graphs": {
+          "presence:enter": {
+            "nodes": [
+              {
+                "id": "event",
+                "type": "event",
+                "event": "presence:enter",
+                "x": 40,
+                "y": 60
+              },
+              {
+                "id": "activate",
+                "type": "state",
+                "targetState": "on",
+                "x": 680,
+                "y": 60
+              },
+              {
+                "id": "door",
+                "type": "reference",
+                "targetId": "00000000-0000-4000-8000-000000000001",
+                "x": 680,
+                "y": 700
+              },
+              {
+                "id": "open",
+                "type": "state",
+                "targetState": "open",
+                "x": 1000,
+                "y": 60
+              }
+            ],
+            "edges": [
+              {
+                "from": "event",
+                "output": "next",
+                "to": "activate",
+                "kind": "execution"
+              },
+              {
+                "from": "activate",
+                "output": "next",
+                "to": "open",
+                "kind": "execution"
+              },
+              {
+                "from": "door",
+                "output": "door",
+                "to": "open",
+                "input": "target",
+                "kind": "data"
+              }
+            ]
+          },
+          "presence:exit": {
+            "nodes": [
+              {
+                "id": "event",
+                "type": "event",
+                "event": "presence:exit",
+                "x": 40,
+                "y": 60
+              },
+              {
+                "id": "count",
+                "type": "eventContext",
+                "property": "count",
+                "x": 360,
+                "y": 380
+              },
+              {
+                "id": "empty",
+                "type": "compareValue",
+                "valueType": "number",
+                "operator": "eq",
+                "expected": 0,
+                "x": 680,
+                "y": 380
+              },
+              {
+                "id": "lastExit",
+                "type": "condition",
+                "state": "on",
+                "x": 680,
+                "y": 60
+              },
+              {
+                "id": "deactivate",
+                "type": "state",
+                "targetState": "off",
+                "x": 1000,
+                "y": 60
+              },
+              {
+                "id": "door",
+                "type": "reference",
+                "targetId": "00000000-0000-4000-8000-000000000001",
+                "x": 680,
+                "y": 700
+              },
+              {
+                "id": "close",
+                "type": "state",
+                "targetState": "closed",
+                "x": 1320,
+                "y": 60
+              }
+            ],
+            "edges": [
+              {
+                "from": "count",
+                "output": "value",
+                "to": "empty",
+                "input": "value",
+                "kind": "data"
+              },
+              {
+                "from": "empty",
+                "output": "result",
+                "to": "lastExit",
+                "input": "test",
+                "kind": "data"
+              },
+              {
+                "from": "event",
+                "output": "next",
+                "to": "lastExit",
+                "kind": "execution"
+              },
+              {
+                "from": "lastExit",
+                "output": "true",
+                "to": "deactivate",
+                "kind": "execution"
+              },
+              {
+                "from": "deactivate",
+                "output": "next",
+                "to": "close",
+                "kind": "execution"
+              },
+              {
+                "from": "door",
+                "output": "door",
+                "to": "close",
+                "input": "target",
+                "kind": "data"
+              }
+            ]
+          },
+          "interact": {
+            "nodes": [
+              {
+                "id": "event",
+                "type": "event",
+                "event": "interact",
+                "x": 40,
+                "y": 60
+              },
+              {
+                "id": "activate",
+                "type": "state",
+                "targetState": "on",
+                "x": 680,
+                "y": 60
+              },
+              {
+                "id": "door",
+                "type": "reference",
+                "targetId": "00000000-0000-4000-8000-000000000001",
+                "x": 680,
+                "y": 700
+              },
+              {
+                "id": "open",
+                "type": "state",
+                "targetState": "open",
+                "x": 1000,
+                "y": 60
+              }
+            ],
+            "edges": [
+              {
+                "from": "event",
+                "output": "next",
+                "to": "activate",
+                "kind": "execution"
+              },
+              {
+                "from": "activate",
+                "output": "next",
+                "to": "open",
+                "kind": "execution"
+              },
+              {
+                "from": "door",
+                "output": "door",
+                "to": "open",
+                "input": "target",
+                "kind": "data"
+              }
+            ]
+          }
+        }
+      },
+      "initialState": "off"
+    },
+    {
+      "id": "dice-request",
+      "name": "Dice challenge",
+      "description": "Ask the chosen players to roll dice in a modal when they interact.",
+      "group": "Dice",
+      "roll": true,
+      "blueprint": {
+        "version": 2,
+        "kind": "lever",
+        "states": {
+          "off": {
+            "appearance": "inherit"
+          },
+          "on": {
+            "appearance": "inherit"
+          }
+        },
+        "graphs": {
+          "interact": {
+            "nodes": [
+              {
+                "id": "event",
+                "type": "event",
+                "event": "interact",
+                "x": 40,
+                "y": 60
+              },
+              {
+                "id": "cooldown",
+                "type": "cooldown",
+                "seconds": 5,
+                "x": 360,
+                "y": 60
+              },
+              {
+                "id": "activate",
+                "type": "state",
+                "targetState": "on",
+                "x": 680,
+                "y": 60
+              },
+              {
+                "id": "roll",
+                "type": "requestRoll",
+                "expression": "1d20",
+                "label": "",
+                "visibility": "public",
+                "audience": {
+                  "scope": "trigger"
+                },
+                "x": 1000,
+                "y": 60
+              }
+            ],
+            "edges": [
+              {
+                "from": "event",
+                "output": "next",
+                "to": "cooldown",
+                "kind": "execution"
+              },
+              {
+                "from": "cooldown",
+                "output": "true",
+                "to": "activate",
+                "kind": "execution"
+              },
+              {
+                "from": "activate",
+                "output": "next",
+                "to": "roll",
+                "kind": "execution"
+              }
+            ]
+          }
+        }
+      },
+      "initialState": "off"
+    },
+    {
+      "id": "quest-start",
+      "name": "Quest giver",
+      "description": "Mark a quest as active and open its journal entry for the chosen players.",
+      "group": "Journal and quests",
+      "quest": "active",
+      "blueprint": {
+        "version": 2,
+        "kind": "lever",
+        "states": {
+          "off": {
+            "appearance": "inherit"
+          },
+          "on": {
+            "appearance": "inherit"
+          }
+        },
+        "graphs": {
+          "interact": {
+            "nodes": [
+              {
+                "id": "event",
+                "type": "event",
+                "event": "interact",
+                "x": 40,
+                "y": 60
+              },
+              {
+                "id": "quest",
+                "type": "setQuestStatus",
+                "journalId": "00000000-0000-4000-8000-000000000002",
+                "status": "active",
+                "x": 360,
+                "y": 380
+              },
+              {
+                "id": "read",
+                "type": "showHandout",
+                "journalId": "00000000-0000-4000-8000-000000000002",
+                "audience": {
+                  "scope": "trigger"
+                },
+                "x": 360,
+                "y": 60
+              },
+              {
+                "id": "activate",
+                "type": "state",
+                "targetState": "on",
+                "x": 680,
+                "y": 60
+              }
+            ],
+            "edges": [
+              {
+                "from": "event",
+                "output": "next",
+                "to": "quest",
+                "kind": "execution"
+              },
+              {
+                "from": "quest",
+                "output": "next",
+                "to": "read",
+                "kind": "execution"
+              },
+              {
+                "from": "read",
+                "output": "next",
+                "to": "activate",
+                "kind": "execution"
+              }
+            ]
+          }
+        }
+      },
+      "initialState": "off"
+    },
+    {
+      "id": "quest-complete",
+      "name": "Quest completion",
+      "description": "Mark a quest as completed and open its journal entry for the chosen players.",
+      "group": "Journal and quests",
+      "quest": "completed",
+      "blueprint": {
+        "version": 2,
+        "kind": "lever",
+        "states": {
+          "off": {
+            "appearance": "inherit"
+          },
+          "on": {
+            "appearance": "inherit"
+          }
+        },
+        "graphs": {
+          "interact": {
+            "nodes": [
+              {
+                "id": "event",
+                "type": "event",
+                "event": "interact",
+                "x": 40,
+                "y": 60
+              },
+              {
+                "id": "quest",
+                "type": "setQuestStatus",
+                "journalId": "00000000-0000-4000-8000-000000000002",
+                "status": "completed",
+                "x": 360,
+                "y": 380
+              },
+              {
+                "id": "read",
+                "type": "showHandout",
+                "journalId": "00000000-0000-4000-8000-000000000002",
+                "audience": {
+                  "scope": "trigger"
+                },
+                "x": 360,
+                "y": 60
+              },
+              {
+                "id": "activate",
+                "type": "state",
+                "targetState": "on",
+                "x": 680,
+                "y": 60
+              }
+            ],
+            "edges": [
+              {
+                "from": "event",
+                "output": "next",
+                "to": "quest",
+                "kind": "execution"
+              },
+              {
+                "from": "quest",
+                "output": "next",
+                "to": "read",
+                "kind": "execution"
+              },
+              {
+                "from": "read",
+                "output": "next",
+                "to": "activate",
+                "kind": "execution"
+              }
+            ]
+          }
+        }
+      },
+      "initialState": "off"
+    },
+    {
+      "id": "entrance-sign",
+      "name": "Entrance sign",
+      "description": "Show a welcome message once when a token enters. Interaction reads it again.",
+      "group": "Objects",
+      "message": "You have entered a new area.",
+      "blueprint": {
+        "version": 2,
+        "kind": "lever",
+        "states": {
+          "off": {
+            "appearance": "inherit"
+          },
+          "on": {
+            "appearance": "inherit"
+          }
+        },
+        "graphs": {
+          "presence:enter": {
+            "nodes": [
+              {
+                "id": "event",
+                "type": "event",
+                "event": "presence:enter",
+                "x": 40,
+                "y": 60
+              },
+              {
+                "id": "firstEntry",
+                "type": "once",
+                "x": 360,
+                "y": 60
+              },
+              {
+                "id": "activate",
+                "type": "state",
+                "targetState": "on",
+                "x": 680,
+                "y": 60
+              },
+              {
+                "id": "message",
+                "type": "showMessage",
+                "text": "You have entered a new area.",
+                "audience": {
+                  "scope": "trigger"
+                },
+                "x": 1320,
+                "y": 60
+              }
+            ],
+            "edges": [
+              {
+                "from": "event",
+                "output": "next",
+                "to": "firstEntry",
+                "kind": "execution"
+              },
+              {
+                "from": "firstEntry",
+                "output": "true",
+                "to": "activate",
+                "kind": "execution"
+              },
+              {
+                "from": "activate",
+                "output": "next",
+                "to": "message",
+                "kind": "execution"
+              }
+            ]
+          },
+          "interact": {
+            "nodes": [
+              {
+                "id": "event",
+                "type": "event",
+                "event": "interact",
+                "x": 40,
+                "y": 60
+              },
+              {
+                "id": "activate",
+                "type": "state",
+                "targetState": "on",
+                "x": 680,
+                "y": 60
+              },
+              {
+                "id": "message",
+                "type": "showMessage",
+                "text": "You have entered a new area.",
+                "audience": {
+                  "scope": "trigger"
+                },
+                "x": 1320,
+                "y": 60
+              }
+            ],
+            "edges": [
+              {
+                "from": "event",
+                "output": "next",
+                "to": "activate",
+                "kind": "execution"
+              },
+              {
+                "from": "activate",
+                "output": "next",
+                "to": "message",
+                "kind": "execution"
+              }
+            ]
+          }
+        }
+      },
+      "initialState": "off"
+    },
+    {
+      "id": "timed-switch",
+      "name": "Timed switch",
+      "description": "Activate an object and optionally open a door, then reset them after a delay.",
+      "group": "Mechanisms",
+      "door": "optional",
+      "delay": true,
+      "blueprint": {
+        "version": 2,
+        "kind": "lever",
+        "states": {
+          "off": {
+            "appearance": "inherit"
+          },
+          "on": {
+            "appearance": "inherit"
+          }
+        },
+        "graphs": {
+          "interact": {
+            "nodes": [
+              {
+                "id": "event",
+                "type": "event",
+                "event": "interact",
+                "x": 40,
+                "y": 60
+              },
+              {
+                "id": "check",
+                "type": "condition",
+                "state": "off",
+                "x": 360,
+                "y": 60
+              },
+              {
+                "id": "activate",
+                "type": "state",
+                "targetState": "on",
+                "x": 680,
+                "y": 60
+              },
+              {
+                "id": "door",
+                "type": "reference",
+                "targetId": "00000000-0000-4000-8000-000000000001",
+                "x": 680,
+                "y": 700
+              },
+              {
+                "id": "open",
+                "type": "state",
+                "targetState": "open",
+                "x": 1000,
+                "y": 60
+              },
+              {
+                "id": "resetDelay",
+                "type": "delay",
+                "seconds": 5,
+                "x": 1960,
+                "y": 60
+              },
+              {
+                "id": "deactivate",
+                "type": "state",
+                "targetState": "off",
+                "x": 2280,
+                "y": 60
+              },
+              {
+                "id": "close",
+                "type": "state",
+                "targetState": "closed",
+                "x": 2600,
+                "y": 60
+              }
+            ],
+            "edges": [
+              {
+                "from": "event",
+                "output": "next",
+                "to": "check",
+                "kind": "execution"
+              },
+              {
+                "from": "check",
+                "output": "true",
+                "to": "activate",
+                "kind": "execution"
+              },
+              {
+                "from": "activate",
+                "output": "next",
+                "to": "open",
+                "kind": "execution"
+              },
+              {
+                "from": "door",
+                "output": "door",
+                "to": "open",
+                "input": "target",
+                "kind": "data"
+              },
+              {
+                "from": "open",
+                "output": "next",
+                "to": "resetDelay",
+                "kind": "execution"
+              },
+              {
+                "from": "resetDelay",
+                "output": "next",
+                "to": "deactivate",
+                "kind": "execution"
+              },
+              {
+                "from": "deactivate",
+                "output": "next",
+                "to": "close",
+                "kind": "execution"
+              },
+              {
+                "from": "door",
+                "output": "door",
+                "to": "close",
+                "input": "target",
+                "kind": "data"
+              }
+            ]
+          }
+        }
+      },
+      "initialState": "off",
+      "unlinkedBlueprint": {
+        "version": 2,
+        "kind": "lever",
+        "states": {
+          "off": {
+            "appearance": "inherit"
+          },
+          "on": {
+            "appearance": "inherit"
+          }
+        },
+        "graphs": {
+          "interact": {
+            "nodes": [
+              {
+                "id": "event",
+                "type": "event",
+                "event": "interact",
+                "x": 40,
+                "y": 60
+              },
+              {
+                "id": "check",
+                "type": "condition",
+                "state": "off",
+                "x": 360,
+                "y": 60
+              },
+              {
+                "id": "activate",
+                "type": "state",
+                "targetState": "on",
+                "x": 680,
+                "y": 60
+              },
+              {
+                "id": "resetDelay",
+                "type": "delay",
+                "seconds": 5,
+                "x": 1960,
+                "y": 60
+              },
+              {
+                "id": "deactivate",
+                "type": "state",
+                "targetState": "off",
+                "x": 2280,
+                "y": 60
+              }
+            ],
+            "edges": [
+              {
+                "from": "event",
+                "output": "next",
+                "to": "check",
+                "kind": "execution"
+              },
+              {
+                "from": "check",
+                "output": "true",
+                "to": "activate",
+                "kind": "execution"
+              },
+              {
+                "from": "activate",
+                "output": "next",
+                "to": "resetDelay",
+                "kind": "execution"
+              },
+              {
+                "from": "resetDelay",
+                "output": "next",
+                "to": "deactivate",
+                "kind": "execution"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "door-button",
+      "name": "Door button",
+      "description": "Open a linked door when the button is pressed.",
+      "group": "Mechanisms",
+      "door": "required",
+      "blueprint": {
+        "version": 2,
+        "kind": "lever",
+        "states": {
+          "off": {
+            "appearance": "inherit"
+          },
+          "on": {
+            "appearance": "inherit"
+          }
+        },
+        "graphs": {
+          "interact": {
+            "nodes": [
+              {
+                "id": "event",
+                "type": "event",
+                "event": "interact",
+                "x": 40,
+                "y": 60
+              },
+              {
+                "id": "activate",
+                "type": "state",
+                "targetState": "on",
+                "x": 680,
+                "y": 60
+              },
+              {
+                "id": "door",
+                "type": "reference",
+                "targetId": "00000000-0000-4000-8000-000000000001",
+                "x": 680,
+                "y": 700
+              },
+              {
+                "id": "open",
+                "type": "state",
+                "targetState": "open",
+                "x": 1000,
+                "y": 60
+              }
+            ],
+            "edges": [
+              {
+                "from": "event",
+                "output": "next",
+                "to": "activate",
+                "kind": "execution"
+              },
+              {
+                "from": "activate",
+                "output": "next",
+                "to": "open",
+                "kind": "execution"
+              },
+              {
+                "from": "door",
+                "output": "door",
+                "to": "open",
+                "input": "target",
+                "kind": "data"
+              }
+            ]
+          }
+        }
+      },
+      "initialState": "off"
+    }
+  ],
+  "effects": {
+    "lights": [
+      {
+        "id": "torch",
+        "element": {
+          "x": 0,
+          "y": 0,
+          "brightRadius": 2,
+          "dimRadius": 5,
+          "intensity": 0.9,
+          "color": "#ff9a3c",
+          "angle": 360,
+          "rotation": 0,
+          "animation": "torch",
+          "enabled": true
+        }
+      },
+      {
+        "id": "pulse",
+        "element": {
+          "x": 0,
+          "y": 0,
+          "brightRadius": 2,
+          "dimRadius": 5,
+          "intensity": 0.9,
+          "color": "#55aaff",
+          "angle": 360,
+          "rotation": 0,
+          "animation": "pulse",
+          "enabled": true
+        }
+      },
+      {
+        "id": "none",
+        "element": {
+          "x": 0,
+          "y": 0,
+          "brightRadius": 2,
+          "dimRadius": 4,
+          "intensity": 0.85,
+          "color": "#ffd8a8",
+          "angle": 360,
+          "rotation": 0,
+          "animation": "none",
+          "enabled": true
+        }
+      }
+    ],
+    "particles": [
+      {
+        "id": "smoke",
+        "element": {
+          "x": 0,
+          "y": 0,
+          "kind": "smoke",
+          "scale": 3,
+          "density": 0.6,
+          "color": "#9aa3ad",
+          "enabled": true,
+          "rotation": 0,
+          "light_response": 0.8,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "ember",
+        "element": {
+          "x": 0,
+          "y": 0,
+          "kind": "ember",
+          "scale": 2,
+          "density": 0.5,
+          "color": "#ff9040",
+          "enabled": true,
+          "rotation": 0,
+          "light_response": 0,
+          "light_emission": 0.15
+        }
+      },
+      {
+        "id": "dust",
+        "element": {
+          "x": 0,
+          "y": 0,
+          "kind": "dust",
+          "scale": 6,
+          "density": 0.45,
+          "color": "#d8cdb4",
+          "enabled": true,
+          "rotation": 0,
+          "light_response": 0.8,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "arcane",
+        "element": {
+          "x": 0,
+          "y": 0,
+          "kind": "arcane",
+          "scale": 2.5,
+          "density": 0.6,
+          "color": "#c9a6ff",
+          "enabled": true,
+          "rotation": 0,
+          "light_response": 0,
+          "light_emission": 0.15
+        }
+      },
+      {
+        "id": "rain",
+        "element": {
+          "x": 0,
+          "y": 0,
+          "kind": "rain",
+          "scale": 8,
+          "density": 0.7,
+          "color": "#9bc9e8",
+          "enabled": true,
+          "rotation": 0,
+          "light_response": 0.8,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "snow",
+        "element": {
+          "x": 0,
+          "y": 0,
+          "kind": "snow",
+          "scale": 8,
+          "density": 0.65,
+          "color": "#edf7ff",
+          "enabled": true,
+          "rotation": 0,
+          "light_response": 0.8,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "firefly",
+        "element": {
+          "x": 0,
+          "y": 0,
+          "kind": "firefly",
+          "scale": 5,
+          "density": 0.55,
+          "color": "#ffe46b",
+          "enabled": true,
+          "rotation": 0,
+          "light_response": 0,
+          "light_emission": 0.15
+        }
+      },
+      {
+        "id": "leaves",
+        "element": {
+          "x": 0,
+          "y": 0,
+          "kind": "leaves",
+          "scale": 7,
+          "density": 0.55,
+          "color": "#a87035",
+          "enabled": true,
+          "rotation": 0,
+          "light_response": 0.8,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "bubbles",
+        "element": {
+          "x": 0,
+          "y": 0,
+          "kind": "bubbles",
+          "scale": 4,
+          "density": 0.6,
+          "color": "#8de8ff",
+          "enabled": true,
+          "rotation": 0,
+          "light_response": 0.8,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "ash",
+        "element": {
+          "x": 0,
+          "y": 0,
+          "kind": "ash",
+          "scale": 8,
+          "density": 0.6,
+          "color": "#77736e",
+          "enabled": true,
+          "rotation": 0,
+          "light_response": 0.8,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "blood",
+        "element": {
+          "x": 0,
+          "y": 0,
+          "kind": "blood",
+          "scale": 3,
+          "density": 0.7,
+          "color": "#a10f20",
+          "enabled": true,
+          "rotation": 0,
+          "light_response": 0.8,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "runes",
+        "element": {
+          "x": 0,
+          "y": 0,
+          "kind": "runes",
+          "scale": 3,
+          "density": 0.65,
+          "color": "#69a7ff",
+          "enabled": true,
+          "rotation": 0,
+          "light_response": 0,
+          "light_emission": 0.15
+        }
+      }
+    ],
+    "shaders": [
+      {
+        "id": "orb-1",
+        "element": {
+          "name": "Arcane Sun",
+          "source": "gravewright-preset://orb-1/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 6,
+          "scale": 1,
+          "intensity": 0.8,
+          "opacity": 1,
+          "speed": 1,
+          "color": "#8f6bff",
+          "rotation": 0,
+          "blend_mode": "add",
+          "enabled": true,
+          "light_response": 0,
+          "light_emission": 0.15
+        }
+      },
+      {
+        "id": "orb-2",
+        "element": {
+          "name": "Solar Star",
+          "source": "gravewright-preset://orb-2/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 6,
+          "scale": 1,
+          "intensity": 0.8,
+          "opacity": 1,
+          "speed": 1.1,
+          "color": "#ff9a32",
+          "rotation": 0,
+          "blend_mode": "screen",
+          "enabled": true,
+          "light_response": 0,
+          "light_emission": 0.15
+        }
+      },
+      {
+        "id": "orb-3",
+        "element": {
+          "name": "Glacial Core",
+          "source": "gravewright-preset://orb-3/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 5,
+          "scale": 0.9,
+          "intensity": 0.8,
+          "opacity": 1,
+          "speed": 0.7,
+          "color": "#58cfff",
+          "rotation": 0,
+          "blend_mode": "add",
+          "enabled": true,
+          "light_response": 0,
+          "light_emission": 0.15
+        }
+      },
+      {
+        "id": "orb-4",
+        "element": {
+          "name": "Crimson Eye",
+          "source": "gravewright-preset://orb-4/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 5,
+          "scale": 1.1,
+          "intensity": 0.9,
+          "opacity": 1,
+          "speed": 1,
+          "color": "#ff253a",
+          "rotation": 0,
+          "blend_mode": "screen",
+          "enabled": true,
+          "light_response": 0,
+          "light_emission": 0.15
+        }
+      },
+      {
+        "id": "orb-5",
+        "element": {
+          "name": "Spectral Moon",
+          "source": "gravewright-preset://orb-5/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 6,
+          "scale": 1,
+          "intensity": 0.8,
+          "opacity": 1,
+          "speed": 0.6,
+          "color": "#b9d5ff",
+          "rotation": 0,
+          "blend_mode": "screen",
+          "enabled": true,
+          "light_response": 0,
+          "light_emission": 0.15
+        }
+      },
+      {
+        "id": "portal-1",
+        "element": {
+          "name": "Violet Portal",
+          "source": "gravewright-preset://portal-1/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 6,
+          "scale": 1,
+          "intensity": 0.8,
+          "opacity": 1,
+          "speed": 1,
+          "color": "#9b55ff",
+          "rotation": 0,
+          "blend_mode": "add",
+          "enabled": true,
+          "light_response": 0,
+          "light_emission": 0.15
+        }
+      },
+      {
+        "id": "portal-2",
+        "element": {
+          "name": "Infernal Rift",
+          "source": "gravewright-preset://portal-2/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 5,
+          "scale": 1,
+          "intensity": 0.95,
+          "opacity": 1,
+          "speed": 1,
+          "color": "#ff3b18",
+          "rotation": 0,
+          "blend_mode": "screen",
+          "enabled": true,
+          "light_response": 0,
+          "light_emission": 0.15
+        }
+      },
+      {
+        "id": "portal-3",
+        "element": {
+          "name": "Fey Passage",
+          "source": "gravewright-preset://portal-3/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 6,
+          "scale": 1.1,
+          "intensity": 0.8,
+          "opacity": 1,
+          "speed": 0.7,
+          "color": "#55e89b",
+          "rotation": 0,
+          "blend_mode": "screen",
+          "enabled": true,
+          "light_response": 0,
+          "light_emission": 0.15
+        }
+      },
+      {
+        "id": "portal-4",
+        "element": {
+          "name": "Astral Hole",
+          "source": "gravewright-preset://portal-4/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 6,
+          "scale": 1,
+          "intensity": 0.8,
+          "opacity": 0.9,
+          "speed": 1,
+          "color": "#467cff",
+          "rotation": 0,
+          "blend_mode": "add",
+          "enabled": true,
+          "light_response": 0,
+          "light_emission": 0.15
+        }
+      },
+      {
+        "id": "portal-5",
+        "element": {
+          "name": "Golden Seal",
+          "source": "gravewright-preset://portal-5/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 5,
+          "scale": 1,
+          "intensity": 0.8,
+          "opacity": 1,
+          "speed": 0.5,
+          "color": "#ffc95b",
+          "rotation": 0,
+          "blend_mode": "screen",
+          "enabled": true,
+          "light_response": 0,
+          "light_emission": 0.15
+        }
+      },
+      {
+        "id": "fog-1",
+        "element": {
+          "name": "Swamp Mist",
+          "source": "gravewright-preset://fog-1/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 0,
+          "scale": 2.2,
+          "intensity": 0.8,
+          "opacity": 0.72,
+          "speed": 0.65,
+          "color": "#708f68",
+          "rotation": 0,
+          "blend_mode": "normal",
+          "enabled": true,
+          "light_response": 0.8,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "fog-2",
+        "element": {
+          "name": "Black Smoke",
+          "source": "gravewright-preset://fog-2/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 10,
+          "scale": 1.8,
+          "intensity": 0.9,
+          "opacity": 0.82,
+          "speed": 1,
+          "color": "#30343d",
+          "rotation": 0,
+          "blend_mode": "multiply",
+          "enabled": true,
+          "light_response": 0.8,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "fog-3",
+        "element": {
+          "name": "Frost Mist",
+          "source": "gravewright-preset://fog-3/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 0,
+          "scale": 2.5,
+          "intensity": 0.8,
+          "opacity": 0.58,
+          "speed": 0.55,
+          "color": "#a8dcf0",
+          "rotation": 0,
+          "blend_mode": "screen",
+          "enabled": true,
+          "light_response": 0.8,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "fog-4",
+        "element": {
+          "name": "Purple Miasma",
+          "source": "gravewright-preset://fog-4/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 9,
+          "scale": 1.6,
+          "intensity": 0.9,
+          "opacity": 0.76,
+          "speed": 1,
+          "color": "#9a45b8",
+          "rotation": 0,
+          "blend_mode": "normal",
+          "enabled": true,
+          "light_response": 0.8,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "fog-5",
+        "element": {
+          "name": "Ancient Dust",
+          "source": "gravewright-preset://fog-5/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 0,
+          "scale": 2,
+          "intensity": 0.8,
+          "opacity": 0.5,
+          "speed": 0.45,
+          "color": "#b69a70",
+          "rotation": 0,
+          "blend_mode": "screen",
+          "enabled": true,
+          "light_response": 0.8,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "flame-1",
+        "element": {
+          "name": "Campfire",
+          "source": "gravewright-preset://flame-1/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 4,
+          "scale": 1,
+          "intensity": 0.8,
+          "opacity": 1,
+          "speed": 1,
+          "color": "#ff6a18",
+          "rotation": 0,
+          "blend_mode": "add",
+          "enabled": true,
+          "light_response": 0,
+          "light_emission": 0.35
+        }
+      },
+      {
+        "id": "flame-2",
+        "element": {
+          "name": "Blue Flame",
+          "source": "gravewright-preset://flame-2/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 4,
+          "scale": 0.9,
+          "intensity": 0.8,
+          "opacity": 1,
+          "speed": 1.1,
+          "color": "#299cff",
+          "rotation": 0,
+          "blend_mode": "screen",
+          "enabled": true,
+          "light_response": 0,
+          "light_emission": 0.35
+        }
+      },
+      {
+        "id": "flame-3",
+        "element": {
+          "name": "Green Fire",
+          "source": "gravewright-preset://flame-3/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 4,
+          "scale": 1,
+          "intensity": 0.9,
+          "opacity": 1,
+          "speed": 1,
+          "color": "#52e858",
+          "rotation": 0,
+          "blend_mode": "add",
+          "enabled": true,
+          "light_response": 0,
+          "light_emission": 0.35
+        }
+      },
+      {
+        "id": "flame-4",
+        "element": {
+          "name": "Dark Ember",
+          "source": "gravewright-preset://flame-4/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 4,
+          "scale": 1.05,
+          "intensity": 0.8,
+          "opacity": 0.85,
+          "speed": 1,
+          "color": "#d52b20",
+          "rotation": 0,
+          "blend_mode": "screen",
+          "enabled": true,
+          "light_response": 0,
+          "light_emission": 0.35
+        }
+      },
+      {
+        "id": "flame-5",
+        "element": {
+          "name": "Sacred Fire",
+          "source": "gravewright-preset://flame-5/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 5,
+          "scale": 1,
+          "intensity": 0.8,
+          "opacity": 1,
+          "speed": 0.7,
+          "color": "#ffd35a",
+          "rotation": 0,
+          "blend_mode": "add",
+          "enabled": true,
+          "light_response": 0,
+          "light_emission": 0.35
+        }
+      },
+      {
+        "id": "liquid-1",
+        "element": {
+          "name": "Water Reflection",
+          "source": "gravewright-preset://liquid-1/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 0,
+          "scale": 1.4,
+          "intensity": 0.8,
+          "opacity": 0.65,
+          "speed": 1,
+          "color": "#45a8d8",
+          "rotation": 0,
+          "blend_mode": "screen",
+          "enabled": true,
+          "light_response": 0.8,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "liquid-2",
+        "element": {
+          "name": "Ocean Abyss",
+          "source": "gravewright-preset://liquid-2/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 0,
+          "scale": 1.8,
+          "intensity": 0.8,
+          "opacity": 0.72,
+          "speed": 0.65,
+          "color": "#164f83",
+          "rotation": 0,
+          "blend_mode": "multiply",
+          "enabled": true,
+          "light_response": 0.8,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "liquid-3",
+        "element": {
+          "name": "Acid Pool",
+          "source": "gravewright-preset://liquid-3/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 6,
+          "scale": 1.1,
+          "intensity": 0.8,
+          "opacity": 0.7,
+          "speed": 0.9,
+          "color": "#78d934",
+          "rotation": 0,
+          "blend_mode": "screen",
+          "enabled": true,
+          "light_response": 0.8,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "liquid-4",
+        "element": {
+          "name": "Flowing Lava",
+          "source": "gravewright-preset://liquid-4/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 8,
+          "scale": 1.3,
+          "intensity": 0.95,
+          "opacity": 0.9,
+          "speed": 1,
+          "color": "#ff4b18",
+          "rotation": 0,
+          "blend_mode": "add",
+          "enabled": true,
+          "light_response": 0.8,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "liquid-5",
+        "element": {
+          "name": "Mercury",
+          "source": "gravewright-preset://liquid-5/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 0,
+          "scale": 1.2,
+          "intensity": 0.8,
+          "opacity": 0.55,
+          "speed": 0.8,
+          "color": "#b9c5d2",
+          "rotation": 0,
+          "blend_mode": "screen",
+          "enabled": true,
+          "light_response": 0.8,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "weather-1",
+        "element": {
+          "name": "Light Rain",
+          "source": "gravewright-preset://weather-1/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 0,
+          "scale": 1.8,
+          "intensity": 0.8,
+          "opacity": 0.65,
+          "speed": 1,
+          "color": "#9bc9e8",
+          "rotation": 0,
+          "blend_mode": "screen",
+          "enabled": true,
+          "light_response": 0.8,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "weather-2",
+        "element": {
+          "name": "Storm",
+          "source": "gravewright-preset://weather-2/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 0,
+          "scale": 1.7,
+          "intensity": 0.9,
+          "opacity": 0.85,
+          "speed": 1,
+          "color": "#b6d9ef",
+          "rotation": 0,
+          "blend_mode": "screen",
+          "enabled": true,
+          "light_response": 0.8,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "weather-3",
+        "element": {
+          "name": "Blizzard",
+          "source": "gravewright-preset://weather-3/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 0,
+          "scale": 1.9,
+          "intensity": 0.8,
+          "opacity": 0.8,
+          "speed": 0.8,
+          "color": "#edf7ff",
+          "rotation": 0,
+          "blend_mode": "normal",
+          "enabled": true,
+          "light_response": 0.8,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "weather-4",
+        "element": {
+          "name": "Ash",
+          "source": "gravewright-preset://weather-4/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 0,
+          "scale": 1.8,
+          "intensity": 0.8,
+          "opacity": 0.62,
+          "speed": 0.6,
+          "color": "#77736e",
+          "rotation": 0,
+          "blend_mode": "multiply",
+          "enabled": true,
+          "light_response": 0.8,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "weather-5",
+        "element": {
+          "name": "Arcane Rain",
+          "source": "gravewright-preset://weather-5/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 0,
+          "scale": 1.7,
+          "intensity": 0.8,
+          "opacity": 0.75,
+          "speed": 1,
+          "color": "#b75cff",
+          "rotation": 0,
+          "blend_mode": "add",
+          "enabled": true,
+          "light_response": 0.8,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "particles-1",
+        "element": {
+          "name": "Fireflies",
+          "source": "gravewright-preset://particles-1/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 10,
+          "scale": 1.2,
+          "intensity": 0.8,
+          "opacity": 1,
+          "speed": 0.8,
+          "color": "#ffd95a",
+          "rotation": 0,
+          "blend_mode": "add",
+          "enabled": true,
+          "light_response": 0,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "particles-2",
+        "element": {
+          "name": "Spores",
+          "source": "gravewright-preset://particles-2/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 10,
+          "scale": 1.2,
+          "intensity": 0.8,
+          "opacity": 1,
+          "speed": 0.6,
+          "color": "#8dcc73",
+          "rotation": 0,
+          "blend_mode": "screen",
+          "enabled": true,
+          "light_response": 0,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "particles-3",
+        "element": {
+          "name": "Sparks",
+          "source": "gravewright-preset://particles-3/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 8,
+          "scale": 1,
+          "intensity": 0.8,
+          "opacity": 1,
+          "speed": 1.15,
+          "color": "#ff8b24",
+          "rotation": 0,
+          "blend_mode": "add",
+          "enabled": true,
+          "light_response": 0,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "particles-4",
+        "element": {
+          "name": "Souls",
+          "source": "gravewright-preset://particles-4/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 10,
+          "scale": 1.25,
+          "intensity": 0.8,
+          "opacity": 1,
+          "speed": 0.75,
+          "color": "#55bfff",
+          "rotation": 0,
+          "blend_mode": "screen",
+          "enabled": true,
+          "light_response": 0,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "particles-5",
+        "element": {
+          "name": "Cosmic Dust",
+          "source": "gravewright-preset://particles-5/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 0,
+          "scale": 1.3,
+          "intensity": 0.8,
+          "opacity": 1,
+          "speed": 0.5,
+          "color": "#a88cff",
+          "rotation": 0,
+          "blend_mode": "add",
+          "enabled": true,
+          "light_response": 0,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "grid-1",
+        "element": {
+          "name": "Arcane Grid",
+          "source": "gravewright-preset://grid-1/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 0,
+          "scale": 1,
+          "intensity": 0.8,
+          "opacity": 0.72,
+          "speed": 1,
+          "color": "#655cff",
+          "rotation": 0,
+          "blend_mode": "screen",
+          "enabled": true,
+          "light_response": 0.8,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "grid-2",
+        "element": {
+          "name": "Hologram",
+          "source": "gravewright-preset://grid-2/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 0,
+          "scale": 1.1,
+          "intensity": 0.8,
+          "opacity": 0.7,
+          "speed": 1,
+          "color": "#24d9e8",
+          "rotation": 0,
+          "blend_mode": "add",
+          "enabled": true,
+          "light_response": 0.8,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "grid-3",
+        "element": {
+          "name": "Circuit",
+          "source": "gravewright-preset://grid-3/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 0,
+          "scale": 1.15,
+          "intensity": 0.8,
+          "opacity": 0.62,
+          "speed": 0.65,
+          "color": "#45e078",
+          "rotation": 0,
+          "blend_mode": "screen",
+          "enabled": true,
+          "light_response": 0.8,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "grid-4",
+        "element": {
+          "name": "Runic Prison",
+          "source": "gravewright-preset://grid-4/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 7,
+          "scale": 1,
+          "intensity": 0.8,
+          "opacity": 0.82,
+          "speed": 1,
+          "color": "#ed3948",
+          "rotation": 0,
+          "blend_mode": "add",
+          "enabled": true,
+          "light_response": 0.8,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "grid-5",
+        "element": {
+          "name": "Ghost Board",
+          "source": "gravewright-preset://grid-5/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 0,
+          "scale": 1.1,
+          "intensity": 0.8,
+          "opacity": 0.38,
+          "speed": 0.45,
+          "color": "#c4d6e8",
+          "rotation": 0,
+          "blend_mode": "normal",
+          "enabled": true,
+          "light_response": 0.8,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "vortex-1",
+        "element": {
+          "name": "Whirlpool",
+          "source": "gravewright-preset://vortex-1/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 7,
+          "scale": 1,
+          "intensity": 0.8,
+          "opacity": 1,
+          "speed": 1,
+          "color": "#3b9fd1",
+          "rotation": 0,
+          "blend_mode": "screen",
+          "enabled": true,
+          "light_response": 0,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "vortex-2",
+        "element": {
+          "name": "Singularity",
+          "source": "gravewright-preset://vortex-2/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 7,
+          "scale": 1,
+          "intensity": 0.8,
+          "opacity": 0.9,
+          "speed": 1,
+          "color": "#7038c8",
+          "rotation": 0,
+          "blend_mode": "add",
+          "enabled": true,
+          "light_response": 0,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "vortex-3",
+        "element": {
+          "name": "Sand Cyclone",
+          "source": "gravewright-preset://vortex-3/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 8,
+          "scale": 1,
+          "intensity": 0.8,
+          "opacity": 0.82,
+          "speed": 1,
+          "color": "#b79058",
+          "rotation": 0,
+          "blend_mode": "multiply",
+          "enabled": true,
+          "light_response": 0,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "vortex-4",
+        "element": {
+          "name": "Green Tempest",
+          "source": "gravewright-preset://vortex-4/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 7,
+          "scale": 1,
+          "intensity": 0.9,
+          "opacity": 1,
+          "speed": 1,
+          "color": "#4fc96b",
+          "rotation": 0,
+          "blend_mode": "screen",
+          "enabled": true,
+          "light_response": 0,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "vortex-5",
+        "element": {
+          "name": "Galaxy",
+          "source": "gravewright-preset://vortex-5/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 8,
+          "scale": 1,
+          "intensity": 0.8,
+          "opacity": 1,
+          "speed": 0.55,
+          "color": "#826cff",
+          "rotation": 0,
+          "blend_mode": "add",
+          "enabled": true,
+          "light_response": 0,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "aura-1",
+        "element": {
+          "name": "Sacred Aura",
+          "source": "gravewright-preset://aura-1/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 5,
+          "scale": 1,
+          "intensity": 0.8,
+          "opacity": 1,
+          "speed": 0.7,
+          "color": "#ffd86a",
+          "rotation": 0,
+          "blend_mode": "screen",
+          "enabled": true,
+          "light_response": 0,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "aura-2",
+        "element": {
+          "name": "Dark Aura",
+          "source": "gravewright-preset://aura-2/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 5,
+          "scale": 1,
+          "intensity": 0.8,
+          "opacity": 0.82,
+          "speed": 1,
+          "color": "#5b337e",
+          "rotation": 0,
+          "blend_mode": "multiply",
+          "enabled": true,
+          "light_response": 0,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "aura-3",
+        "element": {
+          "name": "Arcane Shield",
+          "source": "gravewright-preset://aura-3/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 5,
+          "scale": 1,
+          "intensity": 0.8,
+          "opacity": 1,
+          "speed": 0.65,
+          "color": "#438cff",
+          "rotation": 0,
+          "blend_mode": "add",
+          "enabled": true,
+          "light_response": 0,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "aura-4",
+        "element": {
+          "name": "Poison",
+          "source": "gravewright-preset://aura-4/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 5,
+          "scale": 1.1,
+          "intensity": 0.8,
+          "opacity": 0.68,
+          "speed": 0.9,
+          "color": "#6fbf37",
+          "rotation": 0,
+          "blend_mode": "normal",
+          "enabled": true,
+          "light_response": 0,
+          "light_emission": 0
+        }
+      },
+      {
+        "id": "aura-5",
+        "element": {
+          "name": "Blood Aura",
+          "source": "gravewright-preset://aura-5/v1",
+          "x": 0,
+          "y": 0,
+          "radius": 5,
+          "scale": 1,
+          "intensity": 0.9,
+          "opacity": 1,
+          "speed": 1,
+          "color": "#d9263c",
+          "rotation": 0,
+          "blend_mode": "screen",
+          "enabled": true,
+          "light_response": 0,
+          "light_emission": 0
+        }
+      }
+    ]
+  },
+  "shaderPrompt": "Write a generative GLSL ES 3.00 fragment shader for Gravewright.\n\nOUTPUT CONTRACT — RAW SOURCE FILE\nYour entire reply will be pasted directly into a GLSL compiler, not a Markdown renderer.\nReturn exactly one complete, compilable shader source as plain text.\nDo not use Markdown: no code fences (including glsl fences), headings, lists, blockquotes, inline backticks, or explanatory paragraphs.\nDo not escape GLSL operators for Markdown (write * directly, never backslash-star), and do not add backslashes at the ends of source lines. Do not label any part as arduino, cpp, java, or another language.\nDo not split the shader into snippets. Do not include a filename, language label, introduction, conclusion, or instructions for copying it.\nStart directly with GLSL source. Keep top-level declarations at column 1; indent only inside functions. End immediately after the final closing brace.\nReturn helper functions and exactly one void main(). Do not include #version, precision, uniform/input/output declarations: the engine supplies them.\nBefore replying, silently verify that the entire response can be pasted unchanged into the source field. Output only that source.\n\nRENDERING CONTRACT\nThe shader draws a transparent frame over the map. It does not receive the scene image. The frame already matches the range and is clipped by range, walls, and doors; do not implement this clipping in GLSL. Always write premultiplied alpha: finalColor = vec4(color * a, a). The engine applies blending afterward: Normal, Add, Multiply, or Screen. Do not implement blending in the shader.\n\nALREADY AVAILABLE: DO NOT DECLARE\n  in vec2 vTextureCoord;\n  out vec4 finalColor;\n  uniform sampler2D uTexture;      // white frame texture, not the map\n  uniform sampler2D uLightBuffer;  // accumulated scene lighting\n  uniform float uTime;            // seconds, resets every hour\n  uniform float uIntensity;       // 0..1, internal effect strength\n  uniform float uOpacity;         // 0..1, applied automatically after main()\n  uniform float uScale;           // 0.1..20\n  uniform float uSpeed;           // 0..8\n  uniform vec3 uColor;            // channels 0..1\n  uniform vec2 uResolution;       // frame size in pixels\n  uniform float uAspect;\n  uniform vec2 uOrigin;           // origin in world coordinates\n  uniform float uRadius;          // world range; 0 = entire scene\n  uniform float uRotation;        // radians\n  uniform vec3 uCamera;           // x/y offset and zoom\n  uniform vec2 uScreen;           // screen size in pixels\n  vec2 gwScreen(vec2 uv);         // screen pixel\n  vec2 gwScreenUV(vec2 uv);       // screen position 0..1\n  vec2 gwWorld(vec2 uv);          // world point; stays fixed during pan/zoom\n  vec2 gwRotated(vec2 uv);        // world rotated around uOrigin\n  float gwFeature();             // feature size tied to range and uScale\n  vec2 gwPattern(vec2 uv);        // (gwRotated(uv) - uOrigin) / gwFeature(); returns (0,0) at the click\n  vec4 gwLight(vec2 uv);          // rgb = light color; a = intensity\n\nRULES\n1. Build patterns in gwPattern(vTextureCoord): it returns exactly vec2(0.0) at the clicked point, which is always the effect's center/start. Use gwWorld/gwRotated only for absolute world coordinates. Do not use raw vTextureCoord for map-bound patterns or subtract uOrigin from gwPattern again.\n2. Use uTime * uSpeed for animation, uIntensity for internal strength/alpha, and uColor as the dominant color. uScale already affects gwFeature(); do not apply it again with gwPattern.\n3. The engine multiplies finalColor by uOpacity after main(). Do not multiply by uOpacity, or transparency will be applied twice.\n4. gwLight(vTextureCoord) is optional. Use it for effects that respond to lights. Do not make effects disappear completely without light unless requested.\n5. Use GLSL ES 3.00 syntax and explicit, compatible types. Define every helper you call. Do not use Shadertoy mainImage, iTime, iResolution, or gl_FragColor.\n6. In smoothstep(edge0, edge1, x), keep edge0 < edge1. Invert with 1.0 - smoothstep(low, high, x); reversed edges have undefined results.\n7. Avoid division by zero, NaN/Inf, unbounded loops, and excessive per-pixel work. Multiple shaders may run simultaneously. Code can contain up to 32,000 characters.\n\nDESIRED EFFECT\n<describe appearance, motion, density, and lighting behavior here>\n\nFINAL REMINDER\nReply with raw GLSL only, from the first source line to the last closing brace. No Markdown or surrounding text."
+}

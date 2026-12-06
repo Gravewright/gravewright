@@ -10,7 +10,7 @@ import os
 import sys
 from pathlib import Path
 
-from config.environment import env_bool, env_path, load_environment, public_origin
+from config.environment import env_bool, env_path, load_environment
 
 # All relative configuration paths resolve against the source tree root.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -34,17 +34,17 @@ DEBUG = env_bool('DJANGO_DEBUG', True)
 if not DEBUG and SECRET_KEY.startswith('django-insecure-'):
     raise ValueError('Set DJANGO_SECRET_KEY when DJANGO_DEBUG=false.')
 
-GRAVEWRIGHT_HOST = os.environ.get('GRAVEWRIGHT_HOST', '127.0.0.1').strip()
+# The server listens on every network interface; there is no setting for it.
+# Players reach it directly, through a tunnel or behind a reverse proxy.
+GRAVEWRIGHT_LISTEN_ADDRESS = '0.0.0.0'
 GRAVEWRIGHT_PORT = int(os.environ.get('GRAVEWRIGHT_PORT', '3000'))
-if not GRAVEWRIGHT_HOST or not 1 <= GRAVEWRIGHT_PORT <= 65535:
-    raise ValueError('Set GRAVEWRIGHT_HOST and a GRAVEWRIGHT_PORT between 1 and 65535.')
-GRAVEWRIGHT_PUBLIC_ORIGIN, public_host = public_origin()
-ALLOWED_HOSTS = [host.strip() for host in os.environ.get(
-    'DJANGO_ALLOWED_HOSTS', '127.0.0.1,localhost,[::1]'
-).split(',') if host.strip()]
-if public_host and public_host not in ALLOWED_HOSTS:
-    ALLOWED_HOSTS.append(public_host)
-CSRF_TRUSTED_ORIGINS = [GRAVEWRIGHT_PUBLIC_ORIGIN] if GRAVEWRIGHT_PUBLIC_ORIGIN else []
+if not 1 <= GRAVEWRIGHT_PORT <= 65535:
+    raise ValueError('Set a GRAVEWRIGHT_PORT between 1 and 65535.')
+# Any address may open the VTT: a domain, an IP, a tunnel or a reverse proxy. Pages,
+# forms and sockets must still come from the same origin they were served from, and
+# the owner may restrict the accepted addresses in Settings → Network.
+ALLOWED_HOSTS = ['*']
+CSRF_TRUSTED_ORIGINS = []
 
 
 # Daphne supplies the ASGI-aware development server. Domain apps own their
@@ -72,6 +72,7 @@ INSTALLED_APPS = [
     'gravewright.web.apps.WebConfig',
     'gravewright.campaigns.apps.CampaignsConfig',
     'gravewright.table.apps.TableConfig',
+    'gravewright.assistant.apps.AssistantConfig',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -113,7 +114,9 @@ GRAVEWRIGHT_SERVER_APPS = tuple(dict.fromkeys(
 INSTALLED_APPS += [name for name in GRAVEWRIGHT_SERVER_APPS if name not in INSTALLED_APPS]
 
 MIDDLEWARE = [
+    'gravewright.administration.network.AllowedAddressMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    'gravewright.administration.network.SecureCookieMiddleware',
     'gravewright.accounts.middleware.AuthSecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -174,6 +177,14 @@ DATABASES = {
 # Removes WAL files left by an interrupted test run before the test database is created.
 TEST_RUNNER = 'config.testing.TestRunner'
 
+# Settings the owner edits in the VTT (config/options.py) live beside the database,
+# in the installation's data folder, which updates preserve. The installation's .env
+# is read only to list lines that Settings made obsolete.
+_DATA_DIR = (BASE_DIR / 'data' if DATABASES['default']['NAME'] == ':memory:'
+             else Path(DATABASES['default']['NAME']).resolve().parent)
+GRAVEWRIGHT_CONFIGURATION_FILE = _DATA_DIR / 'configuration.json'
+GRAVEWRIGHT_ENV_FILE = (_DATA_DIR.parent if _DATA_DIR.name == 'data' else BASE_DIR) / '.env'
+
 
 # Password validation
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
@@ -196,21 +207,24 @@ SESSION_COOKIE_AGE = 12 * 60 * 60
 SESSION_SAVE_EVERY_REQUEST = False
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = 'Strict'
-SESSION_COOKIE_SECURE = (GRAVEWRIGHT_PUBLIC_ORIGIN.startswith('https://')
-                         or env_bool('DJANGO_SECURE_COOKIES', False))
-SESSION_COOKIE_NAME = ('__Host-' if SESSION_COOKIE_SECURE else '') + 'gravewright-session'
-CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
+# The same installation may be reached over HTTP and HTTPS (LAN and tunnel), so
+# SecureCookieMiddleware marks cookies Secure on each HTTPS response instead.
+SESSION_COOKIE_SECURE = False
+SESSION_COOKIE_NAME = 'gravewright-session'
+CSRF_COOKIE_SECURE = False
 CSRF_COOKIE_SAMESITE = 'Strict'
-CSRF_COOKIE_NAME = ('__Host-' if CSRF_COOKIE_SECURE else '') + 'gravewright-csrf'
+CSRF_COOKIE_NAME = 'gravewright-csrf'
 CSRF_HEADER_NAME = 'HTTP_X_CSRF_TOKEN'
 CSRF_FAILURE_VIEW = 'gravewright.accounts.views.csrf_failure'
-SECURE_HSTS_SECONDS = 31536000 if SESSION_COOKIE_SECURE else 0
+SECURE_HSTS_SECONDS = 0
 SECURE_REFERRER_POLICY = 'no-referrer'
 X_FRAME_OPTIONS = 'DENY'
 GRAVEWRIGHT_AUTH_MAX_ATTEMPTS = int(os.environ.get('GRAVEWRIGHT_AUTH_MAX_ATTEMPTS', '30'))
 GRAVEWRIGHT_AUTH_WINDOW_SECONDS = int(os.environ.get('GRAVEWRIGHT_AUTH_WINDOW_SECONDS', '300'))
 if min(GRAVEWRIGHT_AUTH_MAX_ATTEMPTS, GRAVEWRIGHT_AUTH_WINDOW_SECONDS) < 1:
     raise ValueError('Authentication rate limits must be positive.')
+# Addresses accepted besides this computer; empty accepts any (Settings → Network).
+NETWORK_ALLOWED_DOMAINS = ()
 
 
 # Internationalization
@@ -245,12 +259,22 @@ INSTALLED_APPS += [name for name in GRAVEWRIGHT_SERVER_APPS if name not in INSTA
 GRAVEWRIGHT_CONTENT_ROOT = env_path('GRAVEWRIGHT_CONTENT_ROOT', 'data/vtt/compendiums')
 DATA_UPLOAD_MAX_MEMORY_SIZE = 8 * 1024 * 1024
 GRAVEWRIGHT_MAP_MAX_PIXELS = int(os.environ.get('GRAVEWRIGHT_MAP_MAX_PIXELS', '64000000'))
-GRAVEWRIGHT_MAP_PILLOW_MAX_PIXELS = int(os.environ.get('GRAVEWRIGHT_MAP_PILLOW_MAX_PIXELS', '64000000'))
-if min(GRAVEWRIGHT_MAP_MAX_PIXELS, GRAVEWRIGHT_MAP_PILLOW_MAX_PIXELS) < 1:
+if GRAVEWRIGHT_MAP_MAX_PIXELS < 1:
     raise ValueError('Map pixel limits must be positive.')
+# Pillow decodes a whole map in memory; larger maps are prepared by libvips,
+# which streams them, whatever the largest map image in Settings → Maps.
+GRAVEWRIGHT_MAP_PILLOW_MAX_PIXELS = 64_000_000
 GRAVEWRIGHT_MAP_TILER = os.environ.get('GRAVEWRIGHT_MAP_TILER', 'auto').strip().lower()
 if GRAVEWRIGHT_MAP_TILER not in {'auto', 'vips', 'pillow'}:
     raise ValueError('GRAVEWRIGHT_MAP_TILER must be auto, vips or pillow.')
+# Map Builder limits; the owner may raise or lower them in Settings → Map Builder.
+BUILDER_MAX_CELLS = 400
+BUILDER_MAX_PIXELS = 64_000_000
+BUILDER_MAX_OBJECTS = 8000
+BUILDER_MAX_NATIVE_OBJECTS = 20_000
+BUILDER_MAX_ASSETS = 1024
+BUILDER_MAX_LAYERS = 64
+PROCEDURAL_MAX_OBJECTS = 5000
 # Empty keeps lossless WebP map tiles; 1-100 encodes uploaded maps as lossy WebP.
 _map_tile_quality = os.environ.get('GRAVEWRIGHT_MAP_TILE_QUALITY', '').strip()
 try:
@@ -286,6 +310,22 @@ else:
 GRAVEWRIGHT_HEARTBEAT_SECONDS = 5
 GRAVEWRIGHT_PRESENCE_TTL = 20
 GRAVEWRIGHT_AUTOMATION_WORKER_ENABLED = env_bool('GRAVEWRIGHT_AUTOMATION_WORKER_ENABLED', True)
+# Optional MCP endpoint for campaign GMs (docs/en/mcp.md). Remote clients also need HTTPS.
+GRAVEWRIGHT_MCP_ENABLED = env_bool('GRAVEWRIGHT_MCP_ENABLED', False)
+GRAVEWRIGHT_MCP_ALLOW_REMOTE = env_bool('GRAVEWRIGHT_MCP_ALLOW_REMOTE', False)
+# Optional GM assistant in the table: runs the operator's own `claude` and/or `codex`
+# CLI (subscription or API login) against the MCP tools above. Empty disables it; the
+# GM picks the CLI and model in the assistant window.
+GRAVEWRIGHT_ASSISTANT_CLI = tuple(dict.fromkeys(
+    value.strip().lower() for value in os.environ.get('GRAVEWRIGHT_ASSISTANT_CLI', '').split(',') if value.strip()))
+if set(GRAVEWRIGHT_ASSISTANT_CLI) - {'claude', 'codex'}:
+    raise ValueError('GRAVEWRIGHT_ASSISTANT_CLI must list claude and/or codex, separated by commas; '
+                     f'got {os.environ.get("GRAVEWRIGHT_ASSISTANT_CLI")!r}.')
+GRAVEWRIGHT_ASSISTANT_TIMEOUT_SECONDS = int(os.environ.get('GRAVEWRIGHT_ASSISTANT_TIMEOUT_SECONDS', '600'))
+GRAVEWRIGHT_COMFYUI_URL = os.environ.get('GRAVEWRIGHT_COMFYUI_URL', '').strip().rstrip('/')
+GRAVEWRIGHT_COMFYUI_WORKFLOWS = env_path('GRAVEWRIGHT_COMFYUI_WORKFLOWS', 'data/comfyui/workflows')
+if not 10 <= GRAVEWRIGHT_ASSISTANT_TIMEOUT_SECONDS <= 3600:
+    raise ValueError('GRAVEWRIGHT_ASSISTANT_TIMEOUT_SECONDS must be between 10 and 3600.')
 
 GRAVEWRIGHT_MARKETPLACE_URL = os.environ.get("GRAVEWRIGHT_MARKETPLACE_URL", "")
 GRAVEWRIGHT_MARKETPLACE_KEYS_FILE = (

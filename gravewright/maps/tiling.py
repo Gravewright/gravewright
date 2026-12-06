@@ -26,6 +26,7 @@ from django.core.files.base import ContentFile, File
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from .services import MapError
+from gravewright.administration.configuration import runtime
 
 TILE_SIZE = 512
 _DEFAULT_MAX_IMAGE_PIXELS = Image.MAX_IMAGE_PIXELS
@@ -38,13 +39,13 @@ INVALID_IMAGE_ERROR = "Choose a valid PNG, JPEG, WebP or TIFF image."
 def configure_pillow_limit():
     """Align Pillow's process-wide header guard at startup, never per upload."""
     Image.MAX_IMAGE_PIXELS = max(
-        _DEFAULT_MAX_IMAGE_PIXELS or 0, settings.GRAVEWRIGHT_MAP_MAX_PIXELS
+        _DEFAULT_MAX_IMAGE_PIXELS or 0, runtime.GRAVEWRIGHT_MAP_MAX_PIXELS
     )
 
 
 def _tile_encoding():
     """Pillow save options and the libvips suffix for raster tiles."""
-    quality = getattr(settings, "GRAVEWRIGHT_MAP_TILE_QUALITY", None)
+    quality = getattr(runtime, "GRAVEWRIGHT_MAP_TILE_QUALITY", None)
     if quality is None:
         return {"lossless": True}, ".webp[lossless]"
     return {"quality": quality, "method": 4}, f".webp[Q={quality}]"
@@ -99,7 +100,7 @@ def _load_vips():
 
 
 def engine():
-    choice = getattr(settings, "GRAVEWRIGHT_MAP_TILER", "auto")
+    choice = getattr(runtime, "GRAVEWRIGHT_MAP_TILER", "auto")
     if choice not in {"auto", "vips", "pillow"}:
         raise ImproperlyConfigured("GRAVEWRIGHT_MAP_TILER must be auto, vips or pillow.")
     if choice == "pillow":
@@ -126,11 +127,11 @@ def _reading_image():
 
 
 def _validate_size(width, height):
-    if width * height > settings.GRAVEWRIGHT_MAP_MAX_PIXELS:
+    if width * height > runtime.GRAVEWRIGHT_MAP_MAX_PIXELS:
         raise MapError(PIXEL_LIMIT_ERROR)
     if width > settings.MAP_IMAGE_MAX_WIDTH or height > settings.MAP_IMAGE_MAX_HEIGHT:
         raise MapError("Map dimensions exceed the configured limit.")
-    if tile_count(width, height) > settings.MAP_MAX_TILE_COUNT:
+    if tile_count(width, height) > runtime.MAP_MAX_TILE_COUNT:
         raise MapError("Map tile count exceeds the configured limit.")
 
 
@@ -205,7 +206,7 @@ def generate_pyramid(incoming, save_tile):
         with source:
             if source.format not in {"PNG", "JPEG", "WEBP", "TIFF"}:
                 raise MapError(INVALID_IMAGE_ERROR)
-            if source.width * source.height > settings.GRAVEWRIGHT_MAP_MAX_PIXELS:
+            if source.width * source.height > runtime.GRAVEWRIGHT_MAP_MAX_PIXELS:
                 raise MapError(PIXEL_LIMIT_ERROR)
             # PNG.getexif may decode to find trailing metadata. Scan its chunk
             # framing without caching empty EXIF before source.load instead.
@@ -231,8 +232,8 @@ def generate_pyramid(incoming, save_tile):
                 return _build_vips(incoming, save_tile, orientation)
             if width * height > getattr(settings, "GRAVEWRIGHT_MAP_PILLOW_MAX_PIXELS", 64_000_000):
                 raise MapError(
-                    "This map exceeds the Pillow pixel limit. Install the vips extra "
-                    "or configure GRAVEWRIGHT_MAP_PILLOW_MAX_PIXELS."
+                    "This map exceeds the Pillow pixel limit of 64 million pixels. "
+                    "Install libvips (the vips extra) to prepare larger maps."
                 )
             return _build_pillow(source, save_tile)
 

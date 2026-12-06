@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import re
 
-from .models import Package
+from .models import ModuleSet, Package
 
 PLACEHOLDERS = re.compile(r'\{(?:[A-Za-z_][A-Za-z0-9_.]*|\d+)\}')
 
@@ -35,10 +35,17 @@ def validate_catalog(messages):
             raise ModuleFailure('invalid_data')
 
 
-def catalogs():
+def catalogs(campaign_id=None):
+    """Languages offered to a page: every installed language package, or only the
+    ones a table activated in its modules when ``campaign_id`` is given."""
     from .packages import compatible
     result = {'en': {'name': 'English', 'messages': {}}}
-    for package in Package.objects.filter(global_enabled=True, revoked=False).order_by('pk'):
+    selected = None
+    if campaign_id is not None:
+        selected = ModuleSet.objects.filter(campaign_id=campaign_id).values_list('modules', flat=True).first() or {}
+    for package in Package.objects.filter(revoked=False).exclude(locale_catalogs={}).order_by('pk'):
+        if selected is not None and selected.get(package.module_id) != package.version:
+            continue
         if compatible(package.manifest.get('sdk', {}).get('requires')):
             result.update(deepcopy(package.locale_catalogs))
             if package.module_id == 'gravewright.translator' and 'pt-BR' in package.locale_catalogs:
@@ -48,18 +55,21 @@ def catalogs():
     return result
 
 
-def for_request(request):
-    if hasattr(request, '_gravewright_language'):
+def for_request(request, campaign_id=None):
+    """Resolve the page language; a table page passes its campaign to use its own languages."""
+    if campaign_id is None and hasattr(request, '_gravewright_language'):
         return request._gravewright_language
     from django.conf import settings
     from gravewright.accounts.models import UserPreference
     from gravewright.administration.models import HostSettings
-    available = catalogs()
+    available = catalogs(campaign_id)
     locale = request.get_signed_cookie('gravewright-language', default='')
     if request.user.is_authenticated:
         locale = UserPreference.objects.filter(user=request.user).values_list('locale', flat=True).first() or ''
     if not locale:
-        locale = HostSettings.objects.filter(pk=1).values_list('default_locale', flat=True).first() or settings.DEFAULT_LOCALE
+        from gravewright.administration.preferences import fallback
+        locale = (HostSettings.objects.filter(pk=1).values_list('default_locale', flat=True).first()
+                  or fallback('DEFAULT_LOCALE'))
     locale = locale if locale in available else 'en'
     value = {'id': locale, 'messages': available[locale]['messages'],
              'options': [{'id': key, 'name': item['name']} for key, item in available.items()]}

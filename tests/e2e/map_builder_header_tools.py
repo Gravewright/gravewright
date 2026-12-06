@@ -9,7 +9,7 @@ from __future__ import annotations
 from copy import deepcopy
 
 import map_builder_blueprints as harness
-from map_builder import MEASURE, builder_sidebar, builder_workspace, change_locale
+from map_builder import builder_tool, MEASURE, builder_sidebar, builder_workspace, change_locale
 from map_builder_asset_removal import BuilderReview
 from map_builder_reference import layout_metrics, synthetic_texture, upload_asset, wait_ready
 
@@ -27,7 +27,7 @@ def check_browser(base, seed, output, executable):
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.on('dialog', lambda dialog: (dialogs.append(dialog.message), dialog.dismiss()))
         review = BuilderReview(page, campaign)
-        size = page.locator('[data-builder-quick-brush-size]')
+        size = page.locator('[data-builder-brush=floorSize]')
         quick_name = page.locator('[data-builder-quick-name]')
 
         def quick(tool):
@@ -78,15 +78,16 @@ def check_browser(base, seed, output, executable):
 
         try:
             page.goto(review.builder); wait_ready(page)
-            for tool in ('select', 'paint', 'erase'):
+            for tool in ('select', 'paint', 'erase', 'fill', 'pan', 'zoom', 'box'):
                 button = page.locator(f'[data-builder-quick-tool={tool}]')
                 expect(button).to_have_count(1)
-                assert button.evaluate('el=>el.closest(".map-builder__header")!==null')
+                assert button.evaluate('el=>el.closest(".map-builder__rail")!==null')
+            assert size.evaluate('el=>el.closest(".map-builder__options")!==null')
             expect(size).to_have_count(1)
             quick_name.fill('Synthetic header drawing tools'); quick_name.press('Enter')
             stone = upload_asset(page, 'floor', 'Synthetic header floor.png', synthetic_texture('floor'))['id']
             tools()
-            page.locator('[data-builder-tool=floor]').click()
+            builder_tool(page, 'floor')
             page.locator('[data-builder-brush-material]').select_option(stone)
             page.locator('[data-builder-paint-mode]').select_option('rectangle')
             page.locator('[data-builder-paint-operation]').select_option('erase')
@@ -117,6 +118,23 @@ def check_browser(base, seed, output, executable):
                 assert current['x'] == old['x'] + 1 and current['y'] == old['y'] + 1
             undo(); assert saved() == baseline
             records.append({'case': 'header-Select-keeps-selection-and-supports-real-Shift-toggle-marquee-and-group-move-with-one-undo'})
+
+            # Rectangle selection drags a marquee even when it starts on an object, so nothing moves.
+            page.locator('[data-builder-quick-tool=box]').click()
+            expect(page.locator('[data-map-builder]')).to_have_attribute('data-tool', 'select')
+            expect(page.locator('[data-builder-quick-tool=box]')).to_have_attribute('aria-pressed', 'true')
+            expect(page.locator('[data-builder-quick-tool=select]')).to_have_attribute('aria-pressed', 'false')
+            review.stroke((3.5, 3.5), (7.2, 4.2)); selected(2)
+            assert saved() == baseline
+            quick('select'); expect(page.locator('[data-builder-quick-tool=box]')).to_have_attribute('aria-pressed', 'false')
+            # The bucket arms the floor tool with its fill mode; Paint returns to the freehand brush.
+            page.locator('[data-builder-quick-tool=fill]').click()
+            expect(page.locator('[data-map-builder]')).to_have_attribute('data-tool', 'floor')
+            expect(page.locator('[data-builder-paint-mode]')).to_have_value('fill')
+            expect(page.locator('[data-builder-quick-tool=fill]')).to_have_attribute('aria-pressed', 'true')
+            expect(page.locator('[data-builder-quick-tool=paint]')).to_have_attribute('aria-pressed', 'false')
+            quick('paint'); expect(page.locator('[data-builder-paint-mode]')).to_have_value('brush')
+            records.append({'case': 'rail-rectangle-selection-and-bucket-fill-arm-real-tools'})
 
             quick('paint'); change_size(3)
             click(10.25, 4.25); large = saved()
@@ -187,7 +205,7 @@ def check_browser(base, seed, output, executable):
             with page.expect_request(lambda request: request.method == 'POST' and '/map-builder/projects/' in request.url):
                 page.locator('[data-builder-save]').click()
             expect(page.locator('[data-map-builder]')).to_have_attribute('aria-busy', 'true')
-            for selector in ('[data-builder-quick-tool]', '[data-builder-quick-brush-size]', '[data-builder-quick-name]'):
+            for selector in ('[data-builder-quick-tool]', '[data-builder-brush=floorSize]', '[data-builder-quick-name]'):
                 for control in page.locator(selector).all():
                     expect(control).to_be_disabled()
             assert len(pending) == 1, len(pending)
@@ -196,7 +214,7 @@ def check_browser(base, seed, output, executable):
             page.unroute('**/map-builder/projects/*', hold_save)
             expect(size).to_be_enabled()
             page.locator('[data-builder-preview]').click()
-            for control in page.locator('[data-builder-quick-tool],[data-builder-quick-brush-size],[data-builder-quick-name],[data-builder-undo],[data-builder-redo]').all():
+            for control in page.locator('[data-builder-quick-tool],[data-builder-brush=floorSize],[data-builder-quick-name],[data-builder-undo],[data-builder-redo]').all():
                 expect(control).to_be_disabled()
             page.locator('[data-builder-preview]').click()
             expect(size).to_be_enabled()
@@ -211,8 +229,11 @@ def check_browser(base, seed, output, executable):
                     page.reload(); wait_ready(page)
                     quick('paint')
                     layout_metrics(page)
-                    bounds = page.locator('.map-builder__header').bounding_box()
-                    for control in page.locator('[data-builder-quick-tool],[data-builder-quick-brush-size]').all():
+                    # Quick tools stay inside the rail; the size field inside the options bar.
+                    for control in page.locator('[data-builder-quick-tool],[data-builder-brush=floorSize]').all():
+                        control.scroll_into_view_if_needed()
+                        bar = '.map-builder__rail' if control.get_attribute('data-builder-quick-tool') else '.map-builder__options'
+                        bounds = page.locator(bar).bounding_box()
                         box = control.bounding_box()
                         assert box['width'] >= 24 and box['height'] >= 28, box
                         assert bounds['x'] <= box['x'] and box['x'] + box['width'] <= bounds['x'] + bounds['width'] + 1, box

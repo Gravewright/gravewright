@@ -20,6 +20,7 @@ set "GW_ERROR="
 :arguments
 if "%~1"=="" goto start
 if /i "%~1"=="--help" goto help
+if /i "%~1"=="-h" goto help
 if /i "%~1"=="--check" goto argument_check
 if /i "%~1"=="--no-browser" goto argument_browser
 if /i "%~1"=="--no-pause" goto argument_pause
@@ -29,6 +30,7 @@ set "GW_ERROR=Unknown argument. Run Install Windows.bat --help for usage."
 goto failed
 :argument_check
 set "GW_CHECK=--check"
+set "GW_NO_PAUSE=1"
 set "GW_MARKETPLACE="
 shift /1
 goto arguments
@@ -42,7 +44,7 @@ shift /1
 goto arguments
 :argument_data
 if "%~2"=="" goto missing_argument
-for %%D in ("%~2\.") do set "GW_DATA=%%~fD"
+set "GW_DATA=%~2"
 shift /1
 shift /1
 goto arguments
@@ -57,6 +59,8 @@ set "GW_ERROR=The option needs a value. Run Install Windows.bat --help for usage
 goto failed
 
 :start
+call :validate_port
+if errorlevel 1 goto failed
 echo Gravewright Windows Installer
 echo.
 set "GW_ARCH=%PROCESSOR_ARCHITECTURE%"
@@ -81,6 +85,7 @@ set "GW_RUNTIME=%GRAVEWRIGHT_ROOT%\data\runner"
 if defined GRAVEWRIGHT_RUNNER_ROOT for %%D in ("%GRAVEWRIGHT_RUNNER_ROOT%\.") do set "GW_RUNTIME=%%~fD"
 set "GRAVEWRIGHT_RUNNER_ROOT=%GW_RUNTIME%"
 if not defined GW_DATA set "GW_DATA=%GRAVEWRIGHT_ROOT%\data"
+for %%D in ("%GW_DATA%\.") do set "GW_DATA=%%~fD"
 set "GW_ERROR=Cannot create the local Runner directory. Extract the ZIP to a writable folder."
 if not exist "%GW_RUNTIME%" mkdir "%GW_RUNTIME%"
 if not exist "%GW_RUNTIME%\tmp" mkdir "%GW_RUNTIME%\tmp"
@@ -90,7 +95,7 @@ if errorlevel 1 goto failed
 set "GW_WORK_CREATED=1"
 
 rem Settings apply only to this CMD process and its children.
-for %%V in (VIRTUAL_ENV PYTHONHOME PYTHONPATH UV_PROJECT UV_PYTHON UV_SYSTEM_PYTHON UV_MANAGED_PYTHON UV_NO_MANAGED_PYTHON UV_PYTHON_NO_REGISTRY UV_FROZEN UV_NO_SYNC UV_WORKING_DIR UV_CONFIG_FILE) do set "%%V="
+for %%V in (VIRTUAL_ENV PYTHONHOME PYTHONPATH UV_PROJECT UV_PYTHON UV_SYSTEM_PYTHON UV_MANAGED_PYTHON UV_NO_MANAGED_PYTHON UV_PYTHON_NO_REGISTRY UV_FROZEN UV_NO_SYNC UV_WORKING_DIR UV_CONFIG_FILE UV_PROJECT_ENVIRONMENT UV_PYTHON_INSTALL_DIR UV_PYTHON_BIN_DIR UV_PYTHON_INSTALL_MIRROR UV_PYTHON_DOWNLOADS_JSON_URL NODE_OPTIONS NODE_PATH) do set "%%V="
 set "UV_CACHE_DIR=%GW_RUNTIME%\cache"
 set "UV_PYTHON_INSTALL_DIR=%GW_RUNTIME%\python"
 set "UV_PYTHON_BIN_DIR=%GW_RUNTIME%\python-bin"
@@ -103,6 +108,10 @@ set "CARGO_HOME=%GW_RUNTIME%\cargo"
 set "RUSTUP_HOME=%GW_RUNTIME%\rustup"
 set "TEMP=%GW_RUNTIME%\tmp"
 set "TMP=%GW_RUNTIME%\tmp"
+set "TMPDIR=%GW_RUNTIME%\tmp"
+set "XDG_CACHE_HOME=%GW_RUNTIME%\xdg-cache"
+set "XDG_DATA_HOME=%GW_RUNTIME%\xdg-data"
+set "XDG_CONFIG_HOME=%GW_RUNTIME%\xdg-config"
 rem Native Windows helpers may create profile caches even when only making a shortcut.
 rem Contain those child-process writes in this installation too.
 set "LOCALAPPDATA=%GW_RUNTIME%\profile\local"
@@ -395,6 +404,34 @@ set "GW_HASH="
 for /f "usebackq skip=1 tokens=*" %%H in ("%GW_WORK%\sha256.txt") do if not defined GW_HASH set "GW_HASH=%%H"
 set "GW_HASH=%GW_HASH: =%"
 if /i "%GW_HASH%"=="%GW_EXPECTED%" exit /b 0
+exit /b 1
+
+:validate_port
+if not defined GW_PORT exit /b 0
+if not "%GW_PORT:~5%"=="" goto invalid_port
+set "GW_PORT_TEST=%GW_PORT%"
+set "GW_PORT_TEST=%GW_PORT_TEST:0=%"
+set "GW_PORT_TEST=%GW_PORT_TEST:1=%"
+set "GW_PORT_TEST=%GW_PORT_TEST:2=%"
+set "GW_PORT_TEST=%GW_PORT_TEST:3=%"
+set "GW_PORT_TEST=%GW_PORT_TEST:4=%"
+set "GW_PORT_TEST=%GW_PORT_TEST:5=%"
+set "GW_PORT_TEST=%GW_PORT_TEST:6=%"
+set "GW_PORT_TEST=%GW_PORT_TEST:7=%"
+set "GW_PORT_TEST=%GW_PORT_TEST:8=%"
+set "GW_PORT_TEST=%GW_PORT_TEST:9=%"
+if defined GW_PORT_TEST goto invalid_port
+:strip_port_zero
+if not "%GW_PORT:~0,1%"=="0" goto port_range
+set "GW_PORT=%GW_PORT:~1%"
+if not defined GW_PORT goto invalid_port
+goto strip_port_zero
+:port_range
+if %GW_PORT% LSS 1 goto invalid_port
+if %GW_PORT% GTR 65535 goto invalid_port
+exit /b 0
+:invalid_port
+set "GW_ERROR=Port must be a number from 1 to 65535."
 exit /b 1
 
 :help

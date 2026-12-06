@@ -1,0 +1,40 @@
+.ownership-modal-overlay > .table-form-modal.gm-assistant { display: flex; flex-direction: column; width: min(640px, calc(100vw - 32px)); height: min(680px, calc(100dvh - 32px)); max-height: calc(100dvh - 32px); overflow: hidden; color: var(--text); font: 14px/1.45 var(--font); }
+.gm-assistant > header { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--border); }
+.gm-assistant > header strong { flex: 1; min-width: 0; overflow: hidden; font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
+.gm-assistant button { min-height: 32px; padding: var(--space-1) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-field); color: var(--text); font: inherit; cursor: pointer; }
+.gm-assistant button:hover:not(:disabled) { border-color: var(--accent); }
+.gm-assistant button:disabled { cursor: default; opacity: .6; }
+.gm-assistant :is(button, textarea, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.gm-assistant__log { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); overflow: auto; }
+.gm-assistant__log > p { margin: 0; }
+.gm-assistant__empty { margin: auto 0; color: var(--text-muted); text-align: center; }
+.gm-assistant__message { max-width: 85%; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-raised); white-space: pre-wrap; overflow-wrap: anywhere; }
+.gm-assistant__message p { margin: 0; }
+.gm-assistant__message > p + p { margin-top: var(--space-1); }
+.gm-assistant__changes { display: grid; gap: var(--space-1); margin: var(--space-2) 0 0; padding: var(--space-2) 0 0; border-top: 1px solid var(--border); list-style: none; white-space: normal; }
+.gm-assistant__changes li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-width: 0; font-size: 13px; }
+.gm-assistant__changes li span { min-width: 0; overflow-wrap: anywhere; }
+.gm-assistant__changes button { min-height: 28px; padding: 0 var(--space-2); font-size: 13px; flex-shrink: 0; }
+.gm-assistant__undo { justify-content: flex-end; }
+.gm-assistant__message--undo { align-self: center; color: var(--text-muted); font-size: 13px; }
+.gm-assistant__message--gm { align-self: flex-end; border-color: var(--border-accent); background: var(--surface-field); }
+.gm-assistant__message--error { border-color: var(--danger-border); background: var(--danger-bg); color: var(--danger-text); }
+.gm-assistant__message--working { color: var(--text-muted); font-style: italic; }
+/* The generic modal form fills the window; this one is a compact composer under the log. */
+.table-form-modal.gm-assistant > form { display: grid; flex: none; height: auto; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border); }
+.gm-assistant form textarea { box-sizing: border-box; width: 100%; min-height: 72px; max-height: 40dvh; resize: vertical; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-field); color: var(--text); font: inherit; }
+.table-form-modal.gm-assistant > form > footer { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: 0; border: 0; }
+.gm-assistant form footer small { flex: 1; color: var(--text-muted); font-size: 12px; }
+.gm-assistant__model { max-width: 45%; min-height: 32px; padding: 0 var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-field); color: var(--text); font: inherit; font-size: 13px; }
+.gm-assistant__model[hidden] { display: none; }
+.gm-assistant [type=submit] { margin-left: auto; border-color: var(--accent); background: var(--accent); color: var(--text-on-accent, #11171d); }
+@media (max-width: 480px) {
+  .gm-assistant > header { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .gm-assistant > header strong { white-space: normal; }
+  .gm-assistant > header button:first-of-type { grid-row: 2; grid-column: 1 / -1; justify-self: start; }
+  .gm-assistant > header button:last-of-type { grid-row: 1; grid-column: 2; }
+  .ownership-modal-overlay > .table-form-modal.gm-assistant { width: calc(100vw - 16px); height: calc(100dvh - 16px); max-height: calc(100dvh - 16px); }
+  .gm-assistant__message { max-width: 100%; }
+  .gm-assistant form footer small { display: none; }
+  .gm-assistant__model { max-width: 65%; }
+}

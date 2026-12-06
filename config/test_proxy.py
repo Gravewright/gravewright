@@ -54,7 +54,7 @@ class ProxySchemeTests(SimpleTestCase):
                     'headers': [(b'x-forwarded-proto', b'https')]}
         self.assertIs(await self.observed_scope(original), original)
 
-    @override_settings(GRAVEWRIGHT_ALLOW_TUNNELS=True, TRUSTED_PROXIES=('127.0.0.1/32',))
+    @override_settings(TRUSTED_PROXIES=('127.0.0.1/32',))
     async def test_tunnels_without_scheme_headers_use_only_an_origin_matching_the_host(self):
         for host in ('first.example', 'second.example:8080'):
             for kind, expected in (('http', 'https'), ('websocket', 'wss')):
@@ -72,7 +72,6 @@ class ProxySchemeTests(SimpleTestCase):
 @override_settings(ALLOWED_HOSTS=['testserver'], TRUSTED_PROXIES=('10.0.0.0/8',),
                    SECURE_HSTS_SECONDS=31536000, CSRF_COOKIE_SECURE=True,
                    CSRF_COOKIE_NAME='__Host-gravewright-csrf',
-                   GRAVEWRIGHT_PUBLIC_ORIGIN='https://testserver',
                    CSRF_TRUSTED_ORIGINS=['https://testserver'])
 class ProxyDjangoSecurityTests(SimpleTestCase):
     async def request(self, *, peer='10.1.2.3', method='GET', path='/api/security/csrf',

@@ -27,6 +27,13 @@ A aplicação renderiza HTML Jinja2 no servidor, usa Datastar para sinais reativ
 
 IDs e atributos `data-*` dos templates conectam controladores nativos e superfícies de extensão. Alterá-los pode afetar o controlador, sinais Datastar e montagem de módulos. Confira os três ao renomear seletores ou substituir painéis inteiros.
 
+Mantenha os textos da interface focados em ações e estado. Não acrescente
+introduções decorativas, descrições que repetem um título ou detalhes de
+implementação, como os algoritmos dos mapas procedurais. Mantenha instruções dos
+controles, permissões, erros e consequências de ações destrutivas onde necessários.
+Estados vazios devem indicar o que falta e oferecer a ação correspondente.
+Preserve descrições escritas pelos usuários e conteúdos de pacotes instalados.
+
 `modules/static/gravewright_modules/domain-api.js` expõe o contrato gerado às
 páginas e aos módulos com montagem autorizada. `file-api.js` mantém bytes em
 requisições multipart e retorna blobs autenticados; `global-api.js` reúne os
@@ -262,8 +269,8 @@ exato de uma célula em cada eixo, novos IDs e referências internas de Objetos
 Inteligentes remapeadas. Limites do mapa, sobreposição global de portas e limites
 do projeto podem recusar a cópia inteira. O isolamento é um filtro do editor;
 a visibilidade do projeto e a geração nativa mantêm sua semântica existente.
-Os controles de desenho ficam na aba **Ferramentas** do painel auxiliar,
-deixando o espaço do canvas disponível quando o painel está fechado.
+Os controles de desenho ficam na barra de opções da ferramenta abaixo do
+cabeçalho, e o canvas mantém seu espaço entre o trilho de ferramentas e o painel lateral.
 
 Todos os tipos de elemento aceitam `name` autoral de até 120 caracteres. Nomes
 opcionais continuam ausentes nos elementos antigos sem nome; regiões e shaders
@@ -276,18 +283,23 @@ origem para a imagem nativa. O inspetor de Seleção possui um campo de nome por
 elemento selecionado, e camadas, catálogos de comportamento e escolhas de
 luz/porta priorizam os nomes definidos pelo autor.
 
-A faixa persistente de ferramentas da biblioteca usa `data-builder-dock-tool`
-nos controles adicionais; os seletores das ferramentas do painel continuam
-distintos. Trocar de ferramenta aplica a propriedade em foco antes de devolver
-o foco ao canvas. A faixa tem rolagem própria em telas estreitas e mantém seu
-layout ao substituir os cards de imagens pelos de luzes/efeitos nativos.
+As categorias da biblioteca são botões `data-builder-role` (mais o botão
+`data-builder-dock-tool` de Região) que funcionam como um acordeão com uma única
+categoria aberta: abrir uma arma sua ferramenta, e a lista compartilhada de
+assets é movida para logo depois do cabeçalho aberto, de modo que a leitura e a
+ordem do Tab a acompanham. Trocar de ferramenta aplica a propriedade em foco
+antes de devolver o foco ao canvas. Busca, filtro, categorias e rodapé de
+importação mantêm o layout estável quando a biblioteca de luzes/efeitos nativos
+substitui os cards de imagens.
 
-O botão **Painéis** abre as seis abas vinculadas do painel em uma grade de três
-colunas. Cada aba mantém sua posição de rolagem; o cabeçalho e as abas permanecem
-visíveis acima do conteúdo rolável. Setas, Home e End navegam pelas abas, e fechar
-o painel devolve o foco a quem o abriu. Os ajustes do pincel ativo vêm antes da
-paleta compacta de ferramentas, com a ajuda detalhada em uma seção expansível.
-Navegar ou rolar os painéis não altera o projeto salvo nem seu histórico.
+As abas do painel lateral (Biblioteca, Camadas e, enquanto há algo selecionado,
+Seleção) são vinculadas aos seus tabpanels. Cada aba mantém sua posição de
+rolagem; setas, Home e End navegam pelas abas visíveis. Configuração do mapa e
+Revisão da cena abrem no mesmo painel sob um cabeçalho com botão de fechar;
+fechar volta à aba anterior e devolve o foco a quem abriu (o menu ☰ ou o tamanho
+do mapa na barra de status). Os ajustes do pincel ativo ficam na barra de opções,
+e a ajuda detalhada do pincel é uma seção expansível ao lado dos botões de
+histórico. Navegar ou rolar os painéis não altera o projeto salvo nem seu histórico.
 
 A repintura Tiles compara o material de chão visível por cima antes de substituir
 a cobertura. Uma célula igual ou um traço livre inteiramente igual preserva os
@@ -779,39 +791,43 @@ as células da forma e aplica a substituição do chão de forma atômica;
 `workspace.js` trata a entrada e registra cada gesto concluído uma vez no histórico
 de desfazer. Cancelamento ou falha por limite de objetos preserva o documento original.
 
-O Estúdio possui um canvas em toda a largura e uma biblioteca horizontal abaixo
-dele. A aba **Ferramentas** do painel auxiliar existente reúne botões das
-ferramentas, material, opções do pincel, camada ativa e encaixe na grade. Esses
-controles mantêm os hooks `data-builder-*` e listeners existentes, sem duplicação
-no DOM. O cabeçalho reúne o campo rápido de nome do mapa, atalhos Selecionar,
-Pintar e Apagar e tamanho do pincel; depois, desfazer/refazer antes do botão de
-estado do salvamento, prévia e geração de cena. Os controles rápidos usam hooks
-próprios e compartilham o estado existente de ferramenta e pincel com
-Ferramentas. Pintar restaura o pincel livre de chão e a operação de pintura e
-seleciona a categoria Chão na biblioteca. Apagar mantém a exclusão
-do objeto inteiro. O tamanho espelha Ferramentas e fica ativo para o pincel livre
-de chão, inclusive borracha por área. Mantém os limites de 1–20 células com encaixe
-e 0,05–20 sem encaixe e os atalhos de colchetes. A seleção mantém Shift-clique e
-seleção por caixa. Prévia e
-requisições pendentes desativam esses controles de edição. O nome rápido espelha
-Configurações: Enter ou sair do campo aplica uma operação de histórico, Escape
-cancela o rascunho e Ctrl+S aplica o nome atual antes de salvar. Os atalhos do
-histórico continuam Ctrl+Z, Ctrl+Shift+Z e Ctrl+Y.
-Busca, importação, coleção e categorias por tipo continuam
-acessíveis ao recolher os cards da biblioteca. O destaque inicial de Chão mostra
-todas as imagens disponíveis da campanha; escolher a categoria Chão, Parede,
-Porta ou Objeto também ativa sua ferramenta de desenho. Escolher um preset de
-luz/efeito nativo ativa sua ferramenta de posicionamento. O seletor em
-Ferramentas acompanha o pincel ativo e inclui imagens individuais, famílias de assets e sua aparência
-padrão. Cards de famílias também aparecem na biblioteca. A importação usa a modal
-padrão da aplicação para escolher arquivos, tipo de imagem e família opcional;
-dois cliques no card de uma imagem abrem seu editor de tipo e família. Luzes mostram instruções de
-posicionamento sem se tornarem uma classificação de asset de imagem. Painéis, no
-canto superior direito da área de desenho, abre o mesmo painel auxiliar com
-ferramentas, camadas, seleção, configurações, projetos e revisão. O painel começa fechado; selecionar
-ou pintar não o abre. Fechá-lo mantém a biblioteca acessível. Os formulários
-existentes de propriedades e configuração permanecem nesses painéis, e os hooks
-antigos ocultos no DOM preservam a compatibilidade do controlador. As propriedades
+O Estúdio organiza cabeçalho, barra de opções da ferramenta, trilho de
+ferramentas à esquerda, canvas com sua barra de status e painel lateral em uma
+grade CSS; em 900 px ou menos o painel lateral passa para baixo do canvas e pode
+ser recolhido até a barra de abas. O cabeçalho reúne o campo rápido de nome do
+mapa com o popover Projetos salvos, o estado do salvamento, Prévia, Gerar/Atualizar
+cena e o menu ☰ (Voltar ao jogo, Testar comportamento, Ferramentas do Builder,
+Rede da cena, Configuração do mapa, Revisão da cena). Menus e popovers aceitam
+Escape, cliques fora e navegação por setas. Os botões `data-builder-quick-tool`
+do trilho são Selecionar, Pintar, Apagar, Preenchimento, Mover vista, Zoom e
+Seleção retangular. Pintar restaura o pincel livre de chão e a operação de
+pintura e abre a categoria Chão; Preenchimento arma a mesma ferramenta no modo
+de preenchimento e fica desativado em Pintura. Zoom é uma ferramenta do viewport:
+um clique aproxima em torno do ponteiro, e Alt/Shift+clique ou o botão direito
+afasta. Seleção retangular mantém a ferramenta Selecionar, mas sempre inicia uma
+caixa de seleção, mesmo sobre um objeto. A barra de opções reúne o modo de
+edição, o campo único de tamanho do pincel (`data-builder-brush=floorSize`,
+1–20 células com encaixe ou 0,05–20 sem encaixe, atalhos de colchetes),
+material, camada ativa, encaixe e os demais campos do pincel, seguidos de
+desfazer/refazer; ela rola na horizontal quando necessário. A seleção mantém
+Shift-clique e seleção por caixa. Prévia e requisições pendentes desativam esses
+controles de edição. O nome rápido espelha a Configuração do mapa: Enter ou sair
+do campo aplica uma operação de histórico, Escape cancela o rascunho e Ctrl+S
+aplica o nome atual antes de salvar. Os atalhos do histórico continuam Ctrl+Z,
+Ctrl+Shift+Z e Ctrl+Y.
+A biblioteca mantém busca, filtro de coleção, categorias e, num rodapé fixo,
+Importar assets com as Configurações da biblioteca. As categorias começam
+recolhidas; escolher a categoria Chão, Parede, Porta ou Objeto também ativa sua
+ferramenta de desenho, e importar abre a categoria do tipo importado. Escolher um
+preset de luz/efeito nativo ativa sua ferramenta de posicionamento. O seletor de
+material na barra de opções acompanha o pincel ativo e inclui imagens
+individuais, famílias de assets e sua aparência padrão. Cards de famílias também
+aparecem na biblioteca. A importação usa a modal padrão da aplicação para
+escolher arquivos, tipo de imagem e família opcional; dois cliques no card de
+uma imagem abrem seu editor de tipo e família. Luzes mostram instruções de
+posicionamento sem se tornarem uma classificação de asset de imagem.
+Os formulários
+existentes de propriedades e configuração permanecem nesses painéis. As propriedades
 dos objetos ficam em Seleção; esta interface não acrescenta uma modal de propriedades.
 Componentes permanece planejado. Revisão mostra resumo, geração e atualização da
 cena vinculada. Controles de visualização e dimensões em células ficam na parte inferior da

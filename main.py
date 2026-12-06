@@ -33,7 +33,7 @@ def main():
         signal.signal(signal.SIGTERM, stop_managed)
         if hasattr(signal, 'SIGBREAK'):
             signal.signal(signal.SIGBREAK, stop_managed)
-        supervisor = Supervisor(origin, state, database, media, settings.GRAVEWRIGHT_HOST, settings.GRAVEWRIGHT_PORT)
+        supervisor = Supervisor(origin, state, database, media, settings.GRAVEWRIGHT_LISTEN_ADDRESS, settings.GRAVEWRIGHT_PORT)
         try:
             supervisor.run()
         except KeyboardInterrupt:
@@ -41,11 +41,8 @@ def main():
         return
 
     sys.argv = [arg for arg in sys.argv if arg not in {'--dev', '--managed'}]
-    host = settings.GRAVEWRIGHT_HOST
-    if ':' in host and not host.startswith('['):
-        host = f'[{host}]'
     execute_from_command_line([
-        sys.argv[0], 'runserver', f'{host}:{settings.GRAVEWRIGHT_PORT}', *sys.argv[1:],
+        sys.argv[0], 'runserver', f'{settings.GRAVEWRIGHT_LISTEN_ADDRESS}:{settings.GRAVEWRIGHT_PORT}', *sys.argv[1:],
     ])
 
 

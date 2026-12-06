@@ -35,8 +35,10 @@ with ZipFile(archive_data,'w') as archive:
   archive.writestr('locales/'+locale+'.json',json.dumps(catalogs[locale]))
 host().install_local(archive_data.getvalue(),expected_type='module')
 language_client=Client();language_client.force_login(owner)
-activated=language_client.post('/api/module-packages/activation',{
- 'id':manifest['id'],'version':manifest['version'],'enabled':True},content_type='application/json')
+# Installed language packages are turned on per table by its GM.
+current=language_client.get(f'/api/tables/{c.pk}/modules').json()
+activated=language_client.post(f'/api/tables/{c.pk}/modules',{'modules':{manifest['id']:manifest['version']},
+ 'replacements':{},'expectedRevision':current['moduleSetRevision']},content_type='application/json')
 assert activated.status_code==200,activated.content
 owner.name='Settings';owner.save(update_fields=['name'])
 player.name='New';player.save(update_fields=['name'])
@@ -162,24 +164,28 @@ def check(gm, player, data, output):
         expect(gm.locator('[data-smart-object-modal]')).to_be_visible()
         gm.locator('[data-blueprint-close]').click()
 
-    # Deactivating the language pack restores the English host fallback while
+    # Turning the language pack off in the table restores the English host fallback while
     # preserving the authored scene and the account's explicit locale choice.
-    gm.evaluate('''async()=>{
+    gm.evaluate('''async args=>{
       const {HttpClient}=await import('/static/gravewright_modules/http-client.js');
-      return new HttpClient().post('/api/module-packages/activation',
-        {id:'gravewright.translator',version:'0.1.0',enabled:false});
-    }''')
+      const http=new HttpClient(), path='/api/tables/'+args.campaign+'/modules', state=await http.get(path);
+      const modules=Object.fromEntries(state.modules.filter(row=>row.id!=='gravewright.translator').map(row=>[row.id,row.version]));
+      if (args.enabled) modules['gravewright.translator']='0.1.0';
+      return http.post(path,{modules,replacements:{},expectedRevision:state.moduleSetRevision});
+    }''', {'campaign': data['campaign'], 'enabled': False})
     gm.goto(f'{base}/game/{data["campaign"]}')
     gm.wait_for_function('!!gravewrightMaps.board?.viewport()')
     assert gm.locator('html').get_attribute('lang') == 'en'
     gm.locator('.game-menubar__logo').click()
     gm.locator('.house-menu__section').nth(3).click()
     expect(gm.locator('[data-shortcut-settings] header strong')).to_have_text('Keyboard shortcuts')
-    gm.evaluate('''async()=>{
+    gm.evaluate('''async args=>{
       const {HttpClient}=await import('/static/gravewright_modules/http-client.js');
-      return new HttpClient().post('/api/module-packages/activation',
-        {id:'gravewright.translator',version:'0.1.0',enabled:true});
-    }''')
+      const http=new HttpClient(), path='/api/tables/'+args.campaign+'/modules', state=await http.get(path);
+      const modules=Object.fromEntries(state.modules.filter(row=>row.id!=='gravewright.translator').map(row=>[row.id,row.version]));
+      if (args.enabled) modules['gravewright.translator']='0.1.0';
+      return http.post(path,{modules,replacements:{},expectedRevision:state.moduleSetRevision});
+    }''', {'campaign': data['campaign'], 'enabled': True})
     gm.reload()
     game(gm)
     assert gm.locator('html').get_attribute('lang') == 'es'

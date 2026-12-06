@@ -3,6 +3,7 @@ import { renderReleaseNotes } from './release-notes.js';
 import { createUpdateProgress } from './update-progress.js';
 import { createTranslator } from '/static/gravewright_modules/i18n.js';
 import { packageTagLabel } from './package-tags.js';
+import { installationSettings } from './installation-settings.js';
 import { compareVersions, currentReleases, packageBadges } from './package-library.js';
 function openPackageModal(element) {
   const placeholder = document.createComment('package-modal');
@@ -303,7 +304,8 @@ function modules(root) {
           : ui('Package installed. It is now in your library.', 'Pacote instalado. Ele já está na sua biblioteca.', 'Paquete instalado. Ya está en tu biblioteca.'));
         show(root, "[role=status]", true);
       });
-      if (installedOnly && (local?.locales || local?.django) && (!local.revoked || local.globalEnabled)) {
+      // Modules, language packages included, are turned on in each table; only Django apps run server-wide.
+      if (installedOnly && local?.django && (!local.revoked || local.globalEnabled)) {
         const button = document.createElement('button');
         button.type = 'button';
         button.dataset.action = 'global-activation';
@@ -765,7 +767,7 @@ function initialize() {
     componentDisposers.delete(root);
     delete root.dataset.initialized;
   }
-  for (const [selector, start] of [["[data-module-catalog]", modules], ["[data-administration]", administration], ["[data-privacy-settings]", privacySettings], ["[data-default-marketplace]", defaultMarketplace]]) document.querySelectorAll(selector).forEach((root) => {
+  for (const [selector, start] of [["[data-module-catalog]", modules], ["[data-administration]", administration], ["[data-privacy-settings]", privacySettings], ["[data-installation-settings]", installationSettings], ["[data-default-marketplace]", defaultMarketplace]]) document.querySelectorAll(selector).forEach((root) => {
     if (root.dataset.initialized) return;
     root.dataset.initialized = "true";
     const dispose = start(root);

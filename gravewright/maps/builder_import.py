@@ -18,6 +18,7 @@ from gravewright.campaigns.models import Campaign
 from gravewright.journals.services import identifier
 from . import builder_services as builder, objects, services, tiling
 from .models import MapAsset, MapBuilderProject
+from gravewright.administration.configuration import runtime
 
 
 EXTERNAL_CONTENT = "Only walls, doors and lights are imported as editable objects. Other scene content remains in the scene."
@@ -27,7 +28,7 @@ UNSUPPORTED_OBJECTS = "Scene objects that cannot be represented in Map Builder r
 def read_background(scene):
     """Read the complete base raster, excluding all native overlays and secrets."""
     if scene.width * scene.height > min(builder.LIMITS["maxPixels"],
-                                       builder.settings.GRAVEWRIGHT_MAP_MAX_PIXELS,
+                                       runtime.GRAVEWRIGHT_MAP_MAX_PIXELS,
                                        builder.settings.GRAVEWRIGHT_MAP_PILLOW_MAX_PIXELS):
         raise services.MapError("The map exceeds the builder image pixel limit.")
     tiling._validate_size(scene.width, scene.height)

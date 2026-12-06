@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 
 import map_builder_blueprints as harness
-from map_builder import MEASURE, builder_sidebar, builder_tool, builder_workspace, change_locale
+from map_builder import builder_category, MEASURE, builder_sidebar, builder_tool, builder_workspace, change_locale
 from map_builder_asset_removal import BuilderReview
 from map_builder_reference import set_name, wait_ready
 
@@ -41,7 +41,7 @@ def check_browser(base, seed, output, executable):
 
         def place(kind, preset, x, y):
             builder_sidebar(page, 'library')
-            page.locator('[data-builder-role=light]' if kind == 'lights' else '[data-builder-role=effect]').click()
+            builder_category(page, 'light' if kind == 'lights' else 'effect')
             if kind != 'lights':
                 page.locator('[data-builder-collection-filter]').select_option('particle' if kind == 'particles' else 'shader')
             singular = {'lights': 'light', 'particles': 'particle', 'shaders': 'shader'}[kind]
@@ -149,7 +149,7 @@ def check_browser(base, seed, output, executable):
             baseline = review.save()
 
             builder_sidebar(page, 'library')
-            page.locator('[data-builder-role=light]').click()
+            builder_category(page, 'light')
             page.locator('[data-builder-light-preset=torch]').click()
             page.mouse.dblclick(*point(8, 9))
             modal = page.locator('[data-builder-native-editor=lights]')

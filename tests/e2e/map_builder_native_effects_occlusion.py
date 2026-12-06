@@ -9,7 +9,7 @@ from io import BytesIO
 from uuid import uuid4
 
 import map_builder_blueprints as harness
-from map_builder import builder_sidebar, builder_tool, builder_workspace
+from map_builder import builder_category, builder_sidebar, builder_tool, builder_workspace
 from map_builder_reference import wait_ready
 
 
@@ -110,7 +110,7 @@ def check_browser(base, seed, output, executable):
             # and never reaches a live shader. Correcting it restarts the preview.
             page.locator('[data-builder-preview]').click()
             builder_sidebar(page, 'library')
-            page.locator('[data-builder-role=effect]').click()
+            builder_category(page, 'effect')
             page.locator('[data-builder-collection-filter]').select_option('shader')
             page.locator('[data-builder-shader-preset=orb-1]').click()
             coordinate = page.locator('[data-builder-canvas]').evaluate("""svg => {

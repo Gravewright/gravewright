@@ -246,7 +246,7 @@ def main():
             **os.environ, "PYTHONUNBUFFERED": "1", "DJANGO_SETTINGS_MODULE": "config.does_not_exist",
             "PYTHONPYCACHEPREFIX": sys.pycache_prefix,
             "DJANGO_DEBUG": "true", "DJANGO_SECRET_KEY": "django-insecure-inherited-must-be-ignored",
-            "DJANGO_ALLOWED_HOSTS": "*", "GRAVEWRIGHT_HOST": "0.0.0.0",
+            "DJANGO_ALLOWED_HOSTS": "*",
             "GRAVEWRIGHT_PUBLIC_ORIGIN": "https://foreign.example.test", "DJANGO_SECURE_COOKIES": "true",
             "GRAVEWRIGHT_DATABASE": str(ignored_data / "database.sqlite3"),
             "GRAVEWRIGHT_MEDIA_ROOT": str(ignored_data / "media"),

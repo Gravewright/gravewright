@@ -19,7 +19,7 @@ import time
 import traceback
 from urllib.request import urlopen
 
-from map_builder import ROOT, MEASURE, change_locale, fixture_environment, serve
+from map_builder import builder_category, builder_library_tab, ROOT, MEASURE, change_locale, fixture_environment, serve
 
 
 def synthetic_texture(kind):
@@ -50,12 +50,11 @@ REFERENCE_GEOMETRY = """()=>{
   return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height};};
  const font=selector=>{const s=getComputedStyle(document.querySelector(selector));
   return {family:s.fontFamily,size:s.fontSize,weight:s.fontWeight};};
- return {header:box('.map-builder__header'),canvas:box('[data-builder-viewport]'),
-  removedBars:document.querySelectorAll('.map-builder__toolbars,.map-builder__tool-rail').length,
-  dock:box('.map-builder__asset-dock'),status:box('.map-builder__status'),
-  fonts:{interface:font('.map-builder'),brand:font('.map-builder__brand'),
-   back:font('.map-builder__back'),quickName:font('[data-builder-quick-name]')},
-  activeToolStyle:(()=>{const s=getComputedStyle(document.querySelector('[data-builder-tool=wall]'));
+ return {header:box('.map-builder__header'),options:box('.map-builder__options'),rail:box('.map-builder__rail'),
+  canvas:box('[data-builder-viewport]'),panel:box('.map-builder__panel'),status:box('.map-builder__status'),
+  railTools:[...document.querySelectorAll('.map-builder__rail [data-builder-quick-tool]')].map(el=>el.dataset.builderQuickTool),
+  fonts:{interface:font('.map-builder'),brand:font('.map-builder__brand'),quickName:font('[data-builder-quick-name]')},
+  activeToolStyle:(()=>{const s=getComputedStyle(document.querySelector('.map-builder__rail [aria-pressed=true]')||document.querySelector('.map-builder__rail button'));
    return {border:s.borderTopColor,background:s.backgroundImage,color:s.color};})(),
   labels:{header:document.querySelector('.map-builder__header').innerText,
    name:document.querySelector('[data-builder-quick-name]').value},
@@ -65,20 +64,20 @@ REFERENCE_GEOMETRY = """()=>{
 
 def reference_geometry(page):
     result = page.evaluate(REFERENCE_GEOMETRY)
-    # Drawing options live in Tools. The canvas reclaims both removed bars;
-    # the desktop header and library keep their existing heights.
-    assert result['removedBars'] == 0, result
+    # Header, tool options, a left tool rail, the canvas with its status bar
+    # and the side panel, at the owner's 1586 x 992 reference size.
+    assert result['railTools'] == ['select', 'paint', 'erase', 'fill', 'pan', 'zoom', 'box'], result
     expected = {
-        'header': {'top': 0, 'height': 60},
-        'canvas': {'left': 0, 'top': 60, 'right': 1586, 'bottom': 792},
-        'dock': {'left': 0, 'top': 792, 'right': 1586, 'height': 200, 'bottom': 992},
+        'header': {'top': 0, 'height': 56},
+        'options': {'left': 0, 'top': 56, 'right': 1586, 'height': 48},
+        'rail': {'left': 0, 'top': 104, 'width': 52, 'bottom': 992},
+        'canvas': {'left': 52, 'top': 104, 'right': 1226, 'bottom': 948},
+        'status': {'left': 52, 'top': 948, 'right': 1226, 'bottom': 992},
+        'panel': {'left': 1226, 'top': 104, 'right': 1586, 'bottom': 992},
     }
     for area, dimensions in expected.items():
         for key, value in dimensions.items():
             assert abs(result[area][key] - value) <= 1, (area, key, value, result)
-    canvas, status = result['canvas'], result['status']
-    assert canvas['left'] <= status['left'] < status['right'] <= canvas['right'], result
-    assert canvas['top'] <= status['top'] < status['bottom'] <= canvas['bottom'], result
     return result
 
 
@@ -89,12 +88,10 @@ def close_panel(page):
 
 
 def set_name(page, name):
+    from map_builder import builder_sidebar
+
     close_panel(page)
-    page.locator('.map-builder__layers-toggle').click()
-    page.locator('[data-builder-sidebar-tab=settings][role=tab]').click()
-    details = page.locator('[data-builder-settings]')
-    if not details.evaluate('el=>el.open'):
-        details.locator('summary').click()
+    builder_sidebar(page, 'settings')
     field = page.locator('[data-builder-form] [name=name]')
     field.fill(name)
     field.press('Tab')
@@ -126,7 +123,10 @@ def create_layer(page, name='Synthetic test layer'):
 def upload_asset(page, kind, name, content):
     """Import through the same explicit type form used by a GM."""
     from playwright.sync_api import expect
+    from map_builder import builder_library_tab
 
+    builder_library_tab(page)
+    builder_library_tab(page)
     page.locator('[data-builder-import]').click()
     modal = page.locator('[data-builder-import-modal]')
     expect(modal).to_be_visible()
@@ -146,16 +146,16 @@ def chrome_only(page):
     from playwright.sync_api import expect
 
     for selector in (
-        '.map-builder__library', '.map-builder__utility-tools',
+        '[data-builder-panel-heading]', '[data-builder-menu]', '[data-builder-projects-panel]',
         '[data-builder-snap-step]', '[data-builder-toggle-grid]',
-        '[data-builder-tool-help]',
-        '[data-builder-classify]', '.map-builder__sidebar-tabs',
+        '[data-builder-tool-help]', '[data-builder-classify]',
         '[data-builder-notice]', '[role=dialog]', 'dialog',
     ):
         expect(page.locator(selector + ':visible')).to_have_count(0)
     expect(page.locator('[data-builder-assets] [data-asset-id=""]')).to_have_count(0)
-    expect(page.locator('.map-builder__asset-details')).to_be_visible()
-    assert not page.locator('.map-builder__asset-details').evaluate('element => element.open')
+    expect(page.locator('[data-builder-library-settings]')).to_be_visible()
+    expect(page.locator('[data-builder-library-settings]')).to_have_attribute('aria-expanded', 'false')
+    expect(page.locator('.map-builder__asset-details')).to_be_hidden()
 
 
 def layout_metrics(page):
@@ -166,7 +166,7 @@ def layout_metrics(page):
     assert metrics['scrollWidth'] <= metrics['viewport'] + 1, metrics
     canvas = page.locator('[data-builder-viewport]').bounding_box()
     assert canvas['height'] >= 180 and canvas['width'] >= 180, canvas
-    expect(page.locator('.map-builder__toolbars,.map-builder__tool-rail')).to_have_count(0)
+    expect(page.locator('.map-builder__rail [data-builder-quick-tool]')).to_have_count(7)
     controls = page.locator('.map-builder__header').evaluate("""header=>{
       const bounds=header.getBoundingClientRect();
       return [...header.querySelectorAll('input,select,button,a')]
@@ -213,9 +213,11 @@ def check_browser(base, seed, output, executable):
             page.goto(builder)
             wait_ready(page)
             expect(page.locator('html')).to_have_attribute('lang', 'pt-BR')
-            expect(page.locator('[data-builder-tool=wall]')).to_have_attribute('aria-pressed', 'true')
+            expect(page.locator('[data-map-builder]')).to_have_attribute('data-tool', 'wall')
             expect(page.locator('[data-builder-role=floor]')).to_have_attribute('aria-pressed', 'true')
-            expect(page.locator('[data-builder-assets-empty]')).to_be_visible()
+            # Categories start folded, as in the owner's reference screen.
+            expect(page.locator('[data-builder-library-choose]')).to_be_visible()
+            expect(page.locator('[data-builder-role][aria-expanded=true]')).to_have_count(0)
             chrome_only(page)
             records.append({'case': 'empty-reference-desktop', 'geometry': reference_geometry(page),
                             'metrics': layout_metrics(page)})
@@ -263,12 +265,12 @@ def check_browser(base, seed, output, executable):
             expect(page.locator('[data-builder-assets] [data-asset-id]')).to_have_attribute('data-asset-id', assets['floor'])
 
             for kind in ('floor', 'wall'):
-                page.locator(f'[data-builder-role={kind}]').click()
+                builder_category(page, kind)
                 card = page.locator(f'[data-asset-id="{assets[kind]}"]')
                 card.click()
                 from map_builder import builder_sidebar
                 builder_sidebar(page, 'tools')
-                expect(page.locator(f'[data-builder-tool={kind}]')).to_have_attribute('aria-pressed', 'true')
+                expect(page.locator('[data-map-builder]')).to_have_attribute('data-tool', kind)
                 material = page.locator('[data-builder-brush-material]')
                 thumbnail = page.locator('[data-builder-brush-thumbnail]')
                 expect(material).to_have_value(assets[kind])
@@ -293,21 +295,23 @@ def check_browser(base, seed, output, executable):
             thickness.press('Tab')
             for span in ((8, 8, 28, 8), (28, 8, 28, 22), (28, 22, 8, 22), (8, 22, 8, 8)):
                 drag(*span)
+                # A new wall stays selected; Escape keeps the next stroke off its end node.
+                page.keyboard.press('Escape')
             expect(page.locator('[data-builder-floors] [data-object-id]')).to_have_count(280)
             expect(page.locator('[data-builder-walls] [data-object-id]')).to_have_count(4)
-            expect(page.locator('.map-builder__library')).to_be_hidden()
+            expect(page.locator('[data-builder-panel-heading]')).to_be_hidden()
 
             # Changing the library during selection must not move the wall or camera.
             original_wall = page.locator('[data-builder-walls]').inner_html()
             before = page.locator('[data-builder-viewport]').bounding_box()
-            page.locator('[data-builder-role=light]').click()
+            builder_category(page, 'light')
             expect(page.locator('[data-builder-import]')).to_be_visible()
             tool('select')
             target = point(18, 8)
             page.mouse.click(target['x'], target['y'])
             assert page.locator('[data-builder-walls]').inner_html() == original_wall
             assert page.locator('[data-builder-viewport]').bounding_box() == before
-            expect(page.locator('.map-builder__library')).to_be_hidden()
+            expect(page.locator('[data-builder-panel-heading]')).to_be_hidden()
 
             with page.expect_response(lambda response: '/map-builder/projects/' in response.url
                                       and response.request.method == 'POST') as saved:
@@ -334,17 +338,18 @@ def check_browser(base, seed, output, executable):
             # Reload the saved project to review the default Floor library and actual persistence.
             page.reload()
             wait_ready(page)
-            tool('wall')
-            page.locator('[data-builder-brush-material]').select_option(assets['wall'])
-            expect(page.locator('[data-builder-tool=wall]')).to_have_attribute('aria-pressed', 'true')
-            expect(page.locator('[data-map-builder]')).to_have_attribute('data-save-state', 'saved')
-            active_border = page.locator('[data-builder-tool=wall]').evaluate('el=>getComputedStyle(el).borderTopColor')
-            inactive_border = page.locator('[data-builder-tool=floor]').evaluate('el=>getComputedStyle(el).borderTopColor')
-            assert active_border != inactive_border, ('Active tool needs its reference accent border', active_border)
             expect(page.locator('[data-builder-role=floor]')).to_have_attribute('aria-pressed', 'true')
             expect(page.locator('[data-builder-assets] [data-asset-id]')).to_have_count(1)
             expect(page.locator('[data-builder-assets] [data-asset-id]')).to_have_attribute('data-asset-id', assets['floor'])
-            expect(page.locator('[data-builder-title]')).to_have_text('Taverna do Vale')
+            tool('wall')
+            page.locator('[data-builder-brush-material]').select_option(assets['wall'])
+            expect(page.locator('[data-map-builder]')).to_have_attribute('data-tool', 'wall')
+            expect(page.locator('[data-builder-role=wall]')).to_have_attribute('aria-pressed', 'true')
+            expect(page.locator('[data-map-builder]')).to_have_attribute('data-save-state', 'saved')
+            active_border = page.locator('[data-builder-role=wall]').evaluate('el=>getComputedStyle(el).borderTopColor')
+            inactive_border = page.locator('[data-builder-role=door]').evaluate('el=>getComputedStyle(el).borderTopColor')
+            assert active_border != inactive_border, ('Active tool needs its reference accent border', active_border)
+            expect(page.locator('[data-builder-title]')).to_have_value('Taverna do Vale')
             expect(page.locator('[data-builder-dimensions]')).to_have_text('40 × 30 células')
             chrome_only(page)
             records.append({'case': 'populated-reference-desktop', 'geometry': reference_geometry(page),
@@ -390,8 +395,8 @@ def check_browser(base, seed, output, executable):
                 page.screenshot(path=str(output / f'reference-long-{width}.png'))
 
             for locale, words in (
-                ('en', ('Back to game', 'Preview', 'Generate scene', 'Wall', 'Floor', '40 × 30 cells')),
-                ('es', ('Volver al juego', 'Vista previa', 'Generar escena', 'Pared', 'Suelo', '40 × 30 celdas')),
+                ('en', ('Back to game', 'Preview', 'Generate scene', 'Walls', 'Floor', '40 × 30 cells')),
+                ('es', ('Volver al juego', 'Vista previa', 'Generar escena', 'Paredes', 'Suelo', '40 × 30 celdas')),
             ):
                 localized_context = browser.new_context(viewport={'width': 1586, 'height': 992})
                 localized_context.add_cookies([{**seed['sessions']['gm'], 'url': base}])
@@ -407,8 +412,8 @@ def check_browser(base, seed, output, executable):
                     wait_ready(localized)
                     expect(localized.locator('html')).to_have_attribute('lang', locale)
                     for selector, text in zip(('.map-builder__back', '[data-builder-preview]',
-                                               '[data-builder-generate]', '[data-builder-tool=wall]',
-                                               '[data-builder-tool=floor]', '[data-builder-dimensions]'), words):
+                                               '[data-builder-generate]', '[data-builder-role=wall]',
+                                               '[data-builder-role=floor]', '[data-builder-dimensions]'), words):
                         expect(localized.locator(selector)).to_have_text(text)
                     chrome_only(localized)
                     records.append({'case': 'localized-reference-render', 'locale': locale,

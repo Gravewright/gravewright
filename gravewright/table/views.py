@@ -12,6 +12,7 @@ from django.views.decorators.http import require_GET
 from gravewright.accounts.services import AuthError
 from gravewright.campaigns.services import get_campaign
 from gravewright.web.responses import navigate
+from gravewright.administration.configuration import runtime
 
 ROOT = Path(__file__).parent
 DOCK = json.loads((ROOT / "dock.json").read_text(encoding="utf-8"))
@@ -42,8 +43,10 @@ def table(request, campaign_id, detached_chat=False):
         "system_id": resolve_system_id(campaign.system),
         **TEXT,
         't': lambda key: TOOL_TEXT.get(key, key),
-        'renderer_debug': settings.APP_DEBUG,
+        'renderer_debug': runtime.APP_DEBUG,
         'command_palette_enabled': settings.COMMAND_PALETTE_ENABLED,
+        # The GM assistant runs a CLI on this machine; only the campaign GM sees it.
+        'assistant_enabled': bool(settings.GRAVEWRIGHT_ASSISTANT_CLI) and owner and member_role == 'gm',
         'lobby_enabled': settings.LOBBY_READY_CHECK_ENABLED,
         "detached_chat": detached_chat,
         "campaign": campaign,
@@ -67,7 +70,10 @@ def table(request, campaign_id, detached_chat=False):
             and (p['id'] != 'items' or ruleset.get('itemTypes'))
         ],
     }
+    from gravewright.modules.localization import for_request
     from gravewright.web.localization import template_context
+    # A table shows a translation only while its GM keeps the language module active there.
+    for_request(request, campaign.pk)
     context.update(template_context(request))
     if not detached_chat:
         from gravewright.actors import services as actors

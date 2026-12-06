@@ -95,7 +95,7 @@ def recover_source(project, data=None):
 
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(allow_abbrev=False)
+    parser = argparse.ArgumentParser(allow_abbrev=False, add_help=False)
     parser.add_argument('--project', type=Path, required=True)
     parser.add_argument('--data-dir', type=Path)
     args, remaining = parser.parse_known_args()
@@ -103,7 +103,7 @@ if __name__ == '__main__':
         project = args.project.resolve()
         data_path = args.data_dir.expanduser() if args.data_dir else Path('data')
         data = (data_path if data_path.is_absolute() else project / data_path).resolve()
-        python = recover_source(project, data)
+        python = sys.executable if any(item in remaining for item in ('--help', '-h')) else recover_source(project, data)
         command = [python, '-X', 'utf8', str(project / 'scripts/gravewright_runner.py'),
                    '--data-dir', str(data), *remaining]
         if os.name == 'nt':

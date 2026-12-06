@@ -8,6 +8,7 @@ import { moveSelectionToLayer } from './layer-model.js';
 import { sameDocument } from './asset-removal.js';
 import { interactiveObjectPresets, openInteractiveObjectCatalog } from './interactive-presets.js';
 import { defaultBlueprint } from './blueprint-model.js';
+import { createDoorArtworkPreview } from './door-artwork-preview.js';
 
 export function createInspectorController({ root, state, t, signal: parentSignal, toolHints, selection, library,
     isBusy, isDisposed, commit, renderCanvas, renderLayers, renderSelection, applyPreviewControls,
@@ -136,6 +137,7 @@ export function createInspectorController({ root, state, t, signal: parentSignal
         }
         if (kind === 'walls') container.append(node('p', { class: 'map-builder__hint' },
             t('Drag wall nodes to reshape connected walls. Use + to add a node or extend an endpoint.')));
+        const doorArtwork = kind === 'doors' ? createDoorArtworkPreview(t) : null;
         const row = node('div', { class: 'map-builder__fields' });
         const addField = (label, key, min, max, step = 'any') => {
             const wrapper = node('label', {}, t(label));
@@ -158,6 +160,7 @@ export function createInspectorController({ root, state, t, signal: parentSignal
                     && (kind !== 'walls' || length(item) >= .1);
                 if (!valid) { state.document = before; notify(t('Keep objects inside the map. Doors must be 0.25 to 20 cells long and cannot overlap another door.'), [], 'error'); renderProperties(); return; }
                 commit(); renderCanvas();
+                doorArtwork?.update(assetById(item.assetId), item);
             }, { signal });
         };
         const bounds = documentBounds(state.document);
@@ -214,6 +217,8 @@ export function createInspectorController({ root, state, t, signal: parentSignal
             }, { signal });
         }
         if (kind === 'doors') {
+            doorArtwork.update(assetById(item.assetId), item);
+            container.append(doorArtwork.element);
             const anchorLabel = node('label', {}, t('Rotation anchor point'));
             const anchorSelect = node('select', { 'data-builder-property': 'rotationAnchor' });
             for (const [value, text] of [['', 'Default (center)'], ['start', 'Start of door'], ['center', 'Center of door'], ['end', 'End of door']])

@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 import map_builder_blueprints as harness
-from map_builder import MEASURE, builder_sidebar, builder_tool, builder_workspace, change_locale
+from map_builder import builder_menu, MEASURE, builder_sidebar, builder_tool, builder_workspace, change_locale
 from map_builder_asset_removal import BuilderReview
 from map_builder_playtest import post
 from map_builder_reference import close_panel, upload_asset, wait_ready
@@ -220,7 +220,7 @@ def check_browser(base, seed, output, executable):
             while not held and time.monotonic() < deadline:
                 page.wait_for_timeout(50)
             assert held, 'Expected one in-flight automatic write'
-            expect(page.locator('[data-builder-tool=floor]')).to_be_enabled()
+            expect(page.locator('[data-builder-quick-tool=paint]')).to_be_enabled()
             points = page.locator('[data-builder-canvas]').evaluate('''(canvas,values)=>values.map(value=>{
               const point=new DOMPoint(...value).matrixTransform(canvas.getScreenCTM());return [point.x,point.y];
             })''', [[7.25, 5.25], [7.3, 5.3]])
@@ -471,7 +471,7 @@ def check_browser(base, seed, output, executable):
             # Normal navigation waits for a final project write. Reload reads
             # server state, with no manual save click anywhere in this scenario.
             name('Synthetic navigation flush', blur=False)
-            page.locator('.map-builder__back').click()
+            builder_menu(page, '.map-builder__back')
             page.wait_for_url(f'{base}/game/{campaign}')
             final = review.project(identifier)
             assert final['document']['name'] == 'Synthetic navigation flush', final

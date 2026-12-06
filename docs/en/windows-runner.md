@@ -2,6 +2,8 @@
 
 [Documentation](../README.md) · [Português](../pt-BR/windows-runner.md)
 
+The [graphical launcher](launcher.md) is the desktop entrypoint. The scripts below remain available for terminals, diagnosis and automation.
+
 ## Install, configure, then run
 
 1. Extract the complete project ZIP into a writable local folder. Use Windows 10 version 1803 or newer, or Windows 11, on x64/AMD64, with `curl.exe`, `tar.exe`, `certutil.exe` and a modern WebGL browser. ARM and 32-bit Windows are not supported by this installer.
@@ -26,7 +28,7 @@ No administrator privileges, permanent PATH changes, Docker or Redis server are 
 
 The project `.env` includes every setting and section from `.env.example`. Missing settings are filled automatically, preserving saved values, the private secret and custom options.
 
-The installer asks for table name, language (`en` or `pt-BR`), local port, modules folder, join codes, campaign snapshots, campaign exports and whether to allow tunnels. The tunnel option is a single yes/no choice; no URL is requested. It saves the answers together, preserving the secret and unrelated settings. On subsequent installations the saved answers are the defaults. Relative database, media and modules paths start at the project root.
+The installer asks for table name, language (`en` or `pt-BR`) and port. Name and language are saved in VTT Settings; the port remains in `.env`. Other installation options are configured inside the VTT. Existing secrets and unrelated settings are preserved. Relative storage paths resolve from the installation root.
 
 Selecting `pt-BR` automatically installs and globally activates the official signed [Translator](https://github.com/Gravewright/translator). A missing or unverifiable translation is an installation error; an installed, verified package is reused offline. The official signing keys are added without removing existing trusted keys.
 
@@ -50,7 +52,7 @@ The installer creates and reads `.env` in the project root, next to `Install Win
 
 ## Local execution boundary
 
-The runner serves HTTP only on `127.0.0.1`, with one server process and in-memory Channels. Django debug stays disabled; origin, host, session, CSRF and campaign permissions remain active. Private uploads use guarded application routes. Set `GRAVEWRIGHT_ALLOW_TUNNELS=true` to accept any tunnel hostname through a local agent, with no URL registration or provider restriction. HTTP and HTTPS origins follow each request Host; WebSockets and CSRF still require a matching origin. The server keeps listening on `127.0.0.1:<port>` and trusts scheme headers only from local agents. Changing tunnel URLs requires no configuration change. Set the flag to `false` to restrict access to the local host. The Runner does not install or start tunnel software. For direct LAN or internet hosting, use [deployment](deployment.md).
+The Runner listens on `0.0.0.0`; the local browser uses `http://127.0.0.1:<port>`. Access from other devices and external addresses follows the network rules in VTT Settings. Host/origin, CSRF, sessions and campaign permissions remain active, with debug disabled. `--no-browser` prevents automatic browser opening. The launcher does not install tunnel software or configure HTTPS. See [deployment](deployment.md).
 
 ## Diagnostics and validation
 
@@ -70,7 +72,7 @@ The installer owns tool/dependency preparation. [create_runner.py](../../scripts
 
 ## Updates and rollback
 
-The **0.3.2** release uses **`Gravewright-0.3.2-django.zip`** and its matching checksum. It adds database migrations for clocks, clues, campaign preparation and journal history. Follow [upgrading](upgrading.md) before installing it. A manual upgrade requires the complete archive and another run of **`Install Windows.bat`**, preserving `.env`, `data/` and explicit storage overrides. Same-version reissues require manual installation because discovery compares version numbers.
+Use the complete release ZIP and its matching SHA-256 file. Managed updates are available through the VTT’s update settings. Same-version reissues require manual installation because discovery compares version numbers. Back up `.env`, `data/` and explicit storage overrides before upgrading. See [upgrading](upgrading.md).
 
 Updates replace the project files in place, including the installer, and regenerate the runner with the new Python environment. In Administration → Updates, **Keep a .old copy for rollback** controls whether the old code and matching data snapshot are retained after success. Temporary recovery remains available during installation. See [deployment](deployment.md) for restoration instructions.
 

@@ -1,0 +1,61 @@
+name: Graphical launcher
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['main']
+    tags: ['v*']
+    paths: ['scripts/**', 'tests/launcher/**', 'Install*', '.github/workflows/launcher.yml']
+  pull_request:
+    paths: ['scripts/**', 'tests/launcher/**', 'Install*', '.github/workflows/launcher.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  native-package:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.13'
+      - name: Linux graphical build prerequisites
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb libfuse2
+      - name: Launcher orchestration and recovery contracts
+        run: python -m unittest discover -s tests/launcher -v
+      - name: Native UI interactions (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a python tests/launcher/gui.py
+      - name: Native UI interactions (Windows/macOS)
+        if: runner.os != 'Linux'
+        run: python tests/launcher/gui.py
+      - name: Build and open the native package (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a python scripts/build_launcher.py
+      - name: Build and open the native package (Windows/macOS)
+        if: runner.os != 'Linux'
+        run: python scripts/build_launcher.py
+      - name: Exercise graphical control of the real installer and Runner
+        run: python tests/launcher/native.py
+      - name: Upload platform package and checksums
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: gravewright-launcher-${{ matrix.os }}
+          path: dist/launcher/
+          if-no-files-found: error
+      - name: Retain native diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: launcher-diagnostics-${{ matrix.os }}
+          path: test-results/
+          if-no-files-found: ignore

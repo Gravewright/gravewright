@@ -2,9 +2,11 @@
 
 [Documentação](../README.pt-BR.md) · [English](../en/linux-runner.md) · [macOS](macos-runner.md) · [Windows](windows-runner.md)
 
+O [launcher gráfico](launcher.md) é a entrada para uso no desktop. Os scripts abaixo continuam disponíveis para terminal, diagnóstico e automação.
+
 ## Instalar, configurar e executar
 
-A release **0.3.2** inclui estes inicializadores no pacote completo **`Gravewright-0.3.2-django.zip`**, gerado por [build_release.py](../../scripts/build_release.py). Para uma instalação existente, leia o [guia de atualização](upgrading.md) antes de substituir arquivos ou migrar o banco.
+A release de código inclui estes scripts no pacote completo **`Gravewright-<versão>-django.zip`**, gerado por [build_release.py](../../scripts/build_release.py). Para uma instalação existente, leia o [guia de atualização](upgrading.md) antes de substituir arquivos ou migrar o banco.
 
 1. Use um checkout completo ou novo ZIP que contenha **`Install Linux.sh`**. Coloque-o em uma pasta local gravável, mantendo todos os arquivos juntos. Use Linux x64 ou ARM64 e navegador moderno com WebGL.
 2. Abra um terminal nessa pasta e execute:
@@ -50,7 +52,7 @@ Downloads de ferramentas e pacotes ausentes exigem internet. Mantenha disponíve
 
 ## Configuração e armazenamento
 
-As configurações são salvas **no `.env` do projeto**, ao lado do instalador. Opções ausentes vêm de `.env.example`; chave privada, opções extras e respostas salvas são preservadas. O instalador pergunta nome da mesa, idioma, porta local, pasta de módulos, códigos de convite, snapshots, exportações e acesso por túneis. Caminhos relativos de banco/mídia/módulos partem da raiz do projeto. Escolher `pt-BR` instala e ativa o Translator oficial assinado; um pacote instalado e verificado pode ser reutilizado offline. O Marketplace oficial é configurado automaticamente quando não há catálogo configurado. Catálogos personalizados são preservados, e as configurações oficiais verificadas são reutilizadas offline. O modo `--check` não configura o catálogo.
+As configurações são salvas **no `.env` do projeto**, ao lado do instalador. Opções ausentes vêm de `.env.example`; chave privada, opções extras e respostas salvas são preservadas. O instalador pergunta nome da mesa, idioma e porta. Nome e idioma ficam nas Configurações do VTT; a porta permanece no `.env`. As demais opções são configuradas dentro do VTT. Caminhos relativos de banco/mídia/módulos partem da raiz do projeto. Escolher `pt-BR` instala e ativa o Translator oficial assinado; um pacote instalado e verificado pode ser reutilizado offline. O Marketplace oficial é configurado automaticamente quando não há catálogo configurado. Catálogos personalizados são preservados, e as configurações oficiais verificadas são reutilizadas offline. O modo `--check` não configura o catálogo.
 
 | Local | Finalidade |
 | --- | --- |
@@ -67,15 +69,15 @@ As configurações são salvas **no `.env` do projeto**, ao lado do instalador. 
 
 ## Execução local e atualização
 
-O Runner escuta apenas em `127.0.0.1`, com um processo servidor e Channels em memória. Debug continua desligado; host/origem, CSRF, sessões e permissões das campanhas continuam ativos. `--no-browser` mostra o endereço sem abrir o navegador. Para rede local/HTTPS público, siga [implantação](deployment.md); o launcher local não configura um servidor público. A opção de túnel permite um agente local administrado separadamente; o Runner não instala o software de túnel.
+O Runner escuta em `0.0.0.0`; o navegador local usa `http://127.0.0.1:<porta>`. Acesso de outros dispositivos e endereços externos segue as regras de rede nas Configurações do VTT. Validações de host/origem, CSRF, sessões e permissões continuam ativas, com debug desligado. `--no-browser` impede abrir o navegador automaticamente. O launcher não instala túneis nem configura HTTPS. Veja [implantação](deployment.md).
 
 Pare o Runner antes de reconfigurar ou fazer backup. Preserve juntos banco configurado, mídias privadas e `.env`, além do estado do Runner para recuperação de atualizações. Migrações podem impedir que código antigo abra um banco atualizado. Atualizações gerenciadas compatíveis substituem arquivos e regeneram o launcher da plataforma; `.runner-launchers` separa o launcher em execução dos arquivos substituídos. Em atualização manual, extraia/obtenha o projeto novo completo e rode seu instalador antes de iniciar. Consulte [implantação e rollback](deployment.md).
 
-### Atualizar ou reinstalar a 0.3.2
+### Atualizar ou reinstalar
 
-A versão **0.3.2** mantém o estágio Alpha de desenvolvimento e a convenção de canal das versões numéricas. Use o ZIP completo **e seu SHA-256 correspondente**. Uma instalação gerenciada compatível pode encontrá-la pela Administração usando o repositório de releases configurado. Um host que já usa 0.3.2 não recebe atualização automática para essa mesma versão; reinstale esse pacote manualmente.
+Use o ZIP completo da release e seu SHA-256 correspondente. Atualizações gerenciadas ficam nas configurações de atualização do VTT. Reedições da mesma versão exigem instalação manual porque a descoberta compara versões. Faça backup de `.env`, `data/` e caminhos personalizados antes de atualizar. Veja o [guia de atualização](upgrading.md).
 
-Pare o Runner e faça backup de `.env`, dos caminhos configurados de banco/mídias/módulos e do estado do Runner. Substitua os arquivos da aplicação pelo pacote completo na pasta existente, preservando configuração e dados. Execute novamente `bash "./Install Linux.sh"` para preparar as dependências fixadas e aplicar migrações; use o Runner regenerado. Não substitua somente o script de entrada: os scripts de apoio também fazem parte da atualização. Se mover o projeto, preserve os caminhos de armazenamento e instale novamente na nova pasta. Veja nas [notas da 0.3.2](../releases/0.3.2.md) as novas migrações.
+Pare o Runner e faça backup de `.env`, dos caminhos configurados de banco/mídias/módulos e do estado do Runner. Substitua os arquivos da aplicação pelo pacote completo na pasta existente, preservando configuração e dados. Execute novamente `bash "./Install Linux.sh"` para preparar as dependências fixadas e aplicar migrações; use o Runner regenerado. Não substitua somente o script de entrada: os scripts de apoio também fazem parte da atualização. Se mover o projeto, preserve os caminhos de armazenamento e instale novamente na nova pasta. Leia as notas da versão de destino para suas migrações.
 
 O `SIGHUP` POSIX é tratado como encerramento ordenado, inclusive ao fechar o terminal, sem pular a limpeza do supervisor. Transações de atualização interrompidas são recuperadas na próxima inicialização. Preserve `data/.runner-launchers/` e `data/updates/` junto do estado, ou seus equivalentes em um caminho explicitamente configurado. As [notas históricas do reempacotamento da 0.2.1](../releases/0.2.1.md) continuam específicas daquela reedição antiga.
 

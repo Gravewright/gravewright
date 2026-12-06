@@ -22,6 +22,7 @@ urlpatterns = [
     path('', include('gravewright.web.urls')),
     path('', include('gravewright.campaigns.urls')),
     path('', include('gravewright.accounts.urls')),
+    path('', include('gravewright.assistant.urls')),
 ]
 
 # A trusted installed app may opt into HTTP routes without editing host URLs.

@@ -626,7 +626,7 @@ Imports e assinaturas públicas; `campaign_id`/`user_id` representam identificad
 | `api.actors` | `state(campaign_id, user_id)`, `command(campaign_id, user_id, action, data, request_id)`, `sheet(campaign_id, user_id, actor_id, token_id=None)` |
 | `api.tokens` | `state(campaign_id, user_id, map_id)`, `command(campaign_id, user_id, action, data, request_id)` |
 | `api.maps` | `state(campaign_id, user_id)`, `command(campaign_id, user_id, action, data, request_id)`, `layer_state(campaign_id, user_id, scene_id)` |
-| `api.map_builder` | Catálogo de projetos editáveis, revisões, geração, atualização de cenas e adoção; [exports públicos](../../api/map_builder.py), [assinaturas dos projetos](../../gravewright/maps/builder_services.py), [assinatura de adoção](../../gravewright/maps/builder_import.py) |
+| `api.map_builder` | Catálogo de projetos editáveis, revisões, geração, atualização de cenas, adoção e prévias somente leitura de masmorras procedurais; [exports públicos](../../api/map_builder.py), [assinaturas dos projetos](../../gravewright/maps/builder_services.py), [assinatura de adoção](../../gravewright/maps/builder_import.py), [assinatura da prévia de masmorra](../../gravewright/maps/dungeons/services.py) |
 | `api.map_blueprints` | Templates de campanha, redes de cenas, controles e ensaios; [exports públicos e referências às assinaturas dos serviços](../../api/map_blueprints.py) |
 | `api.universal_vtt` | Importação/exportação nativa de mapas; [exports públicos](../../api/universal_vtt.py) e [assinaturas](../../gravewright/maps/universal_vtt.py) |
 | `api.pdf_system` | Fichas, configuração de mapeamento, diagnósticos, rolagens salvas e templates; [exports públicos](../../api/pdf_system.py) e [assinaturas](../../gravewright/pdf_system/public.py) |

@@ -6,12 +6,14 @@ No operator campaign, storage, installed package or running server is reused.
 from __future__ import annotations
 
 import map_builder_blueprints as harness
-from map_builder import MEASURE, builder_sidebar, builder_tool, builder_workspace, change_locale
+from map_builder import builder_category, MEASURE, builder_menu, builder_sidebar, builder_tool, builder_workspace, change_locale
 from map_builder_asset_removal import BuilderReview
 from map_builder_reference import create_layer, set_name, synthetic_texture, upload_asset, wait_ready
 
 
-TABS = ('tools', 'layers', 'selection', 'settings', 'projects', 'review')
+TABS = ('library', 'layers', 'selection')
+AUXILIARY = {'settings': 'Map settings', 'review': 'Scene review'}
+PANELS = (*TABS, *AUXILIARY, 'projects')
 
 
 def check_browser(base, seed, output, executable):
@@ -29,7 +31,7 @@ def check_browser(base, seed, output, executable):
         root = page.locator('[data-map-builder]')
         drawer = page.locator('[data-builder-region=library]')
         tabs = drawer.locator('[data-builder-sidebar-tab][role=tab]')
-        size = page.locator('[data-builder-quick-brush-size]')
+        size = page.locator('[data-builder-brush=floorSize]')
 
         def tab(name):
             return drawer.locator(f'[data-builder-sidebar-tab={name}][role=tab]')
@@ -59,6 +61,15 @@ def check_browser(base, seed, output, executable):
             current = review.project(project['id'])
             assert current['document'] == project['document']
             assert current['version'] == project['version']
+
+        def active_auxiliary(name):
+            heading = page.locator('[data-builder-panel-heading]')
+            expect(heading).to_be_visible()
+            expect(page.locator('[data-builder-panel-title]')).to_have_text(AUXILIARY[name])
+            expect(root).to_have_attribute('data-sidebar-tab', name)
+            expect(drawer.locator(f'[data-builder-sidebar-panel={name}]')).to_be_visible()
+            expect(drawer.locator('[data-builder-sidebar-tab][role=tab][aria-selected=true]')).to_have_count(0)
+            expect(drawer.locator('[data-builder-sidebar-panel]:visible')).to_have_count(1)
 
         def active_tab(name):
             target = tab(name)
@@ -96,38 +107,47 @@ def check_browser(base, seed, output, executable):
             builder_tool(page, 'floor')
             field('[data-builder-brush-material]', material)
             measurements = {}
-            for name in TABS:
+            for name in PANELS:
                 if name == 'selection':
                     builder_workspace(page)
                     page.locator('[data-builder-quick-tool=select]').click(); click(3.5, 3.5)
-                builder_sidebar(page, name); active_tab(name)
+                builder_sidebar(page, name)
+                if name in TABS:
+                    active_tab(name)
+                elif name in AUXILIARY:
+                    expect(drawer.locator(f'[data-builder-sidebar-panel={name}]')).to_be_visible()
+                else:
+                    expect(page.locator('[data-builder-projects-panel]')).to_be_visible()
                 page.locator('.map-builder__sidebar-content').evaluate('el=>{el.scrollTop=0;}')
-                visible_tabs = tabs.evaluate_all("""buttons=>buttons.map(button=>{
+                visible_tabs = tabs.evaluate_all("""buttons=>buttons.filter(button=>button.checkVisibility()).map(button=>{
                   const r=button.getBoundingClientRect(),p=button.parentElement.getBoundingClientRect();
                   const range=document.createRange();range.selectNodeContents(button.querySelector('span'));
-                  return {name:button.dataset.builderSidebarTab,visible:button.checkVisibility(),
-                    labelLines:range.getClientRects().length,
+                  return {name:button.dataset.builderSidebarTab,labelLines:range.getClientRects().length,
                     fits:r.left>=p.left-1&&r.right<=p.right+1&&r.top>=p.top-1&&r.bottom<=p.bottom+1};
                 })""")
-                assert all(item['visible'] and item['fits'] and item['labelLines'] == 1 for item in visible_tabs), visible_tabs
+                assert visible_tabs and all(item['fits'] and item['labelLines'] == 1 for item in visible_tabs), visible_tabs
                 metrics = root.evaluate(MEASURE)
                 assert not metrics['tiny'] and not metrics['overflow'], (locale, width, name, metrics)
                 assert metrics['scrollWidth'] <= width, metrics
                 measurements[name] = metrics
                 if name in capture:
                     page.screenshot(path=str(output / f'editor-panels-{locale}-{width}-{name}.png'))
+                builder_workspace(page)
             unchanged(baseline)
-            records.append({'case': 'all-six-localized-panels-fit-with-long-authored-content',
+            records.append({'case': 'all-localized-panels-fit-with-long-authored-content',
                             'locale': locale, 'width': width, 'metrics': measurements})
 
         try:
             page.goto(review.builder); wait_ready(page)
             builder_sidebar(page, 'projects')
             expect(page.locator('[data-builder-projects-empty]')).to_be_visible()
-            builder_sidebar(page, 'selection')
-            expect(page.locator('[data-builder-properties] input')).to_have_count(0)
-            page.locator('[data-builder-select-on-map]').click()
-            expect(drawer).to_be_hidden(); expect(root).to_have_attribute('data-tool', 'select')
+            expect(page.locator('[data-builder-open]')).to_have_attribute('aria-expanded', 'true')
+            wait_ready(page); expect(page.locator('#builder-projects-title')).to_be_focused()
+            page.keyboard.press('Escape')
+            expect(page.locator('[data-builder-projects-panel]')).to_be_hidden()
+            expect(page.locator('[data-builder-open]')).to_be_focused()
+            # Selection joins the tabs only once something is selected.
+            expect(tab('selection')).to_be_hidden()
             builder_sidebar(page, 'layers')
             expect(page.locator('[data-builder-project-layer]')).to_have_count(1)
             page.locator('[data-builder-layer-remove]').click()
@@ -150,25 +170,28 @@ def check_browser(base, seed, output, executable):
             baseline = review.save()
             assert len(baseline['document']['floors']) == 1
             assert baseline['document']['floors'][0]['assetId'] == material
-            builder_sidebar(page, 'layers')
-            tabs.first.focus()
-            for name in TABS:
-                if name != 'tools':
-                    page.keyboard.press('ArrowRight')
-                else:
-                    page.keyboard.press('Home')
-                active_tab(name)
-                expect(tab(name)).to_be_focused()
-            page.keyboard.press('Home'); active_tab('tools')
-            page.keyboard.press('ArrowDown'); active_tab('settings')
-            page.keyboard.press('ArrowUp'); active_tab('tools')
-            page.keyboard.press('ArrowLeft'); active_tab('review')
-            page.keyboard.press('End'); active_tab('review')
-            tab('review').click()
-            active_tab('review'); expect(drawer).to_be_visible()
-            expect(page.locator('[data-builder-panel-context]')).to_have_text(baseline['document']['name'])
+            page.locator('[data-builder-viewport]').focus(); page.keyboard.press('Escape')
+            builder_sidebar(page, 'library')
+            expect(tab('selection')).to_be_hidden()
+            tab('library').focus()
+            page.keyboard.press('ArrowRight'); active_tab('layers'); expect(tab('layers')).to_be_focused()
+            page.keyboard.press('ArrowRight'); active_tab('library'); expect(tab('library')).to_be_focused()
+            page.keyboard.press('End'); active_tab('layers')
+            page.keyboard.press('Home'); active_tab('library')
+            page.keyboard.press('ArrowLeft'); active_tab('layers')
+            page.locator('[data-builder-quick-tool=select]').click(); click(3.5, 3.5)
+            expect(tab('selection')).to_be_visible()
+            tab('layers').focus(); page.keyboard.press('End'); active_tab('selection')
+            expect(tab('selection')).to_be_focused()
+            page.keyboard.press('ArrowRight'); active_tab('library')
+            for name in AUXILIARY:
+                builder_sidebar(page, name); active_auxiliary(name)
+                expect(page.locator('[data-builder-panel-title]')).to_be_focused()
+                expect(page.locator('[data-builder-panel-context]')).to_have_text(baseline['document']['name'])
+                page.locator('[data-builder-close-panel]').click()
+                active_tab('library'); expect(page.locator('[data-builder-menu-toggle]')).to_be_focused()
             unchanged(baseline)
-            records.append({'case': 'six-tabs-have-linked-panels-single-tab-stop-and-keyboard-navigation-without-source-changes'})
+            records.append({'case': 'tabs-and-menu-panels-have-linked-panels-single-tab-stop-keyboard-and-focus-return'})
 
             builder_sidebar(page, 'layers')
             scrolling = page.locator('.map-builder__sidebar-content')
@@ -181,24 +204,20 @@ def check_browser(base, seed, output, executable):
             unchanged(baseline)
             records.append({'case': 'each-panel-restores-its-own-scroll-position-under-fixed-heading-and-tabs'})
 
-            builder_workspace(page)
-            trigger = page.locator('.map-builder__layers-toggle')
+            # The status-bar map size toggles Settings; Escape inside it returns to the previous tab.
+            builder_sidebar(page, 'layers')
+            trigger = page.locator('.map-builder__map-size')
             trigger.focus(); trigger.press('Enter')
-            expect(drawer).to_be_visible()
-            assert trigger.evaluate('el=>el.inert')
-            page.locator('[data-builder-close-panel]').click()
-            expect(drawer).to_be_hidden(); expect(trigger).to_be_focused()
-            assert not trigger.evaluate('el=>el.inert')
-            trigger.press('Enter'); builder_sidebar(page, 'settings')
-            expect(trigger).to_have_attribute('aria-expanded', 'true')
-            assert trigger.evaluate('el=>el.inert')
-            tab('settings').focus(); page.keyboard.press('Escape')
-            expect(drawer).to_be_hidden(); expect(trigger).to_be_focused()
-            assert not trigger.evaluate('el=>el.inert')
-            expect(trigger).to_have_attribute('aria-expanded', 'false')
-            expect(page.locator('.map-builder__asset-dock')).to_be_visible()
+            active_auxiliary('settings'); expect(trigger).to_have_attribute('aria-pressed', 'true')
+            trigger.focus(); trigger.press('Enter')
+            active_tab('layers'); expect(trigger).to_have_attribute('aria-pressed', 'false')
+            trigger.press('Enter'); active_auxiliary('settings')
+            page.locator('[data-builder-settings] > summary').focus()
+            page.keyboard.press('Escape')
+            active_tab('layers'); expect(trigger).to_be_focused()
+            expect(page.locator('[data-builder-viewport]')).to_be_visible()
             unchanged(baseline)
-            records.append({'case': 'closing-panels-restores-trigger-focus-and-keeps-bottom-library-accessible'})
+            records.append({'case': 'closing-auxiliary-panels-restores-trigger-focus-and-previous-tab'})
 
             page.locator('[data-builder-quick-tool=select]').click(); click(3.5, 3.5)
             builder_sidebar(page, 'selection')
@@ -210,12 +229,16 @@ def check_browser(base, seed, output, executable):
             page.locator('[data-builder-undo]').click()
             baseline = review.save()
             assert baseline['document']['floors'][0]['x'] == 3
-            builder_workspace(page)
-            trigger.focus(); trigger.press('Enter'); builder_sidebar(page, 'selection')
-            tab('selection').focus()
-            page.keyboard.press('Escape')
-            expect(drawer).to_be_hidden(); expect(trigger).to_be_focused()
-            expect(page.locator('[data-builder-selection] > *')).to_have_count(1)
+            # Clearing the selection keeps its tab open with a working empty state.
+            page.locator('[data-builder-viewport]').focus(); page.keyboard.press('Escape')
+            expect(page.locator('[data-builder-selection] > *')).to_have_count(0)
+            active_tab('selection')
+            expect(page.locator('[data-builder-properties] input')).to_have_count(0)
+            builder_tool(page, 'pan')
+            page.locator('[data-builder-select-on-map]').click()
+            expect(root).to_have_attribute('data-tool', 'select')
+            builder_sidebar(page, 'library')
+            expect(tab('selection')).to_be_hidden()
             unchanged(baseline)
             records.append({'case': 'selection-panel-edits-real-object-properties-with-preserved-identity-and-undo'})
 
@@ -237,7 +260,7 @@ def check_browser(base, seed, output, executable):
             records.append({'case': 'Painting-panel-exposes-active-brush-controls-and-commits-real-soft-stroke'})
 
             builder_sidebar(page, 'library')
-            page.locator('[data-builder-role=effect]').click()
+            builder_category(page, 'effect')
             page.locator('[data-builder-collection-filter]').select_option('shader')
             expect(root).to_have_attribute('data-tool', 'shader')
             expect(page.locator('[data-builder-particle-preset]')).to_have_count(0)
@@ -249,6 +272,7 @@ def check_browser(base, seed, output, executable):
             unchanged(baseline)
             records.append({'case': 'panel-navigation-retains-native-effect-catalog-and-active-preset-without-source-changes'})
 
+            page.locator('[data-builder-quick-tool=select]').click(); click(3.5, 3.5)
             builder_tool(page, 'floor')
             page.locator('[data-builder-preview]').click()
             builder_sidebar(page, 'tools')
@@ -263,11 +287,11 @@ def check_browser(base, seed, output, executable):
             records.append({'case': 'Preview-retains-navigation-and-pauses-panel-editing-controls'})
 
             for locale, width, capture in (
-                ('pt-BR', 1440, ('tools', 'layers', 'selection', 'projects', 'review')),
-                ('en', 1440, ('tools',)),
-                ('pt-BR', 390, ('tools', 'layers', 'selection')),
-                ('es', 390, ('tools',)),
-                ('pt-BR', 320, ('tools', 'layers')),
+                ('pt-BR', 1440, ('library', 'layers', 'selection', 'projects', 'review')),
+                ('en', 1440, ('library',)),
+                ('pt-BR', 390, ('library', 'layers', 'selection', 'settings')),
+                ('es', 390, ('library',)),
+                ('pt-BR', 320, ('library', 'layers', 'projects')),
                 ('es', 320, ('review',)),
             ):
                 layout(locale, width, capture)

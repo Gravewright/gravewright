@@ -21,9 +21,10 @@ class LocalizationTests(TestCase):
         self.enterContext(override_settings(DEFAULT_LOCALE='en', GRAVEWRIGHT_MODULES_ROOT=self.directory / 'modules'))
         self.enterContext(patch.dict(os.environ))
 
-    @override_settings(DEFAULT_LOCALE='pt-BR')
     def test_runner_installs_signed_translator_and_reuses_it_offline(self):
         from scripts import gravewright_runner as runner
+        self.enterContext(patch.object(runner, 'LANGUAGE', runner.RunnerLanguage()))
+        runner.LANGUAGE.configure('pt-BR')
 
         record, raw = self.release()
         project = self.directory / 'project'
@@ -45,9 +46,10 @@ class LocalizationTests(TestCase):
             self.assertEqual(Package.objects.count(), 1)
             self.assertEqual((project / '.env').read_bytes(), saved)
 
-    @override_settings(DEFAULT_LOCALE='pt-BR')
     def test_runner_rejects_unsigned_translator_before_installing(self):
         from scripts import gravewright_runner as runner
+        self.enterContext(patch.object(runner, 'LANGUAGE', runner.RunnerLanguage()))
+        runner.LANGUAGE.configure('pt-BR')
 
         record, raw = self.release()
         record['sha256'] = '0' * 64
@@ -59,9 +61,9 @@ class LocalizationTests(TestCase):
             self.assertEqual(download.call_count, 1)
             self.assertFalse(Package.objects.exists())
 
-    @override_settings(DEFAULT_LOCALE='en')
     def test_runner_does_not_install_translator_for_english(self):
         from scripts import gravewright_runner as runner
+        self.enterContext(patch.object(runner, 'LANGUAGE', runner.RunnerLanguage()))
 
         with patch.object(runner, '_download_default_keys') as download:
             runner.ensure_portuguese_translation(self.directory)
@@ -103,32 +105,33 @@ class LocalizationTests(TestCase):
     def install(self):
         host().install(*self.release())
 
-    def test_global_activation_and_personal_settings(self):
+    def test_installed_language_is_available_without_an_installation_switch(self):
+        self.assertEqual(self.client.post('/inside/language', {'locale': 'pt-BR'}).status_code, 400)
         self.install()
-        before = self.client.get('/inside?section=settings')
-        self.assertNotContains(before, 'data-language-settings')
-        self.assertEqual(self.client.get('/api/module-packages').json()[0]['name'], 'Translator')
-        self.assertFalse(self.client.get('/api/module-packages').json()[0]['globalEnabled'])
+        listed = self.client.get('/api/module-packages').json()[0]
+        self.assertEqual(listed['name'], 'Translator')
+        self.assertNotIn('globalEnabled', listed)
+        # Languages, like every module, are switched in each table, never installation-wide.
         response = self.activate()
-        self.assertEqual(response.status_code, 200, response.content)
-        self.assertNotContains(self.client.get('/inside?section=settings'), 'data-language-settings')
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(response.json()['error'], 'invalid_data')
         response = self.client.post('/inside/language', {'locale': 'pt-BR'})
         self.assertEqual(response.status_code, 302, response.content)
         self.user.name = 'Settings'; self.user.save()
-        response = self.client.get('/inside?section=settings')
-        self.assertContains(response, '>Configurações</h1>')
+        response = self.client.get('/inside?section=profile')
+        self.assertContains(response, '>Perfil</h1>')
         self.assertContains(response, 'value="Settings"')
         self.assertContains(response, 'lang="pt-BR"')
         self.assertEqual(UserPreference.objects.get(user=self.user).locale, 'pt-BR')
         player = User.objects.create_user(email='localization@player.test', name='Settings')
         from django.test import Client
         other = Client(); other.force_login(player)
-        self.assertContains(other.get('/inside?section=settings'), '>Settings</h1>')
+        self.assertContains(other.get('/inside?section=profile'), '>Profile</h1>')
         self.assertEqual(other.post('/api/module-packages/activation', {'id':'gravewright.translator','version':'0.1.0','enabled':False},content_type='application/json').status_code,403)
-        self.assertEqual(self.activate(False).status_code, 200)
-        response = self.client.get('/inside?section=settings')
+        Package.objects.update(revoked=True)
+        response = self.client.get('/inside?section=profile')
         self.assertNotContains(response, 'data-language-settings')
-        self.assertContains(response, '>Settings</h1>')
+        self.assertContains(response, '>Profile</h1>')
 
     def test_reviewed_portuguese_is_applied_without_changing_signed_package(self):
         from .localization import catalogs, reviewed_portuguese, validate_catalog
@@ -146,8 +149,6 @@ class LocalizationTests(TestCase):
             'es': {'Create table': 'Crear mesa'},
         })
         host().install(record, raw)
-        self.assertNotIn('pt-BR', catalogs())
-        self.assertEqual(self.activate().status_code, 200)
         available = catalogs()
         messages = available['pt-BR']['messages']
         for source, expected in {
@@ -182,15 +183,13 @@ class LocalizationTests(TestCase):
         self.assertNotContains(self.client.get('/inside'), 'Crie a tabela')
         self.user.name = 'Create table'
         self.user.save()
-        self.assertContains(self.client.get('/inside?section=settings'), 'value="Create table"')
-        self.activate(False)
+        self.assertContains(self.client.get('/inside?section=profile'), 'value="Create table"')
+        Package.objects.update(revoked=True)
         self.assertNotIn('pt-BR', catalogs())
         self.assertContains(self.client.get('/inside'), 'Create table')
 
     def test_invalid_language_returns_controlled_error(self):
         self.install()
-        self.assertEqual(self.client.post('/inside/language', {'locale':'pt-BR'}).status_code,400)
-        self.activate()
         self.assertEqual(self.client.post('/inside/language', {'locale':'de'}).status_code,400)
 
     def test_rejects_invalid_catalog_and_placeholders(self):
@@ -199,29 +198,47 @@ class LocalizationTests(TestCase):
                 host().install(*self.release(catalogs))
         self.assertFalse(Package.objects.exists())
 
-    def test_revoked_and_tampered_pack_cannot_activate(self):
+    def test_revoked_and_tampered_language_cannot_be_turned_on_in_a_table(self):
+        from .localization import catalogs
+        from gravewright.campaigns.models import Campaign
         self.install()
+        campaign = Campaign.objects.create(owner=self.user, name='Settings')
         package = Package.objects.get()
         package.revoked = True; package.save()
-        self.assertEqual(self.activate().status_code,403)
-        package.revoked=False; package.save()
-        archive = self.directory / 'modules/archives' / (package.digest+'.zip')
-        archive.write_bytes(b'changed')
-        self.assertEqual(self.activate().status_code,400)
-
-    def test_language_pack_rejected_from_campaign_activation(self):
-        self.install()
-        from gravewright.campaigns.models import Campaign
-        campaign = Campaign.objects.create(owner=self.user, name='Settings')
+        self.assertNotIn('pt-BR', catalogs())
         with self.assertRaises(ModuleFailure):
-            host().configure(campaign.pk, {'gravewright.translator':'0.1.0'}, {}, '0')
+            host().configure(campaign.pk, {'gravewright.translator': '0.1.0'}, {}, '0')
+        package.revoked = False; package.save()
+        (self.directory / 'modules/archives' / (package.digest + '.zip')).write_bytes(b'changed')
+        with self.assertRaises(ModuleFailure):
+            host().configure(campaign.pk, {'gravewright.translator': '0.1.0'}, {}, '0')
+
+    def test_language_pack_is_turned_on_per_table(self):
+        from .localization import catalogs
+        from gravewright.campaigns.models import Campaign, Membership
+        self.install()
+        campaign = Campaign.objects.create(owner=self.user, name='Settings')
+        Membership.objects.create(campaign=campaign, user=self.user, role='gm')
+        UserPreference.objects.update_or_create(user=self.user, defaults={'locale': 'pt-BR'})
+        self.assertEqual(list(catalogs(campaign.pk)), ['en'])
+        self.assertContains(self.client.get(f'/game/{campaign.pk}'), 'lang="en"')
+        state = host().configure(campaign.pk, {'gravewright.translator': '0.1.0'}, {}, '0')
+        self.assertEqual(state['modules'], [{
+            'id': 'gravewright.translator', 'version': '0.1.0', 'language': True,
+            'baseUrl': f"/api/module-packages/gravewright.translator/0.1.0/{Package.objects.get().digest}/"}])
+        self.assertIn('pt-BR', catalogs(campaign.pk))
+        self.assertContains(self.client.get(f'/game/{campaign.pk}'), 'lang="pt-BR"')
+        # Pages outside tables keep the installed language either way.
+        host().configure(campaign.pk, {}, {}, state['moduleSetRevision'])
+        self.assertContains(self.client.get(f'/game/{campaign.pk}'), 'lang="en"')
+        self.assertContains(self.client.get('/inside?section=profile'), 'lang="pt-BR"')
 
     def test_account_without_preference_does_not_inherit_other_account_cookie(self):
-        self.install(); self.activate()
+        self.install()
         self.client.post('/inside/language', {'locale':'pt-BR'})
         player = User.objects.create_user(email='separate@test.local', name='Player')
         self.client.force_login(player)
-        self.assertContains(self.client.get('/inside?section=settings'), '>Settings</h1>')
+        self.assertContains(self.client.get('/inside?section=profile'), '>Profile</h1>')
 
     def test_static_template_translation_escapes_and_preserves_user_data(self):
         env=Environment(extensions=[LocalizationExtension],autoescape=True)
@@ -233,3 +250,44 @@ class LocalizationTests(TestCase):
         self.assertIn('value="Settings"',result)
         self.assertIn('<p>Settings</p>',result)
         self.assertIn('const x="Settings";',result)
+
+    def marketplace_install(self, record, raw):
+        with patch('gravewright.modules.views.download', side_effect=[json.dumps([record]).encode(), raw]):
+            return self.client.post('/api/marketplace/install', {'id': record['id'], 'version': record['version']},
+                                    content_type='application/json')
+
+    def test_installing_a_language_package_makes_it_available_at_once(self):
+        from .localization import catalogs
+        response = self.marketplace_install(*self.release())
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertIn('pt-BR', catalogs())
+
+    def test_new_tables_start_with_installed_languages_on(self):
+        from gravewright.campaigns.models import Campaign
+        from gravewright.modules.models import ModuleSet
+        self.install()
+        response = self.client.post('/api/containers', json.dumps({'name': 'Fresh table', 'description': '',
+                                                                   'system': '', 'image': ''}),
+                                    content_type='application/json')
+        self.assertEqual(response.status_code, 201, response.content)
+        campaign = Campaign.objects.get(name='Fresh table')
+        self.assertEqual(ModuleSet.objects.get(campaign=campaign).modules.get('gravewright.translator'), '0.1.0')
+
+    def test_migration_turns_languages_on_in_existing_tables(self):
+        import importlib
+        from django.apps import apps
+        from gravewright.campaigns.models import Campaign
+        from gravewright.modules.models import ModuleSet
+        migration = importlib.import_module('gravewright.modules.migrations.0003_language_in_tables')
+        self.install()
+        first = Campaign.objects.create(owner=self.user, name='First')
+        ModuleSet.objects.create(campaign=first, modules={'publisher.dice': '1.0.0'}, revision='r1')
+        second = Campaign.objects.create(owner=self.user, name='Second')
+        migration.activate_in_tables(apps, None)
+        self.assertFalse(ModuleSet.objects.filter(modules__has_key='gravewright.translator').exists())
+        Package.objects.update(global_enabled=True)
+        migration.activate_in_tables(apps, None)
+        self.assertEqual(ModuleSet.objects.get(campaign=first).modules,
+                         {'publisher.dice': '1.0.0', 'gravewright.translator': '0.1.0'})
+        self.assertNotEqual(ModuleSet.objects.get(campaign=first).revision, 'r1')
+        self.assertEqual(ModuleSet.objects.get(campaign=second).modules, {'gravewright.translator': '0.1.0'})

@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 
 import map_builder_blueprints as harness
-from map_builder import MEASURE, builder_sidebar
+from map_builder import builder_category, MEASURE, builder_sidebar
 from map_builder_asset_removal import BuilderReview
 from map_builder_reference import upload_asset, wait_ready
 
@@ -41,7 +41,7 @@ def check_browser(base, seed, output, executable):
             return review.project(identifier)
 
         def gallery(role, expected, target=page):
-            target.locator(f'[data-builder-role="{role}"]').click()
+            builder_category(target, role)
             expect(target.locator(f'[data-builder-role="{role}"]')).to_have_attribute('aria-pressed', 'true')
             cards = target.locator('[data-builder-assets] [data-asset-id]')
             expect(cards).to_have_count(len(expected))

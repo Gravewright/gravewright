@@ -2,6 +2,7 @@
 import { clone, objectKinds, selectionBounds, translateSelection, rotateSelection, fitsBounds, doorFits, documentBounds } from './model.js';
 import { expandTorchSelection, torchOwner } from './torch-model.js';
 import { moveSelectionToLayer } from './layer-model.js';
+import { builderLimits } from './limits.js';
 
 export function organizeSelection(document, refs, action, angle = 90) {
     const next = clone(document);
@@ -32,7 +33,7 @@ export function organizeSelection(document, refs, action, angle = 90) {
 }
 
 export function groupSelection(document, refs, name) {
-    if (!refs.length || document.layers.length >= 32 || !name.trim() || name.trim().length > 80) return null;
+    if (!refs.length || document.layers.length >= builderLimits.maxLayers || !name.trim() || name.trim().length > 80) return null;
     const next = clone(document), layer = {id:crypto.randomUUID(),name:name.trim(),visible:true,locked:false};
     next.layers.push(layer);
     return moveSelectionToLayer(next,refs,layer.id) ? {document:next,layerId:layer.id} : null;
@@ -54,7 +55,7 @@ export function selectionBundle(document, refs) {
     return bundle;
 }
 
-export function placeBundle(document, bundle, point, layerId, maxObjects = 2000) {
+export function placeBundle(document, bundle, point, layerId, maxObjects = builderLimits.maxObjects) {
     const layer = document.layers.find(layer=>layer.id===layerId);
     const refs = objectKinds.flatMap(kind=>(bundle[kind]||[]).map(item=>({kind,id:item.id})));
     const bounds = selectionBounds(bundle,refs);
@@ -77,7 +78,7 @@ export function placeBundle(document, bundle, point, layerId, maxObjects = 2000)
         if(next.assets.some(existing=>existing.assetId===asset.assetId&&existing.role!==asset.role))return null;
         if(!assets.has(asset.assetId)){next.assets.push(clone(asset));assets.add(asset.assetId);}
     }
-    if(next.assets.length>256 || next.regions.length>128 || !fitsBounds(next) || !next.doors.every(item=>doorFits(next,item)))return null;
+    if(next.assets.length>builderLimits.maxAssets || next.regions.length>128 || !fitsBounds(next) || !next.doors.every(item=>doorFits(next,item)))return null;
     return {document:next,refs:copies};
 }
 

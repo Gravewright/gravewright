@@ -8,7 +8,7 @@
 {% set target='/inside/campaigns/create' if dialog=='create' else '/inside/campaigns/'~selected.id~'/'~('removal-code' if dialog=='remove' and not temporary_code else dialog) %}
 
 <input form="campaign-form" type="hidden" name="_insideSearch" data-bind:_search /><input form="campaign-form" type="hidden" name="_insideSystem" data-bind:_system /><input form="campaign-form" type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}" />
-<header class="campaign-dialog__heading"><p class="gw-table-modal__eyebrow">{{ containers.eyebrow }}</p><h2 id="container-dialog-title">{{ containers[dialog].title }}</h2><p>{{ containers[dialog].description }}</p></header>
+<header class="campaign-dialog__heading"><p class="gw-table-modal__eyebrow">{{ containers.eyebrow }}</p><h2 id="container-dialog-title">{{ containers[dialog].title }}</h2>{% if dialog not in ['create','edit'] %}<p>{{ containers[dialog].description }}</p>{% endif %}</header>
 {% if dialog in ['create','edit'] %}
 <div class="campaign-dialog__form-grid">
 <div class="campaign-dialog__column">

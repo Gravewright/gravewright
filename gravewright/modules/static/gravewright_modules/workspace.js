@@ -4,6 +4,7 @@ import { BrowserBridge } from "./browser-bridge.js";
 import { ModuleRuntime } from "./module-runtime.js";
 import { attachSurface } from "./frontend-api.js";
 import { contentReady, afterContentReady } from '/static/gravewright_table/content-state.js';
+import { createTranslator } from "./i18n.js";
 // Table integration: native DOM surfaces are attached to both host-page UI
 // registrations and signed-package mounts, each with its own lifetime ownership.
 const table = document.querySelector("#table-workspace");
@@ -33,6 +34,72 @@ if (table) {
     error.textContent = activationError;
     error.hidden = !activationError;
     pane.append(error);
+    const customizeButton = (id) => {
+      const customize = document.createElement("button");
+      customize.type = "button";
+      customize.dataset.moduleCustomize = id;
+      const language = document.documentElement.lang;
+      customize.textContent = language.startsWith("pt") || language.startsWith("es") ? "Personalizar" : "Customize";
+      customize.onclick = async () => {
+        customize.disabled = true;
+        try { await runtime.customize(id); } catch (error) { report(error); }
+        finally { customize.disabled = false; }
+      };
+      return customize;
+    };
+    // A table uses exactly one system: choosing another switches it, after a confirming click.
+    const systems = (state?.systems || []).filter((system) => manage || system.active);
+    if (systems.length) {
+      const heading = document.createElement("h4");
+      heading.className = "module-marketplace__section";
+      heading.textContent = "Table system";
+      const systemList = document.createElement("ul");
+      systemList.className = "module-marketplace__list";
+      pane.append(heading, systemList);
+      for (const system of systems) {
+        const row = document.createElement("li");
+        row.className = "module-marketplace__item";
+        row.dataset.systemId = system.id;
+        const strong = document.createElement("strong"), actions = document.createElement("div");
+        actions.className = "module-marketplace__actions";
+        strong.textContent = system.title;
+        row.append(strong, actions);
+        if (system.active) {
+          if (runtime.canCustomize(system.id)) actions.append(customizeButton(system.id));
+          const current = document.createElement("span");
+          // Status text is not a control the page translator scans.
+          current.textContent = createTranslator().t("In use");
+          actions.append(current);
+        } else {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.textContent = "Use in this table";
+          b.onclick = async () => {
+            if (b.dataset.confirm !== "true") {
+              b.dataset.confirm = "true";
+              b.textContent = "Confirm change";
+              return;
+            }
+            b.disabled = true;
+            activationError = "";
+            try {
+              await http.post(`/api/tables/${tableId}/modules/system`, { system: system.id });
+              // Sheets, item types and compendiums follow the system: reload with the new one.
+              location.reload();
+            } catch (error) {
+              activationError = error?.message || activationMessage(error, document.documentElement.lang);
+              render();
+            }
+          };
+          actions.append(b);
+        }
+        systemList.append(row);
+      }
+      const modulesHeading = document.createElement("h4");
+      modulesHeading.className = "module-marketplace__section";
+      modulesHeading.textContent = "Modules";
+      pane.append(modulesHeading);
+    }
     const visiblePackages = tablePackages(packages, table.dataset.systemId, state?.modules);
     if (!visiblePackages.length) {
       const p = document.createElement("p");
@@ -52,24 +119,12 @@ if (table) {
       strong.textContent = pkg.name;
       row.append(strong, actions);
       const active = state?.modules.some((m) => m.id === pkg.id && m.version === pkg.version);
-      if (!pkg.revoked && active && runtime.canCustomize(pkg.id)) {
-        const customize = document.createElement("button");
-        customize.type = "button";
-        customize.dataset.moduleCustomize = pkg.id;
-        const language = document.documentElement.lang;
-        customize.textContent = language.startsWith("pt") || language.startsWith("es") ? "Personalizar" : "Customize";
-        customize.onclick = async () => {
-          customize.disabled = true;
-          try { await runtime.customize(pkg.id); } catch (error) { report(error); }
-          finally { customize.disabled = false; }
-        };
-        actions.append(customize);
-      }
+      if (!pkg.revoked && active && runtime.canCustomize(pkg.id)) actions.append(customizeButton(pkg.id));
       if (pkg.revoked) {
         const span = document.createElement("span");
-        span.textContent = "Revoked";
+        span.textContent = createTranslator().t("Revoked");
         actions.append(span);
-      } else if (manage && !pkg.locales && !pkg.django) {
+      } else if (manage) {
         const b = document.createElement("button");
         b.type = "button";
         b.textContent = active ? "Deactivate" : "Activate";
@@ -79,6 +134,8 @@ if (table) {
           if (active) delete modules[pkg.id];
           else modules[pkg.id] = pkg.version;
           await configure(modules, Object.fromEntries(Object.entries(state.replacements).filter(([, id]) => modules[id])));
+          // The table's language is chosen when the page loads.
+          if (pkg.locales && !activationError) location.reload();
         };
         actions.append(b);
       }

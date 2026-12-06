@@ -9,7 +9,7 @@ from io import BytesIO
 import time
 
 import map_builder_blueprints as harness
-from map_builder import MEASURE, builder_sidebar, builder_tool, builder_workspace, change_locale
+from map_builder import builder_category, MEASURE, builder_sidebar, builder_tool, builder_workspace, change_locale
 from map_builder_reference import set_name, wait_ready
 
 
@@ -87,7 +87,7 @@ def check_browser(base, seed, output, executable):
             expect(page.locator('[data-builder-layer]')).to_have_count(0)
             set_name(page, 'Synthetic native VTT effects')
             builder_sidebar(page, 'library')
-            page.locator('[data-builder-role=light]').click()
+            builder_category(page, 'light')
             page.locator('[data-builder-light-preset=torch]').click()
             click_point(8, 8)
             expect(page.locator('[data-builder-lights] [data-object-id]')).to_have_count(1)
@@ -98,7 +98,7 @@ def check_browser(base, seed, output, executable):
             property_value('intensity', .7)
             property_value('animation', 'pulse')
             builder_sidebar(page, 'library')
-            page.locator('[data-builder-role=effect]').click()
+            builder_category(page, 'effect')
             page.locator('[data-builder-collection-filter]').select_option('particle')
             page.locator('[data-builder-particle-preset=smoke]').click()
             click_point(14, 8)
@@ -108,7 +108,7 @@ def check_browser(base, seed, output, executable):
             property_value('density', .45)
             property_value('scale', 2)
             builder_sidebar(page, 'library')
-            page.locator('[data-builder-role=effect]').click()
+            builder_category(page, 'effect')
             page.locator('[data-builder-collection-filter]').select_option('shader')
             page.locator('[data-builder-shader-preset=orb-1]').click()
             click_point(23, 12)
@@ -189,10 +189,10 @@ def check_browser(base, seed, output, executable):
                 for width in (1440, 390):
                     page.set_viewport_size({'width': width, 'height': 900 if width > 500 else 844})
                     builder_sidebar(page, 'library')
-                    page.locator('[data-builder-role=light]').click()
+                    builder_category(page, 'light')
                     expect(page.locator('[data-builder-light-preset=torch]')).to_be_visible()
                     expect(page.locator('[data-builder-light-preset=torch] span').last).to_have_text(torch_name)
-                    page.locator('[data-builder-role=effect]').click()
+                    builder_category(page, 'effect')
                     page.locator('[data-builder-collection-filter]').select_option('particle')
                     expect(page.locator('[data-builder-particle-preset=smoke]')).to_be_visible()
                     expect(page.locator('[data-builder-particle-preset=smoke] span').last).to_have_text(smoke_name)

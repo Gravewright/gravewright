@@ -17,6 +17,7 @@ from gravewright.campaigns.views import authenticated
 
 from . import archives, automatic_updates
 from .models import AuditEvent, HostSettings, Snapshot
+from .configuration import ConfigurationError, runtime
 from .updates import CoreUpdateService
 
 
@@ -34,7 +35,7 @@ def owner(view):
 def audit(request, action, **detail):
     if not settings.ADMINISTRATIVE_AUDIT_ENABLED:
         return
-    AuditEvent.objects.filter(created_at__lt=timezone.now() - timedelta(days=settings.ADMINISTRATIVE_AUDIT_RETENTION_DAYS)).delete()
+    AuditEvent.objects.filter(created_at__lt=timezone.now() - timedelta(days=runtime.ADMINISTRATIVE_AUDIT_RETENTION_DAYS)).delete()
     AuditEvent.objects.create(user=request.user, action=action, detail=detail)
 
 
@@ -178,7 +179,7 @@ def snapshot_data(row):
 @require_http_methods(["GET", "POST"])
 @authenticated
 def snapshots(request, campaign_id):
-    if not settings.CAMPAIGN_SNAPSHOTS_ENABLED:
+    if not runtime.CAMPAIGN_SNAPSHOTS_ENABLED:
         raise AuthError("feature_disabled", 403)
     campaign = get_campaign(request.user, campaign_id, manage=True)
     if request.method == "GET":
@@ -212,7 +213,7 @@ def snapshots(request, campaign_id):
     with transaction.atomic():
         from gravewright.campaigns.models import Campaign
         Campaign.objects.select_for_update().get(pk=campaign.pk)
-        expired = list(Snapshot.objects.filter(campaign=campaign).order_by('-created_at', '-pk')[settings.CAMPAIGN_SNAPSHOT_RETENTION:])
+        expired = list(Snapshot.objects.filter(campaign=campaign).order_by('-created_at', '-pk')[runtime.CAMPAIGN_SNAPSHOT_RETENTION:])
         for old in expired:
             storage, path = old.archive.storage, old.archive.name
             old.delete()
@@ -225,7 +226,7 @@ def snapshots(request, campaign_id):
 @authenticated
 @transaction.atomic
 def snapshot_action(request, campaign_id, snapshot_id, action):
-    if not settings.CAMPAIGN_SNAPSHOTS_ENABLED:
+    if not runtime.CAMPAIGN_SNAPSHOTS_ENABLED:
         raise AuthError("feature_disabled", 403)
     campaign = get_campaign(request.user, campaign_id, manage=True)
     from gravewright.campaigns.models import Campaign
@@ -290,6 +291,30 @@ def update_preferences(request,section):
     result=update(request.user,section,read_json(request))
     audit(request,'settings.'+section)
     return JsonResponse(result,headers={'Cache-Control':'no-store'})
+
+
+@require_http_methods(["GET", "POST"])
+@owner
+def configuration(request):
+    """Settings: the installation's options, editable without a restart."""
+    from . import configuration as options
+    try:
+        if request.method == "GET":
+            result = options.describe()
+        else:
+            data = read_json(request)
+            if not isinstance(data, dict) or set(data) - {"revision", "changes"}:
+                raise ConfigurationError("invalid_input", "Invalid settings.")
+            result, changed = options.save(data.get("revision"), data.get("changes"))
+            audit(request, "settings.configuration", keys=changed)
+    except ConfigurationError as error:
+        from config.options import BY_KEY
+        option = BY_KEY.get(error.field)
+        return JsonResponse({"error": error.code, "message": error.message, "field": error.field,
+                             "minimum": option.minimum if option else None,
+                             "maximum": option.maximum if option else None},
+                            status=error.status, headers={"Cache-Control": "no-store"})
+    return JsonResponse(result, headers={"Cache-Control": "no-store"})
 
 
 @require_GET

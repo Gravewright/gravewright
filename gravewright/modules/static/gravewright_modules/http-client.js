@@ -102,8 +102,11 @@ class HttpClient {
 function failure(status, body) {
   try {
     const payload = JSON.parse(body);
-    return new ApiError(status, typeof payload?.error === 'string' ? payload.error : 'request_failed',
+    const error = new ApiError(status, typeof payload?.error === 'string' ? payload.error : 'request_failed',
       typeof payload?.message === 'string' && payload.message ? payload.message : undefined);
+    // The whole reply stays available, e.g. the field a validation error names.
+    if (payload && typeof payload === 'object') error.details = payload;
+    return error;
   } catch {
     return new ApiError(status, 'request_failed');
   }

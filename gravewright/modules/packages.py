@@ -607,13 +607,16 @@ class ModulePackages:
                 module_id=module_id, version=version, revoked=False
             ).first()
             if installed and "django" not in installed.manifest:
-                # A compendium module may have no browser code; it stays in the
-                # selection so table clients preserve it when they reconfigure.
+                # A compendium module may have no browser code, and a language package
+                # only translates the table; both stay in the selection without mounting.
+                language = bool(installed.locale_catalogs)
                 descriptors.append(
                     {
                         "id": module_id,
                         "version": version,
-                        **({"entry": installed.manifest["entry"]} if "entry" in installed.manifest else {}),
+                        **({"language": True} if language else {}),
+                        **({"entry": installed.manifest["entry"]}
+                           if "entry" in installed.manifest and not language else {}),
                         "baseUrl": f"/api/module-packages/{module_id}/{version}/{installed.digest}/",
                     }
                 )
@@ -652,8 +655,8 @@ class ModulePackages:
             ).first()
             if not installed:
                 raise ModuleFailure("not_found")
-            if installed.locale_catalogs or "django" in installed.manifest:
-                raise ModuleFailure("invalid_data", "Language and Django modules are activated for the installation.")
+            if "django" in installed.manifest:
+                raise ModuleFailure("invalid_data", "Django apps are activated for the installation.")
             self.verify_installed(installed)
             # Already selected releases stay selectable, so an unrelated change
             # never fails because their required system later changed; reads

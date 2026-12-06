@@ -2,14 +2,13 @@
 import { clone, duplicateSelection, objectKinds, selectionBounds } from './model.js';
 import { floorGeometryError } from './floor-geometry.js';
 import { expandTorchSelection, torchOwner } from './torch-model.js';
+import { builderLimits } from './limits.js';
 
-const maxLayers = 32;
-const maxObjects = 2000;
 const editable = layer => layer.visible === true && layer.locked === false;
 const reference = (kind, row) => ({ kind, id: row.id });
 
 function inspectDocument(document) {
-    if (!document || !Array.isArray(document.layers) || document.layers.length > maxLayers) return null;
+    if (!document || !Array.isArray(document.layers) || document.layers.length > builderLimits.maxLayers) return null;
     const layers = new Map(), objects = new Map(), identifiers = new Set();
     for (const [index, layer] of document.layers.entries()) {
         if (!layer || typeof layer.id !== 'string' || !layer.id || layers.has(layer.id)
@@ -23,7 +22,7 @@ function inspectDocument(document) {
         const rows = new Map(); objects.set(kind, rows);
         for (const row of document[kind] || []) {
             const group = row && layers.get(row.layerId);
-            if (!group || typeof row.id !== 'string' || !row.id || identifiers.has(row.id) || ++count > maxObjects) return null;
+            if (!group || typeof row.id !== 'string' || !row.id || identifiers.has(row.id) || ++count > builderLimits.maxObjects) return null;
             identifiers.add(row.id); rows.set(row.id, row);
             if (kind === 'floors' && row.brush?.operation === 'erase') group.hasTerrainErase = true;
             group.count++; group.counts[kind]++; group.refs.push(reference(kind, row));
@@ -68,7 +67,7 @@ export function reorderLayer(document, layerId, index) {
 /** Copy a layer one cell down/right, including internal Smart Object targets. */
 export function duplicateLayer(document, layerId, name) {
     const context = inspectDocument(document), source = context?.layers.get(layerId);
-    if (!source || source.layer.locked || context.layers.size >= maxLayers || context.count + source.count > maxObjects
+    if (!source || source.layer.locked || context.layers.size >= builderLimits.maxLayers || context.count + source.count > builderLimits.maxObjects
         || typeof name !== 'string' || !name.trim() || name.trim().length > 80 || name.includes('\0')) return null;
     const bounds = selectionBounds(document, source.refs);
     // Unlike selection duplication, copying a layer keeps the exact one-cell offset.

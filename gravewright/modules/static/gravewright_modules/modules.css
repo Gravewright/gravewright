@@ -15,3 +15,4 @@
 [data-table-modules] .module-marketplace__actions{display:flex;align-items:center;justify-content:flex-end;gap:var(--space-2);flex-shrink:0}
 [data-table-modules] .module-marketplace__item:last-child{border-bottom:0}
 @media(max-width:600px){[data-table-modules] .module-marketplace__item{flex-wrap:wrap;gap:var(--space-2)}}
+[data-table-modules] .module-marketplace__section{margin-top:var(--space-2);color:var(--text-muted);font-size:var(--text-sm);font-weight:600}[data-table-modules] .module-marketplace__actions>span{color:var(--text-muted);font-size:var(--text-sm)}

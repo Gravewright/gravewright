@@ -174,7 +174,7 @@ class Supervisor:
                     'GRAVEWRIGHT_MANAGED_TOKEN': self.token,
                     'GRAVEWRIGHT_DATABASE': str(self.database), 'GRAVEWRIGHT_MEDIA_ROOT': str(self.media),
                     'GRAVEWRIGHT_MODULES_ROOT': str(self.modules),
-                    'GRAVEWRIGHT_HOST': host, 'GRAVEWRIGHT_PORT': str(port),
+                    'GRAVEWRIGHT_PORT': str(port),
                     'GRAVEWRIGHT_CONTENT_ROOT': str(content.resolve())}
         self.active, self.runtime_python = self.load_active()
         self.protected = [self.state, self.database, self.media, *self.extra_paths.values()]

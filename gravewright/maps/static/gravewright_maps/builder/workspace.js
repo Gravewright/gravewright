@@ -4,6 +4,7 @@ import { mountModal } from '/static/gravewright_table/modal.js';
 import { createProjectApi, createProjectPersistence, recoverProjectDraft } from './project-persistence.js';
 import { createWorkspaceLibrary } from './workspace-library.js';
 import { createWorkspaceImport } from './workspace-import.js';
+import { createDungeonGenerator } from './dungeon-generator.js';
 import { createCanvasRenderer, ringPath } from './canvas-renderer.js';
 import { createInspectorController } from './inspector-controller.js';
 import { createObjectMenu } from './object-menu.js';
@@ -30,6 +31,7 @@ import { openReadyMapImport } from './ready-map.js';
 import { detachDocumentAsset, sameDocument } from './asset-removal.js';
 import { mergeSceneProject } from './scene-sync-model.js';
 import { mountNativeEffects } from './native-effects.js';
+import { applyBuilderLimits, builderLimits } from './limits.js';
 import { isNativeKind, nativeFactory, nativeCatalog, presetName } from './native-controls.js';
 
 import { clone, clamp, round, length, newDocument, normalizeDocument, nearestWall, doorFits, removeObject, fitsBounds, history, objectKinds, translateSelection, rotateSelection, duplicateSelection, objectsInRectangle, familyAssetIds, sampleAssetId, snapWallSegment, floorBrushCells, sampleFloor, floorFreeContours, floorContainsPoint, documentEditingMode, setEditingMode, setBackgroundImage, documentBounds } from './model.js';
@@ -48,6 +50,7 @@ const strings = {
     region: 'Drag to draw a region. Configure its presence triggers in Selection.',
     erase: 'Click an object to erase it.',
     pan: 'Drag to pan. Scroll to zoom.',
+    zoom: 'Click to zoom in. Alt-click, Shift-click or right-click zooms out.',
 };
 let retained, retainedUndo;
 function mountWorkspace(root) {
@@ -55,7 +58,7 @@ function mountWorkspace(root) {
     const abort = new AbortController(), { signal } = abort;
     const $ = selector => root.querySelector(selector);
     const form = $('[data-builder-form]'), viewport = $('[data-builder-viewport]'), quickName = $('[data-builder-quick-name]');
-    const quickBrushSize = $('[data-builder-quick-brush-size]');
+    const brushSize = $('[data-builder-brush=floorSize]');
     const base = `/api/containers/${root.dataset.campaignId}/map-builder`;
     const originalFolder = root.dataset.folderId || null;
     const { recovered, recoveryError } = recoverProjectDraft({ campaignId: root.dataset.campaignId,
@@ -84,6 +87,8 @@ function mountWorkspace(root) {
     if (!['floor', 'wall', 'door', 'decoration', 'light', 'effect'].includes(state.libraryRole)) state.libraryRole = 'floor';
     state.libraryFilter = state.libraryRole;
     state.libraryCollapsed = Boolean(state.libraryCollapsed);
+    state.libraryOpen = Boolean(state.libraryOpen);
+    state.boxSelect = Boolean(state.boxSelect) && state.tool === 'select';
     state.selections ||= state.selection ? [state.selection] : [];
     state.assetRemovals = Array.isArray(state.assetRemovals) ? state.assetRemovals.filter(id => typeof id === 'string') : [];
     state.activeLayer ||= state.document.layers[0]?.id || null;
@@ -116,6 +121,8 @@ function mountWorkspace(root) {
     let filterActorCatalog;
     const filterTokenCatalogs = new Map();
     let camera, drawerTrigger, activeModal, floorPainter, terrainPainter, nativeEffects, wallControls, openingNativeEditor = false;
+    // A generated dungeon shown in place of the project until the GM applies or discards it.
+    let dungeonPreview = null;
     const panelScroll = new Map();
     let terrainPreviewFrame, terrainPreview, testPreviewRefresh;
     function clearTerrainPreview() {
@@ -123,7 +130,7 @@ function mountWorkspace(root) {
         terrainPreviewFrame = terrainPreview = undefined;
     }
     const canvasRenderer = createCanvasRenderer({
-        root, getDocument: () => state.document,
+        root, getDocument: () => dungeonPreview?.document || state.document,
         getView: () => ({ preview: state.preview, layers: state.layers, grid: state.grid, soloLayer: state.soloLayer }),
         assetById: id => assetById(id),
         onError: (cause, asset) => notify(asset ? t('Could not load wall artwork: {name}.', { name: assetName(asset) })
@@ -270,42 +277,74 @@ function mountWorkspace(root) {
         root.classList.toggle('is-library-collapsed', value);
         for (const button of root.querySelectorAll('[data-builder-library-toggle]')) button.setAttribute('aria-expanded', String(!value));
     }
+    const auxiliaryPanels = { settings: 'Map settings', review: 'Scene review' };
+    let lastTab = 'library';
+    function closeAuxiliaryPanel() { setSidebarTab(lastTab); }
     function setSidebarTab(name, revealMobile = false) {
         flushFocusedField();
-        const drawer = $('.map-builder__library'), content = $('.map-builder__sidebar-content'), launcher = $('.map-builder__layers-toggle');
-        const wasHidden = drawer.hidden;
-        const previous = state.sidebarTab;
-        if (previous !== 'library' && !drawer.hidden) panelScroll.set(previous, content.scrollTop);
-        const active = document.activeElement;
-        if (name !== 'library' && revealMobile && active instanceof HTMLElement && !drawer.contains(active)) drawerTrigger = active;
+        const content = $('.map-builder__sidebar-content'), panel = $('.map-builder__panel');
+        const previous = state.sidebarTab, active = document.activeElement;
+        const auxiliary = Object.hasOwn(auxiliaryPanels, name);
+        if (previous !== name) panelScroll.set(previous, content.scrollTop);
+        // Auxiliary panels return focus to the control that opened them.
+        if (auxiliary && revealMobile && active instanceof HTMLElement && !panel.contains(active)) {
+            drawerTrigger = active.closest('[data-builder-menu]') ? $('[data-builder-menu-toggle]') : active;
+        }
         state.sidebarTab = name;
         root.dataset.sidebarTab = name;
-        for (const panel of root.querySelectorAll('[data-builder-sidebar-panel]')) panel.hidden = !['library', name].includes(panel.dataset.builderSidebarPanel);
-        $('[data-builder-projects-panel]').hidden = name !== 'projects';
-        drawer.hidden = name === 'library';
-        launcher.inert = !drawer.hidden;
-        if (drawer.hidden && drawer.contains(active)) {
-            const target = drawerTrigger?.isConnected && !drawer.contains(drawerTrigger) ? drawerTrigger : viewport;
+        if (!auxiliary) lastTab = name;
+        for (const section of root.querySelectorAll('[data-builder-sidebar-panel]')) section.hidden = section.dataset.builderSidebarPanel !== name;
+        $('[data-builder-panel-heading]').hidden = !auxiliary;
+        $('[data-builder-panel-title]').textContent = auxiliary ? t(auxiliaryPanels[name]) : '';
+        for (const icon of root.querySelectorAll('[data-builder-panel-icon]')) icon.hidden = icon.dataset.builderPanelIcon !== name;
+        if (Object.hasOwn(auxiliaryPanels, previous) && !auxiliary && panel.contains(active) && active.closest('[data-builder-sidebar-panel], [data-builder-panel-heading]')) {
+            const target = drawerTrigger?.isConnected && drawerTrigger.checkVisibility() ? drawerTrigger : viewport;
             target.focus({ preventScroll: true });
         }
+        renderSelectionTab();
         const tabs = [...root.querySelectorAll('[data-builder-sidebar-tab][role=tab]')].filter(button => !button.hidden);
-        const currentTab = tabs.find(button => button.dataset.builderSidebarTab === name) || tabs[0];
+        const currentTab = tabs.find(button => button.dataset.builderSidebarTab === name);
         for (const button of root.querySelectorAll('[data-builder-sidebar-tab]')) {
-            button.setAttribute(button.getAttribute('role') === 'tab' ? 'aria-selected' : 'aria-pressed', String(button.dataset.builderSidebarTab === name));
-            if (button.getAttribute('role') === 'tab') button.tabIndex = button === currentTab ? 0 : -1;
+            const role = button.getAttribute('role');
+            if (role === 'tab') {
+                button.setAttribute('aria-selected', String(button === currentTab));
+                button.tabIndex = button === (currentTab || tabs[0]) ? 0 : -1;
+            } else if (role !== 'menuitem') button.setAttribute('aria-pressed', String(button.dataset.builderSidebarTab === name));
         }
-        launcher.setAttribute('aria-expanded', String(!drawer.hidden));
-        launcher.setAttribute('aria-pressed', String(!drawer.hidden));
-        if (wasHidden && !drawer.hidden && revealMobile) currentTab.focus({ preventScroll: true });
-        for (const button of root.querySelectorAll('[data-builder-library-tab]')) {
-            if (button.getAttribute('role') !== 'tab') button.setAttribute('aria-pressed', String(button.dataset.builderLibraryTab === (name === 'projects' ? 'projects' : name === 'library' ? 'assets' : '')));
-        }
+        if (revealMobile && state.libraryCollapsed) setLibraryCollapsed(false);
+        if (revealMobile && auxiliary && previous !== name) $('[data-builder-panel-title]').focus({ preventScroll: true });
         renderMaterials();
         if (previous !== name) content.scrollTop = panelScroll.get(name) || 0;
     }
-    function libraryTab(name) {
-        setSidebarTab(name === 'projects' ? 'projects' : 'library');
-        if (name === 'assets') setLibraryCollapsed(false);
+    function renderSelectionTab() {
+        // Selection joins the panel tabs while something is selected and
+        // stays while it is the open tab, so clearing a selection never moves the panel.
+        const tab = $('[data-builder-sidebar-tab=selection][role=tab]');
+        if (tab) tab.hidden = !state.selections.length && state.sidebarTab !== 'selection';
+    }
+    function setMenuOpen(open, focusFirst = false) {
+        const menu = $('[data-builder-menu]'), toggle = $('[data-builder-menu-toggle]');
+        if (menu.hidden === !open) return;
+        if (open) setProjectsOpen(false);
+        menu.hidden = !open; toggle.setAttribute('aria-expanded', String(open));
+        if (open && focusFirst) menuItems()[0]?.focus({ preventScroll: true });
+        else if (!open && menu.contains(document.activeElement)) returnFocus(toggle);
+    }
+    function returnFocus(target) {
+        // A busy editor disables its controls; focus then stays on the canvas instead of the page.
+        target.focus({ preventScroll: true });
+        if (document.activeElement !== target) viewport.focus({ preventScroll: true });
+    }
+    function menuItems() {
+        return [...$('[data-builder-menu]').querySelectorAll('[role=menuitem]')].filter(item => !item.disabled && !item.hidden);
+    }
+    function setProjectsOpen(open) {
+        const popover = $('[data-builder-projects-panel]'), toggle = $('[data-builder-open]');
+        if (popover.hidden === !open) return;
+        if (open) setMenuOpen(false);
+        popover.hidden = !open; toggle.setAttribute('aria-expanded', String(open));
+        if (open) $('#builder-projects-title').focus({ preventScroll: true });
+        else if (popover.contains(document.activeElement)) returnFocus(toggle);
     }
     function setCategory(name, chooseTool = true) {
         state.category = name;
@@ -324,6 +363,8 @@ function mountWorkspace(root) {
     function setTool(name) {
         if (state.preview) return;
         cancelDrawing(); state.samplingFloor = false; state.tool = name; viewport.dataset.tool = name; root.dataset.tool = name;
+        if (name !== 'select') state.boxSelect = false;
+        viewport.dataset.boxSelect = String(state.boxSelect);
         if (['particle', 'shader'].includes(name)) state.effectLibraryTool = name;
         // Keep click targets stable while transient floor tiles are replaced.
         // Material picking and object hits use the cell-space geometry below.
@@ -333,8 +374,8 @@ function mountWorkspace(root) {
         }
         $('[data-builder-tool-help]').textContent = t(strings[name]);
         const activeTool = $('[data-builder-active-tool]');
-        if (activeTool) activeTool.textContent = t({ select: 'Select', floor: 'Floor', wall: 'Wall', door: 'Door', decoration: 'Object', light: 'Light', particle: 'Particles', shader: 'Shader', region: 'Region', erase: 'Erase', pan: 'Pan' }[name]);
-        const shortcut = $('[data-builder-active-shortcut]'), key = { select: 'V', floor: 'F', wall: 'W', door: 'D', erase: 'E', pan: 'H' }[name];
+        if (activeTool) activeTool.textContent = t(state.boxSelect ? 'Rectangle selection' : { select: 'Select', floor: 'Floor', wall: 'Wall', door: 'Door', decoration: 'Object', light: 'Light', particle: 'Particles', shader: 'Shader', region: 'Region', erase: 'Erase', pan: 'Pan', zoom: 'Zoom' }[name]);
+        const shortcut = $('[data-builder-active-shortcut]'), key = state.boxSelect ? 'M' : { select: 'V', floor: 'F', wall: 'W', door: 'D', erase: 'E', pan: 'H', zoom: 'Z' }[name];
         shortcut.hidden = !key; shortcut.textContent = key || '';
         $('[data-builder-panel-tool-help]').textContent = t(strings[name]);
         for (const section of root.querySelectorAll('[data-builder-brush-context]')) {
@@ -368,19 +409,34 @@ function mountWorkspace(root) {
                 : button.dataset.builderDockTool === state.tool));
         }
         for (const button of root.querySelectorAll('[data-builder-role]')) {
-            button.setAttribute('aria-pressed', String(!empty && state.tool !== 'region' && button.dataset.builderRole === state.libraryRole));
+            // Empty Object lives inside Objects, so that category stays marked for it too.
+            button.setAttribute('aria-pressed', String(state.tool !== 'region' && button.dataset.builderRole === state.libraryRole));
+            button.setAttribute('aria-expanded', String(state.libraryOpen && button.dataset.builderRole === state.libraryFilter));
         }
+        // One category is open at a time; its assets follow its header in reading and Tab order.
+        root.dataset.libraryOpen = String(state.libraryOpen);
+        const content = $('#builder-library-content'), open = $('[data-builder-role][aria-expanded=true]');
+        if (open && open.nextElementSibling !== content) open.after(content);
+        content.hidden = !state.libraryOpen;
+        $('[data-builder-library-choose]').hidden = state.libraryOpen;
+    }
+    function setLibraryOpen(open) {
+        state.libraryOpen = open; renderDockTools(); rememberDraft();
     }
     function chooseQuickTool(name) {
         if (busy || state.preview) return;
         flushFocusedField();
-        if (name === 'paint') {
-            state.paintMode = 'brush'; state.paintOperation = 'paint';
-            state.libraryRole = 'floor'; state.libraryFilter = 'floor';
-            $('[data-builder-paint-mode]').value = 'brush';
+        if (name === 'paint' || name === 'fill') {
+            if (name === 'fill' && terrainMode()) return;
+            state.paintMode = name === 'fill' ? 'fill' : 'brush'; state.paintOperation = 'paint';
+            state.libraryRole = 'floor'; state.libraryFilter = 'floor'; state.libraryOpen = true;
+            $('[data-builder-paint-mode]').value = state.paintMode;
             setTool('floor');
-        } else setTool(name);
-        setSidebarTab('library'); viewport.focus({ preventScroll: true }); rememberDraft();
+        } else {
+            state.boxSelect = name === 'box';
+            setTool(name === 'box' ? 'select' : name);
+        }
+        viewport.focus({ preventScroll: true }); rememberDraft();
     }
     function renderPaintControls() {
         const mode = documentEditingMode(state.document), painting = mode === 'paint';
@@ -397,7 +453,7 @@ function mountWorkspace(root) {
         $('[data-builder-terrain-controls]').hidden = !painting || state.tool !== 'floor';
         $('[data-builder-terrain-help]').hidden = !painting;
         $('.map-builder__painting-layer').hidden = !['floor', 'wall', 'door', 'decoration', 'light', 'particle', 'shader', 'region'].includes(state.tool);
-        $('[data-builder-panel-tool-help]').hidden = !['select', 'erase', 'pan', 'region'].includes(state.tool);
+        $('[data-builder-panel-tool-help]').hidden = !['select', 'erase', 'pan', 'zoom', 'region'].includes(state.tool);
         for (const [field, selector] of [['hardness', '[data-builder-terrain-hardness]'], ['intensity', '[data-builder-terrain-intensity]']]) {
             const input = $(selector);
             if (document.activeElement !== input) input.value = String(Math.round(state.terrainBrush[field] * 100));
@@ -410,19 +466,18 @@ function mountWorkspace(root) {
         $('[data-builder-polygon-finish]').disabled = busy || state.preview || !floorPainter?.polygon;
         $('[data-builder-polygon-cancel]').disabled = busy || state.preview || !floorPainter?.polygon;
         viewport.classList.toggle('is-sampling', state.samplingFloor);
-        const size = $('[data-builder-brush=floorSize]');
-        size.min = floorSnap() ? '1' : '.05'; size.step = floorSnap() ? '1' : '.05';
-        for (const input of [size, quickBrushSize]) {
-            input.min = size.min; input.max = size.max; input.step = size.step;
-            if (document.activeElement !== input) input.value = String(state.brush.floorSize);
-        }
-        quickBrushSize.disabled = busy || state.preview || state.tool !== 'floor' || state.paintMode !== 'brush';
+        brushSize.min = floorSnap() ? '1' : '.05'; brushSize.step = floorSnap() ? '1' : '.05';
+        if (document.activeElement !== brushSize) brushSize.value = String(state.brush.floorSize);
+        brushSize.disabled = busy || state.preview || state.tool !== 'floor' || state.paintMode !== 'brush';
+        const floorTool = state.tool === 'floor' && state.paintOperation === 'paint' && !state.samplingFloor;
         for (const button of root.querySelectorAll('[data-builder-quick-tool]')) {
-            const active = button.dataset.builderQuickTool === 'paint'
-                ? state.tool === 'floor' && state.paintMode === 'brush' && state.paintOperation === 'paint' && !state.samplingFloor
-                : state.tool === button.dataset.builderQuickTool;
+            const name = button.dataset.builderQuickTool;
+            const active = name === 'paint' ? floorTool && state.paintMode === 'brush'
+                : name === 'fill' ? floorTool && state.paintMode === 'fill'
+                    : name === 'box' ? state.tool === 'select' && state.boxSelect
+                        : name === 'select' ? state.tool === 'select' && !state.boxSelect : state.tool === name;
             button.setAttribute('aria-pressed', String(active));
-            button.disabled = busy || state.preview;
+            button.disabled = busy || state.preview || name === 'fill' && painting;
         }
         $('[data-builder-paint-mode] option[value=fill]').textContent = t(floorSnap() ? 'Bucket fill' : 'Fill shape');
         const snap = $('[data-builder-toggle-snap]');
@@ -442,7 +497,7 @@ function mountWorkspace(root) {
             if (terrainMode()) state.terrainBrush.size = value; else state.tileBrushSize = value;
             rememberDraft();
         }
-        for (const input of [quickBrushSize, $('[data-builder-brush=floorSize]')]) input.value = String(state.brush.floorSize);
+        brushSize.value = String(state.brush.floorSize);
         renderPaintControls(); return true;
     }
     function finishBrushResize(cancelled = false) {
@@ -470,7 +525,7 @@ function mountWorkspace(root) {
         if (value && !terrainMode()) {
             state.brush.floorSize = clamp(Math.round(state.brush.floorSize), 1, 20);
             state.tileBrushSize = state.brush.floorSize;
-            $('[data-builder-brush=floorSize]').value = String(state.brush.floorSize);
+            brushSize.value = String(state.brush.floorSize);
         }
         renderPaintControls(); renderCanvas(); rememberDraft();
     }
@@ -507,7 +562,7 @@ function mountWorkspace(root) {
     function setLibraryRole(role) {
         if (busy || state.preview) return;
         flushFocusedField();
-        state.libraryRole = role; state.libraryFilter = role;
+        state.libraryRole = role; state.libraryFilter = role; state.libraryOpen = true;
         setTool(role === 'effect' ? state.effectLibraryTool : role);
         setSidebarTab('library'); rememberDraft();
     }
@@ -559,6 +614,68 @@ function mountWorkspace(root) {
         modals: { get current() { return activeModal; }, set current(value) { activeModal = value; }, mount: mountModal },
         setBusy, api, refreshLibrary, removeAsset, renderLayers, openMapImport, library, commit,
     });
+    const dungeons = createDungeonGenerator({
+        root, state, t, locale: () => translator.locale, signal, isBusy: () => busy || state.preview && !dungeonPreview,
+        isDisposed: () => disposed, api, library, commit, refreshLibrary,
+        beforeOpen: () => { cancelDrawing(); flushFocusedField(); },
+        modals: { get current() { return activeModal; }, set current(value) { activeModal = value; }, mount: mountModal },
+        onPreview: showDungeonPreview,
+    });
+    function showDungeonPreview(result) {
+        flushFocusedField(); cancelDrawing(); setSelection([]); renderSelection();
+        dungeonPreview = { document: result.document, report: result.report };
+        // Editing pauses while the generated map is shown; the project itself is untouched.
+        if (!state.preview) setPreview(true);
+        const report = result.report;
+        $('[data-builder-dungeon-summary]').textContent = [
+            t('Dungeon preview: {rooms} rooms, {connections} connections, {doors} doors.', report),
+            ...(report.crossings ? [t('Water crossings: {count}.', { count: report.crossings })] : []),
+            ...(report.dryRouteCells ? [t('Dry routes between rooms preserved.')] : []),
+            ...(report.waterPercent != null ? [t('Water coverage: {percent}%.', { percent: report.waterPercent })] : []),
+            ...(report.entrance ? [t('Exterior entrance: {side}.', { side: t({ north: 'North', south: 'South', east: 'East', west: 'West' }[report.entrance.side]) })] : []),
+            ...(report.locks || report.traps || report.secrets
+                ? [t('{locks} locked doors, {secrets} secret doors and {traps} traps.', report)] : []),
+            ...(report.walkthrough || []).map((step, index) => t('Step {n}: the pressure plate in {plate} opens the door between {first} and {second}.',
+                { n: index + 1, plate: step.plate, first: step.opens[0], second: step.opens[1] })),
+            ...report.warnings.map(warning => t(warning.template, warning.params)),
+        ].join(' ');
+        $('[data-builder-dungeon-bar]').hidden = false;
+        renderCanvas();
+        camera.resize(result.document.columns, result.document.rows, result.document.cellSize);
+        $('[data-builder-dungeon-apply]').focus({ preventScroll: true });
+    }
+    function endDungeonPreview() {
+        if (!dungeonPreview) return;
+        dungeonPreview = null;
+        $('[data-builder-dungeon-bar]').hidden = true;
+        camera.resize(state.document.columns, state.document.rows, state.document.cellSize);
+    }
+    function discardDungeon() {
+        endDungeonPreview();
+        if (state.preview) setPreview(false); else renderCanvas();
+        viewport.focus({ preventScroll: true });
+    }
+    function applyDungeon() {
+        if (!dungeonPreview || busy) return;
+        const generated = clone(dungeonPreview.document);
+        endDungeonPreview();
+        if (state.preview) setPreview(false);
+        // The whole generated map replaces the project content as one undoable step.
+        state.document = { ...generated, name: state.document.name, assets: state.document.assets };
+        state.activeLayer = generated.layers[0]?.id || null; state.soloLayer = null;
+        setSelection([]); commit();
+        renderForm(); renderAssets(); renderCanvas(); renderLayers(); renderProperties();
+        camera.resize(state.document.columns, state.document.rows, state.document.cellSize);
+        notify(t('Dungeon applied. Undo restores the previous map.'));
+        viewport.focus({ preventScroll: true });
+    }
+    async function rerollDungeon() {
+        if (busy) return;
+        setBusy(true);
+        try { await dungeons.reroll(); }
+        catch (cause) { if (cause.name !== 'AbortError' && !disposed) notify(cause.message, [], 'error'); }
+        finally { if (!disposed) setBusy(false); }
+    }
     function cancelDrawing() {
         finishBrushResize(true);
         terrainPainter?.cancel(); clearTerrainPreview();
@@ -667,7 +784,8 @@ function mountWorkspace(root) {
     function renderLayerVisibility() {
         canvasRenderer.renderLayerVisibility(); updateNativePreview();
     }
-    function updateNativePreview(document = state.document) {
+    // Lights and effects follow the map on screen, including a generated dungeon preview.
+    function updateNativePreview(document = dungeonPreview?.document || state.document) {
         if (!nativeEffects) return;
         const preview = { ...document, layers: document.layers.map(layer => ({ ...layer, visible: state.preview || layerVisible(layer) })) };
         for (const kind of ['lights', 'particles', 'shaders']) preview[kind] = state.preview || state.layers[kind] ? document[kind] || [] : [];
@@ -722,7 +840,7 @@ function mountWorkspace(root) {
     }
     function applyPreviewControls() {
         $('[data-builder-collection-filter]').disabled = busy || state.preview;
-        for (const control of root.querySelectorAll('[data-builder-quick-name], [data-builder-quick-tool], [data-builder-quick-brush-size], [data-builder-import], [data-family-name], [data-builder-tool], [data-builder-dock-tool], [data-builder-category], [data-builder-role], [data-builder-form] input, [data-builder-properties] input, [data-builder-properties] select, [data-builder-properties] textarea, [data-builder-properties] button, [data-builder-upload], [data-builder-classify] input, [data-builder-asset-role], [data-asset-id], [data-builder-material-id], [data-builder-brush-material], [data-builder-paint-mode], [data-builder-layer-list] input, [data-builder-layer-list] button, [data-builder-layer-add], [data-builder-layer-name], [data-builder-create-first-layer], [data-builder-brush], [data-builder-native-preset], [data-builder-light-preset], [data-builder-particle-preset], [data-builder-shader-preset], [data-builder-snap-step], [data-builder-duplicate], [data-builder-rotate], [data-builder-select-all], [data-builder-toggle-grid], [data-builder-toggle-snap]')) {
+        for (const control of root.querySelectorAll('[data-builder-quick-name], [data-builder-quick-tool], [data-builder-import], [data-family-name], [data-builder-tool], [data-builder-dock-tool], [data-builder-category], [data-builder-role], [data-builder-form] input, [data-builder-properties] input, [data-builder-properties] select, [data-builder-properties] textarea, [data-builder-properties] button, [data-builder-upload], [data-builder-classify] input, [data-builder-asset-role], [data-asset-id], [data-builder-material-id], [data-builder-brush-material], [data-builder-paint-mode], [data-builder-layer-list] input, [data-builder-layer-list] button, [data-builder-layer-add], [data-builder-layer-name], [data-builder-create-first-layer], [data-builder-brush], [data-builder-native-preset], [data-builder-light-preset], [data-builder-particle-preset], [data-builder-shader-preset], [data-builder-snap-step], [data-builder-duplicate], [data-builder-rotate], [data-builder-select-all], [data-builder-toggle-grid], [data-builder-toggle-snap]')) {
             control.disabled = state.preview || busy || control.matches('[data-builder-material-id]') && !selected()
                 || control.matches('[data-builder-brush-material]') && !['floor', 'wall', 'door', 'decoration'].includes(state.tool);
             control.disabled ||= control.dataset.builderFilterDisabled === 'true';
@@ -735,6 +853,8 @@ function mountWorkspace(root) {
         }
         for (const control of root.querySelectorAll('[data-builder-brush-adjust], [data-builder-brush-shape], [data-builder-paint-operation], [data-builder-sample-material], [data-builder-active-layer-select], [data-builder-layers-show-all], [data-builder-layers-unlock-all]')) control.disabled = busy || state.preview;
         $('[data-builder-network]').disabled = busy || state.preview;
+        $('[data-builder-dungeons]').disabled = busy || state.preview;
+        for (const button of root.querySelectorAll('[data-builder-dungeon-bar] button')) button.disabled = busy || !dungeonPreview;
         for (const button of root.querySelectorAll('[data-builder-ready-map], [data-builder-empty-object], [data-builder-background-remove]')) button.disabled = busy || state.preview;
         for (const button of root.querySelectorAll('[data-builder-layer-solo]')) button.disabled ||= !state.document.layers.find(layer => layer.id === button.dataset.builderLayerSolo)?.visible;
         for (const selector of ['[data-builder-duplicate]', '[data-builder-rotate]']) {
@@ -744,6 +864,8 @@ function mountWorkspace(root) {
         updateLayerControls(); renderPaintControls();
     }
     function setPreview(value) {
+        // Leaving Preview also discards a generated dungeon that was not applied.
+        if (!value && dungeonPreview) endDungeonPreview();
         flushFocusedField(); cancelDrawing(); state.preview = value;
         root.classList.toggle('is-preview', value);
         const button = $('[data-builder-preview]');
@@ -784,7 +906,7 @@ function mountWorkspace(root) {
     function selected() { return state.selection && state.document[state.selection.kind].find(item => item.id === state.selection.id); }
     function renderSelection() {
         wallControls?.render(canvasRenderer.renderSelection(selectionRefs(), camera.scale));
-        productivity?.drawAreas();
+        productivity?.drawAreas(); renderSelectionTab();
     }
     const objectMenu = createObjectMenu({ t, signal, onError: cause => notify(t(cause.message), [], 'error') });
     const { renderProperties, openProperties, openPreset } = createInspectorController({
@@ -971,7 +1093,7 @@ function mountWorkspace(root) {
                 setCategory(target.kind === 'floors' ? 'terrain' : ['walls', 'doors'].includes(target.kind) ? 'structure' : 'decoration', false);
                 if (!isNativeKind(target.kind) && target.kind !== 'regions') setRole(roleForKind(target.kind), false);
             }
-            gesture = !target || event.shiftKey ? { before, start: point, point, marquee: true, previous,
+            gesture = !target || event.shiftKey || state.boxSelect ? { before, start: point, point, marquee: true, previous,
                 additive: event.shiftKey, dragged: false } : { before, start: bounded(point), rawStart: point,
                     snapWalls: state.snap && selectionRefs().some(ref => ref.kind === 'walls'), refs: [...selectionRefs()] };
             return true;
@@ -1208,7 +1330,7 @@ function mountWorkspace(root) {
     root.addEventListener('pointerdown', event => {
         if (wallControls.active && !viewport.contains(event.target)) wallControls.cancel();
     }, { signal, capture: true });
-    camera = mountViewport(root, { isPan: () => state.preview || state.tool === 'pan', start, move, end, cancel });
+    camera = mountViewport(root, { isPan: () => state.preview || state.tool === 'pan', isZoom: () => !state.preview && state.tool === 'zoom', start, move, end, cancel });
     nativeEffects = mountNativeEffects({ host: $('[data-builder-native-effects]'), svg: $('[data-builder-canvas]'),
         onError: cause => { if (!disposed) notify(t(cause.message || String(cause)), [], 'error'); } });
     const syncGuides = () => $('[data-builder-guides]').setAttribute('viewBox', $('[data-builder-canvas]').getAttribute('viewBox') || '0 0 40 30');
@@ -1520,7 +1642,17 @@ function mountWorkspace(root) {
         state.clues = result.clues || [];
         state.mindmaps = result.mindmaps || [];
         state.projects = result.projects; state.limits = result.limits || {};
+        applyBuilderLimits(state.limits); applyLimitAttributes();
         renderAssets(); renderProjects(); renderCanvas();
+    }
+    /** Size fields, including those in modal templates, follow the installation's limits. */
+    function applyLimitAttributes() {
+        const scopes = [root, ...[...root.querySelectorAll('template')].map(template => template.content)];
+        for (const scope of scopes) {
+            for (const input of scope.querySelectorAll('input[name="columns"], input[name="rows"]')) {
+                input.max = String(input.name === 'columns' ? builderLimits.maxColumns : builderLimits.maxRows);
+            }
+        }
     }
     function behaviorClocks() {
         return (state.clocks || []).filter(clock => !clock.sceneId || clock.sceneId === state.sceneId);
@@ -1602,6 +1734,31 @@ function mountWorkspace(root) {
         camera.resize(state.document.columns, state.document.rows, state.document.cellSize, false);
         updateSaveState(); if (dirty()) autosave.schedule();
     }
+    $('[data-builder-assistant]')?.addEventListener('click', async () => {
+        if (busy || state.preview || !ready) return;
+        const { openAssistant } = await import('/static/gravewright_assistant/assistant.js');
+        if (disposed) return;
+        openAssistant({ campaignId: root.dataset.campaignId,
+            prepare: async () => {
+                if (disposed || busy || state.preview) throw new Error(t('Finish the current map operation first.'));
+                flushFocusedField(); cancelDrawing(); setBusy(true);
+                await saveCurrent({ retry: true });
+                return { projectId: state.id, expectedVersion: state.version, elementIds: selectionRefs().map(ref => ref.id).slice(0, 100) };
+            },
+            finished: async () => {
+                if (disposed) return;
+                try { await synchronizeCurrent(); }
+                finally { setBusy(false); }
+            },
+            selectChanges: async change => {
+                if (disposed) return;
+                if (change.id !== state.id) await openProject(change.id);
+                if (change.id !== state.id) return;
+                setSelection((change.elements || []).map(item => ({kind: item.kind, id: item.id})));
+                renderCanvas(); renderProperties();
+            },
+        });
+    }, { signal });
     function openProject(id) { return run(async () => {
         const result = await api('/projects/' + id);
         acceptProject(await synchronizedProject(result.project)); hideNotice();
@@ -1659,12 +1816,13 @@ function mountWorkspace(root) {
         for (const key of ['name', 'columns', 'rows', 'cellSize', 'background']) next[key] = key === 'name' || key === 'background' ? form.elements[key].value : Number(form.elements[key].value);
         if (['columns', 'rows', 'cellSize'].some(key => next[key] !== state.document[key])) delete next.sceneGeometry;
         if (!next.name.trim() || next.name.length > 120 || !/^#[0-9a-f]{6}$/i.test(next.background)
-            || !Number.isInteger(next.columns) || next.columns < 1 || next.columns > 200
-            || !Number.isInteger(next.rows) || next.rows < 1 || next.rows > 200
+            || !Number.isInteger(next.columns) || next.columns < 1 || next.columns > builderLimits.maxColumns
+            || !Number.isInteger(next.rows) || next.rows < 1 || next.rows > builderLimits.maxRows
             || !Number.isInteger(next.cellSize) || next.cellSize < 16 || next.cellSize > 256) return false;
         const pixels = next.sceneGeometry ? next.sceneGeometry.width * next.sceneGeometry.height : next.columns * next.rows * next.cellSize ** 2;
-        if (!fitsBounds(next) || pixels > (state.limits.maxPixels || 16777216)) {
-            notify(t('Keep existing objects inside the map and the output image within 16 megapixels.'), [], 'error'); return false;
+        if (!fitsBounds(next) || pixels > builderLimits.maxPixels) {
+            notify(t('Keep existing objects inside the map and the output image within {megapixels} megapixels.',
+                { megapixels: Math.floor(builderLimits.maxPixels / 1_000_000) }), [], 'error'); return false;
         }
         state.document = next; commit(); renderCanvas(); camera.resize(next.columns, next.rows, next.cellSize, false); return true;
     }
@@ -1680,7 +1838,7 @@ function mountWorkspace(root) {
         if (busy) return;
         const focused = document.activeElement;
         if (focused === quickName) commitQuickName();
-        if (focused?.matches('[data-builder-property], [data-builder-asset-name], [data-builder-asset-collection], [data-builder-layer-title], [data-builder-brush], [data-builder-quick-brush-size]') && focused.checkValidity()) focused.dispatchEvent(new Event('change'));
+        if (focused?.matches('[data-builder-property], [data-builder-asset-name], [data-builder-asset-collection], [data-builder-layer-title], [data-builder-brush]') && focused.checkValidity()) focused.dispatchEvent(new Event('change'));
         if (form.contains(focused) && form.checkValidity()) applySettings();
     }
     function commitQuickName(preserveInput = false) {
@@ -1704,20 +1862,22 @@ function mountWorkspace(root) {
         else commitQuickName();
         viewport.focus({ preventScroll: true });
     }, { signal });
-    function commitQuickBrushSize() {
-        if (!quickBrushSize.checkValidity() || !setFloorBrushSize(Number(quickBrushSize.value))) quickBrushSize.value = String(state.brush.floorSize);
+    function commitBrushSize() {
+        if (busy || state.preview) return;
+        if (!brushSize.checkValidity() || !setFloorBrushSize(Number(brushSize.value))) brushSize.value = String(state.brush.floorSize);
     }
-    quickBrushSize.addEventListener('change', commitQuickBrushSize, { signal });
-    quickBrushSize.addEventListener('blur', commitQuickBrushSize, { signal });
-    quickBrushSize.addEventListener('keydown', event => {
+    brushSize.addEventListener('change', commitBrushSize, { signal });
+    brushSize.addEventListener('blur', commitBrushSize, { signal });
+    brushSize.addEventListener('keydown', event => {
         if (event.isComposing || !['Enter', 'Escape'].includes(event.key)) return;
         event.preventDefault(); event.stopPropagation();
-        if (event.key === 'Escape') quickBrushSize.value = String(state.brush.floorSize);
-        else commitQuickBrushSize();
+        if (event.key === 'Escape') brushSize.value = String(state.brush.floorSize);
+        else commitBrushSize();
         viewport.focus({ preventScroll: true });
     }, { signal });
     root.addEventListener('click', event => {
-        if (busy || !ready && !event.target.closest('[data-builder-notice], .map-builder__back')) { event.preventDefault(); event.stopImmediatePropagation(); }
+        // A failed start keeps the menu reachable so the GM can return to the game.
+        if (busy || !ready && !event.target.closest('[data-builder-notice], .map-builder__back, [data-builder-menu-toggle]')) { event.preventDefault(); event.stopImmediatePropagation(); }
     }, { signal, capture: true });
     form.addEventListener('submit', event => event.preventDefault(), { signal });
     form.addEventListener('change', event => {
@@ -1784,7 +1944,17 @@ function mountWorkspace(root) {
     $('[data-builder-brush-material]')?.addEventListener('change', event => chooseMaterial(event.target.value), { signal });
     $('[data-builder-native-preset]')?.addEventListener('change', event => chooseNativePreset(state.tool, event.target.value), { signal });
     $('[data-builder-library-toggle]')?.addEventListener('click', () => setLibraryCollapsed(!state.libraryCollapsed), { signal });
-    $('[data-builder-close-panel]')?.addEventListener('click', () => setSidebarTab('library'), { signal });
+    $('[data-builder-close-panel]').addEventListener('click', closeAuxiliaryPanel, { signal });
+    $('[data-builder-dungeons]').addEventListener('click', () => dungeons.open(), { signal });
+    $('[data-builder-dungeon-apply]').addEventListener('click', applyDungeon, { signal });
+    $('[data-builder-dungeon-reroll]').addEventListener('click', rerollDungeon, { signal });
+    $('[data-builder-dungeon-settings]').addEventListener('click', () => dungeons.open(dungeons.settings || undefined), { signal });
+    $('[data-builder-dungeon-discard]').addEventListener('click', discardDungeon, { signal });
+    $('[data-builder-library-settings]').addEventListener('click', event => {
+        // Library settings open above the footer without covering the asset cards.
+        const panel = $('[data-builder-library-settings-panel]');
+        panel.hidden = !panel.hidden; event.currentTarget.setAttribute('aria-expanded', String(!panel.hidden));
+    }, { signal });
     for (const [selector, field] of [['[data-builder-asset-name]', 'name'], ['[data-builder-asset-collection]', 'collection']]) {
         $(selector).addEventListener('change', event => {
             if (busy || state.preview) return;
@@ -1796,10 +1966,10 @@ function mountWorkspace(root) {
     }
     for (const input of root.querySelectorAll('[data-builder-brush]')) {
         input.value = String(state.brush[input.dataset.builderBrush]);
+        if (input === brushSize) continue;
         input.addEventListener('change', () => {
             if (busy || state.preview || !input.checkValidity()) return;
             const next = input.type === 'color' || input.tagName === 'SELECT' ? input.value : Number(input.value);
-            if (input.dataset.builderBrush === 'floorSize') { setFloorBrushSize(next); return; }
             if (state.brush[input.dataset.builderBrush] === next) return;
             cancelDrawing();
             state.brush[input.dataset.builderBrush] = next;
@@ -1859,18 +2029,50 @@ function mountWorkspace(root) {
         viewport.focus({ preventScroll: true }); rememberDraft();
     }, { signal });
     for (const button of root.querySelectorAll('[data-builder-quick-tool]')) button.addEventListener('click', () => chooseQuickTool(button.dataset.builderQuickTool), { signal });
-    for (const button of root.querySelectorAll('[data-builder-role]')) button.addEventListener('click', () => setLibraryRole(button.dataset.builderRole), { signal });
+    for (const button of root.querySelectorAll('[data-builder-role]')) button.addEventListener('click', () => {
+        // The open category header folds its assets away without changing the tool.
+        if (state.libraryOpen && state.libraryFilter === button.dataset.builderRole) {
+            if (!busy && !state.preview) setLibraryOpen(false);
+        } else setLibraryRole(button.dataset.builderRole);
+    }, { signal });
     for (const button of root.querySelectorAll('[data-builder-panel]')) button.addEventListener('click', () => setMobilePanel(button.dataset.builderPanel), { signal });
     for (const button of root.querySelectorAll('[data-builder-sidebar-tab]')) button.addEventListener('click', () => {
-        const name = button.dataset.builderSidebarTab;
-        const launcher = button.classList.contains('map-builder__layers-toggle');
-        setSidebarTab(launcher && !$('.map-builder__library').hidden ? 'library' : name, true);
+        const name = button.dataset.builderSidebarTab, role = button.getAttribute('role');
+        // Status-bar shortcuts toggle their panel; tabs and menu items always open it.
+        const toggles = role !== 'tab' && role !== 'menuitem';
+        setMenuOpen(false);
+        if (toggles && state.sidebarTab === name) closeAuxiliaryPanel();
+        else setSidebarTab(name, true);
     }, { signal });
-    for (const button of root.querySelectorAll('[data-builder-library-tab]')) {
-        if (!button.hasAttribute('data-builder-sidebar-tab')) button.addEventListener('click', () => {
-            libraryTab(button.dataset.builderLibraryTab); setSidebarTab(state.sidebarTab, true);
-        }, { signal });
-    }
+    const menuToggle = $('[data-builder-menu-toggle]'), menu = $('[data-builder-menu]');
+    menuToggle.addEventListener('click', event => setMenuOpen(menu.hidden, event.detail === 0), { signal });
+    menuToggle.addEventListener('keydown', event => {
+        if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return;
+        event.preventDefault(); setMenuOpen(true, true);
+        if (event.key === 'ArrowUp') menuItems().at(-1)?.focus({ preventScroll: true });
+    }, { signal });
+    menu.addEventListener('keydown', event => {
+        const items = menuItems(), index = items.indexOf(document.activeElement);
+        if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setMenuOpen(false); return; }
+        if (event.key === 'Tab') { setMenuOpen(false); return; }
+        const next = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: items.length - 1 }[event.key];
+        if (next === undefined || !items.length) return;
+        event.preventDefault(); items[(next + items.length) % items.length].focus({ preventScroll: true });
+    }, { signal });
+    // Item handlers run first; the menu then closes behind whatever they opened.
+    menu.addEventListener('click', event => { if (event.target.closest('[role=menuitem]')) setMenuOpen(false); }, { signal });
+    const projectsPanel = $('[data-builder-projects-panel]');
+    projectsPanel.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault(); event.stopPropagation(); setProjectsOpen(false);
+    }, { signal });
+    projectsPanel.addEventListener('click', event => {
+        if (event.target.closest('[data-project-id], [data-builder-new], [data-builder-ready-map], [data-builder-uvtt-import]')) setProjectsOpen(false);
+    }, { signal });
+    document.addEventListener('pointerdown', event => {
+        if (!menu.hidden && !event.target.closest('.map-builder__menu')) setMenuOpen(false);
+        if (!projectsPanel.hidden && !event.target.closest('[data-builder-project-picker]')) setProjectsOpen(false);
+    }, { signal, capture: true });
     for (const button of root.querySelectorAll('[data-builder-category]')) button.addEventListener('click', () => setCategory(button.dataset.builderCategory), { signal });
     $('[data-builder-preview]').addEventListener('click', () => setPreview(!state.preview), { signal });
     $('[data-builder-toggle-grid]').addEventListener('click', () => {
@@ -1884,8 +2086,9 @@ function mountWorkspace(root) {
     $('[data-builder-dismiss]').addEventListener('click', hideNotice, { signal });
     $('[data-builder-new]').addEventListener('click', () => confirmLeave(freshProject), { signal });
     $('[data-builder-open]').addEventListener('click', () => {
-        if (!$('[data-builder-open]').hasAttribute('data-builder-sidebar-tab')) setSidebarTab('projects', true);
-        if (state.sidebarTab === 'projects') run(refreshLibrary);
+        const open = projectsPanel.hidden;
+        setProjectsOpen(open);
+        if (open) run(refreshLibrary);
     }, { signal });
     $('[data-builder-save]').addEventListener('click', () => run(async () => { await saveCurrent({ retry: true }); hideNotice(); }), { signal });
     function applyScene(updateOnly = false) {
@@ -1921,14 +2124,14 @@ function mountWorkspace(root) {
             const tabs = [...root.querySelectorAll('[data-builder-sidebar-tab][role=tab]')].filter(button => !button.hidden);
             const index = tabs.indexOf(sidebarTab);
             const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
-                : (index + ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3 }[event.key]) + tabs.length) % tabs.length;
+                : (index + ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[event.key]) + tabs.length) % tabs.length;
             event.preventDefault(); setSidebarTab(tabs[next].dataset.builderSidebarTab, true); tabs[next].focus(); return;
         }
         const typing = event.target.closest('input,select,textarea,[contenteditable=true]');
         if (!typing && event.key === 'Escape' && !activeModal && !picking && !brushResize && !gesture
             && !floorPainter.active && !terrainPainter.active && !wallControls.active && !wallControls.armed
-            && !$('.map-builder__library').hidden && $('.map-builder__library').contains(event.target)) {
-            event.preventDefault(); setSidebarTab('library'); return;
+            && Object.hasOwn(auxiliaryPanels, state.sidebarTab) && $('.map-builder__panel').contains(event.target)) {
+            event.preventDefault(); closeAuxiliaryPanel(); return;
         }
         if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
             event.preventDefault();
@@ -1952,9 +2155,9 @@ function mountWorkspace(root) {
         else if (event.key === 'Escape') { cancelDrawing(); state.samplingFloor = false; renderPaintControls(); setSelection([]); renderSelection(); renderProperties(); }
         else if (event.key === '[' || event.key === ']') { event.preventDefault(); adjustBrush(event.key === '[' ? -1 : 1); }
         else if (event.key.toLowerCase() === 'i') { event.preventDefault(); chooseEyedropper(); }
-        else if (event.key.toLowerCase() === 'g' && !terrainMode()) {
-            event.preventDefault(); state.paintMode = 'fill'; state.paintOperation = 'paint';
-            $('[data-builder-paint-mode]').value = 'fill'; setTool('floor');
+        else if (event.key.toLowerCase() === 'g' && !terrainMode()) { event.preventDefault(); chooseQuickTool('fill'); }
+        else if ({ z: 'zoom', m: 'box' }[event.key.toLowerCase()]) {
+            event.preventDefault(); chooseQuickTool({ z: 'zoom', m: 'box' }[event.key.toLowerCase()]);
         }
         else if (event.key.toLowerCase() === 'r') { event.preventDefault(); transformSelection('rotate'); }
         else if ({ v: 'select', f: 'paint', e: 'erase' }[event.key.toLowerCase()]) {
@@ -1987,7 +2190,7 @@ function mountWorkspace(root) {
                 notify(lastFailure.message, [['Reload saved project', () => openProject(state.id)], ['Save a copy', saveCopy]], 'error', 'autosave');
                 updateSaveState(); return;
             }
-            for (const element of root.querySelectorAll('button,input,select,textarea')) if (!element.closest('[data-builder-notice]')) element.disabled = true;
+            for (const element of root.querySelectorAll('button,input,select,textarea')) if (!element.closest('[data-builder-notice]') && !element.matches('[data-builder-menu-toggle]')) element.disabled = true;
             notify($('[data-builder-notice-text]').textContent || t('The editor is still loading. Retry loading the project.'),
                 [['Retry', () => void loadInitialWorkspace()]], 'error');
             updateSaveState(); return;

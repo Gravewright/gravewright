@@ -9,19 +9,14 @@ const older = { ...savage, version: '1' };
 const dnd = { id: 'dnd', version: '1', system: {} };
 const packages = [dice, dnd, older, savage, translator];
 
-test('table keeps only its active system version, with inactive ordinary modules', () => {
-  assert.deepEqual(tablePackages(packages, 'savage', [savage]), [dice, savage, translator]);
-});
-test('stale module selections cannot expose a different system', () => {
-  assert.deepEqual(tablePackages(packages, 'savage', [savage, dnd]), [dice, savage, translator]);
-});
-test('no active system exposes only ordinary extensions', () => {
+test('systems have their own section; modules and languages are listed', () => {
+  assert.deepEqual(tablePackages(packages, 'savage', [savage]), [dice, translator]);
   assert.deepEqual(tablePackages(packages, 'savage'), [dice, translator]);
-  assert.deepEqual(tablePackages(packages, '', [savage]), [dice, translator]);
+  assert.deepEqual(tablePackages(packages, '', [savage, dnd]), [dice, translator]);
 });
-test('revocation remains visible for the selected system', () => {
-  const revoked = { ...savage, revoked: true };
-  assert.deepEqual(tablePackages([revoked, dnd], 'savage', [savage]), [revoked]);
+test('django apps are server-wide and never table modules', () => {
+  const app = { id: 'app', version: '1', django: {} };
+  assert.deepEqual(tablePackages([dice, app], 'savage'), [dice]);
 });
 test('compendium modules for another system are listed only while selected', () => {
   const book = { id: 'book', version: '1', content: { compendiums: ['book.json'], requiresSystem: { id: 'dnd' } } };

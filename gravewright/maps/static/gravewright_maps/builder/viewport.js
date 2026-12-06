@@ -50,6 +50,14 @@ export function mountViewport(root, handlers = {}) {
     }, { signal, passive: false });
     viewport.addEventListener('contextmenu', event => event.preventDefault(), { signal });
     viewport.addEventListener('pointerdown', event => {
+        // The zoom tool zooms around the pointer; a modifier or the right button zooms out.
+        if (!drag && !space && [0, 2].includes(event.button) && handlers.isZoom?.()) {
+            event.preventDefault(); viewport.focus({ preventScroll: true });
+            const bounds = viewport.getBoundingClientRect();
+            const out = event.button === 2 || event.altKey || event.shiftKey;
+            changeZoom(out ? .8 : 1.25, event.clientX - bounds.left, event.clientY - bounds.top);
+            return;
+        }
         if (![0, 1].includes(event.button) || drag) return;
         const pan = event.button === 1 || space || handlers.isPan?.();
         if (!pan && handlers.start?.(point(event), event) === false) return;

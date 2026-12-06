@@ -7,9 +7,15 @@
 This document proposes how Map Builder generates dungeons whose layout, doors and
 mechanisms are ordinary editable project content, and whose puzzles, gates and
 hazards are ordinary Smart Objects. It was drafted on 2026-11-09 from an analysis of
-this checkout. **Nothing described here is implemented.** The project owner has not
-yet approved it; the decisions listed under [Pending decisions](#pending-decisions)
-gate stage 1.
+this checkout. The project owner approved the direction on 2026-12-05 with the
+changes recorded under [Owner decisions](#owner-decisions); where this document
+and those decisions differ, the decisions apply. Stages 0 and 1, the twelve map types of
+owner decision 9 and the art-free mechanisms of stage 2 are implemented, refined with
+variants and per-type object slots by decision 10;
+[Stage 1 as built](#stage-1-as-built), [Stage 2 as built](#stage-2-as-built) and
+[Generator version 2 as built](#generator-version-2-as-built) record where the
+implementation refines this proposal. The user-facing workflow is in the
+[Map Builder guide](map-builder.md#procedural-dungeons).
 
 ## Invariants
 
@@ -95,6 +101,11 @@ flowchart LR
 | Field | Meaning |
 | --- | --- |
 | `seed` | Text of up to 64 characters; the editor offers a random one |
+| `type` | `dungeon` (rooms and corridors), `cave` (cellular automaton) or `hybrid` (rooms joined by cave passages) |
+| `doors` | Whether connections get doors, and how many of them may be locked |
+| `traps` | Whether hazard patterns are allowed, and their maximum count |
+| `brief` | Optional theme text for the AI fill step; the deterministic stages never read it |
+| `aiFill` | Whether the AI fill step runs after generation |
 | `size` | `columns`, `rows`, `cellSize`, checked against builder and pixel limits |
 | `rooms` | Minimum and maximum room count |
 | `loops` | Number of cycles added to the mission graph |
@@ -256,8 +267,9 @@ is saved by the normal autosave. The document gains one optional schema-3 field:
 
 ## Editor experience
 
-- **Builder tools → Generate dungeon** opens an application modal with keyboard,
-  focus, scrolling and small-viewport support.
+- The **Masmorras Procedurais** (Procedural dungeons) button in the top bar of the
+  redesigned Map Builder opens an application modal with keyboard, focus,
+  scrolling and small-viewport support.
 - The form offers seed (with a random-seed button), size presets bounded by the
   pixel limit, room count, loops, secrets, allowed patterns and a family picker
   for each theme slot. A pattern whose art is missing stays visible with the slot
@@ -315,14 +327,36 @@ Each stage delivers a reviewable, playable result before the next begins.
 
 | Stage | Delivery | Dependency |
 | --- | --- | --- |
-| 1 | Deterministic core, layout and geometry | Approval of this direction |
+| 0 | Map Builder screen redesign that hosts the entry point | Owner approval (given) |
+| 1 | Deterministic core: dungeon, cave and hybrid layouts and geometry | Stage 0 |
 | 2 | Lock-and-key with art-free patterns | Stage 1 |
-| 3 | Art-dependent patterns and theme slots | Stage 2 |
+| 3 | AI fill: catalog first, validated free Smart Objects, balance from the system and sheets | Stage 2 |
 | 4 | Engine proof and provenance inspection | Stage 2 |
-| 5 | Partial re-roll and pinned rooms | Stages 3 and 4 |
-| 6 | Extension contracts | Stage 3 and its pending decision |
+| 5 | Art-dependent patterns using the campaign's own art | Stage 2 |
+| 6 | Partial re-roll and pinned rooms | Stages 4 and 5 |
+| 7 | Extension contracts | Stage 5 |
+
+### Stage 0 — Map Builder redesign
+
+**Scope:** reorganize the existing editor into the owner's layout, without removing
+any capability. Top bar: brand, project dropdown (replacing the Projects tab), save
+state, **Masmorras Procedurais**, Preview and Generate scene (Update scene when the
+map already has one), and a ☰ menu with Back to game, Test behavior, Builder tools,
+Settings and Review. A second bar holds the Tiles/Painting mode (◇), the brush
+choice, brush size, snap to grid, and undo/redo. A left rail holds select, paint,
+erase, fill, pan, zoom and rectangle selection. A right panel has Library tabs with
+collapsible categories (Floors, Walls, Doors, Objects including Empty Object,
+Lights, Effects, Region) and Layers, plus a Selection tab while something is
+selected. A bottom bar holds the map size and the zoom controls.
+
+**Acceptance:** every current action remains reachable by pointer and keyboard,
+existing shortcuts keep working, and the layout works at desktop and small
+widths in English, Portuguese and Spanish.
 
 ### Stage 1 — Deterministic core, layout and geometry
+
+The three layout types (`dungeon`, `cave`, `hybrid`) are part of this stage. Cave
+floors use `shape` contours and simplified wall outlines within the object limit.
 
 **Scope:** recipe, PRNG streams and ID derivation; mission graph with entrance,
 goal, branches and loops but no gates; rooms-and-corridors layout; layers, floors,
@@ -336,6 +370,29 @@ project gets the same layout with different IDs. Every output passes
 doors opened. Oversized recipes fail before layout; an impossible fit fails with a
 diagnostic and no document. Players and streamers cannot call the endpoint.
 
+#### Stage 1 as built
+
+- **Code:** `gravewright/maps/dungeons/` (`rng.py`, `recipe.py`, `layout.py`,
+  `geometry.py`, `verify.py`, `provenance.py`, `services.py`); the endpoint is
+  `POST /api/containers/<campaign_id>/map-builder/dungeons/preview` and
+  `api.map_builder.dungeon_preview` is the Python export.
+- **Mission graph from the layout.** Rooms are placed first; a minimum spanning
+  tree over room centers plus the requested loops (preferring short edges between
+  rooms far apart in the tree) forms the graph. Entrance and goal are the two ends
+  of its longest path. Stage 2 assigns gates on this graph.
+- **One door per connection**, at the room deeper along the route from the
+  entrance; the other end is an open doorway. Caves have no doors.
+- **Geometry.** Walls follow the closed outline of the walkable cells; caves and
+  hybrid passages smooth it (Ramer–Douglas–Peucker, keeping door and room corners
+  exact) and retry with less smoothing when verification fails. Cave and passage
+  floors are cut from the same outlines, split into blocks to respect floor ring
+  limits.
+- **Request.** The preview also accepts the project `name`, `background` and
+  localized `labels` for room and layer names; materials follow owner decision 8.
+- **Verification.** With every door open, a token must be able to walk from the
+  entrance to every room across the emitted walls. A Django test repeats this on
+  the generated scene with the token movement rule.
+
 ### Stage 2 — Lock-and-key with art-free patterns
 
 **Scope:** gated, secret, one-way and teleport connections; one-way shortcut, held
@@ -347,7 +404,130 @@ dungeon is solvable in its reported order. Players cannot open a gate by direct
 interaction, while the GM's manual override still works. Generation and editing run
 no gameplay events.
 
-### Stage 3 — Art-dependent patterns and theme slots
+#### Stage 2 as built
+
+- **Code:** one module per family in `gravewright/maps/dungeons/generators/`
+  (`corridors.py`, `caves.py`, `structures.py`, `labyrinth.py`, `ruins.py`,
+  `outdoors.py`, `city.py`, `puzzles.py`), shared building blocks in `graphs.py`
+  (Delaunay, Kruskal, BSP, Voronoi, Poisson disk, random walk) and `noise.py`
+  (simplex and fractal noise), and the mechanisms in `mechanisms.py`.
+- **One layout model for every type.** A generator marks walkable cells and gives
+  each one a zone. Geometry emits walls on the outline (unless the map is open)
+  and on every border between two zones that is not listed as an opening, doors
+  on the listed door edges, floors per zone or per outline, painted extra floors
+  (thickets, streets, biomes, rubble, rivers), free-standing obstacles (tree
+  trunks), province borders that block nothing, lights and mechanism regions.
+  Open-air zones (a castle's approach, city streets and yards) get no walls
+  between them. Shaped floors are split into blocks so each block's box stays
+  close to the area it paints.
+- **Patterns built:** warning trap, pressure plate (opens its locked door once;
+  the door keeps `interactionEnabled: false`), one-way shortcut and secret door.
+  They are region graphs written directly by `mechanisms.py` with the existing
+  nodes, not `BlueprintTemplate` definitions; held plates, teleport pads and area
+  messages are not built yet. Traps request `1d20` from the triggering player and
+  rearm after 30 seconds; the recipe's `traps` flag adds them to any type except
+  forests, cities and world maps.
+- **Puzzle dungeons.** A traditional layout whose corridors keep one cell apart,
+  so the room graph is exactly what players walk. Grammar rules lock up to three
+  doors on the tree route to the goal, turn loops that cross a lock into
+  one-way shortcuts and hide half of the other loops behind secret doors. A
+  backtracking solver with forward checking places each lock's plate in a room
+  reachable before that lock (all-different, never the entrance or goal,
+  preferring dead ends just before the lock).
+- **Verification.** Besides the all-doors-open walk, a puzzle is walked on the
+  emitted walls and doors with locked and secret doors closed: the goal must be
+  unreachable at first and reachable once every plate found on the way has
+  opened its door. The report carries the walkthrough. A Django test places a
+  token on a generated plate and checks that its locked door opens in the scene;
+  the per-pattern `run_draft` proof is still open.
+- **Limits.** Previews keep to 1,500 objects and about 3.5 painted cells per map
+  cell; larger requests fail with a diagnostic.
+
+#### Generator version 2 as built
+
+This section records version 2. Decision 12 below supersedes its mandatory
+surfaces and port-water exception in version 3.
+
+Decision 10 bumped the generator to version 2 (`recipe.GENERATOR`), so the same
+seed gives other maps than version 1; stored version 1 recipes stay valid
+provenance and read their missing variant as the type's first.
+
+- **Recipe.** A `variant` field validated against `themes.VARIANTS`. `theme`
+  accepts only the slots of `recipe.TYPE_SLOTS[type]`; each slot draws from one
+  builder asset role (`recipe.SLOT_ROLES`: floor slots texture painted areas,
+  decoration slots place objects). The editor sends only the slots the chosen
+  variant uses. `omit` lists the optional slots the GM unchecked (every object
+  plus water, thicket and rubble, `recipe.OPTIONAL`); `props.omit` removes them
+  after planning, so leaving a feature out never moves anything else. A port's
+  harbor is kept (`keep`) even when its water is omitted.
+- **Variants** (`themes.py`) are data: palette (floor, background, ground,
+  liquid), light color and animation, and knobs read by the generators (room and
+  chamber scale, corridor turn penalty, pools, rivers, thickets, tree density,
+  lock count, secret share, trap scale, sea level, cold, dryness). The editor's
+  lists in `dungeon-generator.js` mirror them, with per-variant slot names and
+  slots only some variants use.
+- **Organic geometry.** `fields.py` samples scalar fields at cell corners and
+  draws their zero contour by marching squares; a cell is walkable when its
+  center lies inside that contour and two cells are joined when the step
+  between their centers crosses no segment, the token movement test. Caves are a
+  field of noisy chamber blobs plus meandering tunnels stroked with a drifting
+  width, roughened by fractal noise, with rock pillars in great caverns. Forest
+  clearings, trails, streams, high ground and thickets are fields too. Grid
+  outlines (hybrid passages, painted cells) are rounded by Chaikin corner
+  cutting after splitting long segments, and simplified again. A failed proof or
+  an outline over budget retries with less rounding.
+- **Objects.** Generators plan props (`props.py`): slot, center, size, rotation,
+  room, an optional blocking radius and, for braziers, lamps, candles and some
+  crystals and mushrooms, a light. `props.place` keeps one object per cell.
+  Thirty-five object slots exist (decision 11); each type offers its own
+  (`recipe.TYPE_SLOTS`). Only a prop whose slot has an image or family is drawn:
+  it becomes a decoration on an **Objects** layer, sized from the image's real
+  proportions (read from the campaign's `MapAsset` rows) and kept inside the map
+  with its box and rotated outline; a family gives each prop another member.
+  Without art nothing is drawn, no light and no collision. Blocking outlines are
+  walls with `artwork: false`; `props.settle` strips them from props that could
+  cut a route (not in open floor, beside a room's center or on a mechanism).
+  Thicket edges also paint nothing.
+- **Types.** Dungeons have rooms of uneven size, colonnades in great halls and
+  props; catacombs route galleries by a loop-erased random walk in straight
+  stretches, with side galleries, niches holding tombs and sarcophagi in the
+  chambers; castles stand in grounds with a moat, a thicker outer wall
+  (`layout.outer_zones`), corner towers, named outbuildings, a great hall and a
+  throne room; temples get nave columns, an altar and chapel statues;
+  labyrinths put the goal in a central fountain plaza, the entrance on the south
+  edge with a gate and scale their corridors with the map; ruins are scattered
+  WFC buildings in open ground with breaches, collapsed floors, rubble and
+  plants; forests add relief with slopes along the high ground, streams along
+  the valleys and logs, stumps, flowers and reeds; cities name buildings by
+  trade, plant yards, put fountains, stalls and lamps in plazas and streets and,
+  as a port, end in a harbor with piers and ships; world maps
+  add coastal beaches, latitude, shallow water, rounded biomes that overlap their
+  neighbours, smooth rivers and capitals.
+- **Limits.** Instead of a fixed painted ratio, the preview measures the paint
+  the builder counts (floor and wall boxes plus every floor ring's box) against
+  80 % of `maxPaintPixels`. Generation starts from less optional detail on large
+  maps and retries with less (`services.DETAIL`) until both the object limit and
+  the paint budget fit. Open ground is the document background unless its slot
+  has a texture.
+
+### Stage 3 — AI fill
+
+**Scope:** when `aiFill` is set, the table assistant (the GM's configured CLI) fills
+the generated project through new tools: read the dungeon's rooms, roles,
+connections and free sockets; read the player characters' sheets and the operations
+of the table's system package; place catalog patterns (preferred); add free Smart
+Objects whose blueprints pass `clean_definition` and a `run_draft` rehearsal before
+they are accepted, with errors returned to the AI; describe rooms (name, read-aloud
+text, GM notes, a linked dungeon journal); and run verification. The AI balances
+roll expressions, difficulties and consequence text from the table's system and
+the sheets; the core stays independent of RPG systems and only validates format.
+Traps show the consequence message and request a roll; nothing applies damage yet.
+The step edits the project, not the scene, and is undoable per request.
+
+**Acceptance:** an AI-filled dungeon still passes verification; an invalid free
+Smart Object is refused with a reason; undo restores the generated project.
+
+### Stage 5 — Art-dependent patterns and theme slots
 
 **Scope:** lever gate, counter lever, torch trio, torch passage and chest; lever,
 torch and chest theme slots; availability and skip reasons in the form and report.
@@ -363,7 +543,7 @@ panel provenance with a locate action; a mission overview of rooms and gates.
 **Acceptance:** verification reports each gate's result without changing the
 project or scene. Deleting a key element makes verification report the broken gate.
 
-### Stage 5 — Partial re-roll and pinned rooms
+### Stage 6 — Partial re-roll and pinned rooms
 
 **Scope:** re-roll mechanisms or lighting alone through their streams; pin rooms;
 preserve objects that are not in provenance.
@@ -372,31 +552,103 @@ preserve objects that are not in provenance.
 unchanged; pinned rooms keep their contents; conflicts are explained, never
 resolved silently.
 
-### Stage 6 — Extension contracts
+### Stage 7 — Extension contracts
 
 **Scope (pending decision):** GM campaign templates tagged as patterns with role and
 sockets; a validated host contract through which system packages contribute
 patterns and fill encounter or treasure slots; prefab rooms from **My objects**.
 
-## Pending decisions
+## Owner decisions
 
-1. **Entry point.** Recommended: **Builder tools → Generate dungeon** inside a
-   project, reusing its library, autosave and undo. Alternative: an additional
-   **New scene → Procedural dungeon** shortcut that creates the project first.
-2. **Provenance storage.** Recommended: the optional `procedural` document field,
-   which archives and copies carry without new code. Alternative: a separate model,
-   which needs its own migration and archive support.
-3. **Re-roll after manual edits.** Recommended for stages 1–4: full replacement after
-   confirmation; selective preservation waits for stage 5.
-4. **Default art.** Recommended: no bundled object art; art-free patterns cover the
-   first deliveries. Bundling any images requires a licensing review first.
-5. **System-package participation.** Whether, and in which stage, system packages
-   may add patterns or fill encounter and treasure slots.
+Recorded on 2026-12-05; they supersede the earlier pending list.
+
+1. **Entry point.** A **Masmorras Procedurais** button in the top bar of a
+   redesigned Map Builder (stage 0), inside a project, reusing its library,
+   autosave and undo.
+2. **Layout types.** Dungeon, cave and hybrid, all in stage 1 (extended by
+   decision 9).
+3. **AI fill.** The table assistant fills the dungeon with Smart Objects in free
+   flow, preferring catalog patterns whenever one fits. Free Smart Objects are
+   validated and rehearsed like any blueprint. The deterministic invariants apply to
+   the generator; the AI step is an ordinary, undoable assistant request.
+4. **Balance.** Gravewright is not tied to one game. The AI balances from the
+   table's system and the player characters' sheets; the core keeps no game rules.
+5. **Traps.** For now they show the consequence message and request a roll; the GM
+   applies any effect. Automatic effects need a later system-package contract.
+6. **Textures and sprites by AI.** Postponed.
+7. **Provenance** stays in the optional `procedural` document field; **re-roll**
+   after manual edits replaces the content after confirmation until stage 6; **no
+   bundled art**; **system packages** may contribute patterns in stage 7.
+8. **Materials** (added the same day, before stage 1). The generation modal offers,
+   for each material slot (floor, wall, door): **Default**, which leaves the
+   elements without an image so they use the builder's default appearance (solid
+   floor color, plain wall, native door); or an **image**, either already in the
+   project's library (image or family) or uploaded right there through the normal
+   import. The choice is per slot; Default is preselected. The recipe stores the
+   choice as `null`, an asset ID or a family name; campaign archives remap asset IDs
+   like any other document reference.
+9. **Map types and algorithms** (added on 2026-12-05, after stage 1). The generator
+   offers twelve types, each with the algorithms the owner chose: traditional
+   dungeons (Delaunay + MST + A*), caves (cellular automata + flood fill), hybrid
+   dungeons (BSP + cellular automata + A*), castles (BSP + shape grammar), temples
+   (graph grammar + BSP), catacombs (random walk + MST), labyrinths (randomized
+   Prim or Kruskal), ruins (WFC + noise), forests (simplex noise + Poisson disk),
+   cities (Voronoi + L-system + shape grammar), world maps (fractal noise + Voronoi
+   + erosion) and puzzle dungeons (graph grammar + constraint solver). Puzzle
+   dungeons carry stage 2's locks, plates, traps, secret doors and shortcuts.
+10. **Refinement, variants and object slots** (added on 2026-12-06). The owner asked
+    to refine the twelve types and their algorithms, with caves visibly more
+    organic; to pick the type from a select box; to give every type **variants**
+    (subpresets) that are unique to it (a fire cave differs from an ice cave); and
+    to give every type its own **material slots**, objects included (a forest takes
+    trees, rocks and slopes), each accepting the project's existing asset families
+    wherever they fit. This extends decision 8: every slot still offers Default or
+    an image or family, and decoration slots without a simple default shape are
+    left out until art is chosen.
+11. **Optional features, more objects, no art means no object** (added on
+    2026-12-06, after decision 10). Every object slot and the water, thickets and
+    rubble have a checkbox that includes them or leaves them out. Each type offers
+    a wider set of objects (barrels, crates, chests, tables, braziers, webs, logs,
+    stumps, flowers, mushrooms, reeds, crystals, stalls, carts, benches, lamps,
+    pews, candles, coffins, hay, towns, ships…). The owner then decided that **an
+    object with no art provided is not drawn at all**: the map keeps its basic
+    layout. This replaces the default object shapes of decision 10 (painted
+    canopies, boulders, plain columns, basins, capital markers); surfaces keep
+    their default colors.
+
+12. **Optional surfaces, entrances and water coverage** (2026-12-06). Only
+    `recipe.BASE_SLOTS[type]` is required. All other materials can be omitted,
+    including harbor water, walls, roofs and biomes. `options.py` cuts exterior
+    openings and adjusts liquid coverage, with actual coverage and capacity
+    warnings in the report. `entrance` accepts none/auto/north/south/east/west;
+    `waterPercent` accepts null (variant default) or integers 0–100 of the whole
+    map. World maps adjust sea level and keep a base ground surface beneath
+    optional biomes. `lighting: "none"` suppresses all lights; `mechanisms`
+    controls puzzle locks and their regions independently of plate artwork.
+    No doors or walls means no puzzle locks. The editor offers a base-only
+    shortcut. Generator metadata is version 3; `RANDOM_VERSION = 2` preserves
+    existing layout streams. Existing documents and provenance stay readable.
+    See the user guide for cell-area precision and enclosed-terrain limits.
+
+13. **Exterior approaches and natural water** (2026-12-06). Generator metadata
+    is version 4; layout randomness remains version 2. `entranceStyle` selects
+    a path, stairs or bridge from the opening to the selected map edge. The
+    approach follows exterior space and respects emitted walls and decorations.
+    `shore.py` rounds liquid boundaries and measures their area, compensating
+    the cell selection for smoothing. `waterBanks` and `waterDepth` independently
+    enable banks and deeper-water shading. `dryRoutes` reserves connected land
+    between room anchors, excludes nearby props and verifies the emitted walls;
+    it can reduce attainable water coverage. `waterCrossings` selects none,
+    bridges or shallow crossings, routed around walls while retaining door and
+    puzzle states. Crossings retain the water underneath. Dry routes and
+    crossings do not apply to world maps. These are ordinary editable floors,
+    with stable provenance and no system-specific movement penalties. Recipes
+    persist all choices. The next requested stage is map manipulation through
+    the existing MCP integration, described in [MCP](mcp.md).
 
 ## Out of scope
 
 - Generation during play or endless dungeons; generation is an authoring step.
-- Caves and organic layouts through Painting mode and floor shapes; a later layout
-  algorithm can emit them under the same contract.
+- Textures and sprites created by the AI; postponed by the owner.
 - Multi-level dungeons; they depend on cross-scene transfer (Smart Objects stage 8B).
 - Monsters, damage, checks and loot; they belong to system packages.

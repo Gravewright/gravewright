@@ -12,7 +12,7 @@
         <h1 class="gw-gate__title">{{ text.productName }}</h1>
       </div>
     </div>
-    <p class="gw-gate__description">{{ text.setupDescription if setup else text.registerDescription if registration else text.loginDescription }}</p>
+    {% if setup %}<p class="gw-gate__description">{{ text.setupDescription }}</p>{% endif %}
   </header>
   {% if setup or registration %}
     <div class="gw-field">

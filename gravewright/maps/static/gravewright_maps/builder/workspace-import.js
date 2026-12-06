@@ -1,4 +1,5 @@
 /** Asset import/edit modals; workspace persistence owns permanent removal. */
+import { createDoorArtworkPreview } from './door-artwork-preview.js';
 export function createWorkspaceImport({ root, state, t, locale, signal, isBusy, isDisposed,
     beforeOpen, modals, setBusy, api, refreshLibrary, removeAsset, renderLayers, openMapImport, library, commit }) {
     const $ = selector => root.querySelector(selector);
@@ -24,6 +25,24 @@ export function createWorkspaceImport({ root, state, t, locale, signal, isBusy, 
         collections.replaceChildren(...[...new Set(state.document.assets.map(entry => entry.collection).filter(Boolean))]
             .sort((a, b) => a.localeCompare(b, locale())).map(name => new Option(name, name)));
         roleInput.value = asset ? roleFor(asset.id) || state.role : state.role;
+        const doorArtwork = createDoorArtworkPreview(t);
+        roleInput.closest('label').after(doorArtwork.element);
+        let previewUrl;
+        function previewDoor() {
+            if (previewUrl) URL.revokeObjectURL(previewUrl);
+            previewUrl = null;
+            doorArtwork.element.hidden = roleInput.value !== 'door';
+            if (doorArtwork.element.hidden) { doorArtwork.update(null); return; }
+            const file = filesInput.files[0];
+            if (!asset && file && file.size <= 25 * 1024 * 1024 && /^image\/(png|jpeg|webp)$/.test(file.type)) {
+                previewUrl = URL.createObjectURL(file);
+            }
+            doorArtwork.update(asset || (previewUrl ? { url: previewUrl } : null));
+        }
+        previewDoor();
+        roleInput.addEventListener('change', previewDoor, { signal: local.signal });
+        filesInput.addEventListener('change', previewDoor, { signal: local.signal });
+        modal.addEventListener('close', () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, { once: true });
         if (asset) {
             remove.hidden = false;
             modal.removeAttribute('data-builder-import-modal'); modal.dataset.builderAssetModal = '';
@@ -149,7 +168,8 @@ export function createWorkspaceImport({ root, state, t, locale, signal, isBusy, 
                 }
             }
             if (imported && !isDisposed()) {
-                state.libraryRole = role; state.libraryFilter = role;
+                // Open the imported type's category so its new card is in view.
+                state.libraryRole = role; state.libraryFilter = role; state.libraryOpen = true;
                 if (family) library.chooseFamily(family, role); else library.chooseBrushAsset(imported, role);
                 library.renderAssets(); renderLayers(); modal.close();
             }

@@ -11,6 +11,7 @@ from gravewright.campaigns.models import Campaign
 from gravewright.journals.services import JournalError, member
 from . import services, tiling
 from .models import Scene, Tile, SceneNavigation
+from gravewright.administration.configuration import runtime
 
 
 def notify(campaign_id):
@@ -53,7 +54,7 @@ def upload(request, campaign_id):
             raise services.MapError("Invalid visibility.")
         target = services.folder(raw_settings.get("groupId"), who)
         incoming = request.FILES.get("map")
-        if incoming is None or incoming.size > settings.MAP_UPLOAD_MAX_BYTES:
+        if incoming is None or incoming.size > runtime.MAP_UPLOAD_MAX_BYTES:
             raise services.MapError("Choose a map image within the configured upload limit.")
         tiles = []
 

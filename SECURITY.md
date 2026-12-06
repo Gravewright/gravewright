@@ -10,7 +10,7 @@ Include the affected version, reproduction steps using synthetic data, the affec
 
 ## Relevant boundaries
 
-Sessions authenticate browser requests; VTT owner, campaign GM/player membership, document permissions and streamer access are separate checks. A Django superuser is not automatically the VTT owner. State-changing HTTP calls require CSRF protection; the configured header is `X-CSRF-Token`. WebSocket handshakes require a matching origin and host, and commands revalidate the relevant authorization.
+Sessions authenticate browser requests; VTT owner, campaign GM/player membership, document permissions and streamer access are separate checks. A Django superuser is not automatically the VTT owner. State-changing HTTP calls require CSRF protection; the configured header is `X-CSRF-Token`. The optional [GM MCP endpoint](docs/en/mcp.md) at `/mcp` is the exception: it ignores session cookies, accepts only campaign-bound bearer tokens, rechecks GM membership on every request and is limited to loopback clients unless remote HTTPS access is enabled. WebSocket handshakes require a matching origin and host, and commands revalidate the relevant authorization.
 
 For HTTPS, configure the public origin and use a TLS endpoint. The WebSocket origin check enforces the configured scheme, domain and effective port, including when Daphne omits its WebSocket scheme. Forwarded schemes and client IPs are trusted only from socket peers in `TRUSTED_PROXIES`; keep Daphne's `--proxy-headers` disabled and overwrite forwarding headers at the proxy. Follow the [HTTPS deployment guide](docs/en/deployment.md) for the complete proxy setup.
 

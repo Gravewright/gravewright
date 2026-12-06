@@ -9,7 +9,7 @@ from copy import deepcopy
 from uuid import uuid4
 
 import map_builder_blueprints as harness
-from map_builder import MEASURE, builder_sidebar, builder_tool, change_locale
+from map_builder import builder_category, builder_library_tab, MEASURE, builder_sidebar, builder_tool, change_locale
 from map_builder_reference import set_name, upload_asset, wait_ready
 
 
@@ -110,6 +110,7 @@ def check_browser(base, seed, output, executable):
             retained = upload_asset(page, 'decoration', 'Synthetic retained decoration.png',
                                     harness.artwork('#3f7696'))['id']
             # The destructive control belongs only to existing assets.
+            builder_library_tab(page)
             page.locator('[data-builder-import]').click()
             importing = page.locator('[data-builder-import-modal]')
             expect(importing.locator('[data-builder-asset-remove]:visible')).to_have_count(0)
@@ -122,7 +123,7 @@ def check_browser(base, seed, output, executable):
 
             def open_editor(keyboard=False, asset_id=removed, role='door'):
                 builder_sidebar(page, 'library')
-                page.locator(f'[data-builder-role={role}]').click()
+                builder_category(page, role)
                 card = page.locator(f'[data-builder-assets] [data-asset-id="{asset_id}"]')
                 card.scroll_into_view_if_needed()
                 if keyboard:

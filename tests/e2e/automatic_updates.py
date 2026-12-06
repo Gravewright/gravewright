@@ -47,7 +47,7 @@ def main():
     for name in tuple(os.environ):
         if name.startswith(('DJANGO_', 'GRAVEWRIGHT_')):
             del os.environ[name]
-    os.environ.update(PYTHON_DOTENV_DISABLED='1', GRAVEWRIGHT_HOST='127.0.0.1',GRAVEWRIGHT_PORT=str(port))
+    os.environ.update(PYTHON_DOTENV_DISABLED='1',GRAVEWRIGHT_PORT=str(port))
     directory = ROOT / 'data'
     directory.mkdir()
     os.environ.update(DJANGO_SETTINGS_MODULE='config.settings', GRAVEWRIGHT_DATABASE=str(directory/'db.sqlite3'), GRAVEWRIGHT_MEDIA_ROOT=str(directory/'media'), GRAVEWRIGHT_CONTENT_ROOT=str(directory/'compendiums'), GRAVEWRIGHT_RUNNER_DATA=str(directory))

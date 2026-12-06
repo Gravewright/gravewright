@@ -18,7 +18,8 @@ export function mountShortcuts(table) {
         if (button.getAttribute('aria-disabled') === 'true') continue;
         const group = button.closest('[data-shortcut-layer]'), scope = group?.dataset.shortcutLayer;
         const action = button.dataset.menubarShortcut || button.dataset.dockTool || button.dataset.panel
-            || (button.hasAttribute('data-open-command-palette') ? 'search' : 'settings');
+            || (button.hasAttribute('data-open-command-palette') ? 'search'
+                : button.hasAttribute('data-open-assistant') ? 'assistant' : 'settings');
         const id = scope ? `tool:${scope}:${action}` : `window:${action}`;
         entries.push({ id, scope, group: group?.dataset.shortcutLabel || (button.dataset.menubarShortcut ? 'Layers' : t('Windows')), button,
             label: button.getAttribute('aria-label'), defaultKey: button.getAttribute('aria-keyshortcuts') });

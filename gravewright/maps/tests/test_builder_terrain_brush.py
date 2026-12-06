@@ -5,6 +5,7 @@ from unittest.mock import patch
 import uuid
 
 from django.test import SimpleTestCase, TestCase, override_settings
+from gravewright.maps.tests import ORIGINAL_BUILDER_LIMITS
 from PIL import Image, ImageDraw
 
 from gravewright.maps import builder_render, builder_services, services
@@ -21,7 +22,7 @@ def brush(operation="paint", alpha=.5, hardness=.5, points=None, radius=None):
 
 
 @override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"],
-                   ALLOWED_HOSTS=["testserver"], GRAVEWRIGHT_MAP_TILER="pillow")
+                   ALLOWED_HOSTS=["testserver"], GRAVEWRIGHT_MAP_TILER="pillow", **ORIGINAL_BUILDER_LIMITS)
 class BuilderTerrainBrushTests(TestCase):
     setUp = free_fixtures.BuilderFreePaintTests.setUp
     asset = project_fixtures.BuilderProjectTests.asset

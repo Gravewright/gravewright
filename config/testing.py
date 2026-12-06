@@ -1,6 +1,7 @@
 """Django test runner for the file-backed SQLite test database."""
 
 from pathlib import Path
+import tempfile
 
 from django.db import connections
 from django.test.runner import DiscoverRunner
@@ -43,11 +44,18 @@ class TestRunner(DiscoverRunner):
         # TestCase keeps each test inside one transaction, which the write-lock
         # diagnostics (config.db_sqlite3) would report as slow. Their own tests
         # enable them with override_settings.
-        self.quiet_database_diagnostics = override_settings(GRAVEWRIGHT_DATABASE_SLOW_MS=0)
+        # Tests never read or write the installation's own Settings file or .env:
+        # each run gets an empty, temporary configuration.
+        self.configuration_directory = tempfile.TemporaryDirectory(prefix='gravewright-test-configuration-')
+        self.quiet_database_diagnostics = override_settings(
+            GRAVEWRIGHT_DATABASE_SLOW_MS=0,
+            GRAVEWRIGHT_CONFIGURATION_FILE=Path(self.configuration_directory.name) / 'configuration.json',
+            GRAVEWRIGHT_ENV_FILE=None)
         self.quiet_database_diagnostics.enable()
 
     def teardown_test_environment(self, **kwargs):
         self.quiet_database_diagnostics.disable()
+        self.configuration_directory.cleanup()
         super().teardown_test_environment(**kwargs)
 
     def setup_databases(self, **kwargs):

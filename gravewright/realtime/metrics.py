@@ -10,6 +10,7 @@ from time import monotonic
 from channels.db import database_sync_to_async as channels_database_sync_to_async
 from django.conf import settings
 from django.db import connections
+from gravewright.administration.configuration import runtime
 
 
 logger = logging.getLogger(__name__)
@@ -58,7 +59,7 @@ def handler(kind, arrived_at=None, name=None):
     finally:
         _current.reset(token)
         measurement.handler_ms = (monotonic() - started) * 1000
-        threshold = getattr(settings, 'GRAVEWRIGHT_REALTIME_SLOW_MS', 500)
+        threshold = getattr(runtime, 'GRAVEWRIGHT_REALTIME_SLOW_MS', 500)
         if threshold and measurement.queue_ms + measurement.handler_ms >= threshold:
             logger.warning(
                 'Slow realtime handler kind=%s name=%s queue_ms=%.2f handler_ms=%.2f '

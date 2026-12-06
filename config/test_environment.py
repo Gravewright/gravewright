@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from config.environment import BASE_DIR, env_bool, env_path, load_environment, public_origin
+from config.environment import BASE_DIR, env_bool, env_path, load_environment
 
 
 class EnvironmentTests(unittest.TestCase):
@@ -49,40 +49,23 @@ class EnvironmentTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 env_bool('TEST_BOOL')
 
-    def test_public_origin_validation(self):
-        for value in ['https://example.org/path', 'https://user@example.org',
-                      'https://example.org:99999', 'https://example.org:0', 'ftp://example.org',
-                      'https://example.org:', 'https://example.org?', 'https://example.org#',
-                      '\x01https://example.org', 'https://exam\x7fple.org']:
-            with self.subTest(value=value), patch.dict(os.environ, {'GRAVEWRIGHT_PUBLIC_ORIGIN': value}):
-                with self.assertRaises(ValueError):
-                    public_origin()
-
-    def test_public_origin_normalizes_scheme_host_and_ipv6(self):
-        for value, expected in [
-            ('HTTPS://VTT.EXAMPLE:8443', ('https://vtt.example:8443', 'vtt.example')),
-            ('HTTPS://[2001:DB8::1]:8443', ('https://[2001:db8::1]:8443', '[2001:db8::1]')),
-        ]:
-            with self.subTest(value=value), patch.dict(os.environ, {'GRAVEWRIGHT_PUBLIC_ORIGIN': value}):
-                self.assertEqual(public_origin(), expected)
-
-    def test_https_origin_configures_django(self):
+    def test_any_address_is_accepted_and_old_network_lines_change_nothing(self):
         # Reload settings with a controlled environment; never change the local .env.
         import config.settings as settings
         try:
-            for origin in ('https://vtt.example.org:8443', 'HTTPS://VTT.EXAMPLE.ORG:8443'):
-                with self.subTest(origin=origin), patch.dict(os.environ, {
-                    'GRAVEWRIGHT_PUBLIC_ORIGIN': origin,
-                    'DJANGO_DEBUG': 'true', 'DJANGO_SECURE_COOKIES': 'false',
-                    'DJANGO_ALLOWED_HOSTS': ' localhost , 127.0.0.1 ',
-                }):
-                    importlib.reload(settings)
-                    self.assertIn('vtt.example.org', settings.ALLOWED_HOSTS)
-                    self.assertIn('localhost', settings.ALLOWED_HOSTS)
-                    self.assertEqual(settings.CSRF_TRUSTED_ORIGINS, ['https://vtt.example.org:8443'])
-                    self.assertTrue(settings.SESSION_COOKIE_SECURE)
-                    self.assertTrue(settings.CSRF_COOKIE_SECURE)
-                    self.assertEqual(settings.SECURE_HSTS_SECONDS, 31536000)
+            with patch.dict(os.environ, {
+                'GRAVEWRIGHT_PUBLIC_ORIGIN': 'https://vtt.example.org:8443',
+                'DJANGO_DEBUG': 'true', 'DJANGO_SECURE_COOKIES': 'true',
+                'DJANGO_ALLOWED_HOSTS': 'localhost', 'GRAVEWRIGHT_ALLOW_TUNNELS': 'false',
+                'GRAVEWRIGHT_HOST': '127.0.0.1',
+            }):
+                importlib.reload(settings)
+                self.assertEqual(settings.ALLOWED_HOSTS, ['*'])
+                self.assertEqual(settings.CSRF_TRUSTED_ORIGINS, [])
+                self.assertEqual(settings.GRAVEWRIGHT_LISTEN_ADDRESS, '0.0.0.0')
+                # Secure is set per HTTPS response, so LAN HTTP and a tunnel work together.
+                self.assertFalse(settings.SESSION_COOKIE_SECURE)
+                self.assertEqual(settings.SECURE_HSTS_SECONDS, 0)
         finally:
             importlib.reload(settings)
 
@@ -108,14 +91,16 @@ class EnvironmentTests(unittest.TestCase):
             sys.path[:] = original
             importlib.reload(settings)
 
-    def test_launcher_uses_configured_address(self):
+    def test_launcher_listens_on_every_interface_at_the_configured_port(self):
         from main import main
         # On Windows without UTF-8 mode the launcher re-executes itself; replacing
         # the test process would start a real server and end the whole suite.
-        with patch('os.execv'), patch.dict(os.environ, {'DJANGO_SETTINGS_MODULE': 'config.settings'}), patch(
+        with patch('os.execv'), patch.dict(os.environ, {'DJANGO_SETTINGS_MODULE': 'config.settings',
+                                                       'GRAVEWRIGHT_HOST': '127.0.0.1'}), patch(
             'django.core.management.execute_from_command_line'
         ) as execute, patch('sys.argv', ['main.py', '--dev', '--noreload']), patch(
-            'django.conf.settings.GRAVEWRIGHT_HOST', '::1'
-        ), patch('django.conf.settings.GRAVEWRIGHT_PORT', 3123):
+            'django.conf.settings.GRAVEWRIGHT_PORT', 3123
+        ):
             main()
-            execute.assert_called_once_with(['main.py', 'runserver', '[::1]:3123', '--noreload'])
+            # A leftover GRAVEWRIGHT_HOST in an old environment changes nothing.
+            execute.assert_called_once_with(['main.py', 'runserver', '0.0.0.0:3123', '--noreload'])

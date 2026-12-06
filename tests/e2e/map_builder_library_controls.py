@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 
 import map_builder_blueprints as harness
-from map_builder import MEASURE, builder_sidebar, builder_tool, builder_workspace, change_locale
+from map_builder import builder_category, MEASURE, builder_sidebar, builder_tool, builder_workspace, change_locale
 from map_builder_asset_removal import BuilderReview
 from map_builder_reference import close_panel, synthetic_texture, upload_asset, wait_ready
 
@@ -18,9 +18,9 @@ HEADER = """() => {
     const el = document.querySelector(selector), r = el.getBoundingClientRect();
     return {x:r.x,y:r.y,width:r.width,height:r.height,visible:el.checkVisibility()};
   };
-  return {title:box('.map-builder__dock-title'),search:box('[data-builder-search]'),
-    filter:box('[data-builder-collection-filter]'),roles:box('.map-builder__role-picker'),
-    toggle:box('[data-builder-library-toggle]'),toolbar:box('.map-builder__dock-toolbar')};
+  return {tabs:box('.map-builder__panel-bar'),search:box('[data-builder-search]'),
+    filter:box('[data-builder-collection-filter]'),first:box('[data-builder-role=floor]'),
+    footer:box('.map-builder__library-footer')};
 }"""
 
 
@@ -42,6 +42,11 @@ def check_browser(base, seed, output, executable):
         def roles():
             return ('floor', 'wall', 'door', 'decoration', 'light', 'effect')
 
+        def measure():
+            # Compare layout, not the panel's scroll position on narrow screens.
+            page.locator('.map-builder__sidebar-content').evaluate('el=>{el.scrollTop=0;}')
+            return page.evaluate(HEADER)
+
         def verify_header(locale, width, populated):
             page.set_viewport_size({'width': width, 'height': 900 if width > 500 else 844})
             change_locale(page, locale, campaign)
@@ -52,17 +57,17 @@ def check_browser(base, seed, output, executable):
                 page.locator(f'[data-builder-role={role}]').click()
                 if role == 'effect':
                     page.locator('[data-builder-collection-filter]').select_option('particle')
-                current = page.evaluate(HEADER)
+                current = measure()
                 measured.append({'role': role, 'geometry': current})
                 baseline = baseline or current
-                for name in ('title', 'search', 'filter', 'roles', 'toggle'):
+                for name in ('tabs', 'search', 'filter', 'first', 'footer'):
                     for dimension in ('x', 'y', 'width', 'height'):
                         assert abs(current[name][dimension] - baseline[name][dimension]) <= 1, (
                             locale, width, populated, role, name, dimension, baseline, current)
                 if role == 'effect':
                     page.locator('[data-builder-collection-filter]').select_option('shader')
-                    shader = page.evaluate(HEADER)
-                    for name in ('title', 'search', 'filter', 'roles', 'toggle'):
+                    shader = measure()
+                    for name in ('tabs', 'search', 'filter', 'first', 'footer'):
                         assert shader[name] == current[name], (name, current, shader)
                     expect(page.locator('[data-builder-particle-preset]')).to_have_count(0)
                 select_style = page.locator('[data-builder-collection-filter]').evaluate(
@@ -79,31 +84,41 @@ def check_browser(base, seed, output, executable):
                 collection = page.locator('[data-builder-collection-filter]')
                 name = collection.locator('option').last.get_attribute('value')
                 collection.select_option(name)
-                filtered = page.evaluate(HEADER)
+                filtered = measure()
                 for role in ('light', 'effect', 'floor'):
                     page.locator(f'[data-builder-role={role}]').click()
                 expect(collection).to_have_value(name)
-                assert page.evaluate(HEADER) == filtered
+                assert measure() == filtered
             search = page.locator('[data-builder-search]')
-            search.fill('Synthetic'); matching = page.evaluate(HEADER)
+            search.fill('Synthetic'); matching = measure()
             search.fill('no-result-generated-synthetic-needle')
             expect(page.locator('[data-builder-assets-empty]')).to_be_visible()
-            assert page.evaluate(HEADER) == matching
+            assert measure() == matching
             search.fill('')
-            toggle = page.locator('[data-builder-library-toggle]')
-            toggle.click(); expect(toggle).to_have_attribute('aria-expanded', 'false')
+            # Folding the open category leaves the library controls in place.
+            page.locator('[data-builder-role=floor]').click()
             expect(page.locator('#builder-library-content')).to_be_hidden()
-            collapsed = page.evaluate(HEADER)
-            for role in ('light', 'effect', 'floor'):
-                page.locator(f'[data-builder-role={role}]').click()
-                current = page.evaluate(HEADER)
-                assert current == collapsed, (role, collapsed, current)
-            toggle.click(); expect(toggle).to_have_attribute('aria-expanded', 'true')
+            expect(page.locator('[data-builder-library-choose]')).to_be_visible()
+            assert measure() == matching
+            page.locator('[data-builder-role=floor]').click()
+            expect(page.locator('#builder-library-content')).to_be_visible()
+            toggle = page.locator('[data-builder-library-toggle]')
+            if width <= 900:
+                # Narrow layouts fold the whole side panel down to its tabs.
+                tabs = measure()['tabs']
+                toggle.click(); expect(toggle).to_have_attribute('aria-expanded', 'false')
+                expect(page.locator('#builder-panel-content')).to_be_hidden()
+                assert page.locator('.map-builder__panel-bar').bounding_box()['y'] > tabs['y']
+                toggle.click(); expect(toggle).to_have_attribute('aria-expanded', 'true')
+                assert measure()['tabs'] == tabs
+            else:
+                expect(toggle).to_be_hidden()
             records.append({'case': 'library-header-remains-stable-across-material-native-filter-search-and-collapse',
                             'locale': locale, 'width': width, 'populated': populated, 'geometry': measured})
 
         def geometry(control):
-            control.scroll_into_view_if_needed()
+            # Centre the control so scrolling near a panel edge cannot shift the comparison.
+            control.evaluate('el=>el.scrollIntoView({block:"center",inline:"nearest"})')
             result = control.evaluate("""el => {
               const r=el.getBoundingClientRect(), l=el.closest('label'), p=l.getBoundingClientRect();
               return {x:r.x,y:r.y,width:r.width,height:r.height,checked:el.checked,
@@ -150,6 +165,7 @@ def check_browser(base, seed, output, executable):
             page.goto(review.builder + '?project=' + initial['id']); wait_ready(page)
             material = upload_asset(page, 'floor', 'Synthetic textured floor.png', synthetic_texture('floor'))['id']
             # The real asset form supplies an authored long collection label.
+            builder_category(page, 'floor')
             card = page.locator(f'[data-builder-assets] [data-asset-id="{material}"]')
             card.dblclick()
             modal = page.locator('[data-builder-asset-modal]')

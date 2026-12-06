@@ -176,7 +176,7 @@ def exercise(work):
                XDG_CACHE_HOME=str(work / 'XDG cache'), XDG_CONFIG_HOME=str(work / 'XDG config'),
                NPM_CONFIG_USERCONFIG=str(work / 'isolated.npmrc'),
                NPM_CONFIG_GLOBALCONFIG=str(work / 'isolated-global.npmrc'),
-               PYTHONUTF8='1', NO_COLOR='1')
+               PYTHONUTF8='1', NO_COLOR='1', LC_ALL='C', LANG='C')
     env['PATH'] = '/usr/bin:/bin:/usr/sbin:/sbin'
     bash = '/bin/bash'
     installer = 'Install macOS.command' if sys.platform == 'darwin' else 'Install Linux.sh'

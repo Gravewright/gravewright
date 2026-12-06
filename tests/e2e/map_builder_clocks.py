@@ -6,7 +6,7 @@ import json
 import sqlite3
 
 import map_builder_blueprints as harness
-from map_builder import MEASURE, builder_sidebar, builder_tool, builder_workspace, change_locale
+from map_builder import builder_menu, MEASURE, builder_sidebar, builder_tool, builder_workspace, change_locale
 from map_builder_asset_removal import BuilderReview
 from map_builder_playtest import persistent_snapshot
 from map_builder_reference import close_panel, set_name, upload_asset, wait_ready
@@ -187,7 +187,7 @@ def check_browser(base, seed, output, executable):
 
             before = snapshot(output)
             player.evaluate('window.__clockStates=[]')
-            page.locator('[data-builder-test]').click()
+            builder_menu(page, '[data-builder-test]')
             rehearsal = page.locator('[data-playtest]')
             expect(rehearsal).to_be_visible()
             rehearsal.locator('[data-playtest-element]').select_option(owner)

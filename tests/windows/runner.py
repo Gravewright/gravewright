@@ -20,6 +20,7 @@ import os
 from pathlib import Path
 import shutil
 import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -424,15 +425,19 @@ def exercise(work, output, *, skip_browser):
     wizard_arguments = ['--no-pause']
     configured = run_batch(project, wizard_arguments, cwd=work, env=env, log=output / 'configure.log',
                 label='Saving interactive configuration with the installed Python...',
-                input_text='Mesa São Paulo\npt-BR\n3001\n\ns\nn\ns\nn\n')
+                input_text='Mesa São Paulo\npt-BR\n3001\n')
     marketplace_question = 'Instalar o Gravewright Marketplace padrão? [s/N]:'
     if marketplace_question in configured or 'Marketplace padrão instalado. Chaves públicas:' not in configured:
         raise AssertionError('The installer did not configure the official marketplace automatically.')
     configuration = source_env.read_text(encoding='utf-8')
-    for expected in ('APP_NAME="Mesa São Paulo"', 'DEFAULT_LOCALE="pt-BR"',
-                     'GRAVEWRIGHT_PORT="3001"', 'CAMPAIGN_SNAPSHOTS_ENABLED="false"'):
+    for expected in ('GRAVEWRIGHT_PORT="3001"',):
         if expected not in configuration:
             raise AssertionError(f'The configuration wizard did not save {expected}.')
+    from contextlib import closing
+    with closing(sqlite3.connect(project / 'data/gravewright.sqlite3')) as connection:
+        saved = connection.execute('SELECT app_name, default_locale FROM gravewright_administration_hostsettings WHERE id=1').fetchone()
+    if saved != ('Mesa São Paulo', 'pt-BR'):
+        raise AssertionError('The wizard did not save name/language in VTT Settings.')
     expected_catalog = 'https://raw.githubusercontent.com/Gravewright/marketplace/main/gravewright.marketplace.json'
     if f'GRAVEWRIGHT_MARKETPLACE_URL="{expected_catalog}"' not in configuration:
         raise AssertionError('The installer did not persist the default marketplace catalog.')
@@ -444,7 +449,7 @@ def exercise(work, output, *, skip_browser):
     if len(choices) != 1 or choices[0].read_text(encoding='utf-8') != 'installed\n':
         raise AssertionError('The installer did not record the automatic marketplace installation.')
     repeated_questions = run_batch(project, wizard_arguments, cwd=work, env=env, log=output / 'configure-repeat.log',
-                                    label='Asking again and keeping saved settings with Enter...', input_text='\n' * 8)
+                                    label='Asking again and keeping saved settings with Enter...', input_text='\n' * 3)
     if 'Nome da mesa [Mesa São Paulo]' not in repeated_questions:
         raise AssertionError('The repeated launch did not ask with the saved default.')
     if marketplace_question in repeated_questions:
@@ -468,12 +473,19 @@ def exercise(work, output, *, skip_browser):
         raise AssertionError('The generated launcher reused or changed old AppData state.')
 
     override_data = project / 'Custom state & ã'
-    overridden = run_batch(project, ['--check', '--no-pause', '--data-dir', str(override_data)],
+    overridden = run_batch(project, ['--check', '--data-dir', override_data.name],
                            launcher='Gravewright Runner.bat', cwd=work, env=env,
                            log=output / 'explicit-data-dir.log',
                            label='Preserving an explicitly selected local Runner state directory...')
     if str(override_data) not in overridden or not (override_data / 'logs/runner.log').is_file():
         raise AssertionError('The explicit --data-dir override was not honored.')
+
+    installer_state = project / 'Installer state & ã'
+    run_batch(project, ['--check', '--data-dir', installer_state.name], cwd=work, env=env,
+              log=output / 'relative-installer-state.log',
+              label='Resolving relative installer state from the installation, without a pause...')
+    if not (installer_state / 'logs/runner.log').is_file() or (work / installer_state.name).exists():
+        raise AssertionError('Relative installer state was resolved against the caller directory.')
 
     run_batch(project, ["--port", "70000", "--no-pause"], launcher='Gravewright Runner.bat', cwd=work, env=env,
               log=output / "invalid-port.log", label="Rejecting an invalid port without pausing...", expected=1)

@@ -108,13 +108,12 @@ def check_browser(base, seed, output, executable):
             expect(page.locator(REMOVED_UI)).to_have_count(0)
             expect(page.locator('[data-builder-editing-mode]')).to_have_value(mode)
             assert not page.locator('link[href*="paint-design.css"]').count()
-            expect(page.locator('.map-builder__tool-rail,.map-builder__toolbars')).to_have_count(0)
-            expect(page.locator('[data-builder-tool=floor]')).to_have_count(1)
-            assert page.locator('[data-builder-tool=floor]').evaluate('el=>!!el.closest("[data-builder-sidebar-panel=tools]")')
+            expect(page.locator('.map-builder__rail [data-builder-quick-tool=paint]')).to_have_count(1)
             expect(page.locator('.map-builder__header [data-builder-quick-name]')).to_be_visible()
-            for action in ('undo', 'redo', 'save'):
-                expect(page.locator(f'.map-builder__header [data-builder-{action}]')).to_have_count(1)
-            assert page.locator('[data-builder-assets-panel]').evaluate('el=>el.parentElement.matches("[data-map-builder]")')
+            expect(page.locator('.map-builder__header [data-builder-save]')).to_have_count(1)
+            for action in ('undo', 'redo'):
+                expect(page.locator(f'.map-builder__options [data-builder-{action}]')).to_have_count(1)
+            assert page.locator('[data-builder-assets-panel]').evaluate('el=>!!el.closest(".map-builder__panel")')
 
         def control(selector, value):
             builder_sidebar(page, 'tools')
@@ -317,12 +316,14 @@ def check_browser(base, seed, output, executable):
                     assert metrics['scrollWidth'] <= metrics['viewport'] + 1, (locale, width, metrics)
                     bounds = page.evaluate("""()=>{
                       const box=s=>{const r=document.querySelector(s).getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,height:r.height};};
-                      return {header:box('.map-builder__header'),canvas:box('[data-builder-viewport]'),library:box('[data-builder-assets-panel]')};
+                      return {options:box('.map-builder__options'),rail:box('.map-builder__rail'),canvas:box('[data-builder-viewport]'),
+                        status:box('.map-builder__status'),panel:box('.map-builder__panel')};
                     }""")
-                    assert abs(bounds['canvas']['left']) <= 1, (locale, width, bounds)
-                    assert abs(bounds['canvas']['right'] - width) <= 1, (locale, width, bounds)
-                    assert abs(bounds['canvas']['top'] - bounds['header']['bottom']) <= 1, (locale, width, bounds)
-                    assert abs(bounds['canvas']['bottom'] - bounds['library']['top']) <= 1, (locale, width, bounds)
+                    # The canvas sits between the rail and the side panel, or above the panel on narrow screens.
+                    assert abs(bounds['canvas']['left'] - bounds['rail']['right']) <= 1, (locale, width, bounds)
+                    assert abs(bounds['canvas']['right'] - (bounds['panel']['left'] if width > 900 else width)) <= 1, (locale, width, bounds)
+                    assert abs(bounds['canvas']['top'] - bounds['options']['bottom']) <= 1, (locale, width, bounds)
+                    assert abs(bounds['canvas']['bottom'] - bounds['status']['top']) <= 1, (locale, width, bounds)
                     assert bounds['canvas']['height'] >= 180, (locale, width, bounds)
                     expect(page.locator('[data-builder-quick-name]')).to_have_value(current['name'])
                     page.screenshot(path=str(output / f'tiles-only-{locale}-{width}.png'))

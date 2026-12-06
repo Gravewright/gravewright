@@ -171,8 +171,8 @@ class AuthenticationTests(AuthClientMixin, TestCase):
     def test_settings_can_change_email_and_headers_do_not_display_it(self):
         self.setup_owner()
         self.assertNotContains(self.client.get('/inside?section=addons'), OWNER['email'])
-        settings_page = self.client.get('/inside?section=settings')
-        self.assertContains(settings_page, 'name="email" type="email"')
+        profile_page = self.client.get('/inside?section=profile')
+        self.assertContains(profile_page, 'name="email" type="email"')
         response = self.client.post('/inside/account', {
             'csrfmiddlewaretoken': self.client.cookies[settings.CSRF_COOKIE_NAME].value,
             'name': OWNER['name'], 'email': 'updated@example.test', 'currentPassword': PASSWORD,
@@ -207,9 +207,9 @@ class AuthenticationTests(AuthClientMixin, TestCase):
         response = self.client.post('/setup', data)
         self.assertEqual(response.status_code, 302)
         self.assertRedirects(self.client.get('/'), '/inside')
-        self.assertContains(self.client.get('/inside'), 'Every universe begins in the void.')
+        self.assertContains(self.client.get('/inside'), 'No tables yet.')
         self.post('/api/auth/logout')
-        self.assertContains(self.client.get('/register'), 'Create your account to join campaigns shared with you.')
+        self.assertContains(self.client.get('/register'), 'Create my account')
         data = {**OWNER, 'password': 'wrong-password', 'csrfmiddlewaretoken': self.client.cookies[settings.CSRF_COOKIE_NAME].value}
         response = self.client.post('/login', data, HTTP_DATASTAR_REQUEST='true')
         body = b''.join(response.streaming_content).decode()
@@ -228,7 +228,12 @@ class AuthenticationTests(AuthClientMixin, TestCase):
         self.assertIn("script-src 'self'", page['Content-Security-Policy'])
         self.assertIn("media-src 'self' blob:", page['Content-Security-Policy'])
         self.assertEqual(page['X-Content-Type-Options'], 'nosniff')
-        self.assertEqual(self.client.get('/', HTTP_HOST='evil.example').status_code, 400)
+        # Any address opens the VTT unless the owner restricts it; this computer always does.
+        self.assertNotEqual(self.client.get('/', HTTP_HOST='evil.example').status_code, 400)
+        with override_settings(NETWORK_ALLOWED_DOMAINS=('vtt.example',)):
+            self.assertEqual(self.client.get('/', HTTP_HOST='evil.example').status_code, 400)
+            self.assertNotEqual(self.client.get('/', HTTP_HOST='vtt.example').status_code, 400)
+            self.assertNotEqual(self.client.get('/', HTTP_HOST='localhost:3000').status_code, 400)
 
     @override_settings(SESSION_COOKIE_SECURE=True, CSRF_COOKIE_SECURE=True,
                        SESSION_COOKIE_NAME='__Host-gravewright-session',

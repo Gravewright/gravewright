@@ -51,20 +51,20 @@ The existing dice grammar documents are maintained next to their implementation.
 
 ## Release identifiers
 
-The current project version is **0.3.10**. The application manifests and release use these identifiers, following the formats required by each tool:
+The current project version is **0.4.0**. The application manifests and release use these identifiers, following the formats required by each tool:
 
 | Location | Identifier |
 | --- | --- |
-| Full public release name | `Gravewright 0.3.10 — Alpha` |
-| Application and Runner version | `0.3.10` |
-| Python project and `uv.lock` | `0.3.10` |
-| Frontend package, package lock and update API | `0.3.10` |
-| Release tag | `v0.3.10` |
-| Source release artifact | `Gravewright-0.3.10-django.zip` |
+| Full public release name | `Gravewright 0.4.0 — Alpha` |
+| Application and Runner version | `0.4.0` |
+| Python project and `uv.lock` | `0.4.0` |
+| Frontend package, package lock and update API | `0.4.0` |
+| Release tag | `v0.4.0` |
+| Source release artifact | `Gravewright-0.4.0-django.zip` |
 
 [`pyproject.toml`](../../pyproject.toml) is the source of the installed version. [`gravewright/version.py`](../../gravewright/version.py) derives its public identifier and label; keep the frontend package metadata aligned when changing it. API/SDK contract versions and third-party module versions have independent lifecycles.
 
-Version `0.3.10` follows the `stable` update-discovery convention for numeric version identifiers; the project remains in Alpha. Administration displays the full release name without a channel selector. Existing host channel preferences and API compatibility are preserved. Version `0.3.10` is greater than `0.3.2`, but lower than the earlier incorrectly numbered `3.0.1`. Installations reporting `3.0.1` need a manual installation or migration after a coordinated backup of code, configuration, database and media; verify schema compatibility on a disposable copy first. Do not run older code against a newer database to force a version downgrade. Preserve the historical release notes as history. See the [0.3.10 release notes](../releases/0.3.10.md) and [upgrade guide](upgrading.md) for changes and required migrations.
+Version `0.4.0` follows the `stable` update-discovery convention for numeric version identifiers; the project remains in Alpha. Administration displays the full release name without a channel selector. Existing host channel preferences and API compatibility are preserved. Version `0.4.0` is greater than `0.3.2`, but lower than the earlier incorrectly numbered `3.0.1`. Installations reporting `3.0.1` need a manual installation or migration after a coordinated backup of code, configuration, database and media; verify schema compatibility on a disposable copy first. Do not run older code against a newer database to force a version downgrade. Preserve the historical release notes as history. See the [0.4.0 release notes](../releases/0.4.0.md) and [upgrade guide](upgrading.md) for changes and required migrations.
 
 The SDK remains `1.0.0`; the additive browser frontend registry has its own
 version in `gravewright/modules/contracts/frontend.json`. New clock/clue domains

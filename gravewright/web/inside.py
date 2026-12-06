@@ -27,7 +27,12 @@ from gravewright.campaigns.views import authenticated, validate_campaign_form
 from .responses import navigate
 
 TEXT = json.loads(Path(__file__).with_name('inside_messages.json').read_text(encoding='utf-8'))
-SECTIONS = {'theme', 'campaigns', 'settings', 'privacy', 'systems', 'addons', 'marketplace', 'administration'}
+SECTIONS = {'theme', 'campaigns', 'profile', 'settings', 'privacy', 'systems', 'addons', 'marketplace', 'administration'}
+
+
+def _configuration():
+    from gravewright.administration.configuration import describe
+    return describe()
 
 
 def _campaign_row(campaign, user):
@@ -46,7 +51,7 @@ def inside_response(request, *, section='campaigns', dialog='', campaign=None, f
         return navigate(request, '/login')
     if section == 'marketplace':
         section = 'addons'
-    if section not in SECTIONS or (request.user.role != 'owner' and section in ('privacy', 'systems', 'addons', 'marketplace', 'administration')):
+    if section not in SECTIONS or (request.user.role != 'owner' and section in ('settings', 'privacy', 'systems', 'addons', 'marketplace', 'administration')):
         section = 'campaigns'
     rows = [_campaign_row(c, request.user) for c in Campaign.objects.visible_to(request.user).with_members()]
     query = request.GET.get('search', request.POST.get('_insideSearch', ''))
@@ -67,6 +72,9 @@ def inside_response(request, *, section='campaigns', dialog='', campaign=None, f
     from gravewright.administration.preferences import read as host_preferences
     context = {
         'privacy_policy': host_preferences()['privacy'] if section == 'privacy' else {},
+        # Installation settings (owner only); the account form lives in Profile.
+        'configuration': _configuration() if section == 'settings' else {},
+        'host_app': host_preferences()['app'] if section == 'settings' else {},
         **TEXT, 'auth': AUTH_TEXT, 'user': request.user, 'owner': request.user.role == 'owner',
         'section': section, 'rows': rows, 'visible_rows': visible, 'rulesets': rulesets,
         'administration_tab': request.GET.get('tab', 'campaigns') if request.GET.get('tab') in {'campaigns', 'diagnostics', 'updates'} else 'campaigns',
@@ -82,7 +90,7 @@ def inside_response(request, *, section='campaigns', dialog='', campaign=None, f
     if is_datastar(request):
         html = render_to_string('gravewright_web/inside/shell.html', context, request=request, using='jinja2')
         events = [SSE.patch_elements(html)]
-        if section == 'settings' and notice:
+        if section == 'profile' and notice:
             events.append(SSE.patch_signals({'_newPassword': '', '_currentPassword': '', '_confirmPassword': ''}))
         return DatastarResponse(iter(events))
     return render(request, 'gravewright_web/inside/page.html', context, using='jinja2')
@@ -182,7 +190,7 @@ def save_account(request):
     data = request.POST.dict()
     new_password = data.get('newPassword', '')
     if new_password != data.get('confirmPassword', ''):
-        return inside_response(request, section='settings', error='The new passwords do not match.')
+        return inside_response(request, section='profile', error='The new passwords do not match.')
     try:
         accounts.reserve_attempt(request)
         if 'email' in data and not data['email'].strip():
@@ -194,9 +202,9 @@ def save_account(request):
     except accounts.AuthError as error:
         message = ('The current password is incorrect.' if error.code == 'invalid_credentials'
                    else AUTH_TEXT['errors'].get(error.code, 'Could not save the account. Check your entries and try again.'))
-        return inside_response(request, section='settings', error=message)
+        return inside_response(request, section='profile', error=message)
     message = 'Account saved. Other sessions have been signed out.' if new_password else 'Profile saved.'
-    return inside_response(request, section='settings', notice=message)
+    return inside_response(request, section='profile', notice=message)
 
 
 @require_http_methods(['GET', 'POST'])
@@ -228,7 +236,7 @@ def language(request):
     UserPreference.objects.update_or_create(user=request.user, defaults={'locale': locale})
     destination = request.POST.get('next', '')
     if not url_has_allowed_host_and_scheme(destination, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
-        destination = '/inside?section=settings'
+        destination = '/inside?section=profile'
     response = (JsonResponse({'locale': locale}) if request.headers.get('Accept') == 'application/json'
                 else navigate(request, destination))
     response.set_signed_cookie('gravewright-language', locale, max_age=365 * 24 * 3600,

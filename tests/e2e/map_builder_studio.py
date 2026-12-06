@@ -22,6 +22,7 @@ from map_builder import (ROOT, MEASURE, builder_sidebar,
                          builder_tool, builder_workspace, change_locale,
                          fixture_environment, serve)
 from map_builder_reference import upload_asset, wait_ready
+from map_builder import builder_category
 
 
 def inspect_fixture(fixture, scene_id=None, prepare=False, legacy=False):
@@ -109,38 +110,34 @@ def synthetic_image(kind):
 
 
 def approved_studio_geometry(page):
-    """The reference uses a left tool rail, bottom library and canvas overlays."""
+    """The reference uses a left tool rail, the canvas over its status bar and a side panel."""
     result = page.evaluate("""()=>{
       const box=selector=>{const r=document.querySelector(selector).getBoundingClientRect();
         return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height};};
-      const viewport=box('[data-builder-viewport]');
-      const drawer=document.querySelector('.map-builder__library');
-      return {rail:box('.map-builder__tool-rail'),dock:box('.map-builder__asset-dock'),viewport,
-        drawer:drawer.checkVisibility({checkVisibilityCSS:true})?box('.map-builder__library'):null,
-        footer:box('.map-builder__status'),zoom:box('[data-builder-zoom=in]'),
-        tools:[...document.querySelectorAll('[data-builder-tool]')]
+      return {rail:box('.map-builder__rail'),panel:box('.map-builder__panel'),viewport:box('[data-builder-viewport]'),
+        options:box('.map-builder__options'),footer:box('.map-builder__status'),zoom:box('[data-builder-zoom=in]'),
+        tools:[...document.querySelectorAll('[data-builder-quick-tool]')]
           .filter(el=>el.checkVisibility({checkVisibilityCSS:true}))
-          .map(el=>({tool:el.dataset.builderTool,...box('[data-builder-tool='+el.dataset.builderTool+']')})),
+          .map(el=>({tool:el.dataset.builderQuickTool,...box('[data-builder-quick-tool='+el.dataset.builderQuickTool+']')})),
         width:innerWidth,height:innerHeight};
     }""")
-    rail, dock, viewport = result['rail'], result['dock'], result['viewport']
-    assert 52 <= rail['width'] <= 90 and rail['left'] <= 8, result
-    if result['width'] > 760:
-        assert abs(rail['width'] - 78) <= 1, result
-    assert viewport['left'] >= rail['right'] - 1, result
-    assert viewport['right'] >= result['width'] - 12, result
-    assert viewport['width'] >= result['width'] - rail['width'] - 12, result
+    rail, panel, viewport, footer = result['rail'], result['panel'], result['viewport'], result['footer']
+    assert 44 <= rail['width'] <= 56 and rail['left'] <= 1, result
+    assert abs(viewport['left'] - rail['right']) <= 1, result
+    assert abs(viewport['top'] - result['options']['bottom']) <= 1, result
     assert viewport['height'] >= 180, result
-    assert dock['top'] >= viewport['bottom'] - 1 and dock['bottom'] <= result['height'] + 1, result
-    assert dock['left'] <= 8 and dock['right'] >= result['width'] - 12, result
+    if result['width'] > 900:
+        assert abs(viewport['right'] - panel['left']) <= 1 and abs(panel['right'] - result['width']) <= 1, result
+    else:
+        assert abs(viewport['right'] - result['width']) <= 1 and panel['top'] >= footer['bottom'] - 1, result
+        assert panel['left'] <= 1 and panel['bottom'] <= result['height'] + 1, result
+    assert len(result['tools']) == 7, result
     assert all(tool['left'] >= rail['left'] and tool['right'] <= rail['right'] + 1 for tool in result['tools']), result
-    for control in (result['footer'], result['zoom']):
-        assert control['left'] >= viewport['left'] and control['right'] <= viewport['right'] + 1, result
-        assert control['top'] >= viewport['top'] and control['bottom'] <= viewport['bottom'] + 1, result
-    if result['drawer']:
-        drawer = result['drawer']
-        assert drawer['left'] >= viewport['left'] - 1 and drawer['right'] <= viewport['right'] + 1, result
-        assert drawer['top'] >= viewport['top'] - 1 and drawer['bottom'] <= dock['top'] + 1, result
+    assert abs(footer['top'] - viewport['bottom']) <= 1, result
+    assert footer['left'] >= viewport['left'] - 1 and footer['right'] <= viewport['right'] + 1, result
+    zoom = result['zoom']
+    assert zoom['left'] >= footer['left'] and zoom['right'] <= footer['right'] + 1, result
+    assert zoom['top'] >= footer['top'] and zoom['bottom'] <= footer['bottom'] + 1, result
     return result
 
 
@@ -263,7 +260,7 @@ def independent_doors(new_context, seed, output, inspect, door_asset):
             field = form.locator(f'[name={name}]'); field.fill(value); field.press('Tab')
         builder_sidebar(page, 'library')
         builder_tool(page, 'door')
-        page.locator('[data-builder-role=door]').click()
+        builder_category(page, 'door')
         page.locator(f'[data-asset-id="{door_asset}"]').click()
         builder_tool(page, 'door')
 
@@ -328,7 +325,7 @@ def independent_doors(new_context, seed, output, inspect, door_asset):
         records.append({'case': 'independent-door-directions', 'horizontal': True, 'vertical': True,
                         'diagonal': True, 'noWallRequired': True, 'savedAndReloaded': True})
 
-        page.locator('[data-builder-tool=select]').click(); click(6, 2)
+        page.locator('[data-builder-quick-tool=select]').click(); click(6, 2)
         endpoints(spans[0]); drag(6, 2, 6, 3); endpoints((5, 3, 7, 3))
         undo(); endpoints(spans[0])
         page.keyboard.press('Control+Shift+z'); endpoints((5, 3, 7, 3))
@@ -391,7 +388,7 @@ def independent_doors(new_context, seed, output, inspect, door_asset):
         expect(page.locator('[data-builder-save-state]')).to_have_text('Saved')
         expect(page.locator('[data-builder-doors] [data-object-id]').first).to_have_attribute(
             'data-object-id', legacy['document']['doors'][0]['id'])
-        page.locator('[data-builder-tool=select]').click()
+        page.locator('[data-builder-quick-tool=select]').click()
         midpoint = 2 + 3.125 / (2 ** .5)
         click(midpoint, midpoint)
         builder_sidebar(page, 'selection')
@@ -461,7 +458,8 @@ def check_browser(base, seed, output, executable, inspect):
             page.goto(builder + '?folder=' + seed['folder'])
             wait_ready(page)
             root = page.locator('[data-map-builder]'); expect(root).to_be_visible()
-            expect(page.locator('[data-builder-assets-empty]')).to_be_visible()
+            # Library categories start folded with their own empty-state message.
+            expect(page.locator('[data-builder-library-choose]')).to_be_visible()
             builder_sidebar(page, 'projects')
             expect(page.locator('[data-builder-projects-empty]')).to_be_visible()
             builder_sidebar(page, 'library')
@@ -472,7 +470,7 @@ def check_browser(base, seed, output, executable, inspect):
             for name, value in [('name', authored_name), ('columns', '12'), ('rows', '12'), ('cellSize', '64')]:
                 field = form.locator(f'[name={name}]')
                 field.fill(value); field.press('Tab')
-            expect(page.locator('[data-builder-title]')).to_have_text(authored_name)
+            expect(page.locator('[data-builder-title]')).to_have_value(authored_name)
             expect(page.locator('[data-builder-paper]')).to_have_attribute('width', '12')
             expect(page.locator('[data-builder-paper]')).to_have_attribute('height', '12')
 
@@ -482,7 +480,7 @@ def check_browser(base, seed, output, executable, inspect):
                 filename = f'Synthetic {kind} texture with a deliberately long authored filename.png'
                 asset_id = upload_asset(page, kind, filename, synthetic_image(kind))['id']
                 assets[kind] = asset_id
-                page.locator(f'[data-builder-role={kind}]').click()
+                builder_category(page, kind)
                 asset_button = page.locator(f'[data-asset-id="{asset_id}"]')
                 expect(asset_button).to_be_visible(); asset_button.click()
                 expect(asset_button).to_have_attribute('data-asset-role', kind)
@@ -491,7 +489,7 @@ def check_browser(base, seed, output, executable, inspect):
 
             for kind in ('floor', 'wall'):
                 builder_tool(page, kind)
-                page.locator(f'[data-builder-role={kind}]').click()
+                builder_category(page, kind)
                 card = page.locator(f'[data-asset-id="{assets[kind]}"]')
                 card.click()
                 material = page.locator('[data-builder-brush-material]')
@@ -507,25 +505,26 @@ def check_browser(base, seed, output, executable, inspect):
                 material.select_option(assets[kind])
                 expect(card).to_have_attribute('aria-pressed', 'true')
                 expect(thumbnail).to_be_visible()
-            page.locator('[data-builder-role=light]').click()
-            expect(page.locator('[data-builder-tool=wall]')).to_have_attribute('aria-pressed', 'true')
+            # Library categories arm their own tool.
+            builder_category(page, 'light')
+            expect(page.locator('[data-map-builder]')).to_have_attribute('data-tool', 'light')
             builder_tool(page, 'light')
-            expect(page.locator('[data-builder-tool=light]')).to_have_attribute('aria-pressed', 'true')
+            expect(page.locator('[data-map-builder]')).to_have_attribute('data-tool', 'light')
             expect(page.locator('[data-builder-brush=lightRadius]')).to_be_visible()
             expect(page.locator('[data-builder-library-help]')).to_be_visible()
             assert page.locator('[data-builder-library-help]').inner_text().strip()
             expect(page.locator('[data-builder-import]')).to_be_visible()
             expect(page.locator('[data-builder-assets] [data-asset-id]')).to_have_count(0)
-            page.locator('[data-builder-role=floor]').click()
+            builder_category(page, 'floor')
             expect(page.locator('[data-builder-import]')).to_be_visible()
             expect(page.locator('[data-builder-assets]')).to_be_visible()
-            expect(page.locator('[data-builder-tool=light]')).to_have_attribute('aria-pressed', 'true')
+            expect(page.locator('[data-map-builder]')).to_have_attribute('data-tool', 'floor')
             builder_tool(page, 'floor')
             expect(page.locator(f'[data-asset-id="{assets["floor"]}"]')).to_have_attribute('aria-pressed', 'true')
             expect(page.locator('[data-builder-object-count]')).to_have_text('0 objects')
             records.append({'case': 'reference-toolbar-and-light-library',
                             'materialThumbnailAndCardsStayInSync': True, 'defaultMaterialCanRestoreUploadedMaterial': True,
-                            'categoriesAndToolsIndependent': True, 'lightsExposeNativeBrush': True,
+                            'categoriesArmTheirTools': True, 'lightsExposeNativeBrush': True,
                             'floorRestoresCardsAndImportRemainsAccessible': True})
 
             def point(x, y):
@@ -546,27 +545,29 @@ def check_browser(base, seed, output, executable, inspect):
             def count(value):
                 expect(page.locator('[data-builder-object-count]')).to_have_text(f'{value} objects')
 
-            page.locator('[data-builder-role=floor]').click()
+            builder_category(page, 'floor')
             page.locator(f'[data-asset-id="{assets["floor"]}"]').click()
             builder_tool(page, 'floor')
             page.locator('[data-builder-paint-mode]').select_option('rectangle')
             drag(.1, .1, 11.9, 11.9)
             count(floor_tiles)
             builder_sidebar(page, 'library')
-            page.locator('[data-builder-role=wall]').click()
+            builder_category(page, 'wall')
             page.locator(f'[data-asset-id="{assets["wall"]}"]').click()
             builder_tool(page, 'wall')
             for span in [(2, 2, 10, 2), (10, 2, 10, 10), (10, 10, 2, 10), (2, 10, 2, 2)]:
                 drag(*span)
+                # A new wall stays selected; Escape keeps the next stroke off its end node.
+                page.locator('[data-builder-viewport]').focus(); page.keyboard.press('Escape')
             count(room_count - 1)
             builder_sidebar(page, 'library')
-            page.locator('[data-builder-role=door]').click()
+            builder_category(page, 'door')
             page.locator(f'[data-asset-id="{assets["door"]}"]').click()
             builder_tool(page, 'door'); drag(5, 2, 7, 2)
             count(room_count)
             page.locator('[data-builder-viewport]').focus(); page.keyboard.press('Control+z'); count(room_count - 1)
             page.keyboard.press('Control+Shift+z'); count(room_count)
-            page.locator('[data-builder-tool=select]').click(); click_cell(6, 2)
+            page.locator('[data-builder-quick-tool=select]').click(); click_cell(6, 2)
             for name, value in [('x1', '5'), ('y1', '2'), ('x2', '7'), ('y2', '2')]:
                 expect(page.locator(f'[data-builder-property={name}]')).to_have_value(value)
             door_art = page.locator('[data-builder-doors] [data-object-id]')
@@ -583,14 +584,14 @@ def check_browser(base, seed, output, executable, inspect):
             expect(door_art).to_have_count(1)
             page.keyboard.press('Control+z'); count(room_count)
             builder_tool(page, 'wall'); drag(3, 7, 4, 7); count(room_count + 1)
-            page.locator('[data-builder-tool=select]').click(); click_cell(3.5, 7)
+            page.locator('[data-builder-quick-tool=select]').click(); click_cell(3.5, 7)
             page.locator('[data-builder-viewport]').focus(); page.keyboard.press('Delete'); count(room_count)
             page.keyboard.press('Control+z'); count(room_count + 1)
             page.keyboard.press('Control+Shift+z'); count(room_count)
             builder_tool(page, 'wall'); drag(3, 8, 4, 8); count(room_count + 1)
             page.locator('[data-builder-viewport]').focus(); page.keyboard.press('e')
             click_cell(3.5, 8); count(room_count)
-            page.locator('[data-builder-tool=select]').click()
+            page.locator('[data-builder-quick-tool=select]').click()
             page.screenshot(path=str(output / 'studio-painted-room.png'), full_page=True)
             records.append({'case': 'paint-select-delete-erase-history', 'floor': floor_tiles, 'walls': 4, 'doors': 1,
                             'keyboardUndoRedo': True, 'doorEndpoints': [5, 2, 7, 2],
@@ -603,23 +604,22 @@ def check_browser(base, seed, output, executable, inspect):
                 builder_workspace(page)
                 page.locator('[data-builder-fit]').click()
                 click_cell(6, 2)
-                expect(page.locator('.map-builder__library')).to_be_hidden()
+                expect(page.locator('[data-builder-panel-heading]')).to_be_hidden()
                 builder_sidebar(page, 'selection')
                 expect(page.locator('[data-builder-sidebar-tab=selection][role=tab]')).to_have_attribute('aria-selected', 'true')
                 field = page.locator('[data-builder-property=x1]')
                 expect(field).to_be_visible()
                 geometry = approved_studio_geometry(page)
                 field_box = field.bounding_box()
-                assert field_box['x'] >= geometry['drawer']['left'] and field_box['x'] + field_box['width'] <= geometry['drawer']['right'], geometry
+                assert field_box['x'] >= geometry['panel']['left'] and field_box['x'] + field_box['width'] <= geometry['panel']['right'], geometry
                 page.screenshot(path=str(output / f'approved-studio-selection-{width}.png'), full_page=True)
                 records.append({'case': 'approved-studio-geometry', 'width': width,
-                                'selectionPropertiesInsideAuxiliaryDrawer': True, **geometry})
+                                'selectionPropertiesInsideSidePanel': True, **geometry})
 
             builder_sidebar(page, 'layers')
             page.locator('[data-builder-sidebar-tab=layers][role=tab]').focus()
-            for key, expected in [('ArrowRight', 'selection'), ('ArrowRight', 'settings'),
-                                  ('Home', 'layers'), ('End', 'review'), ('Home', 'layers'),
-                                  ('ArrowRight', 'selection')]:
+            for key, expected in [('ArrowRight', 'selection'), ('ArrowRight', 'library'),
+                                  ('End', 'selection'), ('Home', 'library'), ('ArrowLeft', 'selection')]:
                 page.keyboard.press(key)
                 tab = page.locator(f'[data-builder-sidebar-tab={expected}][role=tab]')
                 expect(tab).to_be_focused(); expect(tab).to_have_attribute('aria-selected', 'true')
@@ -642,11 +642,12 @@ def check_browser(base, seed, output, executable, inspect):
 
             for tool in ('floor', 'wall', 'door', 'decoration', 'light'):
                 builder_tool(page, tool)
-                expect(page.locator(f'[data-builder-tool={tool}]')).to_have_attribute('aria-pressed', 'true')
+                expect(page.locator('[data-map-builder]')).to_have_attribute('data-tool', tool)
             builder_sidebar(page, 'review')
             expect(page.locator('[data-builder-review-panel]')).to_be_visible()
             expect(page.locator('[data-builder-review-summary]')).to_contain_text('12 × 12')
-            assert page.locator('[data-builder-review-summary] strong').all_text_contents()[-7:] == [str(floor_tiles), '4', '1', '0', '0', '0', '0']
+            # Floors, walls, doors, objects, lights, particles, shaders and regions.
+            assert page.locator('[data-builder-review-summary] strong').all_text_contents()[-8:] == [str(floor_tiles), '4', '1', '0', '0', '0', '0', '0']
             records.append({'case': 'approved-studio-tool-rail', 'allBrushesAccessible': True,
                             'reviewHasLiveSummary': True})
             builder_tool(page, 'select'); click_cell(6, 2)
@@ -753,7 +754,7 @@ def check_browser(base, seed, output, executable, inspect):
             assert inspect()['sceneCount'] == baseline['sceneCount'], 'Saving a project created a playable scene'
             page.reload()
             page.wait_for_function('parseInt(document.querySelector("[data-builder-object-count]")?.textContent)===149')
-            expect(page.locator('[data-builder-title]')).to_have_text(authored_name)
+            expect(page.locator('[data-builder-title]')).to_have_value(authored_name)
             builder_sidebar(page, 'projects')
             page.locator('[data-builder-new]').click(); count(0)
             builder_sidebar(page, 'projects')
@@ -896,7 +897,7 @@ def check_browser(base, seed, output, executable, inspect):
             delayed_ctx.close()
             records.append({'case': 'project-bootstrap-controls', 'newAssetControlsBlockedUntilLoad': True})
 
-            page.locator('[data-builder-tool=select]').click(); click_cell(6, 2)
+            page.locator('[data-builder-quick-tool=select]').click(); click_cell(6, 2)
             builder_sidebar(page, 'selection')
             invalid_endpoint = page.locator('[data-builder-property=x2]')
             invalid_endpoint.fill('999')
@@ -972,8 +973,10 @@ def check_browser(base, seed, output, executable, inspect):
                     }[locale]
                     expect(layout.locator('[data-builder-generate]')).to_have_text(expected_words[0])
                     builder_sidebar(layout, 'projects')
-                    expect(layout.locator('[data-builder-sidebar-tab=projects][role=tab]')).to_have_text(expected_words[1])
-                    expect(layout.locator('[data-builder-tool=select]')).to_have_attribute('aria-label', expected_words[2])
+                    expect(layout.locator('[data-builder-open]')).to_have_attribute('aria-label', {
+                        'en': 'Saved projects', 'pt-BR': 'Projetos salvos', 'es': 'Proyectos guardados'}[locale])
+                    builder_workspace(layout)
+                    expect(layout.locator('[data-builder-quick-tool=select]')).to_have_attribute('aria-label', expected_words[2])
                     expect(layout.locator('[data-builder-object-count]')).to_have_text(expected_words[3])
                     assert layout.locator('[data-builder-form] [name=name]').input_value() in (authored_name, long_name[:120])
                     builder_sidebar(layout, 'settings')
@@ -1005,11 +1008,13 @@ def check_browser(base, seed, output, executable, inspect):
                             builder_workspace(layout)
                             expect(layout.locator('[data-builder-viewport]')).to_be_visible()
                             canvas_box = layout.locator('[data-builder-viewport]').bounding_box()
-                            rail_box = layout.locator('.map-builder__tool-rail').bounding_box()
-                            assert canvas_box['height'] >= 180 and canvas_box['width'] >= width - rail_box['width'] - 12, canvas_box
+                            assert canvas_box['height'] >= 180 and canvas_box['width'] >= 180, canvas_box
                         elif panel == 'library':
                             builder_sidebar(layout, panel)
-                            expect(layout.locator('.map-builder__asset-dock')).to_be_visible()
+                            expect(layout.locator('[data-builder-assets-panel]')).to_be_visible()
+                        elif panel == 'projects':
+                            builder_sidebar(layout, panel)
+                            expect(layout.locator('[data-builder-projects-panel]')).to_be_visible()
                         else:
                             builder_sidebar(layout, panel)
                             expect(layout.locator(f'[data-builder-sidebar-panel={panel}]')).to_be_visible()

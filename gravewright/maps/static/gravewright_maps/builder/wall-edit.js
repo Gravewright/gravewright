@@ -3,6 +3,7 @@ import { collinearOverlap, length, objectKinds } from './model.js';
 import { floorGeometryError } from './floor-geometry.js';
 import { copyWallProperties, wallPropertiesKey } from './wall-properties.js';
 import { documentBounds } from './document-bounds.js';
+import { builderLimits } from './limits.js';
 
 const epsilon = 1e-7;
 const minimumLength = .1;
@@ -18,9 +19,9 @@ const layerError = 'Choose a visible, unlocked layer before painting.';
 const shortError = 'Wall endpoints must differ.';
 
 function inspect(document) {
-    if (document?.schemaVersion !== 3 || !Array.isArray(document.layers) || document.layers.length > 32
-        || !Array.isArray(document.walls) || !Number.isInteger(document.columns) || document.columns < 1 || document.columns > 200
-        || !Number.isInteger(document.rows) || document.rows < 1 || document.rows > 200
+    if (document?.schemaVersion !== 3 || !Array.isArray(document.layers) || document.layers.length > builderLimits.maxLayers
+        || !Array.isArray(document.walls) || !Number.isInteger(document.columns) || document.columns < 1 || document.columns > builderLimits.maxColumns
+        || !Number.isInteger(document.rows) || document.rows < 1 || document.rows > builderLimits.maxRows
         || !Number.isInteger(document.cellSize) || document.cellSize < 16 || document.cellSize > 256) return null;
     const layers = new Map(), identifiers = new Set();
     for (const layer of document.layers) {

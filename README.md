@@ -4,7 +4,7 @@
 
 Gravewright is a self-hosted virtual tabletop for running role-playing games in a browser. This repository contains the Django implementation: server-rendered Jinja2 pages, Datastar interactions, a JavaScript/PixiJS board and Django Channels WebSockets.
 
-The current project version is **0.3.10**, an alpha preview. The source includes campaigns, maps and scenes, independent system sheets and the bundled PDF System, tokens, chat and dice, journals and quests, progress clocks and clues, collaborative mind maps, audio, cards, combat, compendiums and installable browser modules and trusted Django apps. Game rules and document types belong to their system providers. See the [user guide](docs/en/user-guide.md) for the main workflows and current limitations, and [release identifiers](docs/en/development.md#release-identifiers) for package and tag names.
+The current project version is **0.4.0**, an alpha preview. The source includes campaigns, maps and scenes, independent system sheets and the bundled PDF System, tokens, chat and dice, journals and quests, progress clocks and clues, collaborative mind maps, audio, cards, combat, compendiums and installable browser modules and trusted Django apps. Game rules and document types belong to their system providers. See the [user guide](docs/en/user-guide.md) for the main workflows and current limitations, and [release identifiers](docs/en/development.md#release-identifiers) for package and tag names.
 
 ## Campaign preparation and play
 
@@ -26,45 +26,46 @@ concurrent editing and backup behavior.
 
 ## Install and run locally
 
-Start with the [Map Builder guide](docs/en/map-builder.md) to create an editable
-map project or add interactive elements over a finished map image. The
-[Universal VTT guide](docs/en/universal-vtt.md) explains importing `.uvtt`,
-`.dd2vtt` and `.df2vtt` files as native scenes, exporting scenes and reviewing
-format limitations. The [0.3.10 release notes](docs/releases/0.3.10.md) describe
-realtime messages split below Daphne's frame limit with cached compendium
-directories, refused oversized commands that no longer loop on reconnect, fewer
-queries per realtime delivery, module storage reads without the database write
-lock, and timestamped server and database-lock diagnostics.
+Gravewright 0.4.0 adds a graphical launcher, procedural maps, campaign-scoped
+MCP editing and optional ComfyUI image generation. Read the
+[release notes](docs/releases/0.4.0.md) for migration and compatibility details.
 
-Extract the complete project into a writable folder, run the installer for your operating system, then use its generated Runner. The installer prepares tools, dependencies, the frontend and saved settings; the Runner starts the prepared application.
+Download the complete platform ZIP from the [0.4.0 release](https://github.com/Gravewright/gravewright/releases/tag/v0.4.0),
+verify its SHA-256 and extract it into a writable folder. Open the launcher
+beside the project files and click **Prepare and start**.
 
-| Platform | Installer | Generated launcher | Guide |
-| --- | --- | --- | --- |
-| Windows x64 | `Install Windows.bat` | `Gravewright Runner.bat` | [Windows](docs/en/windows-runner.md) |
-| Linux x64 / ARM64 | `bash "./Install Linux.sh"` | `Gravewright Runner.sh` | [Linux](docs/en/linux-runner.md) |
-| macOS Intel / Apple Silicon | `Install macOS.command` | `Gravewright Runner.command` | [macOS](docs/en/macos-runner.md) |
+| Platform | Graphical launcher | Terminal alternative |
+| --- | --- | --- |
+| Windows x64 | `Gravewright.exe` | [Windows installer and Runner](docs/en/windows-runner.md) |
+| Linux x64 | `Gravewright.AppImage` | [Linux installer and Runner](docs/en/linux-runner.md), also ARM64 |
+| macOS Intel / Apple Silicon | `Gravewright.app`, matching your architecture | [macOS installer and Runner](docs/en/macos-runner.md) |
 
-The source distribution includes all three platform installers. The release identifiers are **`v0.3.10`** and **`Gravewright-0.3.10-django.zip`**, with a matching SHA-256 file. Managed installations can check the configured repository through **Administration → Updates → Check for updates**. Back up `.env`, configured data and local extensions first. For a manual upgrade, stop the Runner, replace application files while preserving configuration, data and extensions, then rerun the platform installer. See [upgrade and recovery](docs/en/upgrading.md) and the [release instructions](docs/releases/0.3.10.md#download-and-upgrade). This version adds no database migrations relative to 0.3.9; use the normal installer migration workflow when upgrading older installations.
+The [launcher](docs/en/launcher.md) shows progress, starts and stops the server,
+opens logs and offers verification and repair. Keep the complete extracted
+folder together. First preparation needs internet for missing dependencies;
+managed tools, caches, preferences and campaigns remain inside that folder.
+Linux AppImage needs glibc 2.35+ and FUSE. macOS requires 13.5+; Intel preparation
+also requires Apple's Command Line Tools. Packages are unsigned and macOS
+packages are not notarized.
 
-Linux downloads use glibc-based distributions; Alpine/musl needs a compatible Node.js installation already available. The macOS installer targets macOS 13.5 or newer. Installation needs internet for missing tools/packages. Python 3.14, uv and Node.js are prepared privately when compatible tools are unavailable; no permanent PATH changes are made. All launchers use a local profile on `127.0.0.1`, with no Redis service required. See the platform guides for exact requirements and storage paths.
+The source ZIP **`Gravewright-0.4.0-django.zip`** includes the three terminal
+installers and remains the managed updater artifact. Existing installations can
+use **Administration → Updates**. Stop the VTT and back up `.env`, `data/` and
+local extensions together before upgrading; preserve those paths during manual
+replacement. Run the installer or managed update to apply the new assistant and
+language-package migrations. Reload connected browser tabs afterwards.
+See [upgrade and recovery](docs/en/upgrading.md).
 
-**Mac Intel also needs Apple's Command Line Tools and SDK.** Its first installation compiles the locked cryptography dependency using private Rust/OpenSSL tools, without Homebrew, and can take longer. Missing Apple tools open the system installer in interactive mode; finish it and rerun Gravewright's installer. Unattended `--check` reports the prerequisite instead. See the [macOS guide](docs/en/macos-runner.md) for the source-build support boundary and cache reuse.
+Most installation preferences now live in **Settings** and
+`data/configuration.json`; the Runner migrates recognized legacy `.env` values
+with a private recovery copy. Settings for individual tables stay with each
+table. The server listens on all interfaces; review
+[network and hosting settings](docs/en/deployment.md) before inviting players.
 
-### Windows
-
-Extract the complete project and double-click **`Install Windows.bat`**. It installs missing tools, prepares dependencies and the frontend, asks for your settings, and generates **`Gravewright Runner.bat`**. Open the generated runner to start the application without installation or configuration questions. Run the installer again to change settings or prepare an updated project. Keep the runner window open while using Gravewright; press **Ctrl+C** to stop it.
-
-The runner executes directly in **Windows CMD**. Use Windows 10 version 1803 or newer, or Windows 11, on x64; built-in `curl.exe`, `tar.exe` and `certutil.exe` handle downloads, extraction and integrity checks.
-
-The installer saves settings in the project's `.env`. Database and upload paths follow that configuration; their defaults are `data/gravewright.sqlite3` and `data/media` in the project. Runner state, logs and collected assets stay under `data/`; managed tools, environments, caches and temporary files stay under `data/runner/` in this installation. The runner listens on the local computer and does not need a Redis server. A shortcut with the Gravewright icon is created beside the launcher. See the [Windows runner guide](docs/en/windows-runner.md) for requirements, backups and troubleshooting.
-
-Before updating, stop the application and back up the configured database, private media and `.env` together. Managed installations can use Administration → Updates; source installations must install locked dependencies and run migrations. After moving or replacing a Windows project, rerun **`Install Windows.bat`** to prepare it and regenerate its runner. See [deployment and backups](docs/en/deployment.md).
-
-### Linux and macOS
-
-On Linux, open a terminal in the extracted folder and run `bash "./Install Linux.sh"`. On macOS, open **`Install macOS.command`** in Finder, or run `bash "./Install macOS.command"` from that folder. Answer the configuration questions, then start **`Gravewright Runner.sh`** or **`Gravewright Runner.command`**. Keep its terminal open; Ctrl+C stops the application. Run the installer again after moving the project, updating its files or changing saved settings.
-
-Configuration remains in the project's `.env`; the default database and uploads remain `data/gravewright.sqlite3` and `data/media` in that project. Runner state, logs and collected assets stay under `data/`; managed tools, environments, caches and temporary files stay under `data/runner/` in this installation. `--data-dir` relocates Runner state, not the database/media settings in `.env`. The [Linux](docs/en/linux-runner.md) and [macOS](docs/en/macos-runner.md) guides cover unattended checks, offline reuse, permissions, updates and backups.
+Start with [Map Builder](docs/en/map-builder.md) for editable maps and
+[Universal VTT](docs/en/universal-vtt.md) for supported map imports. The
+[assistant guide](docs/en/mcp.md) explains external model setup, MCP permissions,
+image imports and the optional ComfyUI workflow.
 
 ## Run locally from a terminal
 

@@ -12,9 +12,7 @@ async def accept_socket(scope, receive, send):
     await send({'type': 'websocket.accept'})
 
 
-@override_settings(ALLOWED_HOSTS=['vtt.example', '[::1]'],
-                   GRAVEWRIGHT_PUBLIC_ORIGIN='https://vtt.example',
-                   TRUSTED_PROXIES=())
+@override_settings(NETWORK_ALLOWED_DOMAINS=(), TRUSTED_PROXIES=())
 class OriginTests(SimpleTestCase):
     async def check(self, origin=b'https://vtt.example', host=b'vtt.example',
                     *, accepted=True, headers=(), scope=None):
@@ -32,38 +30,42 @@ class OriginTests(SimpleTestCase):
             self.assertEqual(detail, 4403)
         await socket.wait()
 
-    async def test_public_https_origin_works_with_missing_or_upstream_ws_scheme(self):
-        for scope in ({}, {'scheme': 'ws'}, {'scheme': 'wss'}):
-            with self.subTest(scope=scope):
-                await self.check(scope=scope)
+    async def test_any_address_works_when_origin_and_host_agree(self):
+        # Domains, LAN addresses and tunnels, with TLS ending in front of the server or not.
+        for address in (b'vtt.example', b'192.168.0.5:3000', b'changing.trycloudflare.com', b'[::1]:8443'):
+            for scheme in (b'http', b'https'):
+                for scope in ({}, {'scheme': 'ws'}):
+                    with self.subTest(address=address, scheme=scheme, scope=scope):
+                        await self.check(origin=scheme + b'://' + address, host=address, scope=scope)
 
     async def test_default_ports_and_hostname_case_are_equivalent(self):
         await self.check(origin=b'https://VTT.EXAMPLE:443', host=b'VTT.EXAMPLE')
         await self.check(host=b'vtt.example:443')
         await self.check(origin=b'https://vtt.example/')
 
-    @override_settings(GRAVEWRIGHT_PUBLIC_ORIGIN='https://vtt.example:8443')
-    async def test_public_port_must_match_both_origin_and_host(self):
+    async def test_port_must_match_both_origin_and_host(self):
         await self.check(origin=b'https://vtt.example:8443', host=b'vtt.example:8443')
         await self.check(origin=b'https://vtt.example:8443', accepted=False)
         await self.check(host=b'vtt.example:8443', accepted=False)
-        await self.check(accepted=False)
-
-    @override_settings(GRAVEWRIGHT_PUBLIC_ORIGIN='https://[::1]:8443')
-    async def test_ipv6_origin_and_host_keep_the_public_port(self):
-        await self.check(origin=b'https://[::1]:8443', host=b'[::1]:8443')
         await self.check(origin=b'https://[::1]', host=b'[::1]:8443', accepted=False)
 
-    @override_settings(ALLOWED_HOSTS=['other.example'])
-    async def test_public_origin_does_not_bypass_allowed_hosts(self):
-        await self.check(accepted=False)
-
-    @override_settings(ALLOWED_HOSTS=['vtt.example', 'other.example'])
-    async def test_other_allowed_hosts_and_origins_cannot_replace_public_origin(self):
+    async def test_another_site_cannot_open_a_socket(self):
         await self.check(origin=b'https://other.example', accepted=False)
-        await self.check(host=b'other.example', accepted=False)
+        await self.check(origin=b'https://vtt.example.other.example', accepted=False)
+        await self.check(origin=b'http://localhost:3000', host=b'127.0.0.1:3000', accepted=False)
+
+    async def test_a_page_served_over_http_cannot_open_a_tls_socket(self):
+        await self.check(scope={'scheme': 'wss'})
+        await self.check(origin=b'http://vtt.example', scope={'scheme': 'wss'}, accepted=False)
+
+    @override_settings(NETWORK_ALLOWED_DOMAINS=('vtt.example', '*.tables.example'))
+    async def test_owner_restriction_applies_and_this_computer_is_always_allowed(self):
+        await self.check()
+        await self.check(origin=b'https://a.tables.example', host=b'a.tables.example')
         await self.check(origin=b'https://other.example', host=b'other.example', accepted=False)
-        await self.check(origin=b'http://vtt.example', accepted=False)
+        await self.check(origin=b'https://tables.example.evil', host=b'tables.example.evil', accepted=False)
+        await self.check(origin=b'http://localhost:3000', host=b'localhost:3000')
+        await self.check(origin=b'http://127.0.0.1:3000', host=b'127.0.0.1:3000')
 
     async def test_missing_duplicate_and_malformed_headers_fail_closed(self):
         for origin in (None, b'null', b'', b'https://@vtt.example',
@@ -71,7 +73,8 @@ class OriginTests(SimpleTestCase):
                        b'https://vtt.example:65536', b'https://vtt.example:',
                        b'https://vtt.example/path', b'https://vtt.example?',
                        b'https://vtt.example#', b'https://vtt.example\t',
-                       b'\x00https://vtt.example', b'https://vtt.example,https://evil.example'):
+                       b'\x00https://vtt.example', b'https://vtt.example,https://evil.example',
+                       b'ftp://vtt.example'):
             with self.subTest(origin=origin):
                 await self.check(origin=origin, accepted=False)
         for host in (None, b'', b'vtt.example:0', b'vtt.example:',
@@ -82,29 +85,12 @@ class OriginTests(SimpleTestCase):
             await self.check(headers=[header], accepted=False)
 
     @override_settings(TRUSTED_PROXIES=('127.0.0.1/32',))
-    async def test_forwarding_headers_cannot_change_configured_origin(self):
+    async def test_forwarding_headers_cannot_change_the_origin_check(self):
         await self.check(scope={'client': ('127.0.0.1', 1234)},
-                         headers=[(b'x-forwarded-proto', b'http')])
+                         headers=[(b'x-forwarded-proto', b'https')])
         await self.check(origin=b'http://vtt.example', accepted=False,
                          scope={'client': ('127.0.0.1', 1234)},
-                         headers=[(b'x-forwarded-proto', b'http')])
+                         headers=[(b'x-forwarded-proto', b'https')])
         await self.check(origin=b'https://evil.example', accepted=False,
                          headers=[(b'x-forwarded-host', b'evil.example'),
                                   (b'forwarded', b'host=evil.example;proto=https')])
-
-    @override_settings(GRAVEWRIGHT_PUBLIC_ORIGIN='')
-    async def test_unconfigured_origin_uses_only_the_transport_scheme(self):
-        await self.check(origin=b'http://vtt.example')
-        await self.check(accepted=False)
-        await self.check(scope={'scheme': 'wss'})
-        await self.check(origin=b'http://vtt.example', scope={'scheme': 'ws'})
-        for scheme in ('https', 'ftp', '', None):
-            with self.subTest(scheme=scheme):
-                await self.check(scope={'scheme': scheme}, accepted=False)
-        await self.check(accepted=False, scope={'client': ('192.0.2.1', 1234)},
-                         headers=[(b'x-forwarded-proto', b'https')])
-
-    @override_settings(GRAVEWRIGHT_PUBLIC_ORIGIN='', TRUSTED_PROXIES=('127.0.0.1/32',))
-    async def test_trusted_proxy_supplies_scheme_for_local_origin_fallback(self):
-        await self.check(scope={'client': ('127.0.0.1', 1234)},
-                         headers=[(b'x-forwarded-proto', b'https')])

@@ -11,7 +11,7 @@ import json
 import time
 
 import map_builder_blueprints as harness
-from map_builder import MEASURE, builder_sidebar, builder_tool, builder_workspace, change_locale
+from map_builder import builder_category, MEASURE, builder_sidebar, builder_tool, builder_workspace, change_locale
 from map_builder_asset_removal import BuilderReview
 from map_builder_playtest import behavior, chain, node
 from map_builder_reference import close_panel, wait_ready
@@ -155,7 +155,7 @@ def check_browser(base, seed, output, executable):
             expect(page.locator('[data-builder-background-image] image')).to_have_attribute('href', f'/game/map-assets/{background_id}')
             records.append({'case': 'finished-map-uploads-as-background-with-explicit-grid-and-autosave'})
 
-            builder_sidebar(page, 'tools')
+            builder_category(page, 'decoration')
             page.locator('[data-builder-empty-object]:visible').click()
             review.stroke((8, 4), (10, 6))
             authored = saved()
@@ -249,7 +249,7 @@ def check_browser(base, seed, output, executable):
                 wait_ready(page)
                 for width, height in ((1440, 900), (390, 844)):
                     page.set_viewport_size({'width': width, 'height': height})
-                    builder_sidebar(page, 'tools')
+                    builder_category(page, 'decoration')
                     empty_button = page.locator('[data-builder-empty-object]:visible')
                     empty_button.scroll_into_view_if_needed()
                     expect(empty_button).to_have_text({'en': 'Empty Object', 'pt-BR': 'Objeto vazio', 'es': 'Objeto vacío'}[locale])

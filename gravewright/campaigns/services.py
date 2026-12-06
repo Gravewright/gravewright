@@ -15,6 +15,7 @@ from django.utils.crypto import salted_hmac
 
 from gravewright.accounts.services import AuthError
 from .models import AccessCode, Campaign, JoinAttempt, Membership
+from gravewright.administration.configuration import runtime
 
 CODE_TTL = 600
 JOIN_ALPHABET = 'ABCDEFGHJKMNPQRSTVWXYZ23456789'
@@ -80,7 +81,7 @@ def save_campaign(user, form, *, existing=None):
             if existing is None:
                 Membership.objects.create(campaign=campaign, user=user, role=Membership.Role.GM)
             from .catalog import activate_selected_system
-            activate_selected_system(campaign, previous_system)
+            activate_selected_system(campaign, previous_system, new=existing is None)
             if old_cover and old_cover != campaign.cover.name:
                 transaction.on_commit(lambda: campaign.cover.storage.delete(old_cover))
     except Exception:
@@ -88,6 +89,23 @@ def save_campaign(user, form, *, existing=None):
             campaign.cover.storage.delete(campaign.cover.name)
         raise
     return Campaign.objects.with_members().get(pk=campaign.pk)
+
+
+def change_system(user, campaign_id, system_id):
+    """Switch a table to another installed system, as the campaign edit form does."""
+    from .catalog import activate_selected_system, list_rulesets
+    from .systems import resolve_system_id
+    with transaction.atomic():
+        get_campaign(user, campaign_id, manage=True)
+        campaign = Campaign.objects.select_for_update().get(pk=campaign_id)
+        if not isinstance(system_id, str) or system_id not in {row['systemId'] for row in list_rulesets()}:
+            raise AuthError('invalid_container_system')
+        previous = campaign.system
+        if resolve_system_id(previous) != system_id:
+            campaign.system = system_id
+            campaign.save(update_fields=['system', 'updated_at'])
+            activate_selected_system(campaign, previous)
+    return campaign
 
 
 def digest_code(kind, code):
@@ -104,13 +122,13 @@ def digest_code(kind, code):
 
 def issue_code(user, campaign_id, kind, *, expires_in_hours=None, max_uses=None):
     """Replace the campaign's code of this kind and return its one-time plaintext."""
-    if kind == AccessCode.Kind.INVITE and not settings.CAMPAIGN_JOIN_CODE_ENABLED:
+    if kind == AccessCode.Kind.INVITE and not runtime.CAMPAIGN_JOIN_CODE_ENABLED:
         raise AuthError('feature_disabled', 403)
-    hours=settings.JOIN_CODE_DEFAULT_EXPIRES_HOURS if expires_in_hours is None else expires_in_hours
+    hours=runtime.JOIN_CODE_DEFAULT_EXPIRES_HOURS if expires_in_hours is None else expires_in_hours
     if kind==AccessCode.Kind.INVITE:
-        if type(hours) is not int or not settings.JOIN_CODE_MIN_EXPIRES_HOURS<=hours<=settings.JOIN_CODE_MAX_EXPIRES_HOURS:
+        if type(hours) is not int or not settings.JOIN_CODE_MIN_EXPIRES_HOURS<=hours<=runtime.JOIN_CODE_MAX_EXPIRES_HOURS:
             raise AuthError('invalid_expiration')
-        if max_uses is not None and (type(max_uses) is not int or not 1<=max_uses<=settings.JOIN_CODE_MAX_USES_LIMIT):
+        if max_uses is not None and (type(max_uses) is not int or not 1<=max_uses<=runtime.JOIN_CODE_MAX_USES_LIMIT):
             raise AuthError('invalid_max_uses')
     alphabet, groups = (JOIN_ALPHABET, 3) if kind == AccessCode.Kind.INVITE else (REMOVE_ALPHABET, 2)
     plaintext = '-'.join(''.join(secrets.choice(alphabet) for _ in range(4)) for _ in range(groups))
@@ -125,7 +143,7 @@ def issue_code(user, campaign_id, kind, *, expires_in_hours=None, max_uses=None)
 
 def join_campaign(user, code, ip):
     """Redeem a live invite with shared attempt limits and counted first-time joins."""
-    if not settings.CAMPAIGN_JOIN_CODE_ENABLED:
+    if not runtime.CAMPAIGN_JOIN_CODE_ENABLED:
         raise AuthError('feature_disabled', 403)
     now = timezone.now()
     keys = [salted_hmac('gravewright.join.attempt', part, algorithm='sha256').hexdigest()
