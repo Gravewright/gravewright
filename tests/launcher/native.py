@@ -32,7 +32,9 @@ def main():
     configure_runtime_storage(ROOT, ROOT / 'data/launcher-native-tools')
     output = ROOT / 'test-results/launcher'
     output.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix='native-launcher-') as directory:
+    # npm includes deeply nested dependencies. Keep the disposable installation
+    # below Windows' path limit while still exercising Unicode and CMD symbols.
+    with tempfile.TemporaryDirectory(prefix='ln-', dir=ROOT / 'data') as directory:
         project = Path(directory) / 'Gravewright São Paulo & (test) ! 100%'
         files = [name for name in source_files(ROOT) if not name.startswith(('dist/', 'build/', 'extensions/'))
                  and name != 'logs.txt' and not name.startswith('Gravewright Runner')]

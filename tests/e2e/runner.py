@@ -148,8 +148,21 @@ def check_static_and_private(port, data):
     status, headers, body = http_request(port, asset)
     assert status == 200 and len(body) > 1000, (status, len(body))
     assert {name.lower(): value for name, value in headers.items()}["x-content-type-options"] == "nosniff"
+    # Open-network defaults accept a custom host. An owner's saved restriction
+    # must protect both Django pages and assets, while loopback stays usable.
+    for path in ("/", asset):
+        assert http_request(port, path, headers={"Host": "foreign.example.test"})[0] == http_request(port, path)[0]
+    (data / "configuration.json").write_text(json.dumps({
+        "revision": 1, "values": {"NETWORK_ALLOWED_DOMAINS": ["allowed.example.test"]},
+    }), encoding="utf-8")
+    deadline = time.monotonic() + 3
+    while http_request(port, asset, headers={"Host": "foreign.example.test"})[0] != 400:
+        assert time.monotonic() < deadline, "Saved network restriction was not applied"
+        time.sleep(.1)
     for path in ("/", asset):
         assert http_request(port, path, headers={"Host": "foreign.example.test"})[0] == 400
+    assert http_request(port, asset, headers={"Host": "allowed.example.test"})[0] == 200
+    assert http_request(port, asset)[0] == 200
     marker = "RUNNER_PRIVATE_MEDIA_MUST_NOT_BE_PUBLIC"
     (data / "media" / "private-probe.txt").write_text(marker, encoding="utf-8")
     for path in ("/.env", "/gravewright.sqlite3", "/media/private-probe.txt",
@@ -196,8 +209,10 @@ def browser_setup(browser, base, port):
     campaign = created["body"]["id"]
     cookie = "; ".join(f"{name}={value['value']}" for name, value in cookies.items())
     assert handshake_status(port, campaign, base) == 403  # No authenticated session.
-    for origin in (None, "http://foreign.example.test", base.replace("http:", "https:")):
+    for origin in (None, "http://foreign.example.test", "http://127.0.0.1:1"):
         assert handshake_status(port, campaign, origin, cookie) == 403, origin
+    # TLS may terminate at a local proxy; exact Host/Origin still match.
+    assert handshake_status(port, campaign, base.replace("http:", "https:"), cookie) == 101
     bad_status, _, _ = http_request(port, "/api/containers", method="POST",
         headers={"Cookie": cookie, "Content-Type": "application/json", "X-CSRF-Token": token,
                  "Origin": "http://foreign.example.test"}, body=json.dumps(payload))
