@@ -349,7 +349,7 @@ A manifest may declare `locales`, mapping locale IDs to `{ "name": "Português (
 
 Language packages appear in Installed modules and, like every module, in each table's Settings → Extensions list, where the GM turns them on or off for that table. An installed language is offered at once on pages outside tables, where each person chooses their language; a table page offers it only while the table has it on. New tables start with the installed language packages on; a migration turns on the language package that was previously active installation-wide in every existing table, so updating does not change any table's language. Turning one on or off reloads the GM's page; other people see the change on their next page load. There is no installation-wide switch: `POST /api/module-packages/activation` remains only for Django apps and answers language packages with `invalid_data`. Turning a language on in a table verifies its installed signed archive like any module.
 
-After activation, each authenticated user can choose a language in internal account Settings. The choice is stored in `UserPreference.locale`; a signed cookie supports the anonymous login screen. A different signed-in account does not inherit the previous account's cookie preference. Disabling/revoking the package restores English on the next page load and removes the selector. Reload existing pages after changing global activation.
+Each authenticated user chooses a language in their account preferences. The choice is stored in `UserPreference.locale`; a signed cookie supports the anonymous login screen. A different signed-in account does not inherit the previous account's cookie preference. Turning a language package off in a table removes its languages from that table on the next page load; it does not disable them outside tables. Removing or revoking the package removes its languages wherever it supplied them. The host falls back to English when the chosen locale is unavailable. Reload existing pages after changing availability.
 
 The host translates application dictionaries and literal template text. Reactive template labels are translated before Datastar processes them to avoid conflicting DOM observers. Browser-created controls use the static catalog; user-authored names, chat and editable content are excluded. This does not translate PDFs, rule content or arbitrary third-party interfaces.
 
@@ -365,7 +365,7 @@ An installation keeps **one release per package ID**, so each library shows one
 card per package. Installing another version of an installed package, from the
 catalog or from a local ZIP, replaces it exactly as **Update** does: tables using
 the old release switch to the new one, interface replacements and module storage
-are kept, a globally active language stays active, and the old files are removed
+are kept, language-package activation in each table is preserved, and the old files are removed
 after commit. The response lists the replaced versions in `replaced`. An active
 Django app switches only after the supervised restart, so its running release
 stays installed until then and the response sets `restartRequired`. The host

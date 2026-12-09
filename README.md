@@ -2,6 +2,11 @@
 
 [English](README.md) · [Português (Brasil)](README.pt-BR.md)
 
+[Website](https://gravewright.com/) · [Browser demo](https://gravewright.com/play/) · [Downloads](https://github.com/Gravewright/gravewright/releases/latest) · [User wiki](https://gravewright.com/wiki/en/)
+
+> **Alpha software.** Recommended for testing, preparation and experimental sessions.
+> Long-running campaigns are not recommended yet. Keep backups before updating.
+
 Gravewright is a self-hosted virtual tabletop for running role-playing games in a browser. This repository contains the Django implementation: server-rendered Jinja2 pages, Datastar interactions, a JavaScript/PixiJS board and Django Channels WebSockets.
 
 The current project version is **0.4.0**, an alpha preview. The source includes campaigns, maps and scenes, independent system sheets and the bundled PDF System, tokens, chat and dice, journals and quests, progress clocks and clues, collaborative mind maps, audio, cards, combat, compendiums and installable browser modules and trusted Django apps. Game rules and document types belong to their system providers. See the [user guide](docs/en/user-guide.md) for the main workflows and current limitations, and [release identifiers](docs/en/development.md#release-identifiers) for package and tag names.
@@ -71,7 +76,7 @@ image imports and the optional ComfyUI workflow.
 
 Requirements: **Python 3.14 or newer**, [uv](https://docs.astral.sh/uv/), and a modern browser with WebGL support. Standard server settings require Redis when `DJANGO_DEBUG=false` and whenever multiple ASGI processes need to communicate. The generated Runners use a separate local profile; their installers manage Node.js/npm for frontend preparation. The terminal workflow below serves the committed assets; rebuilding them or running JavaScript tests requires Node.js.
 
-From a source checkout:
+From a source checkout, first configure [installation-local tool storage](docs/en/upgrading.md#local-tool-storage) in the shell. The native installers do this automatically.
 
 ```bash
 uv sync --locked
@@ -102,7 +107,7 @@ Start with the [documentation index](docs/README.md), [architecture](docs/en/arc
 
 The [API guide](docs/en/api.md) distinguishes Python calls, HTTP routes and WebSocket/browser contracts. The [module guide](docs/en/modules.md) explains manifests, package verification, lifecycle and examples. The [frontend guide](docs/en/frontend.md) describes assets, rendering and generated contracts.
 
-Systems using `system.combat`, `content.compendiums` or the module modal API require **VTT 0.2.1 or newer**. These are additive host capabilities; the browser SDK remains **1.0.0**, and an SDK range alone does not establish support in older VTT releases. Systems and their content ship separately from the VTT; the 5e SRD system 0.1.0 is not included in this release.
+Systems using `system.combat`, `content.compendiums` or the module modal API require **VTT 0.2.1 or newer**. These are additive host capabilities; the browser SDK remains **1.0.0**, and an SDK range alone does not establish support in older VTT releases. Systems and their content ship separately from the VTT. Check each package's installation guide and host requirements in the [Marketplace](https://github.com/Gravewright/marketplace).
 
 For a quick check:
 

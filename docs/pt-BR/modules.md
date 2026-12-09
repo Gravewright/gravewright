@@ -352,7 +352,7 @@ O manifesto pode declarar `locales`, associando cada idioma a `{ "name": "Portug
 
 Pacotes de idioma aparecem em Módulos instalados e, como qualquer módulo, na lista Configurações → Extensões de cada mesa, onde o mestre os liga ou desliga para aquela mesa. Um idioma instalado já fica disponível nas páginas fora das mesas, onde cada pessoa escolhe o seu idioma; a página de uma mesa só o oferece enquanto a mesa o mantém ligado. Mesas novas começam com os pacotes de idioma instalados ligados; uma migração liga, em todas as mesas existentes, o pacote de idioma que antes estava ativo para a instalação inteira, então atualizar não muda o idioma de nenhuma mesa. Ligar ou desligar recarrega a página do mestre; as outras pessoas veem a mudança ao recarregar. Não existe chave para a instalação inteira: `POST /api/module-packages/activation` continua só para apps Django e responde `invalid_data` para pacotes de idioma. Ligar um idioma numa mesa verifica o arquivo assinado instalado, como qualquer módulo.
 
-Com o pacote ativo, cada usuário escolhe seu idioma nas configurações internas da conta, armazenado em `UserPreference.locale`. Um cookie assinado permite manter o idioma na tela de entrada; outra conta autenticada não herda a preferência desse cookie. Desativar ou revogar o pacote remove o seletor e restaura o inglês no próximo carregamento. Páginas já abertas precisam ser recarregadas.
+Cada usuário autenticado escolhe seu idioma nas preferências da conta, armazenado em `UserPreference.locale`. Um cookie assinado permite manter o idioma na tela de entrada; outra conta autenticada não herda a preferência desse cookie. Desligar um pacote de idioma numa mesa remove seus idiomas daquela mesa no próximo carregamento, sem desativá-los fora das mesas. Remover ou revogar o pacote retira seus idiomas dos locais onde os fornecia. O host volta ao inglês quando o idioma escolhido está indisponível. Recarregue páginas abertas após alterar a disponibilidade.
 
 A tradução abrange dicionários da aplicação, textos literais dos templates e controles criados no navegador. Rótulos reativos são traduzidos antes do processamento pelo Datastar para evitar disputa entre observadores. Nomes, mensagens, conteúdo editável, PDFs e interfaces arbitrárias de terceiros não são traduzidos.
 
@@ -368,8 +368,8 @@ Uma instalação mantém **uma versão por ID de pacote**, então cada bibliotec
 mostra um cartão por pacote. Instalar outra versão de um pacote instalado, pelo
 catálogo ou por um ZIP local, substitui a anterior exatamente como **Atualizar**:
 as mesas que usavam a versão antiga passam para a nova, substituições de
-interface e dados salvos do módulo são mantidos, um idioma ativo para a
-instalação continua ativo e os arquivos antigos são removidos após a gravação.
+interface e dados salvos do módulo são mantidos, a ativação dos pacotes de idioma
+em cada mesa é preservada e os arquivos antigos são removidos após a gravação.
 A resposta lista as versões substituídas em `replaced`. Um app Django ativo só
 troca após a reinicialização supervisionada; por isso, a versão em execução
 continua instalada até lá e a resposta informa `restartRequired`. O host recusa
