@@ -2,6 +2,11 @@
 
 [English](README.md) · [Português (Brasil)](README.pt-BR.md)
 
+[Site](https://gravewright.com/pt-br.html) · [Demo no navegador](https://gravewright.com/play/) · [Downloads](https://github.com/Gravewright/gravewright/releases/latest) · [Wiki de uso](https://gravewright.com/wiki/pt-BR/)
+
+> **Software em Alpha.** Recomendado para testes, preparação e sessões experimentais.
+> Campanhas longas ainda não são recomendadas. Faça backups antes de atualizar.
+
 Gravewright é uma mesa virtual que você pode hospedar para jogar RPG pelo navegador. Este repositório contém a implementação em Django: páginas renderizadas com Jinja2, interações com Datastar, tabuleiro JavaScript/PixiJS e WebSockets com Django Channels.
 
 A versão atual do projeto é **0.4.0**, uma prévia alpha. O código inclui campanhas, mapas e cenas, fichas independentes por sistema e o PDF System integrado, tokens, chat e dados, diários e missões, relógios de progresso e pistas, mapas mentais colaborativos, áudio, cartas, combate, compêndios e módulos de navegador e apps Django confiáveis instaláveis. Regras e tipos de documento pertencem aos provedores de cada sistema. O [guia de uso](docs/pt-BR/user-guide.md) apresenta os principais fluxos e as limitações atuais; consulte os [identificadores da versão](docs/pt-BR/development.md#identificadores-da-versão) para os nomes de pacotes e tags.
@@ -71,7 +76,7 @@ importação de imagens e o fluxo opcional com ComfyUI.
 
 Requisitos: **Python 3.14 ou superior**, [uv](https://docs.astral.sh/uv/) e navegador moderno com WebGL. As configurações padrão do servidor exigem Redis quando `DJANGO_DEBUG=false` e sempre que vários processos ASGI precisarem se comunicar. Os Runners gerados usam um perfil local separado; seus instaladores administram Node.js/npm para preparar o frontend. O fluxo de terminal abaixo serve os recursos versionados; recompilá-los ou executar testes JavaScript exige Node.js.
 
-Na pasta do código-fonte:
+Na pasta do código-fonte, configure primeiro o [armazenamento local das ferramentas](docs/pt-BR/upgrading.md#armazenamento-local-das-ferramentas) no terminal. Os instaladores nativos fazem isso automaticamente.
 
 ```bash
 uv sync --locked
@@ -102,7 +107,7 @@ Comece pelo [índice da documentação](docs/README.pt-BR.md), pela [arquitetura
 
 O [guia de APIs](docs/pt-BR/api.md) distingue chamadas Python, rotas HTTP e contratos WebSocket/do navegador. O [guia de módulos](docs/pt-BR/modules.md) explica manifestos, verificação de pacotes, ciclo de vida e exemplos. O [guia de frontend](docs/pt-BR/frontend.md) apresenta os recursos estáticos, a renderização e os contratos gerados.
 
-Sistemas que usam `system.combat`, `content.compendiums` ou a API de modais de módulos exigem **VTT 0.2.1 ou superior**. São capacidades adicionais do host; o SDK de navegador permanece **1.0.0**, e uma faixa de SDK isolada não comprova suporte em versões antigas do VTT. Sistemas e seu conteúdo são distribuídos separadamente; o sistema 5e SRD 0.1.0 não está incluído nesta release.
+Sistemas que usam `system.combat`, `content.compendiums` ou a API de modais de módulos exigem **VTT 0.2.1 ou superior**. São capacidades adicionais do host; o SDK de navegador permanece **1.0.0**, e uma faixa de SDK isolada não comprova suporte em versões antigas do VTT. Sistemas e seu conteúdo são distribuídos separadamente. Confira o guia de instalação e os requisitos de host de cada pacote no [Marketplace](https://github.com/Gravewright/marketplace).
 
 Verificação rápida:
 
