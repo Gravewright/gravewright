@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { clone, defaultLayers, history, newDocument, objectKinds, wallSegments } from './model.js';
 import { addWall, extendWall, moveWallNode, snapWallPoint, splitWall, wallNodes } from './wall-edit.js';
+import { applyBuilderLimits, builderLimits } from './limits.js';
 
 const layerId = defaultLayers()[0].id;
 function fixture() {
@@ -14,6 +15,39 @@ const refs = (...ids) => ids.map(id => ({ kind: 'walls', id }));
 const noAllocation = () => { throw new Error('A no-op must not allocate identifiers.'); };
 const ids = prefix => { let next = 0; return () => `${prefix}-${++next}`; };
 const coordinates = walls => walls.map(({ x1, y1, x2, y2 }) => [x1, y1, x2, y2]);
+
+test('a configured object limit above 2000 permits extending and splitting a small wall network', () => {
+    const previous = { ...builderLimits };
+    try {
+        applyBuilderLimits({ ...previous, maxObjects: 8000 });
+        const document = fixture(); document.walls = [wall('original', 2, 3, 8, 3)];
+        assert.equal(extendWall(document, 'original', 2, { x: 9, y: 3 }, { id: 'extension', maxObjects: 8000 }).ok, true);
+        assert.equal(splitWall(document, 'original', { x: 5, y: 3 }, { makeId: ids('split'), maxObjects: 8000 }).ok, true);
+        assert.equal(document.walls.length, 3);
+        const before = clone(document);
+        assert.equal(addWall(document, wall('invalid-limit', 2, 5, 8, 5), { maxObjects: 8001 }).ok, false);
+        assert.deepEqual(document, before);
+    } finally { applyBuilderLimits(previous); }
+});
+
+test('wall nodes and edits work beyond 2000 objects while enforcing the actual combined limit', () => {
+    const previous = { ...builderLimits };
+    try {
+        applyBuilderLimits({ ...previous, maxObjects: 2003 });
+        const document = fixture(); document.walls = [wall('original', 2, 3, 8, 3)];
+        document.lights = Array.from({ length: 2000 }, (_, index) => ({ id: `lamp-${index}`, layerId, x: 1, y: 1 }));
+        const node = wallNodes(document).find(node => node.x === 8);
+        assert.ok(node);
+        assert.equal(moveWallNode(document, node.key, { x: 9, y: 3 }).ok, true);
+        assert.equal(snapWallPoint(document, { x: 9.1, y: 3 }, { layerId }).snapped, true);
+        assert.equal(extendWall(document, 'original', 2, { x: 10, y: 3 }, { id: 'extension' }).ok, true);
+        assert.equal(splitWall(document, 'original', { x: 5, y: 3 }, { makeId: ids('split') }).ok, true);
+        const before = clone(document);
+        const result = extendWall(document, 'extension', 2, { x: 11, y: 3 }, { id: 'over-limit' });
+        assert.equal(result.error, 'This map has reached the object limit.');
+        assert.deepEqual(document, before);
+    } finally { applyBuilderLimits(previous); }
+});
 
 test('wall edits respect exact imported raster edges instead of the padded workspace cells', () => {
     const document = fixture(); Object.assign(document, { columns: 4, rows: 3, cellSize: 50,

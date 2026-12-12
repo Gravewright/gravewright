@@ -6,7 +6,7 @@ No operator campaign, storage, installed package or running server is reused.
 from __future__ import annotations
 
 import map_builder_blueprints as harness
-from map_builder import builder_category, MEASURE, builder_menu, builder_sidebar, builder_tool, builder_workspace, change_locale
+from map_builder import builder_options, builder_category, MEASURE, builder_menu, builder_sidebar, builder_tool, builder_workspace, change_locale
 from map_builder_asset_removal import BuilderReview
 from map_builder_reference import create_layer, set_name, synthetic_texture, upload_asset, wait_ready
 
@@ -47,7 +47,7 @@ def check_browser(base, seed, output, executable):
             page.mouse.click(*point(x, y))
 
         def field(selector, value):
-            control = page.locator(selector)
+            control = builder_options(page, selector)
             control.scroll_into_view_if_needed()
             if control.evaluate('el=>el.tagName') == 'SELECT':
                 control.select_option(str(value))
@@ -87,6 +87,7 @@ def check_browser(base, seed, output, executable):
             builder_workspace(page)
             page.locator('[data-builder-editing-mode]').select_option(mode)
             page.locator('[data-builder-quick-tool=paint]').click()
+            builder_options(page, '[data-builder-brush=floorSize]')
             size.fill('2'); size.press('Enter')
             project = review.save()
             start = point(20.5, 14.5)
@@ -246,6 +247,7 @@ def check_browser(base, seed, output, executable):
             records.append({'case': 'Tiles-brush-controls-stay-synchronized-with-Shift-drag-preview-without-map-edits'})
             resize_preview('paint')
             builder_sidebar(page, 'tools')
+            builder_options(page, '[data-builder-terrain-hardness]')
             expect(page.locator('[data-builder-terrain-controls]')).to_be_visible()
             expect(page.locator('[data-builder-tile-tools]')).to_be_hidden()
             field('[data-builder-terrain-hardness]', 25)

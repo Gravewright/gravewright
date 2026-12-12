@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { clone, history, newDocument, objectKinds } from './model.js';
 import { floorGeometryError } from './floor-geometry.js';
+import { applyBuilderLimits } from './limits.js';
 import { layerContents, layerSummaries, canMergeLayerDown, mergeLayerDown, moveSelectionToLayer,
     reorderLayer, duplicateLayer } from './layer-model.js';
 
@@ -29,6 +30,30 @@ function object(kind, number, layerNumber) {
 }
 const orderedIds = (document, kind) => document.layers.flatMap(current =>
     (document[kind] || []).filter(row => row.layerId === current.id).map(row => row.id));
+
+test('layer copying obeys configured layer and object limits and preserves refused sources', () => {
+    try {
+        for (const maximum of [64, 32, 8]) {
+            applyBuilderLimits({ maxLayers: maximum, maxObjects: 4000 });
+            const document = documentWithLayers(Math.min(32, maximum)), before = clone(document);
+            const result = duplicateLayer(document, id(1), 'Copy');
+            assert.equal(Boolean(result), maximum === 64);
+            if (!result) assert.deepEqual(document, before);
+        }
+        for (const maximum of [4000, 2000, 500]) {
+            applyBuilderLimits({ maxObjects: maximum });
+            const document = documentWithLayers(1);
+            document.decorations = Array.from({ length: Math.min(1001, maximum) }, (_, index) => object('decorations', 100 + index, 1));
+            const before = clone(document), result = duplicateLayer(document, id(1), 'Copy');
+            assert.equal(Boolean(result), maximum === 4000);
+            if (!result) assert.deepEqual(document, before);
+            else {
+                assert.equal(document.decorations.length, 2002);
+                assert.deepEqual(document.decorations.slice(0, 1001), before.decorations);
+            }
+        }
+    } finally { applyBuilderLimits(); }
+});
 
 test('an empty project is a valid layer collection and cannot create orphan objects through layer operations', () => {
     const document = documentWithLayers(0), before = clone(document);

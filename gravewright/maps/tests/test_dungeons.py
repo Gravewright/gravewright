@@ -17,7 +17,7 @@ from gravewright.maps import builder_services
 from gravewright.maps.dungeons import recipe as recipes
 from gravewright.maps.dungeons.recipe import DungeonError
 from gravewright.maps.dungeons.rng import Stream, element_id, stream
-from gravewright.maps.models import MapAsset, Scene
+from gravewright.maps.models import MapAsset, MapBuilderProject, Scene
 from gravewright.maps.services import MapError
 from gravewright.tokens.models import Token
 from gravewright.tokens import services as tokens
@@ -32,7 +32,7 @@ def recipe(**overrides):
 # A map size that fits every type; world maps paint their sea and need more cells.
 SIZES = {"world": {"columns": 60, "rows": 45, "cellSize": 32}, "city": {"columns": 50, "rows": 40},
          "forest": {"columns": 48, "rows": 36}}
-# Types whose rooms are rectangles with a walkable center.
+# Types whose room bounding boxes have a walkable center, including shaped chambers.
 RECT_ROOMS = ("dungeon", "hybrid", "temple", "catacombs", "labyrinth", "city", "puzzle")
 OPEN_MAPS = ("forest", "city", "world")
 # Maps whose walkable area reaches the map edge: open air, a castle's grounds or a labyrinth's gate.
@@ -85,7 +85,7 @@ class RecipeTests(SimpleTestCase):
         self.assertEqual(recipes.clean_recipe(recipe(type="labyrinth", algorithm="kruskal"))["algorithm"], "kruskal")
 
     def test_rejects_values_outside_the_bounds(self):
-        for bad in ({"seed": ""}, {"seed": "x" * 65}, {"type": "maze"}, {"rooms": 1}, {"rooms": 33},
+        for bad in ({"seed": ""}, {"seed": "x" * 65}, {"type": "maze"}, {"rooms": 0}, {"rooms": 33},
                     {"loops": 9}, {"columns": 11}, {"cellSize": 300}, {"lighting": "bright"},
                     {"doors": "yes"}, {"theme": {"roof": None}}, {"theme": {"floor": {"assetId": "nope"}}},
                     {"algorithm": "dfs"}, {"traps": 1}, {"unknown": 1}, {"variant": "volcanic"},
@@ -188,6 +188,34 @@ class DungeonPreviewTests(TestCase):
         self.assertEqual(self.client.get(self.url).status_code, 405)
         self.assertEqual(self.client.post(self.url, b"x" * 140_000, content_type="application/json").status_code, 400)
 
+    def test_capacity_is_gm_only_bounded_and_read_only(self):
+        url = self.url.rsplit("/", 1)[0] + "/capacity"
+        payload = {"type": "dungeon", "variant": "prison", "columns": 15, "rows": 15, "rooms": 5}
+        before = MapBuilderProject.objects.count()
+        response = self.client.post(url, payload, content_type="application/json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"rooms": {"min": 1, "max": 3}, "loops": {"min": 0, "max": 0}})
+        self.assertIn("no-store", response.headers["Cache-Control"])
+        self.assertEqual(MapBuilderProject.objects.count(), before)
+        for user, status in ((self.player, 403), (self.streamer, 404), (self.outsider, 404)):
+            self.client.force_login(user)
+            self.assertEqual(self.client.post(url, payload, content_type="application/json").status_code, status)
+        self.client.logout()
+        self.assertEqual(self.client.post(url, payload, content_type="application/json").status_code, 403)
+
+    def test_capacity_validates_input_before_generation(self):
+        url = self.url.rsplit("/", 1)[0] + "/capacity"
+        self.assertEqual(self.client.get(url).status_code, 405)
+        for payload in ([], {"type": "dungeon", "columns": True, "rows": 15}, {"columns": 15, "rows": 15, "rooms": 0}):
+            response = self.client.post(url, payload, content_type="application/json")
+            self.assertEqual(response.status_code, 400)
+            self.assertIn("template", response.json())
+        invalid_width = self.client.post(url, {"columns": 11, "rows": 15}, content_type="application/json").json()
+        self.assertEqual(invalid_width["template"], "Choose a width between {low} and {high} cells.")
+        self.assertEqual(invalid_width["params"]["low"], 12)
+        self.assertEqual(self.client.post(url, "{", content_type="application/json").status_code, 400)
+        self.assertEqual(self.client.post(url, " " * 4097, content_type="application/json").status_code, 400)
+
     def test_same_recipe_and_project_give_the_same_document_and_another_project_new_ids(self):
         for kind in recipes.TYPES:
             with self.subTest(kind=kind):
@@ -206,7 +234,7 @@ class DungeonPreviewTests(TestCase):
                 result = self.document(**sized(kind), traps=True)
                 document, report = result["document"], result["report"]
                 procedural = document["procedural"]
-                self.assertEqual(procedural["generator"], {"id": "gravewright.dungeon", "version": 4})
+                self.assertEqual(procedural["generator"], {"id": "gravewright.dungeon", "version": 5})
                 rooms = procedural["rooms"]
                 self.assertEqual(len(rooms), report["rooms"])
                 if kind != "ruins":
@@ -258,7 +286,8 @@ class DungeonPreviewTests(TestCase):
                 for wall in walls:
                     if wall.data["kind"] == "door":
                         wall.data = {**wall.data, "door_state": "open"}
-                # Lit maps place one light on each room's walkable anchor.
+                # Lit maps associate a walkable light position with every room
+                # (a city places it on the public doorstep).
                 anchors = {document["procedural"]["elements"][light["id"]]["room"]: (int(light["x"]), int(light["y"]))
                            for light in document["lights"]}
                 rooms = document["procedural"]["rooms"]
@@ -329,7 +358,7 @@ class DungeonPreviewTests(TestCase):
         self.assertEqual(door.data["door_state"], "open")
 
     def test_impossible_fit_returns_a_translatable_diagnostic_and_no_document(self):
-        # The first fails the density check; cave chambers need more room than the check assumes.
+        # Both fail the capacity check before attempting any random placement.
         for overrides in ({"columns": 20, "rows": 20, "rooms": 8}, {"type": "cave", "columns": 30, "rows": 20, "rooms": 10}):
             with self.subTest(overrides=overrides):
                 response = self.preview(**overrides)
@@ -426,8 +455,10 @@ class DungeonPreviewTests(TestCase):
                               ("puzzle", {"mechanisms": False, "traps": False}),
                               ("cave", {"omit": ["wall", "water"], "lighting": "none"})):
             with self.subTest(kind=kind):
-                result = self.document(**sized(kind), **options)
+                result = self.document(**sized(kind), **options, backgroundColor="#b1a293")
                 stored = result["document"]["procedural"]["recipe"]
+                self.assertEqual(result["document"]["background"], "#b1a293")
+                self.assertEqual(recipes.clean_recipe(stored, stored=True)["backgroundColor"], "#b1a293")
                 for key, value in options.items():
                     self.assertEqual(stored[key], value)
                 if kind == "puzzle":
@@ -528,7 +559,8 @@ class ProceduralOptionsTests(SimpleTestCase):
     def test_indoor_water_reports_capacity_and_no_lights_means_none(self):
         parts, report = self.build("cave", variant="volcanic", waterPercent=100, lighting="none")
         self.assertLess(report["waterPercent"], 100)
-        self.assertTrue(any("Water is limited" in warning["template"] for warning in report["warnings"]))
+        capacity_warning = next(warning for warning in report["warnings"] if "Water is limited" in warning["template"])
+        self.assertEqual(capacity_warning["params"]["percent"], report["waterPercent"])
         self.assertEqual(parts["lights"], [])
         dry, _ = self.build("cave", variant="volcanic", waterPercent=0, lighting="dark")
         self.assertFalse(any(row.get("name") == "Lava" for row in dry["floors"]))

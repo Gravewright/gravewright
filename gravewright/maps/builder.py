@@ -112,6 +112,29 @@ def sync(request, campaign_id, project_id):
 
 
 @require_POST
+def dungeon_capacity(request, campaign_id):
+    from .dungeons.capacity import describe
+    from .dungeons.recipe import DungeonError
+
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "Authentication required.", "code": "forbidden"}, status=403)
+    try:
+        builder_services.authority(campaign_id, request.user.pk)
+        if len(request.body) > 4096:
+            raise services.MapError("The dungeon settings are too large.")
+        result = JsonResponse(describe(body(request)))
+        result["Cache-Control"] = "private, no-store"
+        return result
+    except DungeonError as error:
+        return JsonResponse({"error": str(error), "code": error.code, "template": error.template,
+                             "params": error.params}, status=400)
+    except (services.MapError, JournalError) as error:
+        code = getattr(error, "code", "invalid_input")
+        status = {"forbidden": 403, "not_a_member": 404, "not_found": 404}.get(code, 400)
+        return JsonResponse({"error": str(error), "code": code}, status=status)
+
+
+@require_POST
 def dungeon_preview(request, campaign_id):
     """Deterministic, read-only dungeon preview for the GM; nothing is written."""
     from .dungeons import services as dungeons

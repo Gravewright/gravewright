@@ -46,7 +46,7 @@ Every domain below has `state(payload = {}, options)` and the listed command met
 | `cards` | `define`, `instantiate`, `create`, `draw`, `shuffle`, `reset`, `deleteDeck`, `discard`, `return`, `give`, `place`, `take`, `flip`, `move` |
 | `audio` | `updateTrack`, `deleteTrack`, `createPlaylist`, `updatePlaylist`, `deletePlaylist`, `createSpatialSound`, `updateSpatialSound`, `deleteSpatialSound`, `play`, `pause`, `stop`, `seek`, `setVolume`, `startScore`, `pauseScore`, `resumeScore`, `stopScore`, `nextScore`, `previousScore` |
 | `compendiums` | `create`, `configure`, `read`, `delete`, `add`, `remove`, `import`, `setPermissions` |
-| `mapBuilder` | `read`, `save`, `generate`, `update`, `sync`, `adopt` |
+| `mapBuilder` | `read`, `save`, `generate`, `update`, `sync`, `adopt`, `assetPacks`, `importAssetPack` |
 | `blueprints` | `save`, `templates`, `readTemplate`, `saveTemplate`, `deleteTemplate`, `test`, `testDraft`, `control` |
 | `library` | `createFolder`, `updateFolder`, `deleteFolder`, `move`, `delete` |
 | `ownership` | `read`, `update`; `state`/`read` require `{kind, id}` |
@@ -168,6 +168,8 @@ and expected revisions. Their payloads use these public names:
 | `mapBuilder.generate` | `{projectId, expectedVersion}`; creates a private scene |
 | `mapBuilder.update` / `sync` | `{projectId, expectedVersion, expectedSceneVersion}` |
 | `mapBuilder.adopt` | `{sceneId, expectedSceneVersion}` |
+| `mapBuilder.assetPacks` | `{}` → `{packs}`; active image modules for the campaign GM |
+| `mapBuilder.importAssetPack` | `{moduleId, packId}` → `{assets, classifications, pack}`; campaign copies and credits, no project/scene mutation; reuse `options.requestId` for retries |
 | `blueprints.state` | `{sceneId}`; authorized automation network |
 | `blueprints.save` | `{sceneId, elementId, expectedVersion, expectedProjectVersion, blueprint}` |
 | `blueprints.templates` / `readTemplate` | `{}` / `{templateId}` |
@@ -634,6 +636,15 @@ Public imports and signatures, with `campaign_id`/`user_id` denoting identifiers
 | `api.events` | `Change`, `resource_changed` |
 | `api.errors` | `AuthError`, `JournalError`, `MapError`, `RollError` |
 
+Map Builder project asset entries accept optional `defaultSize` (a finite number
+from 0.05 to 100 cells for the longest side). Omitting it preserves existing
+placement behavior; changing it does not resize authored objects. Procedural
+preview recipes accept optional `collection` (null or an authored collection name
+up to 80 characters). Material images and family members must belong to that
+collection. Decoration defaults preserve image proportions within native size
+and map bounds; impossible placements are omitted. The returned project retains
+its full asset catalog. See the [Map Builder guide](map-builder.md).
+
 Use positional arguments as illustrated where facade parameter names vary. `resources` selects the native `items`, `combat`, `cards`, `audio`, `compendiums`, `clocks`, `clues`, or `mindmaps` domain by name. `dice.evaluate` computes locally; `dice.roll` stores/publishes a table roll. Python exceptions preserve their original service types/codes rather than the browser's seven-code normalization.
 
 ### Transactions and server hooks
@@ -712,3 +723,5 @@ the catalog. No HTTP permission or external translation service is needed. Witho
 Translator/language packs, the interface uses English. The native
 `gravewright.i18n` adapter resolves host catalogs; installed modules use their
 supplied context.
+
+[Image module format and complete example](modules.md#map-builder-image-modules).

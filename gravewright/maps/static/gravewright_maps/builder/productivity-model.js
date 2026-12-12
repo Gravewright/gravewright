@@ -1,5 +1,5 @@
 /** Atomic editing helpers; scene state and authored identities remain untouched on failure. */
-import { clone, objectKinds, selectionBounds, translateSelection, rotateSelection, fitsBounds, doorFits, documentBounds } from './model.js';
+import { clone, objectKinds, selectionBounds, translateSelection, rotateSelection, fitsBounds, doorFits, documentBounds, decorationCorners, sampleAssetId } from './model.js';
 import { expandTorchSelection, torchOwner } from './torch-model.js';
 import { moveSelectionToLayer } from './layer-model.js';
 import { builderLimits } from './limits.js';
@@ -56,6 +56,7 @@ export function selectionBundle(document, refs) {
 }
 
 export function placeBundle(document, bundle, point, layerId, maxObjects = builderLimits.maxObjects) {
+    if (!Number.isSafeInteger(maxObjects) || maxObjects < 1 || maxObjects > builderLimits.maxObjects) return null;
     const layer = document.layers.find(layer=>layer.id===layerId);
     const refs = objectKinds.flatMap(kind=>(bundle[kind]||[]).map(item=>({kind,id:item.id})));
     const bounds = selectionBounds(bundle,refs);
@@ -83,20 +84,74 @@ export function placeBundle(document, bundle, point, layerId, maxObjects = build
 }
 
 /** Spacing samples follow the whole stroke, including sparse pointer events. */
-export function objectBrushSamples(previous, point, spacing, carry = 0) {
+export function objectBrushSamples(previous, point, spacing, carry = 0, maximum = 2000) {
     const distance=Math.hypot(point.x-previous.x,point.y-previous.y), samples=[];
-    if(!Number.isFinite(spacing)||spacing<.1||!Number.isFinite(distance))return {samples,carry};
-    for(let length=spacing-carry;length<=distance && samples.length<2000;length+=spacing){
+    if(!Number.isFinite(spacing)||spacing<.1||!Number.isFinite(distance)||!distance)return {samples,carry};
+    if(!Number.isFinite(carry)||carry<0||carry>=spacing)carry=0;
+    for(let length=spacing-carry;length<=distance && samples.length<Math.min(2000,maximum);length+=spacing){
         samples.push({x:previous.x+(point.x-previous.x)*length/distance,y:previous.y+(point.y-previous.y)*length/distance});
     }
     return {samples,carry:(carry+distance)%spacing};
 }
 
 export function scatterObject(document, point, {assetId,width=1,height=1,rotation=0,scaleVariation=0,rotationVariation=0,layerId}, random=Math.random) {
-    if(!assetId)return null;
+    if(!assetId||![point.x,point.y,width,height,rotation,scaleVariation,rotationVariation].every(Number.isFinite)||width<=0||height<=0)return null;
     const factor=1+(random()*2-1)*Math.max(0,Math.min(.9,scaleVariation)), size=documentBounds(document);
     const w=Math.max(.05,Math.min(100,width*factor)),h=Math.max(.05,Math.min(100,height*factor));
     const item={id:crypto.randomUUID(),assetId,layerId,x:point.x-w/2,y:point.y-h/2,width:w,height:h,rotation:(rotation+(random()*2-1)*rotationVariation+720)%360};
     if(item.x<0||item.y<0||item.x+w>size.width||item.y+h>size.height)return null;
-    return fitsBounds({...document,decorations:[item]})?item:null;
+    return decorationCorners(item).every(corner=>corner.x>=0&&corner.y>=0&&corner.x<=size.width&&corner.y<=size.height)?item:null;
+}
+
+export function objectSprayRadius({quantity=5,spacing=1}) {
+    return quantity > 1 ? spacing * Math.sqrt(quantity) : 0;
+}
+
+/** A stroke keeps one spatial index; accepted items are reserved before callers append them. */
+export function createObjectSpray(document, options, random=Math.random) {
+    const {quantity=5,spacing=1,layerId,snap=false,snapStep=.5}=options;
+    const assets=(options.assetIds||[]).filter(Boolean), bounds=documentBounds(document);
+    const valid=Number.isInteger(quantity)&&quantity>=1&&quantity<=100&&Number.isFinite(spacing)&&spacing>=.1&&spacing<=20&&(!snap||(Number.isFinite(snapStep)&&snapStep>0));
+    const radius=valid?objectSprayRadius({quantity,spacing}):0, bins=new Map();
+    const maximum=Math.min(builderLimits.maxObjects,options.maxObjects??builderLimits.maxObjects);
+    let remaining=Number.isSafeInteger(maximum)&&maximum>=0?Math.max(0,maximum-objectKinds.reduce((sum,kind)=>sum+(document[kind]?.length||0),0)):0;
+    const key=(x,y)=>`${x},${y}`;
+    function reserve(point) {
+        const cell=key(Math.floor(point.x/spacing),Math.floor(point.y/spacing));
+        if(!bins.has(cell))bins.set(cell,[]);
+        bins.get(cell).push(point);
+    }
+    if(valid)for(const item of document.decorations||[])if(item.layerId===layerId)reserve({x:item.x+item.width/2,y:item.y+item.height/2});
+    const contains=point=>Number.isFinite(point?.x)&&Number.isFinite(point?.y)&&point.x>=0&&point.y>=0&&point.x<=bounds.width&&point.y<=bounds.height;
+    function dab(point) {
+        const items=[],result=reason=>({items,requested:quantity,reason,attempts});
+        let attempts=0,checks=0;
+        const layer=document.layers.find(layer=>layer.id===layerId);
+        if(!valid)return result('invalid');
+        if(!layer?.visible||layer.locked)return result('layer');
+        if(!assets.length)return result('asset');
+        if(!contains(point))return result('outside');
+        if(!remaining)return result('limit');
+        const attemptLimit=quantity===1?1:quantity*32;
+        while(items.length<quantity&&attempts<attemptLimit&&remaining&&checks<200000) {
+            const angle=random()*Math.PI*2,distance=attempts?Math.sqrt(random())*radius:0;
+            let center={x:point.x+Math.cos(angle)*distance,y:point.y+Math.sin(angle)*distance};
+            attempts++;
+            if(snap)center={x:Math.round(center.x/snapStep)*snapStep,y:Math.round(center.y/snapStep)*snapStep};
+            if(!contains(center))continue;
+            const bx=Math.floor(center.x/spacing),by=Math.floor(center.y/spacing);
+            let clear=true;
+            for(let x=bx-1;x<=bx+1&&clear;x++)for(let y=by-1;y<=by+1&&clear;y++)for(const other of bins.get(key(x,y))||[]) {
+                checks++;
+                if(Math.hypot(center.x-other.x,center.y-other.y)<spacing-1e-9||checks>=200000){clear=false;break;}
+            }
+            if(!clear)continue;
+            const assetId=sampleAssetId(assets,random);
+            const item=scatterObject(document,center,{...options,...options.dimensionsByAsset?.[assetId],assetId},random);
+            if(!item)continue;
+            reserve(center);items.push(item);remaining--;
+        }
+        return result(items.length===quantity?null:remaining?'space':'limit');
+    }
+    return {dab,radius,contains,step:Math.max(spacing,radius)};
 }

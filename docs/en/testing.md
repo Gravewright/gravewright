@@ -90,6 +90,20 @@ asset reuse, table isolation and failed-upload cleanup.
 
 ## Browser scenarios
 
+`tests/e2e/map_builder_library_polish.py` checks favorites, recent use, persistent
+collection and thumbnail preferences, hover and keyboard previews, per-asset
+initial size, procedural collection filtering, independent panels and map-only
+mode. It exercises English, Portuguese and Spanish at desktop and phone widths
+using the disposable Map Builder fixture. `library-preferences.test.mjs` covers
+preference isolation, recent ordering, proportional sizing and spray dimensions.
+
+`tests/e2e/map_builder_rooms.py` checks the Room tool through real controls: all
+six shapes, shared floor/wall contours, separate materials, preview cancellation,
+atomic Undo/Redo, bounds rejection, Painting mode, save/reload and translated
+settings at desktop and phone widths. It uses the disposable Map Builder fixture
+and accepts `--output` and `--browser-executable`. The colocated
+`room-model.test.mjs` covers geometry, layer restrictions and aggregate limits.
+
 `tests/e2e/dock_customization.py` checks the table's personal dock settings:
 tool/panel ordering, pinning, hiding without losing shortcuts, real panel actions,
 default restoration, reload and cross-tab persistence, failed storage, profile
@@ -400,11 +414,46 @@ failure/retry with real persistence. It also accepts `--browser-executable`.
 | HTTPS, WSS and proxy trust | `https.py`; Django tests in `config` and `gravewright.realtime` |
 | Local Windows runner | `runner.py`; Django tests in `config.test_runner` and `config.test_frontend_preparation`; Windows CMD runner workflow |
 | Board, tokens and PDF sheets | `maps.py`, `tokens_pdf.py`, `token_routes.py`, `mixed_selection.py` |
-| Map Builder | `map_builder.py`, `map_builder_studio.py`, `map_builder_expansion.py`, `map_builder_dungeons.py`; Django `gravewright.maps.tests.test_builder_projects`, `test_dungeons`, `test_builder_expansion`, `test_builder_update`, `test_builder_render_expansion`, `test_builder_door_art` and `gravewright.administration.test_builder_archives` |
+| Map Builder | `map_builder.py`, `map_builder_studio.py`, `map_builder_expansion.py`, `map_builder_dungeons.py`, `map_builder_bundled_assets.py`, `map_builder_object_spray.py`, `map_builder_module_packs.py`; Django `gravewright.maps.tests.test_builder_projects`, `test_dungeons`, `test_builder_expansion`, `test_builder_update`, `test_builder_render_expansion`, `test_builder_door_art` and `gravewright.administration.test_builder_archives` |
 | Effects and rendering | `effects.py`, `effect_editor.py`, `effect_pixels.py`, `light_rendering.py` |
 | Journals and dice | `journals.py`, `journal_types.py`, `dice.py`, `dice_validation.py` |
 | SDK and table modules | `frontend_api.py`, `table_modules.py`, `management.py`, `marketplace.py`, `modal_flush.py` |
 | Audio and chat | `audio_lifecycle.py`, `chat_controls.py` |
+
+`tests/e2e/map_builder_bundled_assets.py` uses a disposable campaign to check
+the separate installation button below file import, included-pack previews and
+CC0/CC BY/CC BY-SA credits, partial installation failure and retry after reopening
+without duplicates, mixed image roles, save/reload and English/Portuguese/Spanish
+mobile layouts. It also installs the Poly Haven and ambientCG JPEG textures and
+Warlock stumps, checks the longer attribution at 320px and previews Pirate Pack
+objects. It accepts the
+same `--output` and `--browser-executable` options as the expansion scenario.
+`builder/bundled-assets.test.mjs` verifies image and notice hashes, dimensions,
+roles, PNG/JPEG handling and fetch errors; `builder/workspace-import.test.mjs`
+checks retry receipts and reuse across projects. `test_procedural_settings` and `test_procedural_shapes` under
+`gravewright.maps.tests` cover background persistence, world-map settings,
+shaped rooms, doorway reachability and organic terrain; the procedural browser
+scenario also exercises type-specific controls and backgrounds in three languages.
+It verifies the quantity selectors, automatic clamping after resizing, a 15×15
+prison at its maximum and with one room, stale capacity replies and retry after
+a connection failure. `test_procedural_capacity` validates the API bounds and
+forces placement fallbacks to check that offered quantities generate complete maps.
+`test_curved_chamber_junctions` checks centered and offset corridor entrances,
+continuous wall boundaries, matching floors and native document validation for
+circular, oval and octagonal rooms. The browser scenario saves and reopens a
+generated map with curved rooms and checks that its wall joins remain connected.
+
+The procedural browser scenario also runs generation, wall-node editing, object
+placement, undo/redo, save/reopen, scene generation and linked-scene update in
+sequence. Its request observation checks accessible generation feedback.
+`test_procedural_polish` covers centered compact castles/temples and preserves
+their full layouts for larger room counts. Included-pack browser checks also
+cover search, collection/type filters, pagination, installation progress,
+opening the installed collection, and translated labels and accessibility text.
+`map_builder_runtime_limits.py` supplies isolated layer limits of 64 and 8,
+verifying add/copy beyond the former 32-layer cap and refusal at the actual limit
+without changing the saved document. Model tests cover higher/lower object
+limits, floor dimensions, duplication and saved-object placement atomically.
 
 The Map Builder expansion scenario creates its own synthetic campaign, database
 and media under a fresh installation-local output directory and stops its server
@@ -754,6 +803,8 @@ fractional geometry without snapping, and whole-object erasure. Intercepted
 saving and Preview check disabled editing controls. English, Portuguese and
 Spanish layouts exercise the controls at desktop and mobile widths.
 
+`uv run --locked python tests/e2e/map_builder_tool_options.py` checks the persistent tool panel and responsive drawer from 320 to 1920 px in English, Portuguese and Spanish, including keyboard dismissal, synchronized sliders, object placement, independent gallery scrolling and library management. It populates a disposable campaign with bundled overhead artwork and captures screenshots.
+
 `uv run --locked python tests/e2e/map_builder_editor_panels.py` checks all six
 editor panels, linked tab/panel semantics, arrow-key navigation, focus restoration
 and independent scroll positions without changing the saved document or revision.
@@ -805,7 +856,10 @@ junctions and door openings, and compares Preview coverage with generated tiles.
 Real gestures exercise shared-node moves, snapping, layer locks, unchanged doors,
 midpoint splits, corner drags, extension onto another wall and one-step undo.
 Keyboard focus, Escape cancellation and a zoomed mobile touch drag are included,
-along with save/reopen and generation. Use the same isolated output and browser
+along with save/reopen and generation. The disposable server explicitly uses
+an 8,000-object limit to cover wall edits with limits above 2,000; unit tests
+also cover documents already above 2,000 objects and rejection at the actual cap.
+Use the same isolated output and browser
 options as the other Map Builder scenarios. Focused JavaScript coverage is in
 `builder/wall-edit.test.mjs` and `builder/wall-joins.test.mjs` beside their sources.
 

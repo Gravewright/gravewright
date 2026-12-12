@@ -4,7 +4,6 @@ const DOORLESS = ['cave', 'labyrinth', 'ruins', 'forest', 'world'];
 const NO_TRAPS = ['forest', 'city', 'world'];
 const NO_LOOPS = ['castle', 'temple', 'ruins', 'city', 'world'];
 const OPEN_TYPES = ['forest', 'city', 'world', 'ruins'];
-const MIN_ROOMS = { castle: 5, temple: 4 };
 // Subpresets of every type, as [value, name]; the first one is the default.
 const VARIANTS = {
     dungeon: [['classic', 'Classic'],
@@ -49,16 +48,6 @@ const VARIANTS = {
         ['clockwork', 'Clockwork'],
         ['arcane', 'Arcane'],
         ['gauntlet', 'Gauntlet']],
-};
-const TYPE_HINTS = {
-    castle: 'Castles need at least 5 rooms and a map of at least 24 × 22 cells.',
-    temple: 'Temples need at least 4 rooms.',
-    labyrinth: 'Rooms are open plazas; extra connections open more loops in the maze.',
-    ruins: 'Rooms are the largest intact areas; fewer may fit.',
-    forest: 'Rooms are clearings joined by paths; thickets block sight but not movement.',
-    city: 'Rooms are the largest buildings; every building has a door to the street.',
-    world: 'Rooms are provinces; the sea becomes the map background and there are no lights.',
-    puzzle: 'Locked doors open from pressure plates placed so the goal is always reachable. The preview lists the solution.',
 };
 // Material slots: the asset role each one uses, its name, and the slots each type offers.
 const SURFACES = ['floor', 'wall', 'door', 'ground', 'cover', 'path', 'clearing', 'thicket', 'water', 'courtyard', 'street',
@@ -136,6 +125,58 @@ const LABELS = {
 const MAX_UPLOAD = 25 * 1024 * 1024;
 const UPLOAD_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/tiff'];
 
+/** Visible controls name the structures each generator actually creates. */
+export function controlsFor(type) {
+    return {
+        rooms: type !== 'world', loops: !NO_LOOPS.includes(type), doors: !DOORLESS.includes(type),
+        traps: !NO_TRAPS.includes(type), lighting: type !== 'world', entrance: !OPEN_TYPES.includes(type),
+        roomLabel: { cave: 'Caverns', forest: 'Clearings', city: 'Major buildings', ruins: 'Intact areas', labyrinth: 'Plazas' }[type] || 'Rooms',
+        loopLabel: { forest: 'Extra paths', cave: 'Extra tunnels' }[type] || 'Extra connections',
+    };
+}
+
+/** Keep quantity selections inside the server's constructive capacity. */
+export function quantityOptions(min, max, selected) {
+    if (!Number.isInteger(min) || !Number.isInteger(max) || min < 0 || max < min || max > 32) {
+        throw new Error('Invalid map capacity.');
+    }
+    return { values: Array.from({ length: max - min + 1 }, (_, index) => min + index),
+        selected: Math.max(min, Math.min(max, Number.isInteger(selected) ? selected : min)) };
+}
+
+export function connectionCapacity(rooms, type = 'dungeon') {
+    if (type === 'labyrinth') return 8;
+    // The graph excludes tree edges and shortcuts only two tree edges apart.
+    return rooms < 4 ? 0 : Math.min(8, (rooms - 2) * (rooms - 3) / 2);
+}
+
+/** Identify invalid numeric/required fields without relying on native browser popups. */
+export function fieldError(control, label, t) {
+    if (control.disabled || control.validity.valid) return '';
+    if (control.validity.valueMissing) return t('Fill in {field}.', { field: label });
+    if (control.type === 'number') return t('{field}: enter a whole number from {min} to {max}.',
+        { field: label, min: control.min, max: control.max });
+    return t('Check {field}.', { field: label });
+}
+
+export function generationError(cause, t) {
+    return cause instanceof TypeError
+        ? t('Could not reach the server. Check your connection and try generating the map again.')
+        : t('Could not generate the map: {reason}', { reason: cause.message || t('Please try again.') });
+}
+
+export function previewSummary(report, t) {
+    const summaries = {
+        world: 'World map preview: {columns} × {rows} cells.',
+        forest: 'Map preview: {rooms} clearings and {connections} paths.',
+        cave: 'Map preview: {rooms} caverns and {connections} tunnels.',
+        city: 'Map preview: {rooms} major buildings and {doors} doors.',
+        ruins: 'Map preview: {rooms} intact areas.',
+        labyrinth: 'Map preview: {rooms} plazas.',
+    };
+    return t(summaries[report.type] || 'Map preview: {rooms} rooms, {connections} connections, {doors} doors.', report);
+}
+
 export function randomSeed() {
     const letters = 'abcdefghjkmnpqrstuvwxyz23456789';
     const values = crypto.getRandomValues(new Uint8Array(8));
@@ -145,6 +186,13 @@ export function randomSeed() {
 /** The material slots a type and variant use, in the order the form lists them. */
 export function slotsFor(type, variant) {
     return (TYPE_SLOTS[type] || []).filter(slot => !SLOT_VARIANTS[`${type}.${slot}`] || SLOT_VARIANTS[`${type}.${slot}`].includes(variant));
+}
+
+/** Restore saved choices without enabling artless objects from legacy recipes. */
+export function restoredSettings(saved) {
+    if (!saved || !VARIANTS[saved.type]) return {};
+    return { ...saved, included: Object.fromEntries(slotsFor(saved.type, saved.variant).map(slot => [slot,
+        !(saved.omit || []).includes(slot) && (SLOT_ROLES[slot] !== 'decoration' || Boolean(saved.theme?.[slot]))])) };
 }
 
 /** Whether a slot of a type has an include checkbox. */
@@ -178,25 +226,26 @@ export function createDungeonGenerator({ root, state, t, locale, signal, isBusy,
     let settings = null, working = false;
 
     function defaults() {
+        const restored = restoredSettings(state.document.procedural?.recipe);
         return { type: 'dungeon', variant: VARIANTS.dungeon[0][0], columns: Math.max(12, state.document.columns),
             rows: Math.max(12, state.document.rows), rooms: 8, loops: 1, doors: true, traps: false, algorithm: 'prim',
-            lighting: 'sparse', mechanisms: true, entrance: 'none', entranceStyle: 'path', waterPercent: null,
-            waterBanks: true, waterDepth: true, dryRoutes: false, waterCrossings: 'none', seed: randomSeed(), theme: {}, included: {} };
+            lighting: 'sparse', backgroundColor: null, mechanisms: true, entrance: 'none', entranceStyle: 'path', waterPercent: null,
+            waterBanks: true, waterDepth: true, dryRoutes: false, waterCrossings: 'none', collection: state.libraryCollection || null, seed: randomSeed(), theme: {}, included: {}, ...restored };
     }
     function labels() {
         return Object.fromEntries(Object.entries(LABELS).map(([key, text]) => [key, t(text)]));
     }
-    function materialOptions(select, slot, chosen) {
+    function materialOptions(select, slot, chosen, collection = null) {
         const role = SLOT_ROLES[slot];
         const byName = (a, b) => library.assetName(a).localeCompare(library.assetName(b), locale());
         // Surfaces fall back to the map's own colors; objects exist only with art.
         select.replaceChildren(new Option(t(role === 'decoration' ? 'Choose an image or family' : 'Default appearance'), ''));
         const groups = [
-            ['Asset families', library.familyGroups(role).map(family => new Option(family.name, 'family:' + family.name))],
-            ['Images', state.assets.filter(asset => library.roleFor(asset.id) === role).sort(byName)
+            ['Asset families', library.familyGroups(role).filter(family => !collection || family.assets.some(asset => library.assetInfo(asset.id)?.collection === collection)).map(family => new Option(family.name, 'family:' + family.name))],
+            ['Images', state.assets.filter(asset => library.roleFor(asset.id) === role && (!collection || library.assetInfo(asset.id)?.collection === collection)).sort(byName)
                 .map(asset => new Option(library.assetName(asset), asset.id))],
             // Library images this project has not classified yet become this slot's type when used.
-            ['Other library images', state.assets.filter(asset => !library.assetInfo(asset.id)).sort(byName)
+            ['Other library images', state.assets.filter(asset => !collection && !library.assetInfo(asset.id)).sort(byName)
                 .map(asset => new Option(library.assetName(asset), 'library:' + asset.id))],
         ];
         for (const [label, options] of groups) {
@@ -224,14 +273,32 @@ export function createDungeonGenerator({ root, state, t, locale, signal, isBusy,
         const form = modal.querySelector('form'), alert = modal.querySelector('[role=alert]'), local = new AbortController();
         const listen = { signal: local.signal };
         const field = name => form.elements[name];
+        const capacityHint = modal.querySelector('[data-builder-dungeon-capacity]');
+        const capacityRetry = modal.querySelector('[data-builder-dungeon-capacity-retry]');
+        let capacityReady = false, capacityTimer, capacityRequest, capacityEpoch = 0;
+        let roomChoice = Number(values.rooms), loopChoice = Number(values.loops);
         const slotTemplate = modal.querySelector('[data-builder-dungeon-slot-template]');
         // Choices survive switching types: slots with the same name keep their material, each type its variant.
         const theme = { ...(values.theme || {}) };
         const included = { ...(values.included || {}) };
         const variants = { ...(values.variants || {}), [values.type]: values.variant };
         field('type').value = VARIANTS[values.type] ? values.type : 'dungeon';
-        for (const name of ['columns', 'rows', 'rooms', 'loops', 'seed', 'lighting']) field(name).value = String(values[name]);
+        for (const name of ['columns', 'rows', 'seed', 'lighting']) field(name).value = String(values[name]);
+        const collections = [...new Set(state.document.assets.map(asset => asset.collection).filter(Boolean))].sort((a, b) => a.localeCompare(b, locale()));
+        field('collection').replaceChildren(new Option(t('All collections'), ''), ...collections.map(name => new Option(name, name)));
+        field('collection').value = collections.includes(values.collection) ? values.collection : '';
+        field('collection').addEventListener('change', () => {
+            readSlots();
+            const collection = field('collection').value;
+            for (const [slot, value] of Object.entries(theme)) {
+                if (value?.assetId && collection && library.assetInfo(value.assetId)?.collection !== collection
+                    || value?.family && collection && !library.familyGroups(SLOT_ROLES[slot]).some(family => family.name === value.family && family.assets.some(asset => library.assetInfo(asset.id)?.collection === collection))) theme[slot] = null;
+            }
+            renderSlots();
+        }, listen);
         field('algorithm').value = values.algorithm || 'prim';
+        field('themeBackground').checked = !values.backgroundColor;
+        field('backgroundColor').value = values.backgroundColor || '#20242b';
         field('entrance').value = values.entrance || 'none';
         field('entranceStyle').value = values.entranceStyle || 'path';
         field('waterCrossings').value = values.waterCrossings || 'none';
@@ -284,7 +351,7 @@ export function createDungeonGenerator({ root, state, t, locale, signal, isBusy,
                     row.querySelector('.map-builder-dungeon__include').htmlFor = select.id;
                 }
                 row.querySelector('[data-builder-dungeon-upload]').dataset.builderDungeonUpload = slot;
-                materialOptions(select, slot, theme[slot]);
+                materialOptions(select, slot, theme[slot], field('collection').value);
                 syncRow(row);
                 containers[SLOT_ROLES[slot] === 'decoration' ? 'objects' : 'surfaces'].append(row);
             }
@@ -299,7 +366,15 @@ export function createDungeonGenerator({ root, state, t, locale, signal, isBusy,
             select.value = options.some(([value]) => value === variants[type()]) ? variants[type()] : options[0][0];
         }
         function syncType() {
-            const kind = type(), doorless = DOORLESS.includes(kind);
+            const kind = type(), controls = controlsFor(kind), doorless = !controls.doors;
+            for (const name of ['rooms', 'loops', 'doors', 'traps', 'lighting']) {
+                field(name).closest('label').hidden = !controls[name];
+                field(name).disabled = !controls[name] || working;
+            }
+            modal.querySelector('[data-builder-dungeon-room-label]').textContent = t(controls.roomLabel);
+            modal.querySelector('[data-builder-dungeon-loop-label]').textContent = t(controls.loopLabel);
+            modal.querySelector('[data-builder-dungeon-door-label]').textContent = t(kind === 'city' ? 'Building doors' : 'Doors between rooms');
+            field('backgroundColor').disabled = working || field('themeBackground').checked;
             field('doors').checked = !doorless && chosen.doors && isIncluded('door', included);
             field('doors').disabled = doorless || working;
             field('traps').checked = !NO_TRAPS.includes(kind) && chosen.traps;
@@ -308,8 +383,7 @@ export function createDungeonGenerator({ root, state, t, locale, signal, isBusy,
             field('mechanisms').disabled = kind !== 'puzzle' || !field('doors').checked || included.wall === false || working;
             field('loops').disabled = NO_LOOPS.includes(kind) || working;
             field('lighting').disabled = kind === 'world' || working;
-            field('columns').min = kind === 'castle' ? '24' : '12';
-            field('rows').min = kind === 'castle' ? '22' : '12';
+            field('columns').min = field('rows').min = '12';
             modal.querySelector('[data-builder-dungeon-entrance]').hidden = OPEN_TYPES.includes(kind);
             field('entrance').disabled = OPEN_TYPES.includes(kind) || working || included.wall === false;
             modal.querySelector('[data-builder-dungeon-access]').hidden = OPEN_TYPES.includes(kind) || field('entrance').value === 'none';
@@ -321,28 +395,80 @@ export function createDungeonGenerator({ root, state, t, locale, signal, isBusy,
             for (const name of ['waterBanks', 'waterDepth', 'dryRoutes', 'waterCrossings']) {
                 field(name).disabled = field('waterPercent').disabled || field('waterPercent').value === '0'
                     || kind === 'world' && ['dryRoutes', 'waterCrossings'].includes(name);
+                field(name).closest('label').hidden = kind === 'world' && ['dryRoutes', 'waterCrossings'].includes(name);
             }
-            field('rooms').min = String(MIN_ROOMS[kind] || 2);
+            modal.querySelector('[data-builder-dungeon-crossings-hint]').hidden = kind === 'world';
             modal.querySelector('[data-builder-dungeon-algorithm]').hidden = kind !== 'labyrinth';
-            modal.querySelector('[data-builder-dungeon-cave-doors]').hidden = !doorless;
-            const hint = modal.querySelector('[data-builder-dungeon-type-hint]');
-            hint.textContent = TYPE_HINTS[kind] ? t(TYPE_HINTS[kind]) : '';
-            hint.hidden = !TYPE_HINTS[kind];
+            field('rooms').disabled ||= !capacityReady;
+            field('loops').disabled ||= !capacityReady;
+            modal.querySelector('[data-builder-dungeon-submit]').disabled = working || !capacityReady;
         }
-        function setWorking(value) {
+        function fillQuantity(name, min, max, selected) {
+            const choice = quantityOptions(min, max, selected);
+            field(name).replaceChildren(...choice.values.map(value => new Option(String(value), String(value))));
+            field(name).value = String(choice.selected);
+            return choice.selected;
+        }
+        function syncConnections() {
+            loopChoice = fillQuantity('loops', 0, controlsFor(type()).loops ? connectionCapacity(roomChoice, type()) : 0, loopChoice);
+        }
+        function updateCapacity(immediate = false) {
+            clearTimeout(capacityTimer); capacityRequest?.abort();
+            const epoch = ++capacityEpoch;
+            capacityReady = type() === 'world';
+            capacityHint.hidden = capacityReady; capacityRetry.hidden = true;
+            if (capacityReady) { capacityHint.dataset.state = 'ready'; syncType(); return; }
+            const valid = ['columns', 'rows'].every(name => field(name).validity.valid);
+            capacityHint.dataset.state = valid ? 'loading' : 'invalid';
+            capacityHint.textContent = t(valid ? 'Calculating available quantity…' : 'Enter valid map dimensions to calculate capacity.');
+            syncType();
+            if (!valid) return;
+            const input = { type: type(), variant: variant(), columns: Number(field('columns').value), rows: Number(field('rows').value) };
+            capacityTimer = setTimeout(async () => {
+                capacityRequest = new AbortController();
+                try {
+                    const result = await api('/dungeons/capacity', input, 'POST', { signal: capacityRequest.signal });
+                    if (epoch !== capacityEpoch || local.signal.aborted) return;
+                    roomChoice = fillQuantity('rooms', result.rooms.min, result.rooms.max, roomChoice);
+                    syncConnections(); capacityReady = true;
+                    capacityHint.dataset.state = 'ready';
+                    capacityHint.textContent = t('Available quantity: 1–{max} for this map size.', { max: result.rooms.max });
+                } catch (cause) {
+                    if (epoch !== capacityEpoch || local.signal.aborted || cause.name === 'AbortError') return;
+                    capacityHint.dataset.state = 'error'; capacityRetry.hidden = false;
+                    capacityHint.textContent = t('Could not calculate capacity: {reason}', { reason: cause instanceof TypeError
+                        ? t('Could not reach the server. Check your connection and try again.') : cause.message });
+                } finally {
+                    if (epoch === capacityEpoch && !local.signal.aborted) syncType();
+                }
+            }, immediate ? 0 : 180);
+        }
+        local.signal.addEventListener('abort', () => { clearTimeout(capacityTimer); capacityRequest?.abort(); }, { once: true });
+        for (const name of ['columns', 'rows']) field(name).addEventListener('input', () => updateCapacity(), listen);
+        field('rooms').addEventListener('change', () => { roomChoice = Number(field('rooms').value); syncConnections(); }, listen);
+        field('loops').addEventListener('change', () => { loopChoice = Number(field('loops').value); }, listen);
+        capacityRetry.addEventListener('click', () => updateCapacity(true), listen);
+        function setWorking(value, label = 'Working…') {
             working = value;
             for (const control of modal.querySelectorAll('button,input,select')) control.disabled = value;
             form.setAttribute('aria-busy', String(value));
+            const status = modal.querySelector('[data-builder-dungeon-status]');
+            status.hidden = !value; status.textContent = value ? t(label) : '';
+            modal.querySelector('[data-builder-dungeon-submit]').textContent = t(value ? label : 'Generate preview');
             if (!value) {
                 syncType();
                 for (const row of modal.querySelectorAll('.map-builder-dungeon__material')) syncRow(row);
             }
         }
-        function fail(message) { alert.textContent = message; alert.hidden = false; }
+        function fail(message) {
+            alert.textContent = message; alert.hidden = false;
+            alert.scrollIntoView({ block: 'nearest' });
+            alert.focus({ preventScroll: true });
+        }
         function read() {
             readSlots();
             const kind = type(), hasWater = slotsFor(kind, variant()).includes('water');
-            return { type: kind, variant: variant(), variants: { ...variants, [kind]: variant() },
+            return { collection: field('collection').value || null, type: kind, variant: variant(), variants: { ...variants, [kind]: variant() },
                 columns: Number(field('columns').value), rows: Number(field('rows').value),
                 rooms: Number(field('rooms').value), loops: Number(field('loops').value),
                 doors: chosen.doors, traps: chosen.traps, mechanisms: field('mechanisms').checked && included.wall !== false,
@@ -352,7 +478,8 @@ export function createDungeonGenerator({ root, state, t, locale, signal, isBusy,
                 waterBanks: field('waterBanks').checked, waterDepth: field('waterDepth').checked,
                 dryRoutes: hasWater && kind !== 'world' && field('dryRoutes').checked,
                 waterCrossings: !hasWater || kind === 'world' ? 'none' : field('waterCrossings').value,
-                lighting: field('lighting').value, seed: field('seed').value.trim(), theme: { ...theme },
+                lighting: field('lighting').value,
+                backgroundColor: field('themeBackground').checked ? null : field('backgroundColor').value, seed: field('seed').value.trim(), theme: { ...theme },
                 included: { ...included } };
         }
         // Library images chosen for a slot are classified for its asset type, like an import.
@@ -363,10 +490,10 @@ export function createDungeonGenerator({ root, state, t, locale, signal, isBusy,
             if (pending.length) commit();
         }
         function close() { if (!working) modal.close(); }
-        renderVariants(); syncType(); renderSlots();
-        for (const name of ['entrance', 'waterPercent']) field(name).addEventListener('input', syncType, listen);
-        field('type').addEventListener('change', () => { readSlots(); renderVariants(); syncType(); renderSlots(); }, listen);
-        field('variant').addEventListener('change', () => { variants[type()] = variant(); syncType(); renderSlots(); }, listen);
+        renderVariants(); syncType(); renderSlots(); updateCapacity(true);
+        for (const name of ['entrance', 'waterPercent', 'themeBackground']) field(name).addEventListener('input', syncType, listen);
+        field('type').addEventListener('change', () => { readSlots(); renderVariants(); syncType(); renderSlots(); updateCapacity(); }, listen);
+        field('variant').addEventListener('change', () => { variants[type()] = variant(); syncType(); renderSlots(); updateCapacity(); }, listen);
         for (const name of ['doors', 'traps']) field(name).addEventListener('change', () => {
             chosen[name] = field(name).checked;
             if (name === 'doors') {
@@ -422,7 +549,9 @@ export function createDungeonGenerator({ root, state, t, locale, signal, isBusy,
                 // The normal library upload; the image is classified for this slot like an import.
                 const body = new FormData(); body.append('file', file);
                 const { id } = await api(`/api/containers/${root.dataset.campaignId}/library/upload`, body);
-                library.classify(id, SLOT_ROLES[slot]); commit();
+                library.classify(id, SLOT_ROLES[slot]);
+                if (field('collection').value) library.assetInfo(id).collection = field('collection').value;
+                commit();
                 await refreshLibrary();
                 theme[slot] = { assetId: id };
                 included[slot] = true;
@@ -432,7 +561,7 @@ export function createDungeonGenerator({ root, state, t, locale, signal, isBusy,
                 if (!isDisposed()) {
                     setWorking(false);
                     for (const select of modal.querySelectorAll('[data-builder-dungeon-material]')) {
-                        materialOptions(select, select.dataset.builderDungeonMaterial, theme[select.dataset.builderDungeonMaterial]);
+                        materialOptions(select, select.dataset.builderDungeonMaterial, theme[select.dataset.builderDungeonMaterial], field('collection').value);
                     }
                     for (const box of modal.querySelectorAll('[data-builder-dungeon-include]')) {
                         box.checked = isIncluded(box.dataset.builderDungeonInclude, included);
@@ -443,9 +572,15 @@ export function createDungeonGenerator({ root, state, t, locale, signal, isBusy,
         }, listen);
         form.addEventListener('submit', async event => {
             event.preventDefault();
-            if (working) return;
+            if (working || !capacityReady) return;
             alert.hidden = true;
-            if (!form.checkValidity()) { form.reportValidity(); return; }
+            for (const control of form.elements) {
+                if (!control.validity || control.disabled) continue;
+                const label = { columns: t('Width (cells)'), rows: t('Height (cells)'), rooms: t(controlsFor(type()).roomLabel),
+                    loops: t(controlsFor(type()).loopLabel), waterPercent: t('Water coverage (%)'), seed: t('Seed') }[control.name] || control.name;
+                const message = fieldError(control, label, t);
+                if (message) { fail(message); control.setAttribute('aria-invalid', 'true'); control.focus(); return; }
+            }
             const values = read();
             const unset = missingArt(values.type, values.variant, values.theme, values.included);
             if (unset) {
@@ -456,25 +591,29 @@ export function createDungeonGenerator({ root, state, t, locale, signal, isBusy,
             }
             try { classifyChoices(values); }
             catch (cause) { fail(cause.message); return; }
-            setWorking(true);
+            setWorking(true, 'Generating map…');
             try {
                 const result = await generate(values);
                 settings = values;
                 modal.close();
                 onPreview(result, values);
             } catch (cause) {
-                if (cause.name !== 'AbortError' && !isDisposed()) fail(cause.message);
+                if (cause.name !== 'AbortError' && !isDisposed()) fail(generationError(cause, t));
             } finally {
                 if (!isDisposed() && modal.isConnected) setWorking(false);
                 else working = false;
             }
         }, listen);
+        form.addEventListener('input', event => event.target.removeAttribute('aria-invalid'), listen);
         modals.current = modals.mount(modal, { canClose: () => !working });
         field('seed').focus({ preventScroll: true });
     }
 
     function generate(values) {
         const { variants, included, ...recipe } = values;
+        const controls = controlsFor(values.type);
+        if (!controls.rooms) delete recipe.rooms;
+        if (!controls.loops) delete recipe.loops;
         const { theme, omit } = recipeMaterials(values.type, values.variant, values.theme, included || {});
         return api('/dungeons/preview', {
             projectId: state.id, name: state.document.name, background: state.document.background,

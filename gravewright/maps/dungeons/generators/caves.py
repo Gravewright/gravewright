@@ -19,6 +19,7 @@ ice caves frozen pools and crystals, fungal caves luminous mushrooms.
 import math
 
 from ..fields import Field
+from ..capacity import grid
 from ..geometry import chaikin
 from ..graphs import assign_roles, connect
 from ..layout import LAYOUT_ATTEMPTS, PLACEMENT_TRIES, Layout, Search, components
@@ -37,9 +38,10 @@ def cave(recipe, streams):
     rng, wander = streams["rooms"], streams["corridors"]
     shape, rough = Simplex(streams["corridors"]), Simplex(streams["lighting"])
     side = room_side(recipe) * look.get("chamberScale", 1)
-    for attempt in range(LAYOUT_ATTEMPTS):
+    for attempt in range(LAYOUT_ATTEMPTS if recipe.get("_reserved") else 0, LAYOUT_ATTEMPTS + 1):
         scale = .96 ** attempt
-        chambers = _chambers(columns, rows, count, side * scale, rng)
+        chambers = (_reserved_chambers(columns, rows, count, rng) if attempt == LAYOUT_ATTEMPTS
+                    else _chambers(columns, rows, count, side * scale, rng))
         if chambers is None:
             continue
         field = Field(columns, rows)
@@ -52,7 +54,7 @@ def cave(recipe, streams):
         routes = []
         for loop_edge, (a, b) in [(False, edge) for edge in tree] + [(True, edge) for edge in loops]:
             path = meander(layout, search, chambers[a]["anchor"], chambers[b]["anchor"], shape, inside,
-                           scale=4 + wander.random() * 3, strength=4)
+                           scale=4 + wander.random() * 3, strength=4, diagonal=True)
             if not path:
                 break
             routes.append((loop_edge, a, b, path))
@@ -64,7 +66,7 @@ def cave(recipe, streams):
                 widths = [.95 + .75 * (shape.noise(index / 9 + phase, phase) * .5 + .5) for index in range(len(points))]
                 field.stroke(points, widths)
                 layout.connections.append({"a": a, "b": b, "loop": loop_edge, "sockets": [], "path": path})
-            field.add(lambda i, j: .3 * rough.fractal(i / 3.6, j / 3.6, 3) + .1 * rough.noise(i / 1.4 + 31, j / 1.4 - 17))
+            field.add(lambda i, j: .18 * rough.fractal(i / 3.6, j / 3.6, 3) + .06 * rough.noise(i / 1.4 + 31, j / 1.4 - 17))
             _pillars(field, chambers, rng)
             field.seal()
             if not _settle(layout, field, chambers):
@@ -86,6 +88,20 @@ def cave(recipe, streams):
                                         "params": {"count": recipe["loops"] - missing}})
             return layout
     raise unfit(recipe)
+
+
+def _reserved_chambers(columns, rows, count, rng):
+    chambers = []
+    boxes = rng.shuffle(grid(columns, rows, size=5, gap=4, border=3))
+    for x, y, width, height in boxes[:count]:
+        # Keep the capacity reservation while breaking rows of identical grottos.
+        cx = x + width / 2 + (rng.random() - .5) * 1.4
+        cy = y + height / 2 + (rng.random() - .5) * 1.4
+        radius = 2.1 + rng.random() * .7
+        chambers.append({"fx": cx, "fy": cy, "radius": radius, "noise": rng.random() * 50,
+                         "cx": cx, "cy": cy, "anchor": (int(cx), int(cy)),
+                         "x": x, "y": y, "width": width, "height": height, "great": False})
+    return chambers if len(chambers) == count else None
 
 
 def _chambers(columns, rows, count, side, rng):

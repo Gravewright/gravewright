@@ -11,7 +11,7 @@ Inglês é o idioma principal da documentação. Cada guia tem uma versão corre
 | [Executor Linux](pt-BR/linux-runner.md) | Detecção da distribuição, ferramentas privadas, execução local e verificações sem perguntas |
 | [Executor macOS](pt-BR/macos-runner.md) | Instalação Intel/Apple Silicon, launcher pelo Finder, ferramentas privadas e execução local |
 | [Primeiros passos](pt-BR/getting-started.md) | Dependências, configuração, migrações e primeiro acesso |
-| [Atualização e recuperação](pt-BR/upgrading.md) | Preparação para a 0.4.0, migrações necessárias, atualização de dependências e recuperação por backup |
+| [Atualização e recuperação](pt-BR/upgrading.md) | Atualização para a 0.4.1, migrações necessárias, atualização de dependências e recuperação por backup |
 | [Guia de uso](pt-BR/user-guide.md) | Campanhas, cenas, fichas, diários e fluxos da mesa |
 | [Diários e referências](pt-BR/journals.md) | Inserir vínculos no texto, abrir ferramentas nativas e preservar destinos privados ao editar ou copiar campanhas |
 | [Endpoint MCP do mestre](pt-BR/mcp.md) | Configurar o assistente do mestre, editar mapas e Objetos Inteligentes, publicar cenas e gerar assets com ComfyUI opcional |
@@ -20,7 +20,7 @@ Inglês é o idioma principal da documentação. Cada guia tem uma versão corre
 | [Relógios de progresso](pt-BR/clocks.md) | Progresso compartilhado, público, escopo de cena e relógios fixados na mesa e no gerenciamento |
 | [Pistas](pt-BR/clues.md) | Descobertas progressivas, notas privadas do mestre, revelação aos jogadores e mecanismos do MapBuilder |
 | [Mapas mentais](pt-BR/mindmaps.md) | Grafos colaborativos de tópicos, vínculos autorizados com 37 tipos de recursos nativos e ações do MapBuilder |
-| [Map Builder](pt-BR/map-builder.md) | Mapas manuais e procedurais, componentes opcionais, entradas, cobertura de água, imagens, Objetos Inteligentes e atualização de cenas |
+| [Map Builder](pt-BR/map-builder.md) | Salas desenhadas, spray de objetos, mapas procedurais, biblioteca e pacotes com créditos, Objetos Inteligentes e atualização de cenas |
 | [Importador/exportador Universal VTT](pt-BR/universal-vtt.md) | Fluxos de importação, mapas/paredes/portas/luzes nativos, avisos e recuperação de erros |
 | [Direção dos Objetos Inteligentes](pt-BR/smart-objects-direction.md) | Etapas entregues do editor de nós, capacidades dos elementos, referências e extensões propostas |
 | [Direção do tempo real](pt-BR/realtime-direction.md) | Etapas aprovadas para faixas do socket, contenção recuperável, um envelope por commit, envio só do que mudou e presença |
@@ -42,6 +42,6 @@ Para a implementação de dados, consulte os documentos existentes de [arquitetu
 
 Os contratos de módulos processáveis por máquina ficam em [contracts/](../gravewright/modules/contracts/), acompanhados da [nota de transporte](../gravewright/modules/contracts/transport.pt-BR.md).
 
-Versão atual do projeto: [Gravewright 0.4.0 — Alpha](releases/0.4.0.md). Launcher gráfico portátil, mapas procedurais com componentes opcionais, edição MCP de mapas e objetos inteligentes, importação de imagens e ComfyUI opcional. As configurações passam para a interface e há novas migrações do assistente e dos pacotes de idioma. Veja [atualização e recuperação](pt-BR/upgrading.md) antes de atualizar.
+Versão atual do projeto: [Gravewright 0.4.1 — Alpha](releases/0.4.1.md). Ferramenta Sala, spray de objetos, painéis recolhíveis, geração procedural orgânica, favoritos e coleções, e pacotes top-down opcionais com créditos. Veja [atualização e recuperação](pt-BR/upgrading.md) antes de atualizar.
 
-As notas históricas permanecem: [0.3.9](releases/0.3.9.md) cobre módulos de compêndio, compêndios de diários e atualizações independentes das camadas da cena; [0.3.8](releases/0.3.8.md) cobre iniciativa em lote, dock pessoal e medições compartilhadas; [0.3.7](releases/0.3.7.md) cobre desempenho em tempo real e leituras limitadas de projeções; [0.3.2](releases/0.3.2.md) cobre preparação de campanha, histórico/lixeira de diários, relógios, pistas, mapas mentais e mapeamento PDF; [0.3.1](releases/0.3.1.md) cobre formulários, modelos de objetos e sincronização de cenas; [0.3.0](releases/0.3.0.md) cobre o Map Builder original e o suporte a Universal VTT; [0.2.3](releases/0.2.3.md) preserva o histórico anterior. A numeração e as informações de migração históricas descrevem aquelas releases, não a versão atual.
+As notas históricas permanecem: [0.4.0](releases/0.4.0.md) cobre o launcher gráfico, assistente e migração das configurações; [0.3.9](releases/0.3.9.md) cobre módulos de compêndio, compêndios de diários e atualizações independentes das camadas da cena; [0.3.8](releases/0.3.8.md) cobre iniciativa em lote, dock pessoal e medições compartilhadas; [0.3.7](releases/0.3.7.md) cobre desempenho em tempo real e leituras limitadas de projeções; [0.3.2](releases/0.3.2.md) cobre preparação de campanha, histórico/lixeira de diários, relógios, pistas, mapas mentais e mapeamento PDF; [0.3.1](releases/0.3.1.md) cobre formulários, modelos de objetos e sincronização de cenas; [0.3.0](releases/0.3.0.md) cobre o Map Builder original e o suporte a Universal VTT; [0.2.3](releases/0.2.3.md) preserva o histórico anterior. A numeração e as informações de migração históricas descrevem aquelas releases, não a versão atual.

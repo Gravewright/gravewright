@@ -66,7 +66,7 @@ def coverage(layout, recipe, look, rng):
         layout.extra_floors = [extra for extra in layout.extra_floors if extra.get("slot") not in ("water", "ground")]
         layout.extra_floors.insert(0, {"box": (0, 0, layout.columns, layout.rows), "slot": "ground",
                                        "paint": "#698453", "order": "under"})
-        ranked = sorted(wet) + sorted(allowed - wet)
+        ranked = sorted(allowed, key=lambda key: (layout.elevation[key], key))
         selected, polygons, size = shore.measured(layout, ranked, target, allowed)
         shore.surfaces(layout, recipe, look, selected, polygons, allowed)
         layout.water_cells = selected
@@ -74,6 +74,7 @@ def coverage(layout, recipe, look, rng):
     if not look.get("liquid") or "water" not in recipe["theme"]:
         return None
     original = water_cells(layout)
+    original -= layout.water_exclusions
     requested = recipe.get("waterPercent")
     if requested is None:
         requested = 100 * len(original) / total
@@ -82,7 +83,7 @@ def coverage(layout, recipe, look, rng):
         allowed = set(range(total))
     elif layout.kind == "city":
         allowed = {key for key in range(total) if layout.zone_slot.get(layout.zone[key]) != "roof"}
-    allowed -= layout.dry_cells
+    allowed -= layout.dry_cells | layout.water_exclusions
     target = min(len(allowed), round(total * requested / 100))
     if target < round(total * requested / 100):
         layout.warnings.append({"template": "Water is limited to {percent}% by the available terrain.",

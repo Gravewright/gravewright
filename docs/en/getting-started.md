@@ -2,18 +2,18 @@
 
 [Documentation](../README.md) · [Português](../pt-BR/getting-started.md)
 
-For local play, download the complete **0.4.0 platform ZIP** from the
-[release page](https://github.com/Gravewright/gravewright/releases/tag/v0.4.0)
+For local play, download the complete **0.4.1 platform ZIP** from the
+[release page](https://github.com/Gravewright/gravewright/releases/tag/v0.4.1)
 and verify its matching `.sha256` file. Extract it into a writable folder,
 keep the project files together, then open the [graphical launcher](launcher.md):
 
 | Platform | Package | Open |
 | --- | --- | --- |
-| Windows x64 | `Gravewright-0.4.0-windows-x64.zip` | `Gravewright.exe` |
-| Linux x86_64 | `Gravewright-0.4.0-linux-x86_64.zip` | `Gravewright.AppImage` |
-| macOS Apple Silicon | `Gravewright-0.4.0-macos-arm64.zip` | `Gravewright.app` |
-| macOS Intel | `Gravewright-0.4.0-macos-x86_64.zip` | `Gravewright.app` |
-| Source code / manual installation | `Gravewright-0.4.0-django.zip` | Platform installer or the terminal workflow below |
+| Windows x64 | `Gravewright-0.4.1-windows-x64.zip` | `Gravewright.exe` |
+| Linux x86_64 | `Gravewright-0.4.1-linux-x86_64.zip` | `Gravewright.AppImage` |
+| macOS Apple Silicon | `Gravewright-0.4.1-macos-arm64.zip` | `Gravewright.app` |
+| macOS Intel | `Gravewright-0.4.1-macos-x86_64.zip` | `Gravewright.app` |
+| Source code / manual installation | `Gravewright-0.4.1-django.zip` | Platform installer or the terminal workflow below |
 
 Click **Prepare and start**. Missing tools and dependencies are downloaded,
 then the VTT opens at `http://127.0.0.1:3000` by default. Future launches reuse
@@ -29,8 +29,8 @@ are not notarized. See [Linux](linux-runner.md), [macOS](macos-runner.md) or
 [Windows](windows-runner.md) for platform requirements and terminal alternatives.
 
 For an existing installation, follow [upgrading](upgrading.md) before replacing
-files. The [0.4.0 release notes](../releases/0.4.0.md) cover the launcher, maps,
-assistant, optional ComfyUI and settings migration.
+files. The [0.4.1 release notes](../releases/0.4.1.md) cover Room drawing, object spray, procedural maps,
+credited artwork, the asset library and image-metadata migration.
 
 ## Manual source installation
 

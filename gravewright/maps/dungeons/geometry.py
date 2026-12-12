@@ -200,6 +200,149 @@ def ring(points):
     return [(float(x), float(y)) for x, y in points]
 
 
+def intersect_outlines(subject, boundary):
+    """Intersect oriented polygon regions, preserving outer rings and holes.
+
+    Split boundary segments at crossings, retain the parts inside the other
+    region and reconnect them. Spatial buckets bound intersection searches;
+    no rasterization or snapping to the map's cells changes the actual edge.
+    """
+    def segments(loops):
+        return [(a, b) for loop in loops for a, b in zip(loop, loop[1:] + loop[:1]) if a != b]
+
+    first, second = segments(subject), segments(boundary)
+    if not first or not second:
+        return []
+    bucket = 4
+
+    def keys(a, b):
+        return ((x, y) for x in range(math.floor(min(a[0], b[0]) / bucket), math.floor(max(a[0], b[0]) / bucket) + 1)
+                for y in range(math.floor(min(a[1], b[1]) / bucket), math.floor(max(a[1], b[1]) / bucket) + 1))
+
+    def inside_test(edges):
+        rows = {}
+        for a, b in edges:
+            for y in range(math.floor(min(a[1], b[1]) / bucket), math.floor(max(a[1], b[1]) / bucket) + 1):
+                rows.setdefault(y, []).append((a, b))
+
+        def inside(point):
+            x, y = point
+            winding = 0
+            for a, b in rows.get(math.floor(y / bucket), ()):
+                if (a[1] > y) != (b[1] > y):
+                    cross = a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1])
+                    if cross > x:
+                        winding += 1 if b[1] > a[1] else -1
+            return winding > 0
+        return inside
+
+    # Rings can share portions of their edges (a bank and its water cut).
+    # Split within each region as well, so those opposite edges cancel exactly.
+    all_edges = first + second
+    spatial = {}
+    for index, (a, b) in enumerate(all_edges):
+        for key in keys(a, b):
+            spatial.setdefault(key, []).append(index)
+    splits = [set((0., 1.)) for _ in all_edges]
+    cross = lambda ax, ay, bx, by: ax * by - ay * bx  # noqa: E731
+    for index, (a, b) in enumerate(all_edges):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        candidates = {other for key in keys(a, b) for other in spatial.get(key, ())}
+        for other in candidates:
+            if other <= index:
+                continue
+            c, d = all_edges[other]
+            ex, ey = d[0] - c[0], d[1] - c[1]
+            denominator = cross(dx, dy, ex, ey)
+            length, other_length = math.hypot(dx, dy), math.hypot(ex, ey)
+            # Measure rounding error against the longer edge. Extrapolating a
+            # tiny clipped segment magnifies its last-decimal direction error.
+            collinear = (max(abs(cross(p[0] - a[0], p[1] - a[1], dx, dy)) for p in (c, d)) < 1e-7 * length
+                         if length >= other_length else
+                         max(abs(cross(p[0] - c[0], p[1] - c[1], ex, ey)) for p in (a, b)) < 1e-7 * other_length)
+            if not collinear and abs(denominator) > 1e-12:
+                t = cross(c[0] - a[0], c[1] - a[1], ex, ey) / denominator
+                u = cross(c[0] - a[0], c[1] - a[1], dx, dy) / denominator
+                if -1e-9 <= t <= 1 + 1e-9 and -1e-9 <= u <= 1 + 1e-9:
+                    splits[index].add(max(0., min(1., t)))
+                    splits[other].add(max(0., min(1., u)))
+            elif collinear:
+                # Shared boundaries must be split at both sets of endpoints.
+                for p in (c, d):
+                    t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy)
+                    if 0 <= t <= 1:
+                        splits[index].add(t)
+                for p in (a, b):
+                    u = ((p[0] - c[0]) * ex + (p[1] - c[1]) * ey) / (ex * ex + ey * ey)
+                    if 0 <= u <= 1:
+                        splits[other].add(u)
+    retained = set()
+    inside_first, inside_second = inside_test(first), inside_test(second)
+    for edges, pieces, own_inside, inside in ((first, splits[:len(first)], inside_first, inside_second),
+                                             (second, splits[len(first):], inside_second, inside_first)):
+        for (a, b), values in zip(edges, pieces):
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            length = math.hypot(dx, dy)
+            values = sorted(values)
+            for low, high in zip(values, values[1:]):
+                if (high - low) * length < 1e-7:
+                    continue
+                middle = (low + high) / 2
+                # Sample infinitesimally inside this region. Oppositely facing
+                # coincident edges only touch and must not paint an area.
+                point = (a[0] + dx * middle - dy / length * 1e-6,
+                         a[1] + dy * middle + dx / length * 1e-6)
+                outside = (a[0] + dx * middle + dy / length * 1e-6,
+                           a[1] + dy * middle - dx / length * 1e-6)
+                if own_inside(point) and not own_inside(outside) and inside(point):
+                    start = (round(a[0] + dx * low, 8), round(a[1] + dy * low, 8))
+                    end = (round(a[0] + dx * high, 8), round(a[1] + dy * high, 8))
+                    if start != end:
+                        retained.add((start, end))
+    # A shared crossing computed along two nearly collinear edges can differ
+    # in its final decimal. Join only sub-microscopic numeric discrepancies,
+    # far below the builder's normalized coordinate precision.
+    vertices = {}
+    def vertex(point):
+        x, y = math.floor(point[0] * 1e6), math.floor(point[1] * 1e6)
+        for nx in (x - 1, x, x + 1):
+            for ny in (y - 1, y, y + 1):
+                for previous in vertices.get((nx, ny), ()):
+                    if math.dist(point, previous) < 1e-6:
+                        return previous
+        vertices.setdefault((x, y), []).append(point)
+        return point
+    retained = {(vertex(start), vertex(end)) for start, end in sorted(retained)}
+    outgoing = {}
+    for start, end in sorted(retained):
+        if start != end:
+            outgoing.setdefault(start, set()).add(end)
+    result = []
+    while outgoing:
+        start = min(outgoing)
+        loop, current, previous = [], start, None
+        while True:
+            loop.append(current)
+            choices = outgoing.get(current)
+            if not choices:
+                raise DungeonError("The generated cave is too detailed. Use a smaller map or another seed.")
+            if previous is None or len(choices) == 1:
+                following = min(choices)
+            else:
+                dx, dy = current[0] - previous[0], current[1] - previous[1]
+                following = max(choices, key=lambda p: (math.atan2(cross(dx, dy, p[0] - current[0], p[1] - current[1]),
+                                                                 dx * (p[0] - current[0]) + dy * (p[1] - current[1])), p))
+            choices.remove(following)
+            if not choices:
+                del outgoing[current]
+            previous, current = current, following
+            if current == start:
+                break
+        if len(loop) >= 3 and abs(area(loop)) > 1e-7:
+            result.append(loop)
+    return result
+
+
 def clip(points, left, top, right, bottom):
     """Sutherland–Hodgman clipping of a closed outline to a rectangle."""
     def edge_pass(points, inside, cross):
@@ -229,7 +372,7 @@ def clip(points, left, top, right, bottom):
     return unique if len(unique) >= 3 and abs(area(unique)) > 1e-6 else []
 
 
-def floor_blocks(outlines, columns, rows, smallest=8):
+def floor_blocks(outlines, columns, rows, smallest=8, overlap=OVERLAP):
     """Shaped floors covering the outlines: outer outlines are contours, holes are cuts.
 
     Blocks split until each one stays within the ring limits and its box is not
@@ -246,8 +389,9 @@ def floor_blocks(outlines, columns, rows, smallest=8):
     result = []
     while pending:
         left, top, right, bottom = pending.pop()
-        # Neighbouring blocks overlap a little, so no seam shows where they meet.
-        box = (max(0, left - OVERLAP), max(0, top - OVERLAP), min(columns, right + OVERLAP), min(rows, bottom + OVERLAP))
+        # Opaque blocks overlap to avoid raster seams; translucent paints must
+        # share exact edges or their alpha is applied twice along every split.
+        box = (max(0, left - overlap), max(0, top - overlap), min(columns, right + overlap), min(rows, bottom + overlap))
         pieces = [(clip(outline, *box), outer) for outline, outer, x0, y0, x1, y1 in measured
                   if x0 < box[2] and x1 > box[0] and y0 < box[3] and y1 > box[1]]
         contours = [piece for piece, outer in pieces if piece and outer]
@@ -447,9 +591,10 @@ def emit(layout, recipe, project_id, labels, smoothing, material, lighting, deco
     iterations, epsilon = smoothing if layout.smooth else (0, 0)
     loops = layout.field.loops() if layout.field is not None else boundary_loops(layout)
     outlines = [ring(organic(loop, iterations, epsilon, fixed)) for loop in loops]
+    chambers = _chamber_outlines(layout)
     placed = _resolve_props(layout, decor or (lambda slot, path: None))
-    _floors(out, layout, outlines)
-    _walls(out, layout, outlines)
+    _floors(out, layout, outlines, chambers)
+    _walls(out, layout, outlines, chambers)
     _doors(out, layout, recipe)
     _decorations(out, layout, placed)
     # Braziers, lamps and candles light themselves only when they are placed.
@@ -468,7 +613,25 @@ def _resolve_props(layout, decor):
     for index, prop in enumerate(layout.props):
         chosen = decor(prop["slot"], f"prop/{index}")
         if chosen is not None:
-            placed.append((index, prop, *chosen))
+            asset, aspect, *default_size = chosen
+            if default_size:
+                # Preserve the image ratio while meeting native minimum dimensions.
+                size = max(default_size[0], .05 * max(aspect, 1 / aspect))
+                width, height = (size, size / aspect) if aspect >= 1 else (size * aspect, size)
+                angle = math.radians(round(prop.get("rotation", 0) % 360, 2))
+                reach_x = max(width, abs(math.cos(angle)) * width + abs(math.sin(angle)) * height)
+                reach_y = max(height, abs(math.sin(angle)) * width + abs(math.cos(angle)) * height)
+                shrink = min(1, (layout.columns - .004) / reach_x, (layout.rows - .004) / reach_y)
+                # Extremely long artwork may have no legal box on this map.
+                # Omit that object and its light/collision instead of distorting it.
+                if size > 100 or min(width, height) * shrink < .05 - 1e-9:
+                    continue
+                prop = {**prop, "size": size, "preferred_size": True}
+                if prop.get("block"):
+                    # Planned blockers already passed route checks. A preferred
+                    # image size can shrink their footprint, never expand it.
+                    prop["block"] = min(prop["block"], size * .42)
+            placed.append((index, prop, asset, aspect))
     return placed
 
 
@@ -482,7 +645,8 @@ def _decorations(out, layout, placed):
         angle = math.radians(rotation)
         half_x = (abs(math.cos(angle)) * width + abs(math.sin(angle)) * height) / 2
         half_y = (abs(math.sin(angle)) * width + abs(math.cos(angle)) * height) / 2
-        shrink = min(1, columns / (2 * max(half_x, width / 2)), rows / (2 * max(half_y, height / 2)))
+        inset = .004 if prop.get("preferred_size") else 0
+        shrink = min(1, (columns - inset) / (2 * max(half_x, width / 2)), (rows - inset) / (2 * max(half_y, height / 2)))
         width, height, half_x, half_y = width * shrink, height * shrink, half_x * shrink, half_y * shrink
         # Objects near the map edge move inwards so both their box and its rotated outline stay inside the map.
         reach_x, reach_y = max(half_x, width / 2), max(half_y, height / 2)
@@ -508,7 +672,7 @@ def _cells_outline(layout, cells, epsilon, iterations=0):
     return [ring(organic(loop, iterations, epsilon)) for loop in loops]
 
 
-def _extra_floor(out, layout, number, extra):
+def _extra_floor(out, layout, number, extra, boundary=None):
     """A painted area: a box, grid cells (optionally rounded) or ready outlines.
 
     ``slot`` names the material slot whose image replaces the paint.
@@ -533,21 +697,131 @@ def _extra_floor(out, layout, number, extra):
         else:
             iterations, epsilon = 0, extra.get("epsilon", EXTRA_EPSILON if extra.get("smooth") or extra.get("walls") else 0)
         outlines = _cells_outline(layout, extra["cells"], epsilon, iterations)
+    if boundary is not None:
+        outlines = intersect_outlines(outlines, boundary)
+    if path == "water/surface":
+        layout.emitted_water_area = sum(area(outline) for outline in outlines)
+    if not any(area(outline) > 0 for outline in outlines):
+        return []
     # Painted areas tolerate looser boxes than walkable floors, which keeps their block count low.
     for piece, (box, shape) in enumerate(floor_blocks(outlines, layout.columns, layout.rows,
-                                                      smallest=extra.get("blocks", 16))):
+                                                      smallest=extra.get("blocks", 16),
+                                                      overlap=0 if options["opacity"] < 1 else OVERLAP)):
         out.floor(f"{path}/{piece}", *box, shape=shape, **options)
     return outlines
 
 
-def _floors(out, layout, outlines):
+def _chamber_outlines(layout):
+    """Use the same shaped chamber boundary for its floor and collision walls.
+
+    Cross-shaped chambers retain square corners. Their door endpoints can lie
+    inside a long straight run removed by the cell tracer; inserting them
+    retains the full opening, including when doors are disabled.
+    """
+    result = {}
+    fixed = {point for border in layout.open_edges for point in (border[:2], border[2:])}
+    for number, room in enumerate(layout.rooms, 1):
+        shape = room.get("shape", "rectangle")
+        if shape == "rectangle":
+            continue
+        if shape in ("circle", "oval", "octagon"):
+            result[number] = [_curved_chamber(layout, room, number)]
+            continue
+        cells = {layout.index(x, y) for y in range(room["y"], room["y"] + room["height"])
+                 for x in range(room["x"], room["x"] + room["width"])
+                 if layout.room_of[layout.index(x, y)] == number}
+        loops = boundary_loops(layout, lambda x, y: layout.index(x, y) in cells, cells)
+        anchored = []
+        for loop in loops:
+            points = []
+            for start, end in zip(loop, loop[1:] + loop[:1]):
+                points.append(start)
+                middle = [point for point in fixed if point not in (start, end)
+                          and min(start[0], end[0]) <= point[0] <= max(start[0], end[0])
+                          and min(start[1], end[1]) <= point[1] <= max(start[1], end[1])]
+                points.extend(sorted(middle, key=lambda p: (p[0] - start[0]) ** 2 + (p[1] - start[1]) ** 2))
+            anchored.append(ring(points))
+        result[number] = anchored
+    return result
+
+
+def _curved_chamber(layout, room, number):
+    """An analytic chamber with short, flat approaches at its real door sockets.
+
+    Rasterizing and then rounding an ellipse preserves visible cell steps.
+    Extend each corridor side to its intersection with the curve. A radial
+    splice at the socket would dip back into the passage before joining it.
+    The same outline paints and blocks the chamber and its short approaches.
+    """
+    cx, cy = room["cx"], room["cy"]
+    rx, ry = room["width"] / 2, room["height"] / 2
+    if room["shape"] == "octagon":
+        outline = [(cx + x * rx, cy + y * ry) for x, y in
+                   ((1, -.4), (1, .4), (.4, 1), (-.4, 1), (-1, .4), (-1, -.4), (-.4, -1), (.4, -1))]
+    else:
+        # Small enough chords to follow the curve without multiplying walls
+        # by the map's pixel resolution. The grid's cell centers stay inside.
+        count = max(32, math.ceil(math.tau * max(rx, ry) / .7))
+        outline = [(cx + rx * math.cos(math.tau * i / count), cy + ry * math.sin(math.tau * i / count))
+                   for i in range(count)]
+    angle = lambda p: math.atan2((p[1] - cy) / ry, (p[0] - cx) / rx) % math.tau  # noqa: E731
+    openings = [socket["edge"] for connection in layout.connections for socket in connection["sockets"]
+                if socket["room"] == number]
+    # Other consumers may open a room edge without adding a connection record.
+    for border in layout.open_edges:
+        ax, ay, bx, by = border
+        adjacent = ((ax - 1, ay), (ax, ay)) if ax == bx else ((ax, ay - 1), (ax, ay))
+        if border not in openings and any(layout.inside(x, y) and layout.room_of[layout.index(x, y)] == number
+                                         for x, y in adjacent):
+            openings.append(border)
+    approaches = []
+    for border in openings:
+        first, last = border[:2], border[2:]
+        def project(point):
+            x, y = point
+            vertical = border[0] == border[2]
+            offset = abs((y - cy) / ry if vertical else (x - cx) / rx)
+            reach = min(1, 1.4 - offset) if room["shape"] == "octagon" else math.sqrt(max(0, 1 - offset ** 2))
+            return ((cx + math.copysign(rx * reach, x - cx), y) if vertical
+                    else (x, cy + math.copysign(ry * reach, y - cy)))
+
+        entry, exit = project(first), project(last)
+        start, end = angle(entry), angle(exit)
+        if (end - start) % math.tau > math.pi:
+            first, last, entry, exit, start, end = last, first, exit, entry, end, start
+        span = (end - start) % math.tau
+        outline = [point for point in outline if (angle(point) - start) % math.tau > span + 1e-9]
+        approaches.append((start, [entry, first, last, exit]))
+    # Keep a useful chord at each junction. Sub-.1-cell wall segments are not
+    # valid builder objects, so retaining such a sample would leave a gap.
+    junctions = [point for _, approach in approaches for point in (approach[0], approach[-1])]
+    outline = [point for point in outline if all(math.dist(point, joint) >= .11 for joint in junctions)]
+    ordered = sorted([(angle(point), [point]) for point in outline] + approaches, key=lambda item: item[0])
+    result = []
+    for _, points in ordered:
+        for x, y in points:
+            point = (round(x, 4), round(y, 4))
+            if not result or point != result[-1]:
+                result.append(point)
+    if len(result) > 1 and result[-1] == result[0]:
+        result.pop()
+    return result
+
+
+def _floors(out, layout, outlines, chambers):
     edges_of = {}
+    layout.emitted_water_area = None
     for number, extra in enumerate(layout.extra_floors):
         if extra.get("order", "under") == "under":
             edges_of[number] = _extra_floor(out, layout, number, extra)
     rooms = {number: room for number, room in enumerate(layout.rooms, 1)}
     if layout.floor_mode == "runs":
         for number, room in rooms.items():
+            if number in chambers:
+                for piece, (box, shape) in enumerate(floor_blocks(chambers[number], layout.columns, layout.rows)):
+                    out.floor(f"room/{number - 1}/floor" + (f"/{piece}" if piece else ""), *box, shape=shape,
+                              name=room["name"], room=room["id"], paint=layout.zone_paint.get(number, layout.floor_paint))
+                continue
             out.floor(f"room/{number - 1}/floor", room["x"], room["y"], room["width"], room["height"],
                       name=room["name"], room=room["id"], paint=layout.zone_paint.get(number, layout.floor_paint))
         for number, run in enumerate(layout.runs):
@@ -586,12 +860,56 @@ def _floors(out, layout, outlines):
                 out.floor(path if piece == 0 else f"{path}/{piece}", *box, shape=shape, **options)
     for number, extra in enumerate(layout.extra_floors):
         if extra.get("order") == "over":
-            edges_of[number] = _extra_floor(out, layout, number, extra)
+            # Cell masks describe navigable centers, not the continuous cave
+            # edge. Water and its banks/depth must use the actual wall boundary.
+            boundary = outlines if layout.field is not None and (extra.get("slot") == "water"
+                                                                 or extra.get("feature") == "water") else None
+            edges_of[number] = _extra_floor(out, layout, number, extra, boundary)
     layout.extra_outlines = edges_of
 
 
-def _walls(out, layout, outlines):
+def _joined_chamber_walls(segments):
+    """Join axial approaches to corridor walls, including sub-cell extensions.
+
+    The short extension between a grid socket and an ellipse can be below the
+    builder's minimum wall length. Merging it before emission keeps that whole
+    side continuous without moving the doorway or dropping part of the wall.
+    """
+    axes, other = {}, []
+    for path, start, end in segments:
+        if start == end:
+            continue
+        if start[0] == end[0] or start[1] == end[1]:
+            vertical = start[0] == end[0]
+            coordinate = start[0] if vertical else start[1]
+            low, high = sorted((start[1], end[1]) if vertical else (start[0], end[0]))
+            axes.setdefault((vertical, coordinate), []).append((low, high, path))
+        else:
+            other.append((path, start, end))
+    for (vertical, coordinate), intervals in sorted(axes.items()):
+        merged = []
+        for low, high, path in sorted(intervals):
+            if merged and low <= merged[-1][1] + 1e-7:
+                previous = merged[-1]
+                merged[-1] = (previous[0], max(previous[1], high), previous[2])
+            else:
+                merged.append((low, high, path))
+        for low, high, path in merged:
+            other.append((path, (coordinate, low) if vertical else (low, coordinate),
+                          (coordinate, high) if vertical else (high, coordinate)))
+    return other
+
+
+def _walls(out, layout, outlines, chambers):
     columns, rows = layout.columns, layout.rows
+    chamber_walls = []
+    if layout.walls:
+        for number, loops in chambers.items():
+            for loop_number, outline in enumerate(loops):
+                for index, start in enumerate(outline):
+                    end = outline[(index + 1) % len(outline)]
+                    if edge(*start, *end) not in layout.open_edges:
+                        chamber_walls.append((f"wall/room/{number}/{loop_number}/{index}", start, end))
     if layout.walls and layout.smooth:
         for loop_number, outline in enumerate(outlines):
             for index, start in enumerate(outline):
@@ -608,15 +926,19 @@ def _walls(out, layout, outlines):
                 if border in layout.open_edges:
                     continue
                 if not layout.is_floor(nx, ny):
-                    if layout.walls and not layout.smooth and zone not in layout.open_zones:
+                    if layout.walls and not layout.smooth and zone not in layout.open_zones and zone not in chambers:
                         borders.add(border)
                 elif layout.zone_walls and (nx, ny) > (x, y):
                     other = layout.zone[layout.index(nx, ny)]
+                    if zone in chambers or other in chambers:
+                        continue
                     if other != zone and not (zone in layout.open_zones and other in layout.open_zones):
                         # Outer walls (a castle's curtain) are thicker than the walls inside.
                         (heavy if outer and (zone in outer) != (other in outer) else borders).add(border)
     for number, (x1, y1, x2, y2) in enumerate(unit_runs(borders)):
-        out.wall(f"wall/run/{number}", (x1, y1), (x2, y2), thickness=layout.wall_thickness)
+        chamber_walls.append((f"wall/run/{number}", (x1, y1), (x2, y2)))
+    for path, start, end in _joined_chamber_walls(chamber_walls) if chambers else chamber_walls:
+        out.wall(path, start, end, thickness=layout.wall_thickness)
     for number, (x1, y1, x2, y2) in enumerate(unit_runs(heavy) if heavy else ()):
         out.wall(f"wall/outer/{number}", (x1, y1), (x2, y2), thickness=HEAVY_THICKNESS)
     for number, outlines_of in sorted(layout.extra_outlines.items()):

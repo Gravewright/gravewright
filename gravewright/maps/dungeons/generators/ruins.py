@@ -123,15 +123,16 @@ def ruins(recipe, streams):
     # Larger maps use larger modules, so the wall count stays near the same.
     module = max(MODULE, round(math.sqrt(columns * rows / 150)))
     width, height = (columns - 4) // module, (rows - 4) // module
-    if width < 3 or height < 3:
+    if width < 1 or height < 1:
         raise DungeonError("{rooms} rooms do not fit in a {columns} × {rows} map. Use fewer rooms or a larger map.",
                            rooms=count, columns=columns, rows=rows)
     ox, oy = (columns - width * module) // 2, (rows - height * module) // 2
     rng = streams["rooms"]
     decay = Simplex(streams["corridors"])
-    for _ in range(LAYOUT_ATTEMPTS):
-        tiles = collapse(width, height, rng)
-        if tiles is None or sum(1 for tile in tiles if tile) < max(3, count):
+    for attempt in range(LAYOUT_ATTEMPTS if recipe.get("_reserved") else 0, LAYOUT_ATTEMPTS + 1):
+        tiles = ([1 if index < count else 0 for index in range(width * height)]
+                 if attempt == LAYOUT_ATTEMPTS else collapse(width, height, rng))
+        if tiles is None or sum(1 for tile in tiles if tile) < count:
             continue
         layout = Layout(columns, rows, "ruins")
         for key in range(columns * rows):
@@ -180,7 +181,7 @@ def ruins(recipe, streams):
                 rooms.setdefault(find(cell), []).append(cell)
         chosen = sorted(rooms, key=lambda root: (-len(rooms[root]), root))[:count]
         if len(chosen) < count:
-            layout.warnings.append({"template": "Only {count} rooms fit.", "params": {"count": len(chosen)}})
+            continue
         layout.rooms = []
         for number, root in enumerate(chosen, 1):
             cells = []

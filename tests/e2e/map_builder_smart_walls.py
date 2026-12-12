@@ -8,11 +8,12 @@ from __future__ import annotations
 from base64 import b64decode
 from copy import deepcopy
 from io import BytesIO
+import json
 import math
 from uuid import uuid4
 
 import map_builder_blueprints as harness
-from map_builder import MEASURE, builder_sidebar, builder_workspace, change_locale
+from map_builder import MEASURE, builder_sidebar, builder_workspace, change_locale, fixture_environment
 from map_builder_asset_removal import BuilderReview
 from map_builder_reference import upload_asset, wait_ready
 from map_builder_wall_art import assert_color, synthetic_wall
@@ -20,6 +21,16 @@ from map_builder_wall_art import assert_color, synthetic_wall
 
 CELL = 64
 BACKGROUND = (17, 34, 51)
+MAX_OBJECTS = 8000
+
+
+def smart_wall_environment(fixture, port):
+    fixture_environment(fixture, port)
+    # Runtime configuration lives beside this scenario's isolated database.
+    # Exercise the real installation setting, not a mocked browser response.
+    (fixture / 'configuration.json').write_text(json.dumps({
+        'revision': 1, 'values': {'BUILDER_MAX_OBJECTS': MAX_OBJECTS}, 'legacy': {},
+    }), encoding='utf-8')
 
 WALL_RASTER = """async args=>{
  const svg=document.querySelector('[data-builder-canvas]').cloneNode(true);
@@ -235,7 +246,14 @@ def check_browser(base, seed, output, executable):
             assert after == expected
 
         try:
-            page.goto(review.builder); wait_ready(page)
+            with page.expect_response(lambda response: response.url == base + review.api
+                                      and response.request.method == 'GET') as bootstrap:
+                page.goto(review.builder); wait_ready(page)
+            assert bootstrap.value.ok, bootstrap.value.text()
+            limits = bootstrap.value.json()['limits']
+            assert limits['maxObjects'] == MAX_OBJECTS and limits['maxObjects'] > 2000, limits
+            records.append({'case': 'real-editor-bootstrap-uses-isolated-runtime-object-limit-above-legacy-2000',
+                            'maxObjects': limits['maxObjects']})
             name = page.locator('[data-builder-quick-name]')
             name.fill('Synthetic smart wall preparation'); name.press('Enter')
             asset_id = upload_asset(page, 'wall', 'Synthetic padded asymmetric joined wall.png', synthetic_wall())['id']
@@ -459,5 +477,6 @@ def check_browser(base, seed, output, executable):
 
 
 if __name__ == '__main__':
+    harness.fixture_environment = smart_wall_environment
     harness.check_browser = check_browser
     harness.main()

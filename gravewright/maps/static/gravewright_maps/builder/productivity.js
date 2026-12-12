@@ -1,12 +1,11 @@
 import { mountModal } from '/static/gravewright_table/modal.js';
 import { HttpClient } from '/static/gravewright_modules/http-client.js';
-import { organizeSelection, groupSelection, selectionBundle, placeBundle, objectBrushSamples, scatterObject } from './productivity-model.js';
-import { objectKinds, sampleAssetId } from './model.js';
+import { organizeSelection, groupSelection, selectionBundle, placeBundle, objectBrushSamples, createObjectSpray } from './productivity-model.js';
 
-export function createProductivity({root,state,t,signal,base,refs,select,commit,render,setTool,brushAssets,notify,remember,isBusy,playerTest}) {
+export function createProductivity({root,state,t,signal,base,refs,select,commit,render,setTool,brushAssets,brushDimensions,notify,remember,isBusy,playerTest}) {
     const http=new HttpClient(), svgNS='http://www.w3.org/2000/svg';
     let modal, pending, stroke, saving=false;
-    state.objectBrush={enabled:false,spacing:1,scaleVariation:.2,rotationVariation:180,...state.objectBrush};
+    state.objectBrush={enabled:false,quantity:5,spacing:1,scaleVariation:.2,rotationVariation:180,...state.objectBrush};
     const areas=document.createElementNS(svgNS,'g');areas.dataset.builderAllAreas='';areas.setAttribute('pointer-events','none');
     root.querySelector('[data-builder-guides]').append(areas);
     const make=(tag,text,attrs={})=>{const el=document.createElement(tag);if(text)el.textContent=t(text);for(const [k,v]of Object.entries(attrs))el.setAttribute(k,v);return el;};
@@ -56,14 +55,14 @@ export function createProductivity({root,state,t,signal,base,refs,select,commit,
         const display=section(body,'Activation areas');
         const show=field(display,'Show all object activation areas',make('input',null,{type:'checkbox','data-builder-show-areas':''}));show.checked=!!state.showObjectAreas;
         show.onchange=()=>{state.showObjectAreas=show.checked;remember();drawAreas();};
-        const paint=section(body,'Object brush');
+        const paint=section(body,'Object spray');
         const enabled=field(paint,'Paint multiple objects',make('input',null,{type:'checkbox','data-builder-object-brush':''}));enabled.checked=state.objectBrush.enabled;
-        enabled.onchange=()=>{state.objectBrush.enabled=enabled.checked;if(enabled.checked)setTool('decoration');remember();};
-        for(const [key,label,min,max,step,multiplier]of [['spacing','Spacing (cells)',.1,20,.1,1],['scaleVariation','Size variation (%)',0,90,1,100],['rotationVariation','Rotation variation (degrees)',0,180,1,1]]){
+        enabled.onchange=()=>{state.objectBrush.enabled=enabled.checked;if(enabled.checked)setTool('decoration');remember();render();};
+        for(const [key,label,min,max,step,multiplier]of [['quantity','Quantity',1,100,1,1],['spacing','Spacing (cells)',.1,20,.1,1],['scaleVariation','Size variation (%)',0,90,1,100],['rotationVariation','Rotation variation (degrees)',0,180,1,1]]){
             const input=field(paint,label,make('input',null,{type:'number',min,max,step,required:'',value:state.objectBrush[key]*multiplier,'data-builder-scatter-option':key}));
-            input.onchange=()=>{if(input.checkValidity()){state.objectBrush[key]=Number(input.value)/multiplier;remember();}};
+            input.onchange=()=>{if(input.checkValidity()){state.objectBrush[key]=Number(input.value)/multiplier;remember();render();}};
         }
-        paint.append(make('p','Choose an uploaded object or family in the library, then drag on the map. Each stroke is one undo step.'));
+        paint.append(make('p','Choose an uploaded object or family, then click or drag to spray. Quantity is applied at each step; spacing is the minimum distance between centers. Each stroke is one undo step.'));
         const library=section(body,'My objects');
         const name=field(library,'Preset name',make('input',null,{type:'text',maxlength:'120',translate:'no','data-builder-preset-name':''}));
         const list=make('div',null,{'data-builder-object-presets':''});
@@ -96,29 +95,56 @@ export function createProductivity({root,state,t,signal,base,refs,select,commit,
     }
     function place(point) {
         if(!pending)return false;
-        try{const result=placeBundle(state.document,pending,point,state.activeLayer,state.limits.maxObjects||2000);if(!result)throw Error('The saved objects do not fit here. Choose a visible, unlocked layer and check object limits.');apply(result.document,result.refs);pending=undefined;}
+        try{const result=placeBundle(state.document,pending,point,state.activeLayer);if(!result)throw Error('The saved objects do not fit here. Choose a visible, unlocked layer and check object limits.');apply(result.document,result.refs);pending=undefined;}
         catch(error){fail(error);}
         return true;
     }
     function stamp(point) {
-        if(objectKinds.reduce((sum,kind)=>sum+(state.document[kind]?.length||0),0)>=(state.limits.maxObjects||2000))return false;
-        const item=scatterObject(state.document,point,{...state.brush,...state.objectBrush,layerId:state.activeLayer,assetId:sampleAssetId(brushAssets('decoration'))});
-        if(item){state.document.decorations.push(item);stroke.refs.push({kind:'decorations',id:item.id});return true;}return false;
+        const result=stroke.spray.dab(point);
+        if(result.reason==='outside')return false;
+        stroke.requested+=result.requested;
+        if(result.reason==='limit')stroke.limit=true;
+        if(result.reason==='asset'||result.reason==='layer') {
+            if(!stroke.error)notify(t(result.reason==='asset'?'Choose an uploaded object before painting.':'Choose a visible, unlocked layer before spraying objects.'),[],'error');
+            stroke.error=true;
+        }
+        state.document.decorations.push(...result.items);
+        stroke.refs.push(...result.items.map(item=>({kind:'decorations',id:item.id})));
+        return result.items.length>0;
     }
     function startBrush(point){
         if(!state.objectBrush.enabled||state.tool!=='decoration')return false;
-        if(!brushAssets('decoration').some(Boolean)){notify(t('Choose an uploaded object before painting.'),[],'error');stroke={point,carry:0,refs:[]};return true;}
-        stroke={point,carry:0,refs:[]};stamp(point);return true;
+        cancelBrush();
+        const spray=createObjectSpray(state.document,{...state.brush,...state.objectBrush,layerId:state.activeLayer,assetIds:brushAssets('decoration'),dimensionsByAsset:Object.fromEntries(brushAssets('decoration').map(id=>[id,brushDimensions(id)])),snap:state.snap,snapStep:state.snapStep});
+        stroke={point,carry:0,refs:[],requested:0,document:state.document,spray};stamp(point);return true;
     }
     function paint(point){
-        if(!stroke)return;
-        const {samples,carry}=objectBrushSamples(stroke.point,point,state.objectBrush.spacing,stroke.carry);let changed=false;
-        for(const sample of samples)changed=stamp(sample)||changed;
+        if(!stroke||stroke.error||stroke.limit)return;
+        if(stroke.document!==state.document){cancelBrush();return;}
+        if(!stroke.spray.contains(point)||!stroke.spray.contains(stroke.point)){stroke.point=point;stroke.carry=0;return;}
+        // Bound work for sparse events on very large maps as well as individual dabs.
+        const {samples,carry}=objectBrushSamples(stroke.point,point,stroke.spray.step,stroke.carry,32);let changed=false;
+        for(const sample of samples){changed=stamp(sample)||changed;if(stroke.limit||stroke.error)break;}
         stroke.point=point;stroke.carry=carry;if(changed)render();
     }
-    function finishBrush(){const result=stroke?.refs||[];stroke=undefined;select(result);return result.length>0;}
+    function finishBrush(){
+        if(!stroke)return false;
+        if(stroke.document!==state.document){cancelBrush();return false;}
+        const {refs:result,requested,limit,error}=stroke;stroke=undefined;
+        if(result.length)select(result);
+        if(requested&&!error)notify(t(limit?'The map object limit was reached. Placed {count} objects.':result.length<requested?'Placed {count} of {requested} objects. Increase the available space or reduce quantity or spacing.':'Sprayed {count} objects.',{count:result.length,requested}));
+        return result.length>0;
+    }
+    function cancelBrush(){
+        if(!stroke)return false;
+        const cancelled=stroke;stroke=undefined;
+        if(cancelled.document!==state.document||!cancelled.refs.length)return false;
+        const ids=new Set(cancelled.refs.map(ref=>ref.id));
+        state.document.decorations=state.document.decorations.filter(item=>!ids.has(item.id));
+        render();return true;
+    }
     root.querySelector('[data-builder-productivity-open]').addEventListener('click',open,{signal});
     document.addEventListener('keydown',event=>{if(event.key==='Escape')pending=undefined;},{signal,capture:true});
-    signal.addEventListener('abort',()=>{modal?.close(true);areas.remove();pending=stroke=undefined;},{once:true});
-    return {drawAreas,place,startBrush,paint,finishBrush};
+    signal.addEventListener('abort',()=>{cancelBrush();modal?.close(true);areas.remove();pending=undefined;},{once:true});
+    return {drawAreas,place,startBrush,paint,finishBrush,cancelBrush};
 }

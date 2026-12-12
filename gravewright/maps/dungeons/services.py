@@ -77,24 +77,38 @@ def clean_labels(raw):
     return result
 
 
+def _collection(item):
+    value = item.get("collection", "")
+    return value.strip() if isinstance(value, str) else None
+
+
 def materials(recipe, assets, dimensions):
     """Resolve each slot to its default, one image or a family's members.
 
     Returns ``material(slot, path)`` for floor, wall and door slots and
     ``decor(slot, path)`` for object slots, which also gives the image's aspect ratio.
     """
+    from ..builder_services import clean_asset_default_size
+    sizes = {item["assetId"]: clean_asset_default_size(item["defaultSize"])
+             for item in assets if "defaultSize" in item and "assetId" in item}
+    collection = recipe.get("collection")
+    selected_assets = [item for item in assets if collection is None or _collection(item) == collection]
+    if collection is not None and not selected_assets:
+        raise DungeonError("Choose a collection from this project's library.")
     by_slot = {}
     for slot, choice in recipe["theme"].items():
         role = SLOT_ROLES[slot]
         if choice is None:
             by_slot[slot] = [None]
         elif "assetId" in choice:
-            entry = next((item for item in assets if item.get("assetId") == choice["assetId"]), None)
+            entry = next((item for item in selected_assets if item.get("assetId") == choice["assetId"]), None)
             if entry is None or entry.get("role") != role:
+                if collection is not None and any(item.get("assetId") == choice["assetId"] for item in assets):
+                    raise DungeonError("Choose each material from the selected collection.")
                 raise DungeonError("Choose each material from this project's library.")
             by_slot[slot] = [choice["assetId"]]
         else:
-            members = sorted(item["assetId"] for item in assets
+            members = sorted(item["assetId"] for item in selected_assets
                              if item.get("family") == choice["family"] and item.get("role") == role)
             if not members:
                 raise DungeonError("A chosen asset family has no images of that type in this project.")
@@ -117,7 +131,8 @@ def materials(recipe, assets, dimensions):
         if asset is None:
             return None
         width, height = dimensions[asset]
-        return asset, max(.05, min(20, width / max(1, height)))
+        aspect = max(.05, min(20, width / max(1, height)))
+        return (asset, width / height, sizes[asset]) if asset in sizes else (asset, aspect)
 
     return material, decor
 
@@ -139,6 +154,7 @@ def build(recipe, project_id, assets, labels, dimensions=None):
     # Large maps lose optional detail (trees, niches, rubble...) until they fit the object limit.
     # Very large maps start from less detail; the ladder below still trims further when needed.
     area = recipe["columns"] * recipe["rows"]
+    smoothing_options = ((3, .04), *SMOOTHING) if recipe["type"] == "cave" else SMOOTHING
     for detail in [value for value in DETAIL if value <= max(DETAIL_AREA / area, DETAIL[-1])] or DETAIL[-1:]:
         streams = {name: stream(version, recipe["seed"], name) for name in ("rooms", "graph", "corridors", "lighting")}
         layout = GENERATORS[recipe["type"]]({**recipe, "detail": detail}, streams)
@@ -146,15 +162,23 @@ def build(recipe, project_id, assets, labels, dimensions=None):
         if layout.floor_paint is None and look["floor"]:
             layout.floor_paint = look["floor"]
         if recipe["dryRoutes"] and "water" not in recipe["omit"]:
-            probe = geometry.emit(layout, recipe, project_id, labels, SMOOTHING[0], material,
+            probe = geometry.emit(layout, recipe, project_id, labels, smoothing_options[0], material,
                                   stream(version, recipe["seed"], "lighting"))
             access.reserve(layout, access.room_routes(layout, probe["walls"]))
         water_percent = options.coverage(layout, recipe, look, stream(version, recipe["seed"], "water"))
+        if recipe.get("backgroundColor"):
+            # Full-map sea/ground layers can otherwise hide the chosen background.
+            # A deliberately selected material keeps its own artwork.
+            for extra in layout.extra_floors:
+                if (extra.get("box") == (0, 0, recipe["columns"], recipe["rows"])
+                        and extra.get("order", "under") == "under"
+                        and recipe["theme"].get(extra.get("slot")) is None):
+                    extra["paint"] = recipe["backgroundColor"]
         mechanisms.realize(layout, labels, stream(version, recipe["seed"], "mechanisms"), recipe["traps"])
         props.omit(layout, recipe["omit"])
         props.settle(layout)
         verified = None
-        for smoothing in SMOOTHING if layout.smooth else ((0, 0),):
+        for smoothing in smoothing_options if layout.smooth else ((0, 0),):
             parts = geometry.emit(layout, recipe, project_id, labels, smoothing, material,
                                   stream(version, recipe["seed"], "lighting"), decor)
             entry = options.entrance(parts, layout, recipe, project_id, labels)
@@ -171,10 +195,20 @@ def build(recipe, project_id, assets, labels, dimensions=None):
             if _fits(parts, recipe):
                 break
         if verified is None:
+            # A sampled organic outline can pinch off a route even though its
+            # cells were connected. Retry the reserved placement once; never
+            # offer a seed-dependent room count or silently drop a chamber.
+            if not recipe.get("_reserved"):
+                return build({**recipe, "_reserved": True}, project_id, assets, labels, dimensions)
             raise DungeonError("The generated layout could not be verified. Try another seed.")
         parts = verified
         if _fits(parts, recipe):
             break
+    if getattr(layout, "emitted_water_area", None) is not None:
+        water_percent = round(100 * layout.emitted_water_area / area, 2)
+        for warning in layout.warnings:
+            if warning["template"] == "Water is limited to {percent}% by the available terrain.":
+                warning["params"]["percent"] = water_percent
     walkthrough = []
     if layout.mechanisms:
         if verify.puzzle_solution(layout, parts["walls"], parts["doors"]) is None:
@@ -248,7 +282,8 @@ def decoration_sizes(campaign_id, recipe, assets):
         if SLOT_ROLES[slot] != "decoration" or choice is None:
             continue
         wanted.update(item.get("assetId") for item in assets
-                      if item.get("role") == "decoration" and (item.get("assetId") == choice.get("assetId")
+                      if (recipe.get("collection") is None or _collection(item) == recipe["collection"])
+                      and item.get("role") == "decoration" and (item.get("assetId") == choice.get("assetId")
                                                                or choice.get("family") and item.get("family") == choice["family"]))
     wanted = {value for value in wanted if isinstance(value, str)}
     if not wanted:
@@ -281,7 +316,8 @@ def preview(campaign_id, user_id, payload):
         "schemaVersion": 3, "name": services.title(payload.get("name")),
         "columns": recipe["columns"], "rows": recipe["rows"], "cellSize": recipe["cellSize"],
         # The sea of a world map, the rock around a variant's caves and open ground are its background.
-        "background": look.get("sea") or look["background"] or look.get("ground") or background,
+        "background": (recipe.get("backgroundColor") or look.get("sea") or look["background"]
+                       or look.get("ground") or background),
         "assets": assets, "layers": parts["layers"], "floors": parts["floors"], "walls": parts["walls"],
         "doors": parts["doors"], "decorations": parts["decorations"], "lights": parts["lights"], "particles": [],
         "shaders": [],

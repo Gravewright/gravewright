@@ -5,7 +5,7 @@
 Escolha **Windows**, **macOS** (Apple Silicon ou Intel), **Linux** ou
 **Código-fonte** no [site](https://gravewright.com/pt-br.html). O ZIP completo
 da plataforma inclui o launcher e a aplicação. Confira o arquivo `.sha256`
-correspondente na [release 0.4.0](https://github.com/Gravewright/gravewright/releases/tag/v0.4.0).
+correspondente na [release 0.4.1](https://github.com/Gravewright/gravewright/releases/tag/v0.4.1).
 O ZIP de código-fonte contém instaladores de terminal, sem o binário gráfico.
 
 Extraia o pacote completo em uma pasta gravável. Abra `Gravewright.exe` no

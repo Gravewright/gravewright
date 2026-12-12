@@ -37,8 +37,11 @@ Every stage preserves these rules:
 - **Independent of RPG systems.** Core patterns use generic nodes: doors, regions,
   messages, dice requests, teleport. Damage, checks, monsters and loot belong to
   system packages through a future authorized contract.
-- **No bundled content.** Core ships no dungeon artwork, monster lists, treasure
-  tables or rulebook text. Art-dependent patterns use the campaign's own images.
+- **Authorized artwork only.** The included free asset packs must permit
+  redistribution and retain source, license and credits. Art-dependent patterns
+  use images imported into the campaign. Core ships no proprietary artwork,
+  monster lists, treasure tables or rulebook text. Decision 14 supersedes the
+  original restriction on all bundled artwork.
 - **GM-only and bounded.** Generation, recipes and provenance are visible only to
   campaign GMs. Input size, work, object counts and attempts are bounded before
   any expensive operation.
@@ -269,7 +272,7 @@ is saved by the normal autosave. The document gains one optional schema-3 field:
 
 ## Editor experience
 
-- The **Masmorras Procedurais** (Procedural dungeons) button in the top bar of the
+- The **Procedural maps** button in the top bar of the
   redesigned Map Builder opens an application modal with keyboard, focus,
   scrolling and small-viewport support.
 - The form offers seed (with a random-seed button), size presets bounded by the
@@ -318,7 +321,7 @@ are documented in [Map Builder](map-builder.md#practical-limits) and
 | Bound | Proposed value |
 | --- | --- |
 | Recipe body | 16 KB |
-| Rooms | 2–32 |
+| Rooms | 1 to the server-calculated capacity for the dimensions, type and variant (at most 32) |
 | Pattern instances | 24 |
 | Generated objects | 1,500 of the 2,000 builder objects |
 | Generated presence areas | 64 of the 128 allowed per scene |
@@ -344,7 +347,7 @@ Each stage delivers a reviewable, playable result before the next begins.
 
 **Scope:** reorganize the existing editor into the owner's layout, without removing
 any capability. Top bar: brand, project dropdown (replacing the Projects tab), save
-state, **Masmorras Procedurais**, Preview and Generate scene (Update scene when the
+state, **Procedural maps**, Preview and Generate scene (Update scene when the
 map already has one), and a ☰ menu with Back to game, Test behavior, Builder tools,
 Settings and Review. A second bar holds the Tiles/Painting mode (◇), the brush
 choice, brush size, snap to grid, and undo/redo. A left rail holds select, paint,
@@ -571,7 +574,7 @@ patterns and fill encounter or treasure slots; prefab rooms from **My objects**.
 
 Recorded on 2026-12-05; they supersede the earlier pending list.
 
-1. **Entry point.** A **Masmorras Procedurais** button in the top bar of a
+1. **Entry point.** A **Procedural maps** button in the top bar of a
    redesigned Map Builder (stage 0), inside a project, reusing its library,
    autosave and undo.
 2. **Layout types.** Dungeon, cave and hybrid, all in stage 1 (extended by
@@ -587,7 +590,7 @@ Recorded on 2026-12-05; they supersede the earlier pending list.
 6. **Textures and sprites by AI.** Postponed.
 7. **Provenance** stays in the optional `procedural` document field; **re-roll**
    after manual edits replaces the content after confirmation until stage 6; **no
-   bundled art**; **system packages** may contribute patterns in stage 7.
+   bundled art** (superseded by decision 14); **system packages** may contribute patterns in stage 7.
 8. **Materials** (added the same day, before stage 1). The generation modal offers,
    for each material slot (floor, wall, door): **Default**, which leaves the
    elements without an image so they use the builder's default appearance (solid
@@ -602,7 +605,7 @@ Recorded on 2026-12-05; they supersede the earlier pending list.
    dungeons (BSP + cellular automata + A*), castles (BSP + shape grammar), temples
    (graph grammar + BSP), catacombs (random walk + MST), labyrinths (randomized
    Prim or Kruskal), ruins (WFC + noise), forests (simplex noise + Poisson disk),
-   cities (Voronoi + L-system + shape grammar), world maps (fractal noise + Voronoi
+   cities (Voronoi + winding avenues + shape grammar), world maps (fractal noise + Voronoi
    + erosion) and puzzle dungeons (graph grammar + constraint solver). Puzzle
    dungeons carry stage 2's locks, plates, traps, secret doors and shortcuts.
 10. **Refinement, variants and object slots** (added on 2026-12-06). The owner asked
@@ -654,6 +657,26 @@ Recorded on 2026-12-05; they supersede the earlier pending list.
     with stable provenance and no system-specific movement penalties. Recipes
     persist all choices. The next requested stage is map manipulation through
     the existing MCP integration, described in [MCP](mcp.md).
+
+14. **Procedural maps and licensed asset packs** (2026-12-12). The owner
+    authorized bundling free map assets with credits and requested varied room
+    shapes, smoother terrain, editable backgrounds, clearer errors and controls
+    appropriate to each map type. The entry point is **Procedural maps**.
+    Generator metadata is version 5; layout random streams remain version 2.
+    Traditional dungeons include circular, oval, octagonal and cross-shaped
+    rooms alongside rectangles, with matching floor and collision geometry.
+    Chambers smaller than five cells on either side retain rectangular shapes
+    to leave space for door approaches.
+    Open-world coasts, banks and biomes use interpolated field contours instead
+    of rounded cell steps. Water coverage is calibrated against polygon area;
+    constrained indoor and dry-route shores retain their protected boundaries.
+    World biomes keep smoothing when water coverage is explicit. The optional
+    `backgroundColor` recipe field accepts null (theme default) or `#RRGGBB`;
+    it overrides the document background and untextured full-map base layers.
+    World maps need no user-supplied room count and skip indoor room-density
+    validation. Existing saved geometry and provenance remain readable.
+    Bundled art is an optional import into the campaign library, with credits
+    and license notices; restricted free downloads are not redistributed.
 
 ## Out of scope
 

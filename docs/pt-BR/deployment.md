@@ -2,7 +2,7 @@
 
 [Documentação](../README.pt-BR.md) · [English](../en/deployment.md)
 
-Este guia cobre a implantação em servidores. Para uso local, use o [launcher gráfico](launcher.md), que prepara e controla o Runner dentro da instalação. As alternativas de terminal continuam disponíveis para [Windows](windows-runner.md), [Linux](linux-runner.md) e [macOS](macos-runner.md). Antes de atualizar para a **0.4.0**, siga o [guia de atualização e recuperação](upgrading.md).
+Este guia cobre a implantação em servidores. Para uso local, use o [launcher gráfico](launcher.md), que prepara e controla o Runner dentro da instalação. As alternativas de terminal continuam disponíveis para [Windows](windows-runner.md), [Linux](linux-runner.md) e [macOS](macos-runner.md). Antes de atualizar para a **0.4.1**, siga o [guia de atualização e recuperação](upgrading.md).
 
 ## Rede, HTTPS e WebSockets
 

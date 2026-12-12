@@ -40,7 +40,7 @@ def blob(layout, chamber, noise, zone=1, room=0, protect=True, allow=lambda x, y
     return cells
 
 
-def meander(layout, search, start, goal, noise, passable, scale=5.0, strength=3.2, floor_cost=None):
+def meander(layout, search, start, goal, noise, passable, scale=5.0, strength=3.2, floor_cost=None, *, diagonal=False):
     """An A* route whose cost follows a noise field, so it winds instead of running straight."""
     columns = layout.columns
 
@@ -50,7 +50,7 @@ def meander(layout, search, start, goal, noise, passable, scale=5.0, strength=3.
             value = min(value, floor_cost)
         return value
 
-    return search.route(layout, start, goal, passable, cost)
+    return search.route(layout, start, goal, passable, cost, diagonal=diagonal)
 
 
 def brush(layout, path, noise, allow, zone=CORRIDOR, low=MIN_BRUSH, high=MAX_BRUSH, phase=0.0):

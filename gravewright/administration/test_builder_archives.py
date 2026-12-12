@@ -56,9 +56,13 @@ class BuilderArchiveTests(TestCase):
         self.assertEqual(BuilderObjectPreset.objects.get(pk=preset_id).document, self.document)
 
     def test_clone_remaps_project_scene_folder_and_asset_references(self):
+        self.asset.builder_metadata = {"role": "floor", "collection": "Garden",
+            "pack": {"moduleId": "example.art", "author": "Example artist", "license": "CC0-1.0"}}
+        self.asset.save(update_fields=["builder_metadata"])
         restored = import_campaign(export_campaign(self.campaign), self.user, "Imported workshop")
         project = MapBuilderProject.objects.get(campaign=restored)
         asset = MapAsset.objects.get(campaign=restored)
+        self.assertEqual(asset.builder_metadata, self.asset.builder_metadata)
         self.assertNotEqual(project.pk, self.project.pk)
         self.assertNotEqual(asset.pk, self.asset.pk)
         self.assertEqual(project.version, 3)

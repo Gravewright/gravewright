@@ -12,7 +12,7 @@ import time
 from uuid import uuid4
 
 import map_builder_blueprints as harness
-from map_builder import builder_category, MEASURE, builder_sidebar, builder_tool, builder_workspace, change_locale
+from map_builder import builder_options, builder_category, MEASURE, builder_sidebar, builder_tool, builder_workspace, change_locale
 from map_builder_asset_removal import BuilderReview
 from map_builder_free_paint import SVG_RASTER
 from map_builder_reference import set_name, upload_asset, wait_ready
@@ -147,7 +147,7 @@ def check_browser(base, seed, output, executable):
             page.mouse.up()
 
         def control(selector, value):
-            field = page.locator(selector)
+            field = builder_options(page, selector)
             field.scroll_into_view_if_needed()
             if field.evaluate('el=>el.tagName') == 'SELECT':
                 field.select_option(str(value))
@@ -416,7 +416,7 @@ def check_browser(base, seed, output, executable):
                 with page.expect_response(lambda response: response.url.endswith('/generate')) as generated:
                     pending[0].continue_()
                 assert generated.value.ok, generated.value.text()
-                page.wait_for_url(f'{base}/game/{campaign}')
+                page.wait_for_url(f'{base}/game/{campaign}?layer=composition')
                 final = review.project(project['id'])
                 assert final['document'] == project['document']
                 with generated_image(page, final) as image:
@@ -464,11 +464,12 @@ def check_browser(base, seed, output, executable):
                 expect(modes).to_have_value('paint')
                 page.locator('[data-builder-quick-tool=paint]').click()
                 builder_sidebar(page, 'tools')
+                builder_options(page, '[data-builder-terrain-hardness]')
                 expect(page.locator('[data-builder-terrain-hardness]')).to_be_visible()
                 expect(page.locator('[data-builder-terrain-intensity]')).to_be_visible()
-                # The options bar scrolls horizontally on narrow screens; each control can be brought into view.
+                # The tool settings panel scrolls vertically; every field stays reachable.
                 for selector in ('[data-builder-terrain-hardness]', '[data-builder-terrain-intensity]'):
-                    page.locator(selector).scroll_into_view_if_needed()
+                    builder_options(page, selector).scroll_into_view_if_needed()
                     expect(page.locator(selector)).to_be_in_viewport()
                 metrics = root.evaluate(MEASURE)
                 assert not metrics['tiny'] and not metrics['overflow'], (locale, width, metrics)

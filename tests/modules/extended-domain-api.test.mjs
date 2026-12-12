@@ -113,3 +113,18 @@ test('ownership calls retain explicit document identity and caller revisions', a
   assert.equal(api.ownership.get, undefined);
   assert.ok(Object.isFrozen(api.ownership));
 });
+
+
+test('image-pack APIs expose explicit methods and preserve import retry identity', async () => {
+  const calls = [];
+  const api = createDomainApi(async (...args) => { calls.push(args); return {}; });
+  const options = { requestId: 'one-import', signal: new AbortController().signal };
+  await api.mapBuilder.assetPacks({}, options);
+  await api.mapBuilder.importAssetPack({ moduleId: 'example.art', packId: 'garden' }, options);
+  assert.deepEqual(calls.map(call => call.slice(0, 3)), [
+    ['mapBuilder', 'assetPacks', {}],
+    ['mapBuilder', 'importAssetPack', { moduleId: 'example.art', packId: 'garden' }],
+  ]);
+  assert.ok(calls.every(call => call[3] === options));
+  assert.equal(api.capabilities().domains.mapBuilder.importAssetPack, 'import-asset-pack');
+});

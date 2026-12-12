@@ -23,7 +23,7 @@ Regras, escolhas, layouts, automações e traduções de jogos ficam juntos em u
 instalado separadamente em Módulos. O núcleo valida descritores, autorização e
 armazenamento sem interpretar regras de jogos. As versões acima identificam
 hosts mínimos históricos; veja os detalhes atuais de atualização nas
-[notas da 0.4.0](../releases/0.4.0.md) e os marcadores atuais de Python e navegador
+[notas da 0.4.1](../releases/0.4.1.md) e os marcadores atuais de Python e navegador
 na [referência da API](api.md).
 
 ## Confiança e limites da instalação
@@ -71,7 +71,7 @@ example.actor-counter/
 }
 ```
 
-Escolha sua licença real e inclua seu texto em `LICENSE.txt`. A licença da extensão não precisa corresponder ao valor ilustrativo acima; consulte a política de licenciamento. O schema rejeita campos desconhecidos e exige todos os campos mostrados; apenas um [módulo de compêndio](#compêndios-fornecidos-por-pacotes) pode omitir `entry`. IDs precisam de pelo menos um ponto ou hífen, começar com letra minúscula e usar letras minúsculas/dígitos em seus componentes. Versões possuem três números, sem sufixos de pré-lançamento/build. Intervalos do SDK aceitam comparações separadas por espaços, como `>=1.0.0 <2.0.0`; não aceitam `^`, `~`, curingas ou `||`. O carregador verifica o SDK **1.0.0**; a API de domínio separada informa **1.2.0**.
+Escolha sua licença real e inclua seu texto em `LICENSE.txt`. A licença da extensão não precisa corresponder ao valor ilustrativo acima; consulte a política de licenciamento. O schema rejeita campos desconhecidos e exige todos os campos mostrados; um [módulo de compêndio](#compêndios-fornecidos-por-pacotes) ou [módulo de imagens](#módulos-de-imagens-para-o-map-builder) pode omitir `entry`. IDs precisam de pelo menos um ponto ou hífen, começar com letra minúscula e usar letras minúsculas/dígitos em seus componentes. Versões possuem três números, sem sufixos de pré-lançamento/build. Intervalos do SDK aceitam comparações separadas por espaços, como `>=1.0.0 <2.0.0`; não aceitam `^`, `~`, curingas ou `||`. O carregador verifica o SDK **1.0.0**; a API de domínio separada informa **1.2.0**.
 
 O contrato de domínio oferece `api.capabilities()` para descrever métodos explícitos sem conceder permissões. Pacotes de sistema confiáveis registram suas próprias operações com `api.systems.register_api(system_id, operations)` em `AppConfig.ready()`; módulos de navegador descobrem o provedor da campanha atual por `api.system.state()` e o chamam por `api.system.call(operation, data, options)`. Uploads binários recebem `File`/`Blob`; downloads retornam `{blob, name, contentType, size}`. Esses métodos preservam CSRF, autorização nativa, leases de ativação e o ciclo de vida do contexto; o descarte cancela operações pendentes. Veja a [referência da API](api.md) para payloads, revisões e opções de tempo limite.
 
@@ -759,3 +759,87 @@ imediatamente. Abrir após o descarte gera `stale_context`; abrir um elemento
 já montado gera `conflict`. O helper está disponível em `start`, `customize`,
 registro e callbacks de superfícies. `api.ui.register` conserva seu
 comportamento restrito à fase de registro.
+
+## Módulos de imagens para o Map Builder
+
+Módulos de imagens são pacotes comuns com manifesto, catálogos JSON e imagens
+locais PNG/JPEG/WebP. Não precisam de `entry` nem JavaScript; uma entrada opcional
+pode fornecer recursos adicionais. Instale o ZIP em **Módulos → Instalar de ZIP**,
+ative a versão na campanha e abra **Map Builder → Instalar pacotes de módulos**.
+O recurso começa na 0.4.1; versões anteriores rejeitam o novo campo do manifesto.
+
+`manifest.json` mínimo (use a licença real das suas imagens):
+
+```json
+{
+  "id": "example.overhead-art",
+  "name": "Overhead Art",
+  "version": "1.0.0",
+  "sdk": {"requires": ">=1.0.0 <2.0.0", "tested": "1.0.0"},
+  "description": "Top-down textures and objects for Map Builder",
+  "author": "Your name",
+  "license": "CC0-1.0",
+  "mapBuilder": {"packs": ["packs/garden.json"]}
+}
+```
+
+`packs/garden.json`, com caminhos relativos à raiz do pacote:
+
+```json
+{
+  "id": "garden",
+  "name": "Garden",
+  "author": "Your name",
+  "license": "CC0-1.0",
+  "perspective": "top-down",
+  "assets": [
+    {"id": "grass", "name": "Grass", "file": "art/grass.png", "role": "floor", "collection": "Garden"},
+    {"id": "tree", "name": "Tree", "file": "art/tree.png", "role": "decoration", "collection": "Garden", "family": "Trees"}
+  ]
+}
+```
+
+Inclua `art/grass.png`, `art/tree.png` e o texto da licença no ZIP, junto de
+`manifest.json` e `packs/garden.json`. `source` e `licenseUrl` são links HTTP(S)
+opcionais de créditos no catálogo. As categorias são `floor` (chão), `wall`
+(parede), `door` (porta) e `decoration` (objeto). Coleção e família aceitam até
+80 caracteres; cada família contém uma única categoria. As imagens devem ter
+vista diretamente de cima, declarada por `perspective: "top-down"`; esse campo
+não converte a perspectiva da imagem.
+
+Cada pacote aceita até 16 catálogos, com 1–512 imagens cada. Os limites são 1 MiB
+por JSON, 16 MiB/16 milhões de pixels por imagem estática e 256 milhões de pixels
+decodificados por catálogo, além dos limites normais do ZIP. `mapBuilder` não pode
+ser combinado com `system`, `content`, `locales` ou `django`. O servidor valida
+caminhos, formatos decodificados, integridade e ativação na campanha; não aceita
+URLs remotas de imagens nem catálogos executáveis.
+
+O mestre importa cópias para a biblioteca da campanha, com créditos e categorias.
+Repetir a importação não duplica imagens. Desativar ou remover o módulo não apaga
+as cópias em uso. Classificar no projeto é uma edição separada, com revisão;
+importar não altera a cena. O instalador integrado adiciona as classificações em
+uma única etapa de desfazer.
+
+Um módulo com código usa o `api` recebido do host:
+
+```js
+const {packs} = await api.mapBuilder.assetPacks();
+const pack = packs.find(pack => pack.moduleId === 'example.overhead-art');
+const requestId = crypto.randomUUID(); // Reuse only when retrying this import.
+const imported = await api.mapBuilder.importAssetPack(
+  {moduleId: pack.moduleId, packId: pack.id}, {requestId}
+);
+const {project} = await api.mapBuilder.read({projectId});
+const known = new Set(project.document.assets.map(asset => asset.assetId));
+project.document.assets.push(...imported.classifications.filter(asset => !known.has(asset.assetId)));
+await api.mapBuilder.save({
+  projectId, expectedVersion: project.version,
+  folderId: project.folderId, document: project.document
+});
+```
+
+Em Python: `api.map_builder.asset_packs(campaign_id, user_id)` e
+`api.map_builder.import_asset_pack(campaign_id, user_id, module_id, pack_id,
+request_id=uuid)`. As duas chamadas exigem mestre da campanha; chamadas de módulos
+montados também mantêm a validação de ativação. Leia o projeto antes de salvar e,
+em conflito de revisão, atualize os dados em vez de substituir a versão esperada.

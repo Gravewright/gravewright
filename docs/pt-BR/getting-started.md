@@ -2,18 +2,18 @@
 
 [Documentação](../README.pt-BR.md) · [English](../en/getting-started.md)
 
-Para jogar localmente, baixe o **ZIP completo da sua plataforma na 0.4.0** pela
-[página da release](https://github.com/Gravewright/gravewright/releases/tag/v0.4.0)
+Para jogar localmente, baixe o **ZIP completo da sua plataforma na 0.4.1** pela
+[página da release](https://github.com/Gravewright/gravewright/releases/tag/v0.4.1)
 e confira o arquivo `.sha256` correspondente. Extraia em uma pasta gravável,
 mantenha os arquivos do projeto juntos e abra o [launcher gráfico](launcher.md):
 
 | Plataforma | Pacote | Abrir |
 | --- | --- | --- |
-| Windows x64 | `Gravewright-0.4.0-windows-x64.zip` | `Gravewright.exe` |
-| Linux x86_64 | `Gravewright-0.4.0-linux-x86_64.zip` | `Gravewright.AppImage` |
-| macOS Apple Silicon | `Gravewright-0.4.0-macos-arm64.zip` | `Gravewright.app` |
-| macOS Intel | `Gravewright-0.4.0-macos-x86_64.zip` | `Gravewright.app` |
-| Código-fonte / instalação manual | `Gravewright-0.4.0-django.zip` | Instalador da plataforma ou o fluxo de terminal abaixo |
+| Windows x64 | `Gravewright-0.4.1-windows-x64.zip` | `Gravewright.exe` |
+| Linux x86_64 | `Gravewright-0.4.1-linux-x86_64.zip` | `Gravewright.AppImage` |
+| macOS Apple Silicon | `Gravewright-0.4.1-macos-arm64.zip` | `Gravewright.app` |
+| macOS Intel | `Gravewright-0.4.1-macos-x86_64.zip` | `Gravewright.app` |
+| Código-fonte / instalação manual | `Gravewright-0.4.1-django.zip` | Instalador da plataforma ou o fluxo de terminal abaixo |
 
 Clique em **Preparar e iniciar**. As ferramentas e dependências ausentes são
 baixadas; depois o VTT abre em `http://127.0.0.1:3000` por padrão. As próximas
@@ -30,8 +30,9 @@ notarização. Consulte [Linux](linux-runner.md), [macOS](macos-runner.md) ou
 [Windows](windows-runner.md) para requisitos e alternativas pelo terminal.
 
 Para uma instalação existente, siga [atualização](upgrading.md) antes de
-substituir arquivos. As [notas da 0.4.0](../releases/0.4.0.md) cobrem launcher,
-mapas, assistente, ComfyUI opcional e migração das configurações.
+substituir arquivos. As [notas da 0.4.1](../releases/0.4.1.md) cobrem desenho de salas,
+spray de objetos, mapas procedurais, assets com créditos, a biblioteca e a
+migração de metadados de imagens.
 
 ## Instalação manual pelo código-fonte
 

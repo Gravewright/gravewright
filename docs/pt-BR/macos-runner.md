@@ -4,12 +4,12 @@
 
 O [launcher gráfico](launcher.md) é a entrada para uso no desktop. Os scripts abaixo continuam disponíveis para terminal, diagnóstico e automação.
 
-Baixe o pacote completo macOS Apple Silicon (`Gravewright-0.4.0-macos-arm64.zip`) / Intel (`Gravewright-0.4.0-macos-x86_64.zip`) pela
-[release 0.4.0](https://github.com/Gravewright/gravewright/releases/tag/v0.4.0),
+Baixe o pacote completo macOS Apple Silicon (`Gravewright-0.4.1-macos-arm64.zip`) / Intel (`Gravewright-0.4.1-macos-x86_64.zip`) pela
+[release 0.4.1](https://github.com/Gravewright/gravewright/releases/tag/v0.4.1),
 confira o SHA-256 correspondente e extraia antes de abrir `Gravewright.app`.
 Escolha **Preparar e iniciar**; veja os requisitos e controles no
 [guia do launcher](launcher.md). O pacote de código-fonte
-`Gravewright-0.4.0-django.zip` usa os scripts abaixo.
+`Gravewright-0.4.1-django.zip` usa os scripts abaixo.
 
 ## Instalar, configurar e executar
 

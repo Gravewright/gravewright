@@ -82,6 +82,18 @@ async function buildAssets({ root = projectRoot, outputRoot = root, dependencies
   // Pixi probes and deliberately loses an extra context even when a caller has
   // supplied the actual WebGL context. Honor that context before probing.
   const providedContext = { name: 'pixi-provided-context', setup(build) {
+    // An empty batch is a valid zero-count draw, including at a nonzero offset.
+    // Pixi's truthy fallback expands it to the entire index/vertex buffer and
+    // can read beyond its end. Keep omitted counts and explicit zero distinct.
+    build.onLoad({ filter: /[/\\]GlGeometrySystem\.mjs$/ }, async args => {
+      let contents = await fs.promises.readFile(args.path, 'utf8');
+      for (const fallback of ['geometry.indexBuffer.data.length', 'geometry.vertexCount']) {
+        const before = 'size || ' + fallback;
+        if (contents.split(before).length !== 3) throw Error('Review the Pixi zero-count draw compatibility patch.');
+        contents = contents.replaceAll(before, 'size ?? ' + fallback);
+      }
+      return { contents, loader: 'js' };
+    });
     build.onLoad({ filter: /[/\\]autoDetectRenderer\.mjs$/ }, async args => {
       const original = await fs.promises.readFile(args.path, 'utf8');
       const before = 'rendererType === "webgl" && isWebGLSupported(\n      options.failIfMajorPerformanceCaveat ?? AbstractRenderer.defaultOptions.failIfMajorPerformanceCaveat\n    ))';

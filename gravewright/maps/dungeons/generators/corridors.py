@@ -3,6 +3,7 @@
 import math
 
 from ..graphs import assign_roles, bsp, connect, kruskal
+from ..capacity import grid
 from ..layout import (CORRIDOR, LAYOUT_ATTEMPTS, PLACEMENT_TRIES, MARGIN, Layout, doors_at_deeper_end,
                       fill_holes, near_room, rect_room, route_corridors)
 from ..noise import Simplex
@@ -46,12 +47,13 @@ def varied_rooms(columns, rows, count, side, rng, spread=2, low=3, margin=MARGIN
 def traditional(recipe, streams, *, separate=False):
     """Delaunay + MST + A*: rooms of uneven size, a spanning tree of short corridors and loops."""
     look = theme(recipe)
-    for attempt in range(LAYOUT_ATTEMPTS):
+    for attempt in range(0 if recipe.get("_reserved") else LAYOUT_ATTEMPTS):
         side = max(3, room_side(recipe) * look.get("roomScale", 1) * .97 ** attempt)
         rooms = varied_rooms(recipe["columns"], recipe["rows"], recipe["rooms"], side, streams["rooms"],
                              spread=look.get("spread", 2))
         if rooms is None:
             continue
+        shape_rooms(rooms, streams["rooms"])
         layout = Layout(recipe["columns"], recipe["rows"], recipe["type"])
         layout.rooms = rooms
         for number, room in enumerate(rooms, 1):
@@ -66,7 +68,54 @@ def traditional(recipe, streams, *, separate=False):
         if look.get("channels"):
             _channels(layout, look)
         return layout
-    raise unfit(recipe)
+    layout = packed(recipe, streams, separate=separate)
+    _furnish(layout, streams["lighting"], look, recipe.get("detail", 1))
+    if look.get("channels"):
+        _channels(layout, look)
+    return layout
+
+
+def packed(recipe, streams, *, separate=False):
+    """Reserved small chambers and a noncrossing chain when sampling exhausts itself.
+
+    Consecutive boxes share a straight clear lane; the snake never traverses
+    another chamber. Optional loops are omitted rather than risking the tree.
+    """
+    rooms = [rect_room(*box, rect=True) for box in grid(recipe["columns"], recipe["rows"])[:recipe["rooms"]]]
+    if len(rooms) != recipe["rooms"]:
+        raise unfit(recipe)
+    layout = Layout(recipe["columns"], recipe["rows"], recipe["type"])
+    layout.rooms = rooms
+    for number, room in enumerate(rooms, 1):
+        layout.carve_room(room, number)
+    tree = [(index, index + 1) for index in range(len(rooms) - 1)]
+    if not route_corridors(layout, rooms, [(False, edge) for edge in tree], streams, separate=separate, turn=0):
+        raise unfit(recipe)
+    layout.floor_mode = "runs"
+    return _finish(layout, recipe, rooms, tree, [], recipe["loops"], streams)
+
+
+def shape_rooms(rooms, rng):
+    """Vary chamber footprints while retaining their reserved placement boxes.
+
+    Cycle a shuffled palette so ordinary maps contain several recognizable
+    shapes. Small chambers stay rectangular to retain usable door approaches.
+    """
+    shapes = rng.shuffle(["circle", "oval", "octagon", "cross", "rectangle"])
+    eligible = [room for room in rooms if min(room["width"], room["height"]) >= 5]
+    for index, room in enumerate(eligible):
+        shape = shapes[index % len(shapes)]
+        width, height = room["width"], room["height"]
+        if shape == "circle":
+            width = height = min(width, height)
+        elif shape == "oval" and width == height:
+            if width >= 7:
+                height -= 2
+            else:
+                shape = "circle"
+        x = room["x"] + (room["width"] - width) // 2
+        y = room["y"] + (room["height"] - height) // 2
+        room.update(x=x, y=y, width=width, height=height, cx=x + width / 2, cy=y + height / 2, shape=shape)
 
 
 def _furnish(layout, rng, look, detail=1):
@@ -127,7 +176,7 @@ def hybrid(recipe, streams):
     columns, rows = recipe["columns"], recipe["rows"]
     look = theme(recipe)
     low, high = look.get("brush", (.85, 1.3))
-    for attempt in range(LAYOUT_ATTEMPTS):
+    for attempt in range(0 if recipe.get("_reserved") else LAYOUT_ATTEMPTS):
         rng = streams["rooms"]
         parts = bsp(1, 1, columns - 2, rows - 2, recipe["rooms"], rng, minimum=7)
         if parts is None:
@@ -164,7 +213,10 @@ def hybrid(recipe, streams):
         _finish(layout, recipe, rooms, tree, loops, missing, streams)
         _hybrid_dressing(layout, streams["lighting"], look)
         return layout
-    raise unfit(recipe)
+    layout = packed(recipe, streams)
+    layout.smooth, layout.floor_mode, layout.zone_walls = True, "outline", False
+    _hybrid_dressing(layout, streams["lighting"], look)
+    return layout
 
 
 def _hybrid_dressing(layout, rng, look):
@@ -205,7 +257,7 @@ def catacombs(recipe, streams):
     """Random walk + MST: burial chambers joined by narrow galleries lined with niches."""
     columns, rows = recipe["columns"], recipe["rows"]
     look = theme(recipe)
-    for attempt in range(LAYOUT_ATTEMPTS):
+    for attempt in range(0 if recipe.get("_reserved") else LAYOUT_ATTEMPTS):
         side = max(3, min(6, room_side(recipe) * .7 * look.get("roomScale", 1) * .97 ** attempt))
         rooms = varied_rooms(columns, rows, recipe["rooms"], side, streams["rooms"], spread=1)
         if rooms is None:
@@ -227,7 +279,9 @@ def catacombs(recipe, streams):
         _niches(layout, streams["corridors"], look, detail)
         _burials(layout, streams["lighting"], look, detail)
         return layout
-    raise unfit(recipe)
+    layout = packed(recipe, streams)
+    _burials(layout, streams["lighting"], look, recipe.get("detail", 1))
+    return layout
 
 
 def _side_galleries(layout, rng, count):

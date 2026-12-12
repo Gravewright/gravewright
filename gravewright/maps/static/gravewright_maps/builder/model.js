@@ -214,8 +214,8 @@ export function snapWallSegment(document, start, end, { snap = true } = {}) {
     return { x1, y1, x2, y2 };
 }
 function floorGrid(document) {
-    return Number.isInteger(document.columns) && document.columns > 0 && document.columns <= 200
-        && Number.isInteger(document.rows) && document.rows > 0 && document.rows <= 200;
+    return Number.isInteger(document.columns) && document.columns > 0 && document.columns <= builderLimits.maxColumns
+        && Number.isInteger(document.rows) && document.rows > 0 && document.rows <= builderLimits.maxRows;
 }
 function finitePoint(point) {
     return point && Number.isFinite(point.x) && Number.isFinite(point.y);
@@ -487,7 +487,7 @@ export function floodFloorCells(document, point, { layerId } = {}) {
     return cells;
 }
 /** Erase cell areas atomically, preserving all content outside the active layer. */
-export function eraseFloorCells(document, cells, { layerId, maxObjects = 2000, fragmentIds = new Map(),
+export function eraseFloorCells(document, cells, { layerId, maxObjects = builderLimits.maxObjects, fragmentIds = new Map(),
     makeId = () => crypto.randomUUID() } = {}) {
     const failure = error => ({ ok: false, changed: false, error });
     if (!floorGrid(document) || !Array.isArray(cells) || !Number.isInteger(maxObjects) || maxObjects < 1 || maxObjects > builderLimits.maxObjects)
@@ -521,7 +521,7 @@ export function eraseFloorCells(document, cells, { layerId, maxObjects = 2000, f
 }
 /** Apply concrete tile choices atomically; callers retain choices across gesture previews. */
 export function paintFloorCells(document, cells, { layerId, assetIds = [null], rotation = 0, choices = new Map(),
-    random = Math.random, maxObjects = 2000, fragmentIds = new Map(), onError, makeId = () => crypto.randomUUID() } = {}) {
+    random = Math.random, maxObjects = builderLimits.maxObjects, fragmentIds = new Map(), onError, makeId = () => crypto.randomUUID() } = {}) {
     if (!floorGrid(document) || !Array.isArray(cells) || !assetIds.length || ![0, 90, 180, 270].includes(rotation)
         || !Number.isInteger(maxObjects) || maxObjects < 1 || maxObjects > builderLimits.maxObjects) return false;
     const layer = document.layers?.find(value => value.id === layerId);
@@ -574,7 +574,7 @@ export function paintFloorCells(document, cells, { layerId, assetIds = [null], r
 /** Paint/erase exact continuous contours in one atomic, bounded operation. */
 export function applyFloorContours(document, contours, { layerId, operation = 'paint', assetIds = [null], rotation = 0,
     editingMode = documentEditingMode(document), paint, choices = new Map(), random = Math.random,
-    maxObjects = 2000, makeId = () => crypto.randomUUID() } = {}) {
+    maxObjects = builderLimits.maxObjects, makeId = () => crypto.randomUUID() } = {}) {
     const failure = error => ({ ok: false, changed: false, refs: [], error });
     if (!floorGrid(document) || !floorLayer(document, layerId)) return failure('Choose a visible, unlocked layer before painting.');
     if (!Array.isArray(contours) || !['paint', 'erase'].includes(operation) || !assetIds.length || ![0, 90, 180, 270].includes(rotation)
@@ -669,7 +669,7 @@ export function fillFloorShape(document, point, { layerId, assetIds = [null], ro
 /** Append one radial paint/erase operator. Earlier rows stay intact for layer compositing. */
 export function applyTerrainStroke(document, points, { layerId, size = 1, hardness = .5, intensity = 1, operation = 'paint',
     assetIds = [null], rotation = 0, paint, choices = new Map(), random = Math.random,
-    maxObjects = 2000, makeId = () => crypto.randomUUID() } = {}) {
+    maxObjects = builderLimits.maxObjects, makeId = () => crypto.randomUUID() } = {}) {
     const failure = error => ({ ok: false, changed: false, refs: [], error });
     if (document?.schemaVersion !== 3 || !Array.isArray(document.layers) || !Array.isArray(document.floors)
         || objectKinds.some(kind => kind in document && !Array.isArray(document[kind]))
@@ -1013,7 +1013,7 @@ export function updateTorchGeometry(document, id, patch) {
 }
 export function duplicateSelection(document, refs, dx = 1, dy = 1, { includeComponents = false } = {}) {
     const items = mutableSelection(document, refs);
-    if (!items.length || objectKinds.reduce((total, kind) => total + (document[kind]?.length || 0), 0) + items.length > 2000
+    if (!items.length || objectKinds.reduce((total, kind) => total + (document[kind]?.length || 0), 0) + items.length > builderLimits.maxObjects
         || (document.regions?.length || 0) + items.filter(({ kind }) => kind === 'regions').length > 128
         || !Number.isFinite(dx) || !Number.isFinite(dy)) return [];
     const next = clone(document), copies = [], componentCopies = new Map(), lightCopies = new Map(), elementCopies = new Map();

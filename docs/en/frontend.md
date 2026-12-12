@@ -963,6 +963,12 @@ This generates only `modules/static/gravewright_modules/frontend-contract.js` fr
 
 `pixi-application.js` initializes the real board or builder-preview WebGL context directly. Shared empty/white textures use initialized, premultiplied pixels. After context restoration, the board rebuilds pooled text textures and schedules a repaint without waiting for user input. The build retains explicit compatibility adjustments for Pixi context detection and restored texture bindings; it fails if upstream source no longer matches those adjustments.
 
+The build also preserves explicit zero draw counts in Pixi's WebGL geometry
+system. Empty batches must not expand to the entire index/vertex buffer at a
+nonzero offset; that produces `GL_INVALID_OPERATION` during animated lighting.
+`node --test tests/effects/pixi-geometry.test.mjs` checks the shipped bundle's
+indexed, non-indexed and instanced draws, including omitted and positive counts.
+
 The standalone `tests/web/firefox_webgl_browser.py` scenario serves built assets and synthetic graphics without campaign data. It checks warning-free startup, transparency and opaque pixels, then deliberately loses/restores the GPU context and compares the complete rendered image. It requires Playwright Firefox.
 
 The **New scene** chooser includes **Empty map**. Its form asks for the scene

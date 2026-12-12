@@ -137,7 +137,8 @@ def catalog(campaign_id, user_id):
         "projects": [summary(row, who) for row in MapBuilderProject.objects.filter(campaign=who.campaign).select_related("scene")],
         "assets": [
             {"id": str(row.pk), "name": row.name,
-             "url": f"/game/map-assets/{row.pk}", "width": row.width, "height": row.height}
+             "url": f"/game/map-assets/{row.pk}", "width": row.width, "height": row.height,
+             **({"builder": row.builder_metadata} if row.builder_metadata else {})}
             for row in MapAsset.objects.filter(campaign=who.campaign, generated_for__isnull=True).order_by("name", "id")
         ],
         "sounds": [{"id": str(row.pk), "name": row.name,
@@ -374,6 +375,13 @@ def number(value, low, high, label, *, integer=False):
     return value
 
 
+def clean_asset_default_size(value):
+    """The preferred longest side, in map cells, for future placements only."""
+    if type(value) not in (int, float) or not math.isfinite(value) or not .05 <= value <= 100:
+        raise services.MapError("Use an asset default size between 0.05 and 100 cells.")
+    return value
+
+
 def clean_wall_properties(item, row):
     """Keep optional authored barrier settings in the native validator's format."""
     properties = {key: item[key] for key in WALL_PROPERTY_FIELDS if key in item}
@@ -556,13 +564,15 @@ def clean_document(raw, who, *, scene_id=None):
         raise services.MapError("The map has too many assets.")
     roles, families = {}, {}
     for item in raw.get("assets", []):
-        fields(item, ("assetId", "role", "name", "collection", "family") if expanded else ("assetId", "role"), "asset")
+        fields(item, ("assetId", "role", "name", "collection", "family", "defaultSize") if expanded else ("assetId", "role"), "asset")
         asset_id = str(identifier(item.get("assetId")))
         role = item.get("role")
         if role not in (("floor", "wall", "door", "decoration") if expanded else ("floor", "wall", "door")) or asset_id in roles:
             raise services.MapError("Invalid map asset classification.")
         roles[asset_id] = role
         entry = {"assetId": asset_id, "role": role}
+        if "defaultSize" in item:
+            entry["defaultSize"] = clean_asset_default_size(item["defaultSize"])
         for key, limit in (("name", 240), ("collection", 80), ("family", 80)):
             if key in item:
                 value = item[key]

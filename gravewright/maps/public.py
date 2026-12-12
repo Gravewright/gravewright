@@ -70,6 +70,13 @@ def invoke(campaign_id, user_id, domain, method, payload, request_id, scene_id=N
 
 def _builder(campaign_id, user_id, method, payload, request_id, target):
     args = campaign_id, user_id
+    if method == "assetPacks":
+        _fields(payload)
+        return {"packs": map_builder.asset_packs(*args)}
+    if method == "importAssetPack":
+        _fields(payload, ("moduleId", "packId"))
+        return map_builder.import_asset_pack(*args, payload["moduleId"], payload["packId"],
+                                             request_id=identifier(request_id))
     if method == "state":
         _fields(payload)
         return map_builder.catalog(*args)

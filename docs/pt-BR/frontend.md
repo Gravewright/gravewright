@@ -1031,6 +1031,13 @@ O script gera somente `modules/static/gravewright_modules/frontend-contract.js` 
 
 `pixi-application.js` inicializa diretamente o contexto WebGL real do tabuleiro ou da prévia do construtor. As texturas vazia/branca compartilhadas usam pixels inicializados e pré-multiplicados. Após a restauração do contexto, o tabuleiro recria texturas de texto reutilizadas e agenda uma renderização sem esperar interação do usuário. A compilação mantém ajustes explícitos de compatibilidade para a detecção de contexto e os vínculos de texturas restaurados do Pixi; ela falha se o código upstream deixar de corresponder aos ajustes.
 
+A compilação também preserva contagens explícitas de zero no sistema de
+geometria WebGL do Pixi. Lotes vazios não podem virar desenhos do buffer inteiro
+a partir de um deslocamento diferente de zero; isso causa `GL_INVALID_OPERATION`
+durante a iluminação animada. `node --test tests/effects/pixi-geometry.test.mjs`
+verifica desenhos indexados, não indexados e instanciados no bundle distribuído,
+incluindo contagens omitidas e positivas.
+
 O cenário independente `tests/web/firefox_webgl_browser.py` serve recursos compilados e gráficos sintéticos sem dados de campanha. Verifica inicialização sem avisos, transparência e pixels opacos; depois provoca perda/restauração do contexto da GPU e compara a imagem renderizada completa. Requer o Firefox do Playwright.
 
 O seletor **Nova cena** inclui **Mapa Vazio**. O formulário pede o nome da cena,

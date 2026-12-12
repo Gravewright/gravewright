@@ -61,6 +61,8 @@ class Layout:
         self.trap_scale = 1          # gauntlet puzzles have more traps
         self.dry_cells = set()       # reserved walkable routes excluded from water
         self.water_cells = set()     # calibrated liquid mask for crossing placement
+        self.water_exclusions = set()  # raised structures, such as piers, stay above liquid and banks
+        self.water_field = None      # continuous water surface and its calibrated level
         self.wall_thickness = .2     # hedges are thicker than stone walls
 
     def index(self, x, y):
@@ -86,7 +88,23 @@ class Layout:
     def carve_room(self, room, number):
         for y in range(room["y"], room["y"] + room["height"]):
             for x in range(room["x"], room["x"] + room["width"]):
+                if not room_contains(room, x + .5, y + .5):
+                    continue
                 self.carve(x, y, number, number)
+
+
+def room_contains(room, x, y):
+    """Test a room's footprint independently of its bounding box."""
+    shape = room.get("shape", "rectangle")
+    dx = abs((x - room["cx"]) / (room["width"] / 2))
+    dy = abs((y - room["cy"]) / (room["height"] / 2))
+    if shape in ("circle", "oval"):
+        return dx * dx + dy * dy <= 1
+    if shape == "octagon":
+        return max(dx, dy) <= 1 and dx + dy <= 1.4
+    if shape == "cross":
+        return max(dx, dy) <= 1 and min(dx, dy) <= .45
+    return max(dx, dy) <= 1
 
 
 def rect_room(x, y, width, height, **extra):
@@ -150,6 +168,12 @@ def sockets(layout, room_number, target, used):
                 outside, border = (right, position), (right, position, right, position + 1)
             if not layout.inside(*outside) or layout.room_of[layout.index(*outside)]:
                 continue
+            # A shaped room does not occupy the corners of its bounding box.
+            # Only place sockets with a real room cell on their inner side.
+            sx, sy = SIDES[side]
+            inner = (outside[0] - sx, outside[1] - sy)
+            if layout.room_of[layout.index(*inner)] != room_number:
+                continue
             if near_room(layout, *outside, {room_number}):
                 continue
             result.append({"room": room_number, "side": side, "position": position, "outside": outside, "edge": border})
@@ -162,13 +186,21 @@ class Search:
     def __init__(self, budget=SEARCH_BUDGET):
         self.budget = budget
 
-    def route(self, layout, start, goal, passable, cost, turn_penalty=0.0):
+    def route(self, layout, start, goal, passable, cost, turn_penalty=0.0, *, diagonal=False):
         columns = layout.columns
-        start_key, goal_key = start[1] * columns + start[0], goal[1] * columns + goal[0]
-        best = {(start_key, 4): 0.0}
-        came = {}
-        queue = [(abs(start[0] - goal[0]) + abs(start[1] - goal[1]), 0.0, start_key, 4)]
         directions = ((0, -1), (1, 0), (0, 1), (-1, 0))
+        if diagonal:
+            directions += ((1, -1), (1, 1), (-1, 1), (-1, -1))
+        initial_heading = len(directions)
+
+        def remaining(x, y):
+            dx, dy = abs(x - goal[0]), abs(y - goal[1])
+            return max(dx, dy) + (math.sqrt(2) - 1) * min(dx, dy) if diagonal else dx + dy
+
+        start_key, goal_key = start[1] * columns + start[0], goal[1] * columns + goal[0]
+        best = {(start_key, initial_heading): 0.0}
+        came = {}
+        queue = [(remaining(*start), 0.0, start_key, initial_heading)]
         while queue:
             _, spent, key, heading = heapq.heappop(queue)
             if key == goal_key:
@@ -191,13 +223,19 @@ class Search:
                 next_key = ny * columns + nx
                 if next_key != goal_key and not passable(nx, ny):
                     continue
-                step = cost(nx, ny) + (turn_penalty if heading not in (4, direction) else 0.0)
+                if dx and dy and (not passable(x + dx, y) or not passable(x, y + dy)):
+                    continue
+                step = cost(nx, ny) * (math.sqrt(2) if dx and dy else 1)
+                step += turn_penalty if heading not in (initial_heading, direction) else 0.0
                 total = spent + step
-                state = (next_key, direction)
+                # Organic routes have no turn cost: visiting the same cell
+                # from eight headings must not repeat the same search work.
+                next_heading = initial_heading if diagonal and not turn_penalty else direction
+                state = (next_key, next_heading)
                 if total < best.get(state, math.inf):
                     best[state] = total
                     came[state] = (key, heading)
-                    heapq.heappush(queue, (total + abs(nx - goal[0]) + abs(ny - goal[1]), total, next_key, direction))
+                    heapq.heappush(queue, (total + remaining(nx, ny), total, next_key, next_heading))
         return None
 
 

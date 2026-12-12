@@ -42,9 +42,11 @@ Toda etapa preserva estas regras:
   portas, regiões, mensagens, pedidos de rolagem, teletransporte. Dano, testes,
   monstros e tesouro pertencem aos pacotes de sistema, por meio de um futuro
   contrato autorizado.
-- **Nenhum conteúdo embutido.** O núcleo não distribui arte de masmorra, listas de
-  monstros, tabelas de tesouro nem texto de livros de regras. Padrões que dependem
-  de arte usam as imagens da própria campanha.
+- **Somente arte autorizada.** Os pacotes gratuitos incluídos precisam permitir
+  redistribuição e preservar origem, licença e créditos. Padrões que dependem
+  de arte usam imagens importadas na campanha. O núcleo não distribui arte
+  proprietária, listas de monstros, tabelas de tesouro nem texto de livros de
+  regras. A decisão 14 substitui a restrição original a toda arte embutida.
 - **Somente para o mestre e limitado.** Geração, receitas e proveniência ficam
   visíveis apenas para os mestres da campanha. Tamanho da entrada, trabalho,
   contagem de objetos e tentativas são limitados antes de qualquer operação cara.
@@ -288,7 +290,7 @@ esquema 3:
 
 ## Experiência no editor
 
-- O botão **Masmorras Procedurais** na barra superior do Map Builder refeito abre
+- O botão **Mapas Procedurais** na barra superior do Map Builder refeito abre
   um modal da aplicação com suporte a teclado, foco, rolagem e telas menores.
 - O formulário oferece seed (com botão de seed aleatória), predefinições de tamanho
   limitadas pelo teto de pixels, quantidade de salas, ciclos, segredos, padrões
@@ -336,7 +338,7 @@ configuráveis atuais estão no [Map Builder](map-builder.md#limites-práticos) 
 | Limite | Valor proposto |
 | --- | --- |
 | Corpo da receita | 16 KB |
-| Salas | 2–32 |
+| Salas | 1 até a capacidade calculada pelo servidor para as dimensões, tipo e variante (no máximo 32) |
 | Instâncias de padrões | 24 |
 | Objetos gerados | 1.500 dos 2.000 objetos do builder |
 | Áreas de presença geradas | 64 das 128 permitidas por cena |
@@ -362,7 +364,7 @@ Cada etapa entrega um resultado revisável e jogável antes que a próxima comec
 
 **Escopo:** reorganizar o editor atual no layout do responsável, sem remover
 nenhuma capacidade. Barra superior: marca, dropdown do projeto (no lugar da aba
-Projetos), estado de salvamento, **Masmorras Procedurais**, Prévia e Gerar cena
+Projetos), estado de salvamento, **Mapas Procedurais**, Prévia e Gerar cena
 (Atualizar cena quando o mapa já tem cena) e um menu ☰ com Voltar ao jogo, Testar
 comportamento, Ferramentas do Builder, Configurações e Revisão. Uma segunda barra
 traz o modo Tiles/Pintura (◇), a escolha do pincel, o tamanho do pincel, aderir à
@@ -611,7 +613,7 @@ pré-montadas a partir de **Meus objetos**.
 
 Registradas em 2026-12-05; substituem a lista de pendências anterior.
 
-1. **Ponto de entrada.** Um botão **Masmorras Procedurais** na barra superior de um
+1. **Ponto de entrada.** Um botão **Mapas Procedurais** na barra superior de um
    Map Builder refeito (etapa 0), dentro de um projeto, reaproveitando biblioteca,
    salvamento automático e desfazer.
 2. **Tipos de layout.** Masmorra, caverna e híbrida, todos na etapa 1 (ampliados
@@ -630,7 +632,7 @@ Registradas em 2026-12-05; substituem a lista de pendências anterior.
 6. **Texturas e sprites pela IA.** Adiados.
 7. A **proveniência** fica no campo opcional `procedural` do documento; a **nova
    rolagem** após edições manuais substitui o conteúdo depois de confirmação até a
-   etapa 6; **nenhuma arte embutida**; **pacotes de sistema** podem contribuir com
+   etapa 6; **nenhuma arte embutida** (substituído pela decisão 14); **pacotes de sistema** podem contribuir com
    padrões na etapa 7.
 8. **Materiais** (acrescentado no mesmo dia, antes da etapa 1). A modal de geração
    oferece, para cada material (chão, parede, porta): **Padrão**, que deixa os
@@ -647,7 +649,7 @@ Registradas em 2026-12-05; substituem a lista de pendências anterior.
    castelos (BSP + gramática de formas), templos (gramática de grafos + BSP),
    catacumbas (caminhada aleatória + MST), labirintos (Prim ou Kruskal aleatório),
    ruínas (WFC + ruído), florestas (ruído simplex + disco de Poisson), cidades
-   (Voronoi + L-system + gramática de formas), mapas-múndi (ruído fractal +
+   (Voronoi + avenidas sinuosas + gramática de formas), mapas-múndi (ruído fractal +
    Voronoi + erosão) e masmorras com enigmas (gramática de grafos + resolvedor de
    restrições). As masmorras com enigmas trazem as trancas, placas, armadilhas,
    portas secretas e atalhos da etapa 2.
@@ -705,6 +707,27 @@ Registradas em 2026-12-05; substituem a lista de pendências anterior.
     estável e sem penalidades de movimento específicas de sistemas. A receita
     salva todas as escolhas. A próxima etapa solicitada é manipular mapas pela
     integração MCP existente, descrita em [MCP](mcp.md).
+
+14. **Mapas Procedurais e pacotes de assets licenciados** (2026-12-12).
+    O responsável autorizou incluir assets gratuitos com créditos e pediu
+    salas de formatos variados, terreno mais suave, fundo editável, erros
+    claros e controles apropriados a cada tipo de mapa. O botão passa a ser
+    **Mapas Procedurais**. A versão do gerador é 5; os fluxos aleatórios do
+    layout continuam na versão 2. Masmorras tradicionais incluem salas
+    circulares, ovais, octogonais e em cruz junto de retângulos, com pisos e
+    colisões correspondentes. Salas menores que cinco células em qualquer lado
+    permanecem retangulares para acomodar os acessos das portas. Biomas
+    mantêm a suavização com porcentagem explícita de água. Costas, margens e
+    biomas abertos usam contornos de campos interpolados em vez de degraus
+    arredondados da grade. A cobertura de água é calibrada pela área dos
+    polígonos; limites internos e caminhos secos mantêm suas bordas protegidas.
+    O campo opcional `backgroundColor` aceita null (padrão
+    do tema) ou `#RRGGBB`; substitui o fundo e as camadas básicas sem textura
+    que cobrem todo o mapa. Mapas-múndi não exigem quantidade de salas e não
+    passam pela validação de densidade de salas internas. Geometria e
+    procedência já salvas continuam legíveis. A arte incluída é uma importação
+    opcional para a biblioteca da campanha, com créditos e licenças; downloads
+    gratuitos com restrição de redistribuição ficam de fora.
 
 ## Fora do escopo
 

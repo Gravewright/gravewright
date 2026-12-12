@@ -327,7 +327,22 @@ export function createCanvasRenderer({ root, getDocument, getView, assetById, on
         }
         $('[data-builder-selection]').style.display = view.preview ? 'none' : '';
     }
-    return { objectNode, ensureTexturePatterns, renderFloors, render, renderSelection, renderLayerVisibility,
+    function roomPreview(doc, refs) {
+        const group = svg('g', { 'data-builder-room-preview': '', opacity: .7, 'pointer-events': 'none' });
+        const ids = new Set(refs.map(ref => ref.id));
+        const walls = doc.walls.filter(item => ids.has(item.id));
+        const previousMeshes = wallMeshes;
+        ensureTexturePatterns(new Set(doc.floors.filter(item => ids.has(item.id) && item.assetId).map(item => `${item.assetId}-${item.rotation || 0}`)));
+        try {
+            wallMeshes = wallJoinGeometry(doc, walls.flatMap(wall => wallSegments(doc, wall).map(span => ({ ...span, wall }))));
+            for (const ref of refs) {
+                const item = doc[ref.kind].find(item => item.id === ref.id);
+                group.append(objectNode(ref.kind, item, doc));
+            }
+        } finally { wallMeshes = previousMeshes; }
+        return group;
+    }
+    return { roomPreview, objectNode, ensureTexturePatterns, renderFloors, render, renderSelection, renderLayerVisibility,
         dispose() {
             if (disposed) return;
             disposed = true;

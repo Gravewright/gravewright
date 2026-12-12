@@ -1,0 +1,63 @@
+Poly Haven — selected overhead surface textures
+License: CC0 1.0 Universal
+https://polyhaven.com/license
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Original 1K JPG diffuse images; no image modifications.
+Selection and descriptive filenames by Gravewright.
+
+Wood Floor — Dimitrios Savva
+https://polyhaven.com/a/wood_floor
+https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_floor/wood_floor_diff_1k.jpg
+SHA-256: 2a1c07687b6dbb214c4b9213739c6d92d425f1f0fc8ab3ac157f105d78240789
+
+Cobblestone Floor 01 — Rob Tuytel
+https://polyhaven.com/a/cobblestone_floor_01
+https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cobblestone_floor_01/cobblestone_floor_01_diff_1k.jpg
+SHA-256: 7630d6a59501cab4d2295b2be47bad892b8dae49895b4bee6bc26fd45c423e05
+
+Forest Ground 01 — Rob Tuytel
+https://polyhaven.com/a/forrest_ground_01
+https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_01/forrest_ground_01_diff_1k.jpg
+SHA-256: 3dd6875cb3908e022a3c45ebbffa5e84c670ff2691fbbb6dc9ea4bff88523800
+
+Coast Sand 01 — Rob Tuytel
+https://polyhaven.com/a/coast_sand_01
+https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_01/coast_sand_01_diff_1k.jpg
+SHA-256: 58af2e40100f7f405703a86d593af64379f822c4786850def23ecfc921450d54
+
+Forest Floor — eye-candy.xyz
+https://polyhaven.com/a/forest_floor
+https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forest_floor/forest_floor_diff_1k.jpg
+SHA-256: f12e5adea1741f9eb7a528bfc621f8267885b9530b74c3a8afdb823899bdbf0b
+
+Monastery Stone Floor — Amal Kumar
+https://polyhaven.com/a/monastery_stone_floor
+https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/monastery_stone_floor/monastery_stone_floor_diff_1k.jpg
+SHA-256: 8e52ec982469ce9da312cefe3126c1dff05b7150234971bc6dff6e31c3c584ae
+
+Rocky Terrain — Amal Kumar
+https://polyhaven.com/a/rocky_terrain
+https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rocky_terrain/rocky_terrain_diff_1k.jpg
+SHA-256: 429315865fd89c150272592f6d93def174c6f69804a565ff08e53627a885579b
+
+Snow 02 — Rob Tuytel
+https://polyhaven.com/a/snow_02
+https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/snow_02/snow_02_diff_1k.jpg
+SHA-256: 523a4e69c90b96d787dd69b897f29a2b3761a017024405c60aa630d1e8e9009a
+
+Moss Wood — Rob Tuytel
+https://polyhaven.com/a/moss_wood
+https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/moss_wood/moss_wood_diff_1k.jpg
+SHA-256: 758a9720d29ca030d505fac0f8fdd90db172882ff149d8ea730c11d57c98924c
+
+Aerial Grass Rock — Rob Tuytel
+https://polyhaven.com/a/aerial_grass_rock
+https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_grass_rock/aerial_grass_rock_diff_1k.jpg
+SHA-256: 57b8041bfe0d0f01430e4dbaad45e7ddddf0a9fc97317f90dbc51f7b0d9e1b5d
+
+Coast Sand 02 — Rob Tuytel
+https://polyhaven.com/a/coast_sand_02
+https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_02/coast_sand_02_diff_1k.jpg
+SHA-256: 6854bc49936d7b2971b579095c21342ad2c8fd1495aa3382b840335202964f53
+

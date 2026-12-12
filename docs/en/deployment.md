@@ -2,7 +2,7 @@
 
 [Documentation](../README.md) · [Português](../pt-BR/deployment.md)
 
-This guide covers server deployments. For local play, use the [graphical launcher](launcher.md), which prepares and controls the installation-local Runner. Terminal alternatives remain available for [Windows](windows-runner.md), [Linux](linux-runner.md) and [macOS](macos-runner.md). Before upgrading to **0.4.0**, follow the [upgrade and recovery guide](upgrading.md).
+This guide covers server deployments. For local play, use the [graphical launcher](launcher.md), which prepares and controls the installation-local Runner. Terminal alternatives remain available for [Windows](windows-runner.md), [Linux](linux-runner.md) and [macOS](macos-runner.md). Before upgrading to **0.4.1**, follow the [upgrade and recovery guide](upgrading.md).
 
 ## Network, HTTPS and WebSockets
 

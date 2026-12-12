@@ -803,5 +803,222 @@
     "version": "fedfad51acc2860b2916a1eef32ba4a500ff31ef",
     "source": "https://raw.githubusercontent.com/AppImage/type2-runtime/fedfad51acc2860b2916a1eef32ba4a500ff31ef/LICENSE",
     "sha256": "aa154fc9070614bbe7921f89db11efd1dba7a1f3a41685958110e2230f9c0ca1"
+  },
+  {
+    "file": "LICENSES/third-party/art/scribble-dungeons/License.txt",
+    "package": "Scribble Dungeons",
+    "version": "1.0",
+    "source": "https://kenney.nl/assets/scribble-dungeons",
+    "sha256": "55b8024d2d21d66460d00eebffaa7f6235b70c92be00a42f0de0e61ca675b5c2"
+  },
+  {
+    "file": "LICENSES/third-party/art/top-down-shooter/License.txt",
+    "package": "Top-down Shooter",
+    "version": "1.0",
+    "source": "https://kenney.nl/assets/top-down-shooter",
+    "sha256": "523b1cf39ad1d569cc5d6abc9e8785668208b9c37f1e29383e2a5f8dda8444bc"
+  },
+  {
+    "file": "LICENSES/third-party/art/polyhaven-textures/SOURCE-NOTICE.txt",
+    "package": "Poly Haven surface textures",
+    "version": "1K diffuse selection",
+    "source": "https://polyhaven.com/license",
+    "sha256": "038f3030fbe07487f5d64ffca9c22022f5a8aa207031d6ba07f474b9b24b3c0f"
+  },
+  {
+    "file": "LICENSES/third-party/art/CC0-1.0.txt",
+    "package": "CC0-1.0",
+    "version": "2019-08-11",
+    "source": "https://creativecommons.org/publicdomain/zero/1.0/legalcode",
+    "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+  },
+  {
+    "file": "LICENSES/third-party/art/prime8-trees/SOURCE-NOTICE.txt",
+    "package": "Trees Top-down Fake Shadow",
+    "version": "2019-08-11",
+    "source": "https://opengameart.org/content/trees-top-down-fake-shadow",
+    "sha256": "0f9267207c3dd67c18d986767ab16244d70acd4fb36673c3fd27e9b8d41c00bf"
+  },
+  {
+    "file": "LICENSES/third-party/art/CC-BY-SA-3.0.txt",
+    "package": "CC-BY-SA-3.0",
+    "version": "1.2",
+    "source": "https://raw.githubusercontent.com/spdx/license-list-data/main/text/CC-BY-SA-3.0.txt",
+    "sha256": "3f941b3b89cf7b8370ceb83cc76d2120d471b58735d8ca60238a751a48d7f72f"
+  },
+  {
+    "file": "LICENSES/third-party/art/omnihunter-furniture/SOURCE-NOTICE.txt",
+    "package": "Omnihunter Basic Furniture",
+    "version": "1.2",
+    "source": "https://opengameart.org/content/top-down-basic-furniture",
+    "sha256": "725ba0bda000553ca28cd850a2882646e90ee6b42431009c5ac3196778cbae25"
+  },
+  {
+    "file": "LICENSES/third-party/art/cozy-topdown-path/SOURCE-NOTICE.txt",
+    "package": "Cozy Top-Down Path",
+    "version": "download 2026-12-12",
+    "source": "https://grab3d.com/tilesets/cozy-topdown-path/",
+    "sha256": "9721311b77ee4a22c92fb6822f595ca01d0552727ed1a90841df9c337c5ebcc1"
+  },
+  {
+    "file": "LICENSES/third-party/art/cozy-topdown-path/LICENSE.txt",
+    "package": "Cozy Top-Down Path",
+    "version": "download 2026-12-12",
+    "source": "https://grab3d.com/tilesets/cozy-topdown-path/",
+    "sha256": "258c3569f455d18bac074b473c45477c69d79553a30fb04889960901c9072ffa"
+  },
+  {
+    "file": "LICENSES/third-party/art/mark-dungeon1/License.txt",
+    "package": "Free Flat Greyscale Dungeon Assets",
+    "version": "reviewed selection",
+    "source": "https://markgosbell.itch.io/70-free-flat-greyscale-dungeon-assets",
+    "sha256": "07620de79404da526208b06507f08389e84df481a4e70901b6369e0f0e603e45"
+  },
+  {
+    "file": "LICENSES/third-party/art/mark-dungeon1/CC0-1.0.txt",
+    "package": "Free Flat Greyscale Dungeon Assets",
+    "version": "reviewed selection",
+    "source": "https://creativecommons.org/publicdomain/zero/1.0/legalcode",
+    "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+  },
+  {
+    "file": "LICENSES/third-party/art/mark-nature/License.txt",
+    "package": "Free Nature Assets Flat Greyscale",
+    "version": "reviewed selection",
+    "source": "https://markgosbell.itch.io/50-free-nature-assets-flat-greyscale",
+    "sha256": "a7de0bb211891295ac7d6b9d7671be2bc02459aba60e328941a75d14b28fd8f4"
+  },
+  {
+    "file": "LICENSES/third-party/art/mark-nature/CC0-1.0.txt",
+    "package": "Free Nature Assets Flat Greyscale",
+    "version": "reviewed selection",
+    "source": "https://creativecommons.org/publicdomain/zero/1.0/legalcode",
+    "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+  },
+  {
+    "file": "LICENSES/third-party/art/mark-dungeon2/License.txt",
+    "package": "Free Flat Greyscale Dungeon Assets 2",
+    "version": "reviewed selection",
+    "source": "https://markgosbell.itch.io/free-flat-greyscale-dungeon-assets",
+    "sha256": "c2c16642365de65b1df020b74ee09eebd6745ea837e1f48594e7311bacd21c92"
+  },
+  {
+    "file": "LICENSES/third-party/art/mark-dungeon2/CC0-1.0.txt",
+    "package": "Free Flat Greyscale Dungeon Assets 2",
+    "version": "reviewed selection",
+    "source": "https://creativecommons.org/publicdomain/zero/1.0/legalcode",
+    "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+  },
+  {
+    "file": "LICENSES/third-party/art/mark-cave/License.txt",
+    "package": "Classic Cave Map Symbols",
+    "version": "reviewed selection",
+    "source": "https://markgosbell.itch.io/classic-cave-map-symbols",
+    "sha256": "868e685202dc45cc743627fde2f5a31b8372ed6bdda6160bf052b905204d842a"
+  },
+  {
+    "file": "LICENSES/third-party/art/mark-cave/CC0-1.0.txt",
+    "package": "Classic Cave Map Symbols",
+    "version": "reviewed selection",
+    "source": "https://creativecommons.org/publicdomain/zero/1.0/legalcode",
+    "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+  },
+  {
+    "file": "LICENSES/third-party/art/mark-classic-dungeon/License.txt",
+    "package": "Classic Dungeon Map Symbols",
+    "version": "reviewed selection",
+    "source": "https://markgosbell.itch.io/classic-dungeon-map-symbols",
+    "sha256": "c75c0ea9cc64b576622af559b8be0b1dee3f8a6190412e7eefd6eb8c375e2dfe"
+  },
+  {
+    "file": "LICENSES/third-party/art/mark-classic-dungeon/CC0-1.0.txt",
+    "package": "Classic Dungeon Map Symbols",
+    "version": "reviewed selection",
+    "source": "https://creativecommons.org/publicdomain/zero/1.0/legalcode",
+    "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+  },
+  {
+    "file": "LICENSES/third-party/art/mark-scifi/License.txt",
+    "package": "Classic Science Fiction Symbols",
+    "version": "reviewed selection",
+    "source": "https://markgosbell.itch.io/classic-science-fiction-symbols",
+    "sha256": "177143001d84d8a48edfcf742d5046f1c06deee454adb5fb73435e31c8af8abb"
+  },
+  {
+    "file": "LICENSES/third-party/art/mark-scifi/CC0-1.0.txt",
+    "package": "Classic Science Fiction Symbols",
+    "version": "reviewed selection",
+    "source": "https://creativecommons.org/publicdomain/zero/1.0/legalcode",
+    "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+  },
+  {
+    "file": "LICENSES/third-party/art/kenney-furniture/License.txt",
+    "package": "Furniture Pack · Top-down",
+    "version": "reviewed selection",
+    "source": "https://opengameart.org/content/furniture-kit",
+    "sha256": "f2e61608341204c8e28650702cdff7c87c946aec4b8ef83096c8a5c16a52cd5f"
+  },
+  {
+    "file": "LICENSES/third-party/art/kenney-furniture/CC0-1.0.txt",
+    "package": "Furniture Pack · Top-down",
+    "version": "reviewed selection",
+    "source": "https://creativecommons.org/publicdomain/zero/1.0/legalcode",
+    "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+  },
+  {
+    "file": "LICENSES/third-party/art/kenney-cartography/License.txt",
+    "package": "Cartography Pack · Planar Graphics",
+    "version": "reviewed selection",
+    "source": "https://opengameart.org/content/cartography-pack",
+    "sha256": "398d6ca6ec814131392cd8f3b10e34214af3e2ce19f22c967d848f8adfef999c"
+  },
+  {
+    "file": "LICENSES/third-party/art/kenney-cartography/CC0-1.0.txt",
+    "package": "Cartography Pack · Planar Graphics",
+    "version": "reviewed selection",
+    "source": "https://creativecommons.org/publicdomain/zero/1.0/legalcode",
+    "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+  },
+  {
+    "file": "LICENSES/third-party/art/ambientcg-textures/SOURCE-NOTICE.txt",
+    "package": "ambientCG surface textures",
+    "version": "1K Color selection",
+    "source": "https://docs.ambientcg.com/license/",
+    "sha256": "57746d334b19e65b2414d794d644165b423106cdc0717423bdd2217f3c2df05f"
+  },
+  {
+    "file": "LICENSES/third-party/art/kenney-pirate/License.txt",
+    "package": "Pirate Pack",
+    "version": "reviewed selection",
+    "source": "https://kenney.nl/assets/pirate-pack",
+    "sha256": "39846e7868ef9e1a7be5199be02811f52ac4b642c1a1838a3552f00418dcb5e4"
+  },
+  {
+    "file": "LICENSES/third-party/art/kenney-pirate/SOURCE-NOTICE.txt",
+    "package": "Pirate Pack",
+    "version": "reviewed selection",
+    "source": "https://kenney.nl/assets/pirate-pack",
+    "sha256": "df4a9302e082765e165f14217f252cc665e288896a6bed3309f931017ce36aa7"
+  },
+  {
+    "file": "LICENSES/third-party/art/CC-BY-3.0.txt",
+    "package": "CC-BY-3.0",
+    "version": "reviewed selection",
+    "source": "https://raw.githubusercontent.com/spdx/license-list-data/main/text/CC-BY-3.0.txt",
+    "sha256": "e6bc9e9c474700b708f568bac9e5a8a9bcb2b1dad53442f5ba449fcb848b8e76"
+  },
+  {
+    "file": "LICENSES/third-party/art/warlock-foliage/SOURCE-NOTICE.txt",
+    "package": "Top-down foliage collection",
+    "version": "reviewed selection",
+    "source": "https://opengameart.org/content/top-down-foliage-collection",
+    "sha256": "88a8257caf20c7f5481c24a1775d099f43e8db6efb6a07acbd51338533c6cc6a"
+  },
+  {
+    "file": "LICENSES/third-party/art/warlock-trunks/SOURCE-NOTICE.txt",
+    "package": "Top-down pixerly tree trunks and bushes",
+    "version": "reviewed selection",
+    "source": "https://opengameart.org/content/top-down-pixerly-tree-trunks-and-bushes",
+    "sha256": "63d3ecf2822f8f28adfb8d9fa06290a375e1c961c7c7760eda6e6b3f994f6ac5"
   }
 ]

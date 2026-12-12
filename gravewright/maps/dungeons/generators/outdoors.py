@@ -3,12 +3,14 @@
 import math
 
 from ..fields import Field
-from ..geometry import area, chaikin, organic
+from ..capacity import grid
+from ..geometry import _reduce, area, chaikin, organic
 from ..graphs import assign_roles, connect, poisson_disk, voronoi
 from ..layout import LAYOUT_ATTEMPTS, Layout, Search, components, rect_room
 from ..noise import Simplex
 from ..props import facing, place, prop, scatter
 from ..recipe import DungeonError
+from ..shore import natural_outlines
 from ..themes import theme
 
 PATH_ZONE, GROUND_ZONE = 50_001, 50_000
@@ -27,17 +29,19 @@ def forest(recipe, streams):
     Noise gives the land its relief (high ground with slopes along its edge), the
     woods their density and the thickets their shape; streams follow the valleys.
     Clearings are Poisson-spaced blobs joined by trails (minimum spanning tree plus
-    loops, routed by A* around thickets and water). Trees, bushes and rocks are
-    Poisson-disk samples. Every shape is the contour of a field, so nothing
-    follows the grid.
+    loops, routed by A* around thickets and water). Trees, bushes and rocks use
+    spaced samples distributed across the whole map. Terrain patches follow
+    field contours over a continuous ground surface.
     """
     columns, rows, count = recipe["columns"], recipe["rows"], recipe["rooms"]
     look = theme(recipe)
     rng, scenery = streams["rooms"], streams["lighting"]
     woods, relief = Simplex(streams["corridors"]), Simplex(streams["graph"])
-    for attempt in range(LAYOUT_ATTEMPTS):
+    for attempt in range(LAYOUT_ATTEMPTS if recipe.get("_reserved") else 0, LAYOUT_ATTEMPTS + 1):
         spacing = max(6, math.sqrt(columns * rows / count) * .8 * .97 ** attempt)
-        centers = poisson_disk(columns - 8, rows - 8, spacing, rng)
+        centers = ([(x + w / 2 - 4, y + h / 2 - 4) for x, y, w, h in
+                    grid(columns, rows, size=7, gap=1, border=1)] if attempt == LAYOUT_ATTEMPTS
+                   else poisson_disk(columns - 8, rows - 8, spacing, rng))
         if len(centers) < count:
             continue
         rng.shuffle(centers)
@@ -66,11 +70,13 @@ def forest(recipe, streams):
         for loop_edge, (a, b) in [(False, edge) for edge in tree] + [(True, edge) for edge in loops]:
             path = search.route(layout, clearings[a]["anchor"], clearings[b]["anchor"], lambda x, y: True,
                                 lambda x, y: 1 + (3 if thick.center(x, y) > 0 else 0) + (4 if water.center(x, y) > 0 else 0)
-                                + woods.noise(x / 4, y / 4))
+                                + woods.noise(x / 4, y / 4), diagonal=True)
             if not path:
                 ok = False
                 break
-            points = chaikin([(x + .5, y + .5) for x, y in path], 2, False)
+            # Smooth the route's bends over meaningful distances. Cutting
+            # corners on every one-cell step only rounds a tiny right angle.
+            points = chaikin(_reduce([(x + .5, y + .5) for x, y in path], .7), 3, False)
             trail.stroke(points, [.62] * len(points))
             layout.connections.append({"a": a, "b": b, "loop": loop_edge, "sockets": [], "path": path})
         if not ok:
@@ -92,14 +98,14 @@ def forest(recipe, streams):
         layout.rooms = clearings
         layout.skip_zones = {GROUND_ZONE}
         detail = recipe.get("detail", 1)
-        coarse = .16 + (1 - detail) * .45
+        coarse = .06 + (1 - detail) * .3
         extras = [{"box": (0, 0, columns, rows), "paint": look["ground"], "label": "forest", "order": "under",
-                   "slot": "ground", "backdrop": True},
+                   "slot": "ground"},
                   {"polygons": rounded(high.loops(4 + (1 - detail) * 20), epsilon=coarse) if detail >= .35 else [],
                    "paint": look["high"], "label": "high", "order": "over", "slot": "hills"},
                   {"polygons": rounded(water.loops()), "paint": look["liquid"], "label": look["liquidLabel"],
                    "order": "over", "slot": "water", "opacity": look["liquidOpacity"]},
-                  {"polygons": rounded(glade.loops()), "paint": look["clearing"], "label": "clearing", "order": "over",
+                  {"polygons": rounded(glade.loops(), 3, .035), "paint": look["clearing"], "label": "clearing", "order": "over",
                    "slot": "clearing"},
                   {"polygons": rounded(trail.loops(), epsilon=coarse), "paint": look["path"], "label": "path",
                    "order": "over", "slot": "path", "blocks": 8},
@@ -162,8 +168,9 @@ def _streams(layout, height, rng, look, avoid):
 
 def _slopes(layout, high, water, rng):
     """Slope objects along the edge of the high ground, their low side facing downhill."""
+    last = None
     for loop in high.loops(4):
-        travelled, last = 0.0, None
+        travelled = 0.0
         for index, (ax, ay) in enumerate(loop):
             bx, by = loop[(index + 1) % len(loop)]
             length = math.hypot(bx - ax, by - ay)
@@ -181,6 +188,46 @@ def _slopes(layout, high, water, rng):
     return last
 
 
+def _forest_points(layout, rng, spacing, accept, limit):
+    """Sample every part of the forest before limiting optional scenery.
+
+    Starting a growing point cloud and taking its first points concentrates
+    capped objects near its seed. Jittered strata cover the whole map, while
+    round-robin regions retain that coverage when a detail budget trims it.
+    """
+    if limit <= 0:
+        return []
+    columns, rows = layout.columns, layout.rows
+    step = max(spacing, math.sqrt(columns * rows / max(64, limit * 6)))
+    across, down = math.ceil(columns / step), math.ceil(rows / step)
+    regions = [[] for _ in range(16)]
+    for gy in range(down):
+        for gx in range(across):
+            for _ in range(8):
+                px = (gx + rng.random()) * columns / across
+                py = (gy + rng.random()) * rows / down
+                if (int(px), int(py)) not in layout.prop_cells and accept(px, py):
+                    regions[min(3, int(py * 4 / rows)) * 4 + min(3, int(px * 4 / columns))].append((px, py))
+                    break
+    for region in regions:
+        rng.shuffle(region)
+    rng.shuffle(regions)
+    chosen, buckets = [], {}
+    while any(regions) and len(chosen) < limit:
+        for region in regions:
+            while region and len(chosen) < limit:
+                px, py = region.pop()
+                gx, gy = int(px / spacing), int(py / spacing)
+                if any((px - x) ** 2 + (py - y) ** 2 < spacing ** 2
+                       for ny in range(gy - 1, gy + 2) for nx in range(gx - 1, gx + 2)
+                       for x, y in buckets.get((nx, ny), ())):
+                    continue
+                chosen.append((px, py))
+                buckets.setdefault((gx, gy), []).append((px, py))
+                break
+    return chosen
+
+
 def _woods(layout, rng, noise, look, glade, trail, water, thick, detail=1):
     """Trees where the woods are dense; bushes, flowers and stumps by the trails and clearings; fallen logs,
     mushrooms and rocks in the woods; reeds on the banks."""
@@ -191,7 +238,19 @@ def _woods(layout, rng, noise, look, glade, trail, water, thick, detail=1):
 
     def woods(px, py):
         x, y = int(px), int(py)
-        return inside(x, y) and open_ground(x, y) and thick.center(x, y) < 0 and noise.noise(px / 7, py / 7) > -.35
+        return inside(x, y) and open_ground(x, y) and noise.noise(px / 7, py / 7) > -.35
+
+    def canopy(px, py, reach=1.1):
+        if not woods(px, py):
+            return False
+        # The entire crown, not just its trunk, must leave clearings and paths
+        # open. Trees can grow inside thickets as well as on open forest ground.
+        if min(px, py, columns - px, rows - py) < reach:
+            return False
+        return all(field.at(x + dx, y + dy) < 0
+                   for y in range(int(py - reach), min(rows, math.ceil(py + reach)))
+                   for x in range(int(px - reach), min(columns, math.ceil(px + reach)))
+                   for field in (glade, trail, water) for dx, dy in ((0, 0), (1, 0), (0, 1), (1, 1)))
 
     def edges(px, py):
         x, y = int(px), int(py)
@@ -209,7 +268,7 @@ def _woods(layout, rng, noise, look, glade, trail, water, thick, detail=1):
     area = columns * rows
     trees = look["trees"]
     for slot, accept, spacing, amount, low, high in (
-            ("tree", woods, 2.3, min(160, area / 14) * trees, 1.5, 2.9),
+            ("tree", canopy, 2.3, min(240, area / 12) * trees, 1.5, 2.9),
             ("log", woods, 5.0, min(14, area / 180) * trees, 2.0, 3.2),
             ("stump", edges, 4.0, min(14, area / 200), .6, .9),
             ("mushroom", woods, 3.0, min(20, area / 150), .4, .7),
@@ -217,9 +276,15 @@ def _woods(layout, rng, noise, look, glade, trail, water, thick, detail=1):
             ("flower", meadow, 1.6, min(50, area / 50), .5, .8),
             ("reed", bank, 1.5, min(40, area / 60), .6, 1.0),
             ("rock", woods, 5.0, 14, .7, 1.5)):
-        for px, py in scatter(layout, rng, spacing, accept, round(amount * detail)):
+        for px, py in _forest_points(layout, rng, spacing, accept, round(amount * detail)):
             size = low + rng.random() * (high - low)
-            place(layout, prop(slot, px, py, size, rotation=rng.random() * 360,
+            rotation = rng.random() * 360
+            if slot == "tree":
+                angle = math.radians(rotation)
+                reach = (abs(math.cos(angle)) + abs(math.sin(angle))) / 2
+                while size > low and not canopy(px, py, size * reach):
+                    size = max(low, size * .85)
+            place(layout, prop(slot, px, py, size, rotation=rotation,
                                block=size * .38 if slot == "rock" else None))
 
 
@@ -244,6 +309,7 @@ def world(recipe, streams):
             falloff = 1 - min(1, (nx * nx + ny * ny) * .9)
             height.append(relief.fractal(x * scale, y * scale, 5) * .55 + falloff * look["falloff"])
     _erode(height, columns, rows, rng)
+    layout.elevation = height
     ordered = sorted(height)
     requested_water = 0 if "water" in recipe["omit"] else recipe.get("waterPercent")
     water_count = round(len(ordered) * requested_water / 100) if requested_water is not None else None
@@ -327,7 +393,7 @@ def world(recipe, streams):
     assign_roles(provinces, tree, rng)
     layout.borders = labels
     detail = recipe.get("detail", 1)
-    rounding = (3, .25 + (1 - detail) * .35)
+    rounding = (3, .06 + (1 - detail) * .3)
     # Shallow water rings the coasts; it lies on the sea, which is the map background.
     shallows = [key for key in range(columns * rows) if not land[key]
                 and any(land[(key // columns + dy) * columns + key % columns + dx]
@@ -353,8 +419,8 @@ def world(recipe, streams):
             for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
                 if 0 <= nx < columns and 0 <= ny < rows and land[ny * columns + nx]:
                     grown.add(ny * columns + nx)
-        layout.extra_floors.append({"cells": sorted(grown), "paint": paint, "label": label, "order": "under",
-                                    "organic": rounding if requested_water is None else (0, 0), "slot": label, "blocks": 8})
+        layout.extra_floors.append({"polygons": natural_outlines(layout, grown, epsilon=rounding[1]),
+                                    "paint": paint, "label": label, "order": "under", "slot": label, "blocks": 8})
     rivers = Field(columns, rows)
     for path in _rivers(height, land, columns, rows, sea, rng, max(1, count // 3)) if requested_water is None else ():
         points = chaikin([(key % columns + .5, key // columns + .5) for key in path], 3, False)

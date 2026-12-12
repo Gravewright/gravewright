@@ -19,7 +19,7 @@ import time
 import traceback
 from urllib.request import urlopen
 
-from map_builder import builder_category, builder_library_tab, ROOT, MEASURE, change_locale, fixture_environment, serve
+from map_builder import builder_manage_assets, builder_category, builder_library_tab, ROOT, MEASURE, change_locale, fixture_environment, serve
 
 
 def synthetic_texture(kind):
@@ -127,6 +127,7 @@ def upload_asset(page, kind, name, content):
 
     builder_library_tab(page)
     builder_library_tab(page)
+    builder_manage_assets(page)
     page.locator('[data-builder-import]').click()
     modal = page.locator('[data-builder-import-modal]')
     expect(modal).to_be_visible()

@@ -2,14 +2,15 @@
 
 import json
 import math
+import re
 
 from django.conf import settings
 
 from ..services import MapError
 
-# Version 4 adds routed approaches, rounded shores, depth and optional crossings.
+# Version 5 adds shaped rooms, smoother terrain and an optional background color.
 # Older recipes remain valid provenance; preserve their layout RNG streams.
-GENERATOR = {"id": "gravewright.dungeon", "version": 4}
+GENERATOR = {"id": "gravewright.dungeon", "version": 5}
 RANDOM_VERSION = 2
 TYPES = ("dungeon", "cave", "hybrid", "castle", "temple", "catacombs", "labyrinth", "ruins", "forest", "city", "world",
          "puzzle")
@@ -65,15 +66,14 @@ TYPE_SLOTS = {
 BASE_SLOTS = {kind: "ground" if kind in ("forest", "city", "world", "ruins") else "floor" for kind in TYPES}
 OPTIONAL = frozenset(SLOTS)
 FIELDS = ("seed", "type", "variant", "columns", "rows", "cellSize", "rooms", "loops", "doors", "lighting", "theme",
-          "algorithm", "traps", "omit", "entrance", "waterPercent", "mechanisms", "entranceStyle", "waterBanks", "waterDepth", "dryRoutes", "waterCrossings")
+          "algorithm", "traps", "omit", "entrance", "waterPercent", "mechanisms", "entranceStyle", "waterBanks",
+          "waterDepth", "dryRoutes", "waterCrossings", "backgroundColor", "collection")
 MAX_RECIPE_BYTES = 16_384
 LIMITS = {
-    "minRooms": 2, "maxRooms": 32, "maxLoops": 8,
+    "minRooms": 1, "maxRooms": 32, "maxLoops": 8,
     "minColumns": 12, "minRows": 12,
     "minCellSize": 16, "maxCellSize": 256, "maxSeed": 64,
 }
-# The smallest room is 3 × 3 cells and keeps a 3-cell margin for corridors.
-ROOM_FOOTPRINT = 6 * 6
 
 
 class DungeonError(MapError):
@@ -137,6 +137,16 @@ def clean_recipe(raw, *, stored=False):
     variant = raw.get("variant", variants(kind)[0])
     if not isinstance(variant, str) or variant not in variants(kind):
         raise MapError("Choose a variant of this map type.")
+    background = raw.get("backgroundColor")
+    collection = raw.get("collection")
+    if collection is not None:
+        if not isinstance(collection, str) or not collection.strip() or len(collection) > 80 or "\x00" in collection:
+            raise DungeonError("Choose a valid asset collection.")
+        collection = collection.strip()
+    if background is not None:
+        if not isinstance(background, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", background):
+            raise DungeonError("Choose a background color in #RRGGBB format.")
+        background = background.lower()
     algorithm = raw.get("algorithm", "prim")
     if algorithm not in ALGORITHMS:
         raise MapError("Choose the Prim or Kruskal maze algorithm.")
@@ -181,6 +191,8 @@ def clean_recipe(raw, *, stored=False):
         raise MapError("Invalid dungeon materials.")
     recipe = {
         "seed": seed.strip(), "type": kind, "variant": variant, "omit": sorted(set(omit)),
+        "backgroundColor": background,
+        "collection": collection,
         "entrance": entrance, "entranceStyle": entrance_style, "waterCrossings": crossings, **terrain,
         "waterPercent": water, "mechanisms": mechanisms and "wall" not in omit,
         "columns": _integer(raw.get("columns"), LIMITS["minColumns"], builder_limit("maxColumns"),
@@ -189,7 +201,9 @@ def clean_recipe(raw, *, stored=False):
                          "Choose a height between {low} and {high} cells."),
         "cellSize": _integer(raw.get("cellSize"), LIMITS["minCellSize"], LIMITS["maxCellSize"],
                              "Choose a cell size between {low} and {high} pixels."),
-        "rooms": _integer(raw.get("rooms"), LIMITS["minRooms"], LIMITS["maxRooms"],
+        # World provinces are internal landmarks, not a user-facing room count.
+        # Older recipes may retain their explicit province count for provenance.
+        "rooms": _integer(raw.get("rooms", 7 if kind == "world" else None), LIMITS["minRooms"], LIMITS["maxRooms"],
                           "Choose between {low} and {high} rooms."),
         "loops": _integer(raw.get("loops", 0), 0, LIMITS["maxLoops"],
                           "Choose between {low} and {high} loops."),
@@ -206,7 +220,8 @@ def clean_recipe(raw, *, stored=False):
     if pixels > builder_limit("maxPixels"):
         raise MapError("The map exceeds the builder image pixel limit. Use fewer cells or a smaller cell size.")
     # Reject impossible densities before any layout work begins.
-    if recipe["rooms"] * ROOM_FOOTPRINT > recipe["columns"] * recipe["rows"] * .6:
+    from .capacity import maximum
+    if kind != "world" and recipe["rooms"] > maximum(kind, variant, recipe["columns"], recipe["rows"]):
         raise unfit(recipe)
     return recipe
 
