@@ -416,8 +416,7 @@ The marketplace also accepts signed catalog records with `"type": "django"`.
 These appear in **Modules** with a **Django · Server** badge. A local Django ZIP
 can be installed through **Install from ZIP** in the same library. Installation
 only validates and extracts the archive; use its activation button to execute
-the trusted server code and restart the host. This requires the managed Runner
-or `main.py`, plus `uv`. There is no manual `.env` change for marketplace apps.
+the trusted server code and restart the host. This requires the managed native runtime and `uv`. There is no manual `.env` change for marketplace apps.
 
 Use the normal manifest identity, SDK, description, author and license fields,
 omit `entry`, `system` and `locales`, and add:

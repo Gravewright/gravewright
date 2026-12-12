@@ -12,8 +12,16 @@ Em mutações, confira as convenções de transação, ID de requisição e vers
 
 ## Fluxo comum
 
+Este fluxo é interno para colaboradores e testes. Usuários instalam, configuram
+e executam pelo [aplicativo nativo](launcher.md). Para trabalhar em um checkout,
+use Python 3.14 ou superior e uv, configure primeiro o
+[armazenamento local das ferramentas](upgrading.md#armazenamento-local-das-ferramentas)
+e preserve qualquer `.env` existente. Um arquivo novo pode ser criado a partir de
+`.env.example`; não o publique nem o compartilhe com fixtures.
+
 ```bash
 uv sync --locked
+uv run --locked python manage.py migrate
 uv run --locked python main.py
 ```
 
@@ -56,11 +64,11 @@ A versão atual do projeto é **0.4.1**. Os manifests da aplicação e a release
 | Local | Identificador |
 | --- | --- |
 | Nome público completo | `Gravewright 0.4.1 — Alpha` |
-| Versão da aplicação e do Runner | `0.4.1` |
+| Versão da aplicação e do runtime privado | `0.4.1` |
 | Projeto Python e `uv.lock` | `0.4.1` |
 | Pacote frontend, package lock e API de atualização | `0.4.1` |
 | Tag da release | `v0.4.1` |
-| Artefato do código-fonte | `Gravewright-0.4.1-django.zip` |
+| Payload interno de atualização gerenciada | `Gravewright-0.4.1-django.zip` |
 
 [`pyproject.toml`](../../pyproject.toml) é a fonte da versão instalada. [`gravewright/version.py`](../../gravewright/version.py) deriva o identificador público e o rótulo; mantenha os metadados do pacote frontend alinhados ao alterá-la. Versões dos contratos de API/SDK e de módulos de terceiros têm ciclos independentes.
 

@@ -1,4 +1,4 @@
-name: Windows Runner
+name: Desktop runtime (Windows)
 
 on:
   push:
@@ -19,15 +19,18 @@ jobs:
       - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
         with:
           persist-credentials: false
-      - name: Check the native batch launcher
-        run: python tests\windows\runner.py --source-check
-      - name: Exercise installation, offline reuse and the local server
-        run: python tests\windows\runner.py
-      - name: Retain Windows Runner diagnostics
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13'
+      - name: Verify graphical preparation and runtime contracts
+        run: python -m unittest discover -s tests/launcher -v
+      - name: Exercise graphical preparation, offline reuse and local server lifecycle
+        run: python tests/launcher/native.py
+      - name: Retain Windows desktop diagnostics
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: windows-runner-diagnostics
-          path: test-results/windows-runner/
+          path: test-results/launcher/
           if-no-files-found: ignore
           retention-days: 7

@@ -13,6 +13,8 @@ import uuid
 
 from scripts.process_control import instance_lock
 from scripts.runtime_storage import configure_runtime_storage
+from scripts.launcher import bootstrap
+from scripts.launcher.recovery import recover_source
 
 
 def project_root(explicit=None):
@@ -24,7 +26,7 @@ def project_root(explicit=None):
     else:
         candidates = [Path(__file__).resolve().parents[2]]
     for root in candidates:
-        if (root / 'manage.py').is_file() and (root / 'pyproject.toml').is_file():
+        if ((root / 'manage.py').is_file() and (root / 'pyproject.toml').is_file()) or (root / 'data/updates/transaction.json').is_file():
             return root
     raise ValueError('Extract the complete Gravewright package to a writable folder. '
                      'Keep the launcher with manage.py and pyproject.toml.')
@@ -125,15 +127,12 @@ class Controller:
             self._lock = None
 
     @property
-    def runner(self):
-        suffix = '.bat' if os.name == 'nt' else '.command' if sys.platform == 'darwin' else '.sh'
-        return self.root / ('Gravewright Runner' + suffix)
-
-    @property
     def prepared(self):
         marker = self.directory / 'installation.json'
         try:
-            return self.runner.is_file() and json.loads(marker.read_text(encoding='utf-8')) == {'project': str(self.root)}
+            return (json.loads(marker.read_text(encoding='utf-8')) == {
+                'project': str(self.root), 'format': 2,
+            } and bootstrap.load_prepared(self.root, external_environment()) is not None)
         except (OSError, ValueError):
             return False
 
@@ -144,29 +143,14 @@ class Controller:
             return
         self.events.put_nowait((kind, value))
 
-    def command(self, script, arguments):
-        env = external_environment()
-        if os.name == 'nt':
-            # CMD expands each variable once. Paths containing %, &, ! or
-            # parentheses are never inserted into command text or CALL.
-            env['GW_LAUNCH_TARGET'] = str(script)
-            references = []
-            for index, argument in enumerate(arguments):
-                if any(char in str(argument) for char in '\r\n"'):
-                    raise ValueError('Invalid launcher argument')
-                key = f'GW_LAUNCH_ARG_{index}'
-                env[key] = str(argument)
-                references.append('"%' + key + '%"')
-            command = '"%GW_LAUNCH_TARGET%" ' + ' '.join(references)
-            executable = os.environ.get('COMSPEC', r'C:\Windows\System32\cmd.exe')
-            return f'"{executable}" /d /s /v:off /c "{command}"', env
-        return ['/bin/bash', str(script), *map(str, arguments)], env
-
-    def execute(self, script, arguments, log):
-        command, env = self.command(script, arguments)
+    def execute(self, runtime, arguments, log):
+        command = [str(runtime.python), '-X', 'utf8',
+                   str(self.root / 'scripts/gravewright_runner.py'),
+                   '--data-dir', str(self.root / 'data'), *map(str, arguments)]
+        env = runtime.environment
         options = {}
         if os.name == 'nt':
-            # A hidden console lets the Runner deliver CTRL_BREAK to its own
+            # A hidden console lets the service deliver CTRL_BREAK to its own
             # server group during graceful shutdown; CREATE_NO_WINDOW cannot.
             startup = subprocess.STARTUPINFO()
             startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
@@ -202,18 +186,28 @@ class Controller:
                     self.log.replace(self.log.with_suffix('.previous.log'))
                 with self.log.open('a', encoding='utf-8') as log:
                     log.write(f'\n--- {action} {time.strftime("%Y-%m-%d %H:%M:%S")} ---\n')
+                    # This recovery module is embedded in the executable: it
+                    # can restore a source update interrupted between file writes.
+                    recover_source(self.root, self.root / 'data')
+                    runtime = bootstrap.load_prepared(self.root, external_environment())
                     if action == 'repair' or not self.prepared:
+                        (self.directory / 'installation.json').unlink(missing_ok=True)
                         self.emit('state', 'preparing')
-                        name = 'Install Windows.bat' if os.name == 'nt' else (
-                            'Install macOS.command' if sys.platform == 'darwin' else 'Install Linux.sh')
-                        self.execute(self.root / name, ['--check', '--no-pause', '--no-browser'], log)
+                        def progress(kind, value):
+                            if kind == 'log':
+                                log.write(str(value) + '\n')
+                                log.flush()
+                            self.emit(kind, value)
+                        with system_libraries():
+                            runtime = bootstrap.prepare(self.root, progress, external_environment())
+                        self.emit('progress', 6)
                         self.emit('state', 'checking')
-                        arguments = ['--check', '--configure-marketplace']
-                        if os.name == 'nt':
-                            arguments.append('--no-pause')
-                        self.execute(self.runner, arguments, log)
-                        (self.directory / 'installation.json').write_text(
-                            json.dumps({'project': str(self.root)}), encoding='utf-8')
+                        self.execute(runtime, ['--check', '--configure-marketplace'], log)
+                        self.emit('progress', 7)
+                        marker = self.directory / 'installation.json'
+                        temporary = marker.with_suffix('.tmp')
+                        temporary.write_text(json.dumps({'project': str(self.root), 'format': 2}), encoding='utf-8')
+                        temporary.replace(marker)
                     if action == 'start':
                         self.session = self.directory / ('session-' + uuid.uuid4().hex)
                         self.session.mkdir(mode=0o700)
@@ -224,9 +218,7 @@ class Controller:
                     else:
                         self.emit('state', 'checking')
                         arguments = ['--check']
-                    if os.name == 'nt':
-                        arguments.append('--no-pause')
-                    self.execute(self.runner, arguments, log)
+                    self.execute(runtime, arguments, log)
             except Exception as error:
                 self.failure = str(error)
                 self.emit('error', self.failure)
@@ -270,7 +262,7 @@ class Controller:
                 (session / 'stop').touch()
                 self.emit('state', 'stopping')
             except FileNotFoundError:
-                pass  # The Runner finished between the click and this write.
+                pass  # The service finished between the click and this write.
 
     def open_external(self, target):
         """Open a local path or our ready URL using the desktop's own tools."""

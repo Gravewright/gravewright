@@ -1009,15 +1009,28 @@ npm test --prefix gravewright/maps/frontend
 
 O build usa PixiJS/esbuild fixados em [`maps/frontend/package-lock.json`](../../gravewright/maps/frontend/package-lock.json), gera ES2022 e mantém imports `/static/*` externos. O módulo compartilhado de perfil de renderização permanece externo para todos os recursos usarem a mesma instância. O build também copia licenças/avisos das dependências e escreve `vendor/packages.json`; preserve esses arquivos na redistribuição. Ele rejeita a inclusão de pacotes Vue.
 
-### Preparação pelo executor Windows
+### Preparação pelo launcher nativo
 
-O [Gravewright Runner](windows-runner.md) reutiliza Node.js/npm verificados dentro de `data/runner/` ou baixa sua cópia gerenciada nessa instalação quando necessário. Seu arquivo em lote CMD chama [`scripts/prepare_frontend.py`](../../scripts/prepare_frontend.py) no modo `--plan` para conferir versões dos pacotes, impressões dos arquivos e uma operação real do esbuild. Uma instalação correspondente e funcional das dependências pode ser reaproveitada já na primeira execução. O próprio arquivo em lote executa `npm ci --include=dev --include=optional` quando é necessário instalar dependências e o `npm run build` existente na primeira preparação ou em um build invalidado. Depois chama o helper no modo `--record` para verificar e salvar o estado das saídas concluídas. O esbuild é necessário durante a preparação, embora as dependências Python de desenvolvimento sejam omitidas da instalação normal do executor.
+O [launcher](launcher.md) chama seu bootstrap Python privado em
+[`scripts/launcher/bootstrap.py`](../../scripts/launcher/bootstrap.py). Ele
+reutiliza ferramentas verificadas em `data/runner/` e chama
+[`scripts/prepare_frontend.py`](../../scripts/prepare_frontend.py) para validar
+Node/npm, dependências, fontes e saídas. Quando necessário, o helper instala as
+dependências npm e executa o build existente. Nenhum arquivo em lote ou shell
+intermedeia esse fluxo.
 
-O plano retorna código de saída `0` para recursos atuais, `10` para instalação npm e build, ou `11` para somente build. O launcher em lote trata essas decisões explicitamente. Ambos os modos do helper aceitam `--node`, `--npm-cli` e `--state-dir`; o modo padrão do helper continua disponível para realizar a preparação completa em scripts de desenvolvimento e testes de regressão.
+Os modos `--plan` e `--record` continuam como interfaces internas do helper para
+testes e ferramentas de desenvolvimento. A aplicação gráfica usa o preparo
+completo; o usuário acompanha progresso e erros na janela.
 
-O projeto npm permanece em `gravewright/maps/frontend`; seu `node_modules/` ignorado é instalado ali e os recursos estáticos gerados são gravados nos destinos acima. Essas saídas são recursos versionados da aplicação; portanto, uma alteração nos fontes seguida da preparação pelo executor pode produzir um diff no controle de versão. Revise e inclua as saídas geradas e os avisos apropriados ao contribuir alterações de frontend.
-
-O estado da preparação fica dentro da pasta descompactada em `data/runner/frontend/<hash-local-do-código>/state.json`. Ferramentas gerenciadas e caches do npm/uv também ficam nesta instalação. A verificação das dependências inclui arquivos de pacotes e versões Node/npm selecionadas. A verificação do build inclui fontes editáveis, script de build e hashes das saídas geradas. O arquivo em lote solicita ao `build.cjs` um manifesto das saídas, incluindo avisos de terceiros, pela variável de processo opcional `GRAVEWRIGHT_BUILD_MANIFEST`. Uma próxima execução pula um build válido e inalterado; entradas modificadas ou saídas ausentes/modificadas provocam nova preparação. Um build com falha impede a inicialização, em vez de servir um frontend não verificado. Depois, `collectstatic` copia os recursos públicos preparados para o diretório `data/staticfiles/` dentro do projeto.
+O projeto npm continua em `gravewright/maps/frontend`, com `node_modules/`
+ignorado. Saídas estáticas e avisos são gravados nos destinos descritos acima;
+revise e inclua os arquivos gerados ao contribuir mudanças de frontend.
+O estado fica em `data/runner/frontend/<hash-local-do-código>/state.json`.
+O manifesto `GRAVEWRIGHT_BUILD_MANIFEST` registra as saídas, incluindo licenças.
+Entradas e saídas válidas são reutilizadas; falhas interrompem o preparo em vez
+de iniciar com recursos não verificados. `collectstatic` copia os assets para
+`data/staticfiles/` dentro da instalação.
 
 O registro de métodos de domínio possui geração própria:
 

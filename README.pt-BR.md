@@ -50,11 +50,11 @@ Baixe o ZIP completo da plataforma na [release 0.4.1](https://github.com/Gravewr
 confira o SHA-256 e extraia para uma pasta gravável. Abra o launcher ao lado dos
 arquivos do projeto e clique em **Preparar e iniciar**.
 
-| Plataforma | Launcher gráfico | Alternativa de terminal |
+| Plataforma | Aplicativo nativo | Guia |
 | --- | --- | --- |
-| Windows x64 | `Gravewright.exe` | [Instalador e Runner Windows](docs/pt-BR/windows-runner.md) |
-| Linux x64 | `Gravewright.AppImage` | [Instalador e Runner Linux](docs/pt-BR/linux-runner.md), também ARM64 |
-| macOS Intel / Apple Silicon | `Gravewright.app`, conforme sua arquitetura | [Instalador e Runner macOS](docs/pt-BR/macos-runner.md) |
+| Windows x64 | `Gravewright.exe` | [Instalação Windows](docs/pt-BR/windows-runner.md) |
+| Linux x86_64 | `Gravewright.AppImage` | [Instalação Linux](docs/pt-BR/linux-runner.md) |
+| macOS Intel / Apple Silicon | `Gravewright.app`, conforme sua arquitetura | [Instalação macOS](docs/pt-BR/macos-runner.md) |
 
 O [launcher](docs/pt-BR/launcher.md) mostra progresso, inicia e para o servidor,
 abre logs e oferece verificação e reparo. Mantenha a pasta extraída completa.
@@ -64,16 +64,17 @@ O AppImage exige glibc 2.35+ e FUSE. O macOS exige 13.5+; a preparação no Inte
 exige também as Command Line Tools da Apple. Os pacotes não têm assinatura e
 os de macOS ainda não têm notarização.
 
-O ZIP de código **`Gravewright-0.4.1-django.zip`** inclui os três instaladores de
-terminal e continua sendo o pacote usado pelo atualizador gerenciado. Instalações
-existentes podem usar **Administração → Atualizações**. Pare o VTT e faça backup
-conjunto de `.env`, `data/` e extensões locais antes de atualizar; preserve esses
-caminhos na substituição manual. Execute o instalador ou a atualização gerenciada
-para aplicar a migração de metadados de imagens e as migrações anteriores pendentes.
-Depois, recarregue as abas. Veja [atualização e recuperação](docs/pt-BR/upgrading.md).
+A instalação, configuração e execução acontecem pela interface gráfica.
+**A primeira atualização da 0.4.0 ou anterior para a 0.4.1 exige o pacote completo
+da plataforma**: o atualizador antigo depende dos instaladores que foram
+removidos. Pare o VTT, feche o launcher e faça backup conjunto de `.env`, `data/`
+e extensões locais. Preserve esses caminhos ao substituir os arquivos e abra
+o aplicativo nativo novo em **Preparar e iniciar**. Recarregue as abas depois.
+O novo runtime mantém as próximas atualizações e a recuperação pela interface.
+Veja [atualização e recuperação](docs/pt-BR/upgrading.md).
 
 A maioria das preferências da instalação fica em **Configurações** e
-`data/configuration.json`; o Runner migra valores reconhecidos do `.env` antigo
+`data/configuration.json`; a aplicação migra valores reconhecidos do `.env` antigo
 com uma cópia privada para recuperação. As configurações de cada mesa continuam
 na própria mesa. O servidor escuta em todas as interfaces; revise as
 [configurações de rede e hospedagem](docs/pt-BR/deployment.md) antes de convidar jogadores.
@@ -83,26 +84,11 @@ Comece pelo [Map Builder](docs/pt-BR/map-builder.md) para mapas editáveis e pel
 [guia do assistente](docs/pt-BR/mcp.md) explica modelos externos, permissões MCP,
 importação de imagens e o fluxo opcional com ComfyUI.
 
-## Executar localmente pelo terminal
-
-Requisitos: **Python 3.14 ou superior**, [uv](https://docs.astral.sh/uv/) e navegador moderno com WebGL. As configurações padrão do servidor exigem Redis quando `DJANGO_DEBUG=false` e sempre que vários processos ASGI precisarem se comunicar. Os Runners gerados usam um perfil local separado; seus instaladores administram Node.js/npm para preparar o frontend. O fluxo de terminal abaixo serve os recursos versionados; recompilá-los ou executar testes JavaScript exige Node.js.
-
-Na pasta do código-fonte, configure primeiro o [armazenamento local das ferramentas](docs/pt-BR/upgrading.md#armazenamento-local-das-ferramentas) no terminal. Os instaladores nativos fazem isso automaticamente.
-
-```bash
-uv sync --locked
-cp -n .env.example .env
-uv run --locked python manage.py migrate
-uv run --locked python main.py
-```
-
-O comando de cópia preserva um `.env` existente. Acesse **http://127.0.0.1:3000** e use `/setup` para criar o primeiro proprietário do VTT. As contas seguintes são cadastradas como participantes. `createsuperuser` concede privilégios administrativos do Django; não cria o proprietário do VTT.
-
-O banco padrão é `data/gravewright.sqlite3`; uploads privados e módulos instalados ficam em `data/media/`. O `db.sqlite3` na raiz não é o banco padrão configurado. Mantenha `.env` e dados de execução fora do controle de versão.
-
-Veja [primeiros passos](docs/pt-BR/getting-started.md) para requisitos, primeiro acesso e solução de problemas. Para HTTPS público e WebSockets seguros, siga o guia de [implantação e backups](docs/pt-BR/deployment.md), incluindo o exemplo de proxy Nginx e as configurações de rede.
-
 ## Para desenvolvedores
+
+Contribuidores podem usar o [ambiente de desenvolvimento](docs/pt-BR/development.md)
+e seus comandos Python internos. A instalação para jogar usa os aplicativos
+nativos acima.
 
 Comece pelo [índice da documentação](docs/README.pt-BR.md), pela [arquitetura](docs/pt-BR/architecture.md) e pelo [mapa do código](docs/pt-BR/code-map.md).
 

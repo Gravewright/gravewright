@@ -2,7 +2,11 @@
 
 [Documentação](../README.pt-BR.md) · [English](../en/deployment.md)
 
-Este guia cobre a implantação em servidores. Para uso local, use o [launcher gráfico](launcher.md), que prepara e controla o Runner dentro da instalação. As alternativas de terminal continuam disponíveis para [Windows](windows-runner.md), [Linux](linux-runner.md) e [macOS](macos-runner.md). Antes de atualizar para a **0.4.1**, siga o [guia de atualização e recuperação](upgrading.md).
+Este guia reúne referências técnicas para desenvolvedores e administradores de
+servidores: proxy, armazenamento, diagnóstico e recuperação interna. A instalação,
+configuração e operação para jogar usam o [aplicativo nativo](launcher.md).
+Veja [Windows](windows-runner.md), [Linux](linux-runner.md) ou [macOS](macos-runner.md)
+e leia [atualização e recuperação](upgrading.md) antes da transição para a 0.4.1.
 
 ## Rede, HTTPS e WebSockets
 
@@ -103,7 +107,7 @@ Nginx redireciona HTTP para HTTPS; este checkout não ativa o redirecionamento S
 
 Sirva `/static/` a partir de `staticfiles/`, gerado por `collectstatic`. Recursos atendidos por views próprias, inclusive módulos de frontend, continuam dependendo das rotas da aplicação. Com debug desativado, o Django não serve automaticamente os arquivos coletados pelo handler estático de desenvolvimento.
 
-Mantenha `MEDIA_ROOT` privado: mapas, PDFs, diários, áudio, cartas e pacotes de módulos são atendidos por rotas protegidas. Um alias público `/media/` ignoraria as verificações. Faça backup do armazenamento junto com o banco, incluindo anexos retidos pelo histórico de diários excluídos. Coleções opcionais no `GRAVEWRIGHT_CONTENT_ROOT` configurado também precisam de backup: configurações padrão usam `data/vtt/compendiums/`, enquanto o Runner usa `data/compendiums/`.
+Mantenha `MEDIA_ROOT` privado: mapas, PDFs, diários, áudio, cartas e pacotes de módulos são atendidos por rotas protegidas. Um alias público `/media/` ignoraria as verificações. Faça backup do armazenamento junto com o banco, incluindo anexos retidos pelo histórico de diários excluídos. Coleções opcionais no `GRAVEWRIGHT_CONTENT_ROOT` configurado também precisam de backup: configurações padrão usam `data/vtt/compendiums/`, enquanto o runtime nativo usa `data/compendiums/`.
 
 Configure limites de upload e timeouts do servidor externo. O limite padrão de bytes de mapa é 50 GiB, enquanto pixels decodificados, dimensões e quantidade de tiles têm limites separados; aceitar muitos bytes não significa que haverá memória suficiente para processar o arquivo.
 
@@ -118,7 +122,7 @@ A geração é serializada por processo; vários workers ASGI ainda podem somar 
 ## Esperas persistentes do Blueprint
 
 A aplicação ASGI inicia automaticamente o executor de Delay quando o reactor do
-Daphne começa. Isso inclui o Runner habitual; não exige comando separado nem
+Daphne começa. Isso inclui o aplicativo nativo; não exige comando separado nem
 navegador conectado. Outros hosts ASGI precisam ativar lifespan de início e
 encerramento. WSGI não fornece esse ciclo de vida. Comandos comuns de
 gerenciamento do Django não iniciam o executor. O sinalizador de manutenção
@@ -171,12 +175,12 @@ Não copie somente `db.sqlite3` da raiz nem restaure código antigo sobre banco 
 ## Atualizações e serviços opcionais
 
 Ao atualizar o pacote publicado 0.1.1 pela Administração, o supervisor antigo
-continua executando. Pare o Runner, extraia o ZIP 0.1.2 sobre a pasta original e
+continua executando. Para essa versão histórica, consulte as notas da 0.1.2; para a versão atual,
 execute o novo instalador usando a mesma pasta de dados pessoais. Essa troca
 única habilita apps Django e a nova substituição de arquivos. Preserve os dados
 pessoais e a pasta `updates` durante a transição.
 
-A descoberta usa `GRAVEWRIGHT_RELEASES_REPOSITORY`, com padrão `Gravewright/gravewright`; um valor vazio a desativa. Artefatos Django compatíveis exigem metadados SHA-256. Instalações iniciadas pelo Runner ou `main.py` permitem atualizar pela Administração, com substituição de arquivos, migrações, reinício e recuperação. Servidores ASGI iniciados diretamente exigem atualização pelo operador.
+A descoberta usa `GRAVEWRIGHT_RELEASES_REPOSITORY`, com padrão `Gravewright/gravewright`; um valor vazio a desativa. Artefatos Django compatíveis exigem metadados SHA-256. Depois da transição obrigatória para o runtime nativo, instalações gerenciadas aplicam atualizações compatíveis pela Administração, com substituição de arquivos, migrações, reinício e recuperação. Servidores ASGI iniciados diretamente exigem atualização pelo operador.
 
 O marketplace usa catálogo HTTPS e arquivo local de chaves públicas Ed25519 confiáveis. URL vazia deixa a descoberta online sem configuração. Revise autores e código antes de instalar módulos, pois executam na origem da aplicação. Veja [módulos](modules.md).
 
@@ -184,13 +188,13 @@ O e-mail usa o backend de console do Django. Texto e publicação da política d
 
 ### Atualizações pela interface: Windows, Linux e macOS
 
-O início normal por `main.py` e pelo Gravewright Runner ativa o supervisor
-por padrão, inclusive quando controlados pelo launcher gráfico. Inicie pelo
-launcher, pelo Runner gerado da plataforma ou por `uv run --locked python main.py`
-para código-fonte preparado manualmente. `--dev` é reservado ao desenvolvimento
-com autoreload. Não é necessário um modo especial para atualizar. Atualizações
-de código preservam o binário gráfico; para substituí-lo, use o pacote completo
-da plataforma com aplicação e launcher fechados. Veja [launcher](launcher.md).
+A primeira passagem da 0.4.0 ou anterior para a 0.4.1 exige o pacote completo da
+plataforma, com backup conjunto e preservação dos dados: o atualizador antigo
+exige os instaladores públicos removidos. Siga [atualização](upgrading.md).
+Depois da transição, inicie pelo launcher nativo. Seu runtime Python privado
+ativa o supervisor de atualização e recuperação; não há launcher Runner gerado.
+O binário gráfico é preservado nas atualizações de código e só é substituído
+com o pacote completo e o aplicativo fechado.
 
 Em Administração → Atualizações, verifique a versão e clique
 em **Instalar atualização**. O download, validação SHA-256,
@@ -198,23 +202,25 @@ preparação de dependências, backup, migrações, reinício e recuperação s�
 controlados por essa tela nos três sistemas operacionais. A modal de progresso
 mostra a etapa confirmada e o tempo decorrido. A porcentagem do download usa
 os bytes recebidos; as outras etapas usam um indicador de atividade.
-Mantenha o Runner aberto durante a instalação. As conexões de mesa são
+Mantenha o launcher nativo aberto durante a instalação. As conexões de mesa são
 interrompidas durante a troca; as consultas ficam mais espaçadas enquanto
 o servidor está indisponível e pausam com a página oculta ou sem conexão.
 A página recarrega após o servidor confirmar que a versão esperada está rodando.
 
-O pacote `Gravewright-VERSAO-django.zip` deve ter digest SHA-256 publicado no
+O payload interno `Gravewright-VERSAO-django.zip` deve ter digest SHA-256 publicado no
 GitHub, versão superior e os arquivos do supervisor. O repositório padrão é
 `Gravewright/gravewright`; uma configuração explicitamente vazia desabilita a
 consulta. A release inicial `0.1.0-alpha.0`, anterior ao supervisor, não pode
 aplicar atualizações: é necessário distribuir este inicializador atualizado
 para habilitar o fluxo da interface nessa instalação antiga.
 
-A atualização substitui os arquivos na pasta original do projeto, incluindo `Install Windows.bat`, scripts, assets e o runner gerado. Arquivos da versão anterior que não existem na release nova são removidos. `.env`, ambientes Python, caches e diretórios de dados/extensões locais são preservados. As dependências da versão nova são preparadas isoladamente antes da substituição.
+A atualização substitui os arquivos na pasta original do projeto, incluindo serviços Python privados e assets. Arquivos da versão anterior que não existem na release nova são removidos. `.env`, ambientes Python, caches e diretórios de dados/extensões locais são preservados. As dependências da versão nova são preparadas isoladamente antes da substituição.
 
-A opção **Manter cópia .old para rollback** vem marcada. Após o sucesso, a pasta `retained/` do atualizador guarda o código anterior e os snapshots correspondentes em `.gravewright-rollback`. O nome vem da pasta de instalação: por exemplo, `data/updates/retained/gravewright.old` para um Runner extraído como `gravewright`; colisões acrescentam um identificador único. A execução normal por `main.py` usa `data/updates/<installation-hash>/retained/`. Use o caminho real registrado pela instalação, em vez de construí-lo pela versão de destino. Desmarcar elimina a cópia temporária após o sucesso. Durante a instalação sempre existe recuperação temporária: falhas de migração, substituição ou inicialização restauram código, inicializadores e dados. Uma transação interrompida é recuperada na próxima inicialização.
+A opção **Manter cópia .old para rollback** vem marcada. Após o sucesso, a pasta `retained/` do atualizador guarda o código anterior e os snapshots correspondentes em `.gravewright-rollback`. O nome vem da pasta de instalação: por exemplo, `data/updates/retained/gravewright.old` para uma instalação nativa extraída como `gravewright`; colisões acrescentam um identificador único. A execução normal por `main.py` usa `data/updates/<installation-hash>/retained/`. Use o caminho real registrado pela instalação, em vez de construí-lo pela versão de destino. Desmarcar elimina a cópia temporária após o sucesso. Durante a instalação sempre existe recuperação temporária: falhas de migração, substituição ou inicialização restauram código, inicializadores e dados. Uma transação interrompida é recuperada na próxima inicialização.
 
-Para restaurar uma cópia retida, encerre o Runner e execute com o Python da instalação (o caminho aparece no BAT gerado):
+Somente para manutenção interna, pare o VTT pelo launcher e use o Python
+registrado da instalação para restaurar uma cópia retida. Este é um procedimento
+de recuperação para desenvolvedores, não um comando de instalação ou execução:
 
 ```bat
 "CAMINHO_DO_PYTHON\python.exe" -X utf8 scripts\rollback_update.py "data\updates\retained\gravewright.old"
@@ -222,7 +228,7 @@ Para restaurar uma cópia retida, encerre o Runner e execute com o Python da ins
 
 A restauração também retorna banco e mídia ao momento do backup; alterações feitas depois dele serão perdidas. Preserve a pasta de estado e os ambientes de atualização junto da cópia `.old`, pois ela referencia o Python anterior. Checkouts Git com alterações locais continuam bloqueados contra atualização. Não execute outro servidor contra o mesmo banco durante atualização ou restauração.
 
-O Runner guarda versões, backups e `update.log` em `data/updates/` dentro da
+O runtime nativo guarda versões, backups e `update.log` em `data/updates/` dentro da
 pasta descompactada. O inicializador por `main.py` também mantém seu estado em
 `data/updates/` dentro do projeto, no Windows, Linux e macOS. Nenhum estado padrão
 do atualizador é compartilhado em AppData, HOME ou XDG. Preserve `data/` e reserve

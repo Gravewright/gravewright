@@ -16,7 +16,7 @@ schema history; they are not the place to document or change current service log
 | [`scripts/gravewright_launcher.py`](../../scripts/gravewright_launcher.py), [`scripts/launcher/`](../../scripts/launcher/) | Native graphical launcher, preparation, progress, preferences and orderly Runner control. |
 | [`scripts/build_launcher.py`](../../scripts/build_launcher.py) | Platform packages built and smoke-tested by the graphical launcher Actions workflow. |
 | [`scripts/gravewright_runner.py`](../../scripts/gravewright_runner.py) | Prepares the personal configuration/database/assets and runs the local Daphne server for Gravewright Runner. |
-| [`Install Windows.bat`](../../Install%20Windows.bat) | Windows installer: prepares tools, dependencies, frontend and configuration, then generates `Gravewright Runner.bat` for startup only. |
+| [`scripts/launcher/bootstrap.py`](../../scripts/launcher/bootstrap.py) | Private launcher bootstrap: tools, dependencies and frontend, without shell/batch installers or generated Runners. |
 | [`scripts/prepare_frontend.py`](../../scripts/prepare_frontend.py) | Plans frontend preparation from dependency/source/output fingerprints and records verified build outputs for the batch launcher. |
 | [`scripts/windows/create_shortcut.py`](../../scripts/windows/create_shortcut.py) | Creates the Windows icon shortcut through standard-library ctypes and Windows COM. |
 | [`config/runner.py`](../../config/runner.py), [`config/runner_asgi.py`](../../config/runner_asgi.py), [`config/runner_urls.py`](../../config/runner_urls.py) | Dedicated local execution profile, collected static assets and runner routes; see the [Windows guide](windows-runner.md). |

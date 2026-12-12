@@ -272,24 +272,22 @@ The native installer installs and activates the official Translator when
 over the default language. Snapshot and audit retention are enforced by the
 operations that create them, not by a background scheduler.
 
-## Installation-local Runner storage
+## Installation-local runtime storage
 
 Default state remains inside the extracted project: `data/` for the database,
 Settings (`configuration.json`), logs, locks, collected assets and content
 collections; `data/runner/` for managed tools, environments, caches and
 temporary files; `data/updates/` for update transactions and recovery. The
-installer, Runner and `main.py` configure their child-process storage before
+native launcher and private Python services configure their child-process storage before
 launching tools. No default selects configuration or an active release from
 AppData, HOME, XDG or macOS Library directories.
 
-The [Windows](windows-runner.md), [Linux](linux-runner.md) and
-[macOS](macos-runner.md) Runner reads `.env` from the project root and never
-imports configuration from user-data directories. If `.env` is missing, it
-writes one from `.env.example` with a new private secret. Runner `--data-dir`
-selects its state directory, including `compendiums/` and `staticfiles/`; it
-does not relocate the database or uploaded media. Set their paths in `.env`. An
-explicit `GRAVEWRIGHT_RUNNER_ROOT` selects managed tool/cache storage. Relative
-overrides resolve from the installation root. A non-writable directory is an
-error rather than a request to fall back to a shared user directory. For manual
-shell commands, configure [local tool storage](upgrading.md#local-tool-storage)
-before invoking uv or npm.
+The native [Windows](windows-runner.md), [Linux](linux-runner.md) and
+[macOS](macos-runner.md) application prepares configuration inside the installation
+and preserves existing paths. If `.env` is missing, private preparation creates
+it with a new secret. Normal configuration uses launcher and VTT Settings.
+Explicit developer/maintenance overrides retain their semantics:
+`GRAVEWRIGHT_RUNNER_ROOT` selects tools/caches without relocating the database or
+uploads; relative paths start at the installation root. An unwritable directory
+is an error, never a fallback to shared user profiles. Internal uv/npm commands
+use [local tool storage](upgrading.md#local-tool-storage).

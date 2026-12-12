@@ -67,7 +67,7 @@ is skipped and named in the result.
   changes. The former `.env` setting `GRAVEWRIGHT_ASSISTANT_TIMEOUT_SECONDS`
   migrates to the saved settings; use the interface for later adjustments.
 - The GM must run Gravewright on a computer where the CLI is installed, normally
-  the Runner on their own machine.
+  the native application on their own machine.
 
 Configuring the assistant also turns on the endpoint below for clients on the same
 computer; `GRAVEWRIGHT_MCP_ENABLED` is only needed to connect other applications.
@@ -84,9 +84,12 @@ GRAVEWRIGHT_MCP_ALLOW_REMOTE=false
 The endpoint is `http://127.0.0.1:<GRAVEWRIGHT_PORT>/mcp` (port 3000 unless you
 changed it); `localhost` works too. With `GRAVEWRIGHT_MCP_ALLOW_REMOTE=false`,
 only applications on the same computer can connect, which is the normal setup
-when the GM runs the Runner.
+when the GM runs the native application.
 
 ## Create a token
+
+This is an optional technical integration for external MCP clients, separate
+from graphical installation and normal VTT operation.
 
 Tokens are created from a terminal in the installation folder. Configure
 [local tool storage](upgrading.md#local-tool-storage) in that terminal first. If
@@ -343,7 +346,7 @@ its [HTTP API](https://docs.comfy.org/development/comfyui-server/comms_routes).
    List nodes whose image outputs can be imported in `outputNodes`. Profile
    filenames allow letters, digits, underscores and hyphens. The assistant can
    only use these operator-managed profiles, not arbitrary graphs, paths or URLs.
-4. Restart the Runner to load the URL and apply migration `0005_comfy_image_jobs`.
+4. Use Verify installation and restart the VTT through the native launcher to load the URL and apply migration `0005_comfy_image_jobs`.
    Profiles are reread per submission. `GRAVEWRIGHT_COMFYUI_WORKFLOWS` overrides
    their directory; relative paths resolve against the installation root.
 5. Ask the assistant to check workflows, generate one suitable image, inspect

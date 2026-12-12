@@ -95,7 +95,7 @@ not implement row-level `SELECT FOR UPDATE`; its write transaction controls
 concurrency. Treat changes to transaction boundaries as behavioral changes.
 
 Standard production settings require a Redis Channels layer. The in-memory layer is used
-for one development process and by the dedicated [local runner](windows-runner.md);
+for one development process and by the dedicated [native runtime](launcher.md);
 it cannot carry notifications between workers. Redis
 is the event transport, while campaign content, sessions and presence leases remain
 in the database. See [Configuration](configuration.md). Each socket holds one

@@ -47,7 +47,7 @@ jobs:
         run: uv run python tests/e2e/django_marketplace.py
       - name: Exercise HTTPS upgrade and recovery on this operating system
         run: uv run python tests/e2e/automatic_updates.py
-      - name: Exercise the desktop Runner profile on this operating system
+      - name: Exercise the graphical desktop service profile on this operating system
         run: uv run python tests/e2e/automatic_updates.py --runner
   presentation:
     runs-on: ubuntu-24.04

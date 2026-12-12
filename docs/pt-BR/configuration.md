@@ -233,7 +233,7 @@ selecionam o extra opcional `vips`. Para um ambiente do código-fonte, instale c
 uv sync --locked --extra vips
 ```
 
-Para um Runner nativo, instale no ambiente Python indicado pelo inicializador gerado; a `.venv` do checkout pode ser outro ambiente. Mantenha `--extra vips` nas sincronizações de dependências seguintes. Um `uv sync` exato sem esse argumento, uma reinstalação nativa ou a preparação de uma atualização gerenciada do núcleo seleciona as dependências padrão e pode remover ou omitir o extra. Verifique novamente a disponibilidade após essas operações; escolher libvips nas Configurações não a instala.
+Para manutenção interna de uma instalação nativa, use seu ambiente Python privado registrado; a `.venv` do checkout pode ser outro ambiente. Mantenha `--extra vips` nas sincronizações de dependências seguintes. Um `uv sync` exato sem esse argumento, uma reinstalação nativa ou a preparação de uma atualização gerenciada do núcleo seleciona as dependências padrão e pode remover ou omitir o extra. Verifique novamente a disponibilidade após essas operações; escolher libvips nas Configurações não a instala.
 
 O Pillow decodifica o mapa inteiro, então prepara mapas de até 64 milhões de
 pixels mesmo quando a maior imagem de mapa é maior; mapas maiores precisam da
@@ -283,25 +283,22 @@ e ativos. O instalador nativo instala e ativa o Translator oficial quando `pt-BR
 idioma padrão. A retenção de pontos de restauração e de auditoria é aplicada
 pelas operações que os criam, não por um agendador em segundo plano.
 
-## Armazenamento do Runner dentro da instalação
+## Armazenamento do runtime dentro da instalação
 
 O estado padrão permanece no projeto descompactado: `data/` para o banco, as
 Configurações (`configuration.json`), logs, locks, assets coletados e coleções de
 conteúdo; `data/runner/` para ferramentas gerenciadas, ambientes, caches e
 arquivos temporários; `data/updates/` para transações de atualização e
-recuperação. Instalador, Runner e `main.py` configuram o armazenamento dos
+recuperação. O launcher nativo e os serviços Python privados configuram o armazenamento dos
 processos filhos antes de executar ferramentas. Nenhum padrão escolhe
 configurações ou release ativa em AppData, HOME, XDG ou Library do macOS.
 
-O Runner do [Windows](windows-runner.md), do [Linux](linux-runner.md) e do
-[macOS](macos-runner.md) lê o `.env` da raiz do projeto e nunca importa
-configurações da pasta de dados do usuário. Se o `.env` não existir, ele grava um
-a partir do `.env.example` com uma nova chave privada. `--data-dir` do Runner
-escolhe sua pasta de estado, inclusive `compendiums/` e `staticfiles/`; não muda
-o banco nem os uploads. Defina os caminhos deles no `.env`. Um
-`GRAVEWRIGHT_RUNNER_ROOT` explícito escolhe o armazenamento de
-ferramentas/caches. Caminhos relativos partem da raiz da instalação. Uma pasta
-sem permissão de escrita gera erro, sem trocar para uma pasta compartilhada do
-usuário. Para comandos manuais de terminal, configure o
-[armazenamento local das ferramentas](upgrading.md#armazenamento-local-das-ferramentas)
-antes de executar uv ou npm.
+O aplicativo nativo de [Windows](windows-runner.md), [Linux](linux-runner.md) e
+[macOS](macos-runner.md) prepara a configuração dentro da instalação e preserva
+os caminhos existentes. Se faltar `.env`, o preparo privado cria o arquivo com
+um novo segredo. A configuração comum acontece pela interface do launcher e do
+VTT. Overrides explícitos para desenvolvimento/manutenção mantêm sua semântica:
+`GRAVEWRIGHT_RUNNER_ROOT` escolhe ferramentas/caches, sem mudar banco ou uploads;
+caminhos relativos partem da instalação. Uma pasta sem permissão de escrita gera
+erro, sem fallback para perfis compartilhados. Comandos internos de uv/npm usam
+[armazenamento local das ferramentas](upgrading.md#armazenamento-local-das-ferramentas).

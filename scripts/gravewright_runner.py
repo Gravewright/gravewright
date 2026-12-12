@@ -654,6 +654,24 @@ def prepare_application(directory):
     call_command('collectstatic', interactive=False, verbosity=0)
 
 
+def prepare_supervised_application(supervisor, directory):
+    """Prepare in the active interpreter while the parent holds the data lock.
+
+    Activated Django packages can have dependencies installed only in the
+    updater's environment. Importing Django applications in this base Runner
+    would fail before the supervisor could select that environment.
+    """
+    preparation = (
+        'from pathlib import Path\n'
+        'import sys\n'
+        'from scripts.gravewright_runner import LANGUAGE, prepare_application\n'
+        'LANGUAGE.from_project()\n'
+        'prepare_application(Path(sys.argv[1]))\n'
+    )
+    supervisor.command(supervisor.active, supervisor.python(supervisor.active),
+                       '-X', 'utf8', '-c', preparation, str(directory))
+
+
 def finish_asyncio(loop):
     """Finish remaining HTTP middleware work before interpreter thread shutdown.
 
@@ -785,17 +803,18 @@ def main(argv=None):
                      directory=directory, log=log_path), flush=True)
             from scripts.update_supervisor import Supervisor
             state = directory / 'updates'
-            if not (state / 'transaction.json').exists():
-                prepare_application(directory)
             def ready():
                 url = f'http://127.0.0.1:{port}'
                 launcher_session.ready(url)
                 print(tr('Gravewright is ready: {url}', url=url), flush=True)
-                print(tr('Keep this window open. Press Ctrl+C to stop the Runner.'), flush=True)
+                if not args.launcher_session:
+                    print(tr('Keep this window open. Press Ctrl+C to stop the Runner.'), flush=True)
                 if not args.no_browser:
                     webbrowser.open(url)
             supervisor = Supervisor(ROOT, state, os.environ['GRAVEWRIGHT_DATABASE'], os.environ['GRAVEWRIGHT_MEDIA_ROOT'],
                                     '127.0.0.1', port, on_ready=ready)
+            if not (state / 'transaction.json').exists():
+                prepare_supervised_application(supervisor, directory)
             if args.check:
                 supervisor.recover()
                 supervisor.command(supervisor.active, supervisor.python(supervisor.active), 'manage.py', 'check')

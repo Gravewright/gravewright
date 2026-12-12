@@ -7,10 +7,10 @@ English is the primary documentation. Each guide has a corresponding Portuguese 
 | Guide | What it explains |
 | --- | --- |
 | [Graphical launcher](en/launcher.md) | Choose a platform package, prepare, start, stop, repair and update a portable installation |
-| [Windows runner](en/windows-runner.md) | Double-click installation, local execution, icon shortcut and personal data |
-| [Linux runner](en/linux-runner.md) | Distribution detection, private tools, local execution and unattended checks |
-| [macOS runner](en/macos-runner.md) | Intel/Apple Silicon installation, Finder launcher, private tools and local execution |
-| [Getting started](en/getting-started.md) | Dependencies, configuration, migrations and first login |
+| [Windows application](en/windows-runner.md) | Native GUI preparation, settings, start/stop and private data |
+| [Linux application](en/linux-runner.md) | AppImage preparation, platform requirements, settings and diagnostics |
+| [macOS application](en/macos-runner.md) | Intel/Apple Silicon application, preparation, settings and diagnostics |
+| [Getting started](en/getting-started.md) | Native application setup, graphical settings and first login |
 | [Upgrade and recovery](en/upgrading.md) | Upgrading to 0.4.1, required migrations, dependency updates and recovery from a backup |
 | [User guide](en/user-guide.md) | Campaigns, scenes, sheets, journals and table workflows |
 | [Journals and references](en/journals.md) | Insert links to campaign resources in rich text, open native tools and preserve private targets during edits and campaign copies |

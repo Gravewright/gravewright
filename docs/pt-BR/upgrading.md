@@ -2,21 +2,21 @@
 
 [Documentação](../README.pt-BR.md) · [English](../en/upgrading.md)
 
-Este guia cobre a release **Gravewright 0.4.1 — Alpha**. Seu artefato de
-código-fonte é `Gravewright-0.4.1-django.zip`, com o arquivo correspondente
-`Gravewright-0.4.1-django.zip.sha256`. Consulte as [notas da release](../releases/0.4.1.md)
-para os recursos e [implantação](deployment.md) para servidores públicos.
+Este guia cobre a **Gravewright 0.4.1 — Alpha**. Usuários instalam e atualizam
+pelo aplicativo nativo e pelos pacotes completos de Windows, Linux ou macOS.
+O `Gravewright-0.4.1-django.zip` é payload interno de atualizações compatíveis,
+não um instalador público. Veja as [notas da release](../releases/0.4.1.md).
 
 ## Antes de atualizar
 
 1. Registre a versão em execução e os caminhos configurados. Interrompa escritas
-   da mesa e do gestor de campanha; depois pare o Runner e todos os processos
+   da mesa e do gestor de campanha; depois pare o VTT pelo launcher e todos os processos
    ASGI/de manutenção que usam a instalação. Fechar apenas o navegador não para
    o servidor.
 2. Faça backup conjunto de `.env`, banco configurado, seu `configuration.json`
    adjacente e mídias privadas. Inclua
    pastas externas de módulos/conteúdo, `extensions/` local, chaves de confiança e
-   estado de recuperação do Runner/atualizador. Por padrão, `.env` e `extensions/`
+   estado de recuperação do runtime privado/atualizador. Por padrão, `.env` e `extensions/`
    ficam na raiz da instalação; banco, mídias e estado de execução/recuperação
    ficam em `data/`. Proteja esse backup: contém contas, segredos de mestre,
    fichas privadas e anexos retidos de documentos excluídos.
@@ -24,69 +24,56 @@ para os recursos e [implantação](deployment.md) para servidores públicos.
    a recuperação em outra pasta, com configuração de banco/mídia separada, antes
    de usar uma campanha importante como primeira verificação da atualização.
 4. Use o pacote completo e seu SHA-256 correspondente. Nunca reutilize o
-   checksum de outro ZIP nem substitua somente o script de entrada do instalador.
+   checksum de outro ZIP nem substitua somente o executável nativo.
 
 Não redirecione padrões para um perfil compartilhado do sistema operacional
 para reparar uma instalação. Uma pasta sem permissão de escrita deve informar o
 caminho que falhou. Caminhos explicitamente configurados pelo operador continuam
 suportados e também precisam de backup.
 
-## Formas de atualização
+## Caminhos de atualização
 
-Após concluir o backup com a instância parada, reinicie o Runner **atual** da
-instalação gerenciada compatível e use
-**Administração → Atualizações → Instalar atualização**. Mantenha **Manter cópia
-.old para rollback** ativo quando desejar recuperação. Deixe esse Runner aberto
-enquanto o supervisor baixa, verifica, prepara dependências, copia dados, migra,
-substitui arquivos e reinicia. Os navegadores reconectados recarregam após a
-confirmação da versão de destino. Não execute um segundo servidor contra esse
-banco durante o processo.
+### Primeira passagem para a interface nativa da 0.4.1
 
-O botão **Atualizações** do launcher gráfico abre essa mesma tela. Mantenha a
-janela aberta durante a atualização gerenciada. Atualizações de código preservam
-`Gravewright.exe`, `Gravewright.AppImage`, `Gravewright.app/` e `launcher/`;
-elas não substituem o launcher gráfico. Para atualizar seu binário, pare o VTT
-e feche o launcher, depois instale o ZIP completo da plataforma preservando
-configurações e dados. Veja [launcher](launcher.md).
+O atualizador da **0.4.0 e versões anteriores** exige os instaladores públicos
+que deixaram de fazer parte da distribuição. **Não use Administração → Atualizações
+para essa primeira passagem.** Use o pacote completo da plataforma:
 
-Para atualização manual, pare a instalação, preserve as configurações e os dados
-listados acima, substitua os arquivos da aplicação pelo pacote completo, execute
-o instalador da plataforma e use o Runner regenerado:
+1. Clique em **Parar VTT**, feche o launcher e faça o backup conjunto descrito acima.
+2. Baixe o ZIP de Windows, Linux ou macOS para sua arquitetura e confira o checksum.
+3. Substitua os arquivos da aplicação com o conteúdo do pacote completo, preservando
+   `.env`, `data/`, extensões locais e qualquer armazenamento externo configurado.
+4. Abra `Gravewright.exe`, `Gravewright.AppImage` ou `Gravewright.app` na pasta
+   atualizada e clique em **Preparar e iniciar**. O preparo privado aplica as
+   migrações e mantém os dados existentes.
+5. Confira a versão na Administração e recarregue as abas dos jogadores.
 
-| Plataforma | Preparar a atualização | Iniciar |
-| --- | --- | --- |
-| Windows | `Install Windows.bat` | `Gravewright Runner.bat` |
-| Linux | `bash "./Install Linux.sh"` | `bash "./Gravewright Runner.sh"` |
-| macOS | `bash "./Install macOS.command"` | `bash "./Gravewright Runner.command"` |
+Não mova apenas o executável nem use um pacote de código-fonte como instalador.
+Ao mover a instalação inteira, prepare o novo local pelo launcher antes de jogar.
 
-Os instaladores preservam o `.env` do projeto e preparam as dependências fixadas
-de Python/frontend. Aplicam migrações antes da inicialização. Repita a instalação
-ao mover o código, pois inicializadores e ambientes referenciam sua localização.
-Não copie um Runner gerado de outra máquina ou instalação.
+### Atualizações depois da transição
 
-Implantações do código-fonte iniciadas diretamente pelo Daphne exigem atualização
-pelo operador. Configure abaixo o armazenamento local das ferramentas, prepare
-o frontend conforme o [guia de frontend](frontend.md) e execute na raiz da
-instalação com as configurações pretendidas:
+Instalações que já usam o runtime nativo compatível oferecem **Atualizações** no
+launcher e **Administração → Atualizações → Instalar atualização** no VTT.
+Mantenha **Manter cópia .old para rollback** ativa se quiser reter a recuperação
+após o sucesso. O supervisor privado baixa, valida, prepara dependências, faz
+snapshots, aplica migrações, substitui arquivos e reinicia. Deixe o launcher aberto
+até concluir e não inicie outro servidor com o mesmo banco.
 
-```bash
-uv sync --locked --no-dev
-uv run --locked --no-dev python manage.py migrate --plan
-uv run --locked --no-dev python manage.py migrate --noinput
-uv run --locked --no-dev python manage.py collectstatic --noinput
-uv run --locked --no-dev python manage.py check
-```
+O binário gráfico é preservado nas atualizações de código. Para substituí-lo,
+pare o VTT, feche o launcher e instale o pacote completo da plataforma preservando
+configuração e dados. O payload `*-django.zip` é consumido pelo atualizador;
+não exige que o usuário abra scripts. Veja [launcher](launcher.md).
 
-Mantenha `--extra vips` na sincronização de dependências se essa instalação usa
-o gerador opcional libvips. Após os comandos, reinicie o serviço com seu perfil
-de implantação existente. `check --deploy` e verificação pública de HTTPS/WSS
-também se aplicam a servidores públicos.
+Procedimentos Python para contribuidores e manutenção de servidores ficam em
+[desenvolvimento](development.md) e [implantação](deployment.md); não são o fluxo
+de instalação ou operação do aplicativo para jogar.
 
 ### Numeração e pacotes da mesma versão
 
 O identificador da release é **0.4.1**, depois da **0.4.0**. O atualizador compara
-números de versão; instalações anteriores compatíveis descobrem esta release
-pelo repositório configurado. O projeto continua em Alpha e o SDK de navegador
+números de versão; a primeira transição do runtime antigo exige o pacote
+completo da plataforma descrito acima. O projeto continua em Alpha e o SDK de navegador
 permanece `1.0.0`; APIs opcionais exigem verificação de capacidade. Notas
 históricas preservam seus identificadores.
 
@@ -135,7 +122,7 @@ as migrações anteriores pendentes. ComfyUI e assinaturas de IA não são
 necessários para migrar nem usar o VTT. Ative integrações separadamente conforme
 [MCP e ComfyUI](mcp.md).
 
-Na inicialização pelo Runner, configurações reconhecidas do `.env` antigo passam
+Na inicialização pelo aplicativo, configurações reconhecidas do `.env` antigo passam
 para `configuration.json`, ao lado do banco. Valores já salvos têm prioridade;
 caminhos personalizados e valores desconhecidos do operador são preservados.
 A cópia privada `data/.env.before-settings-*` mantém o arquivo anterior. Revise
@@ -201,14 +188,14 @@ supervisor tenta recuperar e trata transações interrompidas na próxima
 inicialização. Guarde juntos `.env`, `data/`, ambientes e cópias imutáveis dos
 inicializadores. Não apague pastas de recuperação para suprimir uma falha.
 
-Uma pasta `.old` retida contém o código anterior e os dados correspondentes em
-`.gravewright-rollback`. Seu nome vem da pasta de instalação, com sufixo único
-em caso de colisão. Padrões do Runner a colocam em `data/updates/retained/`; a
-execução normal de `main.py`, em
-`data/updates/<installation-hash>/retained/`. Com todos os servidores parados,
-execute [rollback_update.py](../../scripts/rollback_update.py) com o Python da
-instalação e o caminho retido real, conforme [implantação](deployment.md).
-Isso retorna os dados ao momento do backup e descarta alterações posteriores.
+Uma pasta `.old` retida guarda o código anterior e dados correspondentes em
+`.gravewright-rollback`. Preserve a pasta inteira, os ambientes e os logs com o
+backup. O supervisor recupera transações interrompidas na próxima inicialização.
+Para recuperação manual, restaure o backup conjunto correspondente com todas
+as instâncias fechadas; não misture código antigo com banco migrado. A interface
+não oferece um botão adicional de rollback. Procedimentos internos de manutenção
+estão em [implantação](deployment.md). Recuperar o backup descarta alterações
+feitas depois dele.
 
 Ao inspecionar um banco completo restaurado, use
 `GRAVEWRIGHT_AUTOMATION_WORKER_ENABLED=false` antes de iniciar se esperas Blueprint
@@ -218,9 +205,10 @@ da campanha não restaura essa fila pendente.
 
 ## Armazenamento local das ferramentas
 
-Instaladores nativos, Runners gerados e `main.py` configuram automaticamente
-caches e temporários em `data/runner/`. Comandos manuais de uv/npm precisam do
-mesmo ambiente antes de executar. Na raiz gravável da instalação, use um terminal
+O aplicativo nativo configura caches e temporários em `data/runner/`
+automaticamente. Os comandos abaixo são exclusivos de colaboradores e
+manutenção interna com uv/npm; não são necessários para instalar ou jogar.
+Na raiz gravável da instalação, use um terminal
 novo e mantenha essas variáveis limitadas a esse terminal.
 
 No Bash de Linux/macOS:

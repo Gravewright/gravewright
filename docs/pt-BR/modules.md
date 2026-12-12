@@ -420,7 +420,7 @@ O marketplace também aceita registros assinados com `"type": "django"`. Eles
 aparecem em **Módulos**, identificados como **Django · Server**. Também é possível
 usar **Instalar de ZIP**. A instalação valida e extrai o pacote; o botão de
 ativação executa o código confiável e reinicia o servidor. Esse fluxo exige o
-Runner ou `main.py`, além do `uv`, sem editar o `.env` manualmente.
+runtime nativo gerenciado e `uv`, sem editar o `.env` manualmente.
 
 Mantenha os campos habituais de identidade, SDK, descrição, autor e licença,
 omita `entry`, `system` e `locales`, e acrescente:

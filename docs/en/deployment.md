@@ -2,7 +2,11 @@
 
 [Documentation](../README.md) · [Português](../pt-BR/deployment.md)
 
-This guide covers server deployments. For local play, use the [graphical launcher](launcher.md), which prepares and controls the installation-local Runner. Terminal alternatives remain available for [Windows](windows-runner.md), [Linux](linux-runner.md) and [macOS](macos-runner.md). Before upgrading to **0.4.1**, follow the [upgrade and recovery guide](upgrading.md).
+This is a technical reference for developers and server administrators: proxies,
+storage, diagnostics and internal recovery. Installation, configuration and
+operation for playing use the [native application](launcher.md). See
+[Windows](windows-runner.md), [Linux](linux-runner.md) or [macOS](macos-runner.md)
+and read [upgrading and recovery](upgrading.md) before the transition to 0.4.1.
 
 ## Network, HTTPS and WebSockets
 
@@ -103,7 +107,7 @@ Nginx handles the HTTP-to-HTTPS redirect; this checkout does not enable Django's
 
 Serve `/static/` from the `staticfiles/` directory produced by `collectstatic`. Runtime app assets, including frontend modules served by custom views, still need their corresponding application routes. With debug disabled, Django does not automatically serve collected files through the development static handler.
 
-Keep `MEDIA_ROOT` private: uploaded maps, PDFs, journal files, audio, cards and installed module packages are served by guarded routes. A public `/media/` alias would bypass these checks. Back up private storage together with the database, including attachments retained by deleted journal history. Optional disk compendium collections in the configured `GRAVEWRIGHT_CONTENT_ROOT` need backup too: standard settings default to `data/vtt/compendiums/`, while the Runner uses `data/compendiums/`.
+Keep `MEDIA_ROOT` private: uploaded maps, PDFs, journal files, audio, cards and installed module packages are served by guarded routes. A public `/media/` alias would bypass these checks. Back up private storage together with the database, including attachments retained by deleted journal history. Optional disk compendium collections in the configured `GRAVEWRIGHT_CONTENT_ROOT` need backup too: standard settings default to `data/vtt/compendiums/`, while the native runtime uses `data/compendiums/`.
 
 Configure upstream upload limits and timeouts explicitly for your deployment. The default map byte limit is 50 GiB, while decoded-pixel, dimension and tile limits apply separately; a high accepted byte limit does not imply that the server can process such a file within available memory.
 
@@ -118,7 +122,7 @@ Generation is serialized per process; multiple ASGI workers can still add their 
 ## Persistent Blueprint waits
 
 The ASGI application starts a database-backed Delay worker automatically when
-Daphne's reactor starts. This includes the normal Runner launch; no separate
+Daphne's reactor starts. This includes the native application launch; no separate
 worker command or browser connection is needed. Other ASGI hosts must enable
 lifespan startup/shutdown. WSGI does not supply this lifecycle. Standard Django
 management commands do not start the worker. The existing managed updater
@@ -169,7 +173,7 @@ Do not copy only `db.sqlite3` in the source root or restore older code over a ne
 
 ## Updates and optional services
 
-Core update discovery uses `GRAVEWRIGHT_RELEASES_REPOSITORY`, defaulting to `Gravewright/gravewright`; an empty value disables it. Compatible Django release artifacts require SHA-256 metadata. Managed installations started with the Runner or `main.py` can install updates from Administration, including file replacement, migrations, restart and recovery. Direct ASGI deployments require operator-managed upgrades.
+Core update discovery uses `GRAVEWRIGHT_RELEASES_REPOSITORY`, defaulting to `Gravewright/gravewright`; an empty value disables it. Compatible Django release artifacts require SHA-256 metadata. After the required transition to the native runtime, managed installations can apply compatible updates from Administration, including file replacement, migrations, restart and recovery. Direct ASGI deployments require operator-managed upgrades.
 
 Marketplace configuration uses an HTTPS catalog and a local file of trusted Ed25519 public keys. An empty URL leaves online discovery unconfigured. Review module authors and code before installation because modules execute on the application's origin. See [modules](modules.md).
 
@@ -177,20 +181,20 @@ Mail currently uses Django's console backend. Privacy text and publication setti
 
 ### In-app updates on Windows, Linux and macOS
 
-Normal `main.py` and Gravewright Runner launches now enable the supervisor by
-default, including when controlled by the graphical launcher. Start through the
-launcher, the generated platform Runner, or `uv run --locked python main.py`
-for manually prepared source installations. Only developers need `--dev` for
-autoreload. No special update mode is required. Source updates preserve the
-graphical launcher binary; replacing it requires the complete platform package
-with the application and launcher closed. See [launcher](launcher.md).
+The first transition from 0.4.0 or earlier to 0.4.1 requires the complete platform
+package with a coordinated backup and preservation of data: the old updater
+requires the removed public installers. Follow [upgrading](upgrading.md).
+After that transition, start through the native launcher. Its private Python
+runtime enables update and recovery supervision without generated Runner
+launchers. Code updates preserve the graphical binary; replacing it requires
+the complete platform package with the application closed.
 
 Use Administration → Updates → **Install update** on all three
 platforms. The interface controls download, SHA-256 validation, isolated
 locked dependencies, backup, migrations, restart and failure recovery.
 The progress modal shows the confirmed stage and elapsed time. Download
 percentages use received bytes; other stages use an activity indicator.
-Keep the Runner open during installation. Active table connections briefly
+Keep the native launcher open during installation. Active table connections briefly
 disconnect during the swap; connection checks become less frequent while
 the server is unavailable, and pause when the page is hidden or offline.
 The page reloads after the server confirms that the target version is running.
@@ -208,11 +212,13 @@ original source folder and run its installer with the same personal data directo
 This one-time launcher replacement enables Django activation and the new file
 replacement workflow. Preserve the personal data and `updates` directory.
 
-Updates replace application files in the original project folder, including the installer, scripts and assets, remove obsolete code, and regenerate the platform Runner. Local `.env`, Python environments, caches and persistent data/extension directories are preserved. New dependencies are prepared in isolation before the replacement.
+Updates replace application files in the original project folder, including private Python services and assets, and remove obsolete code. Local `.env`, Python environments, caches and persistent data/extension directories are preserved. New dependencies are prepared in isolation before the replacement.
 
-**Keep a .old copy for rollback** is checked by default. After success, the updater's `retained/` directory holds the previous code and matching data snapshots under `.gravewright-rollback`. The folder is named after the installation directory, for example `data/updates/retained/gravewright.old` for a Runner installation extracted as `gravewright`; collisions add a unique identifier. Normal `main.py` uses `data/updates/<installation-hash>/retained/` instead. Use the actual path recorded by your installation, rather than constructing it from the target release version. Unchecking removes the temporary recovery copy after success. Temporary recovery is always retained during installation: migration, file replacement or startup failures restore code, launchers and data. Interrupted transactions recover at next launch.
+**Keep a .old copy for rollback** is checked by default. After success, the updater's `retained/` directory holds the previous code and matching data snapshots under `.gravewright-rollback`. The folder is named after the installation directory, for example `data/updates/retained/gravewright.old` for a native installation extracted as `gravewright`; collisions add a unique identifier. Normal `main.py` uses `data/updates/<installation-hash>/retained/` instead. Use the actual path recorded by your installation, rather than constructing it from the target release version. Unchecking removes the temporary recovery copy after success. Temporary recovery is always retained during installation: migration, file replacement or startup failures restore code, launchers and data. Interrupted transactions recover at next launch.
 
-To restore a retained copy, stop the runner and use the installation's Python (shown in the generated BAT):
+For internal maintenance only, stop the VTT through the launcher and use the
+recorded installation Python to restore a retained copy. This is a developer
+recovery procedure, not an application launch or installation command:
 
 ```bat
 "PATH_TO_PYTHON\python.exe" -X utf8 scripts\rollback_update.py "data\updates\retained\gravewright.old"
@@ -220,7 +226,7 @@ To restore a retained copy, stop the runner and use the installation's Python (s
 
 Restoration also returns the database and media to the backup's point in time, discarding later changes. Keep updater state and environments together with the `.old` copy: it references the previous Python. Dirty Git checkouts remain protected. Never run another server against the same database during an update or restoration.
 
-Runner updates live in the extracted project's `data/updates/` directory.
+Native runtime updates live in the extracted project's `data/updates/` directory.
 `main.py` also keeps its managed state under the project's `data/updates/` on
 Windows, Linux and macOS. No default updater state is shared through AppData,
 HOME or XDG directories. Preserve `data/` and reserve disk space for environments

@@ -101,7 +101,7 @@ implementa `SELECT FOR UPDATE` por linha; a transação de escrita controla a
 concorrência. Alterar os limites dessas transações muda o comportamento.
 
 A configuração padrão de produção exige uma camada Channels com Redis. A camada em memória
-serve para um único processo de desenvolvimento e para o [executor local](windows-runner.md);
+serve para um único processo de desenvolvimento e para o [runtime nativo](launcher.md);
 não entrega eventos entre processos. Redis transporta eventos; conteúdo, sessões e registros de presença ficam
 no banco. Consulte [Configuração](configuration.md). Cada socket mantém um lease de
 presença (`PresenceConnection`, válido por `GRAVEWRIGHT_PRESENCE_TTL`). Um pong só o

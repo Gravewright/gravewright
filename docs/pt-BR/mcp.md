@@ -69,7 +69,7 @@ tenha alterado depois, caso em que aquele item é pulado e citado no resultado.
   concluídas. A antiga variável `.env` `GRAVEWRIGHT_ASSISTANT_TIMEOUT_SECONDS`
   migra para as configurações salvas; faça ajustes posteriores pela interface.
 - O mestre precisa rodar o Gravewright num computador com a CLI instalada,
-  normalmente o Runner na própria máquina.
+  normalmente o aplicativo nativo na própria máquina.
 
 Configurar o assistente também liga o endpoint abaixo para clientes do mesmo
 computador; `GRAVEWRIGHT_MCP_ENABLED` só é necessário para conectar outros
@@ -87,9 +87,12 @@ GRAVEWRIGHT_MCP_ALLOW_REMOTE=false
 O endpoint é `http://127.0.0.1:<GRAVEWRIGHT_PORT>/mcp` (porta 3000, se você não a
 mudou); `localhost` também funciona. Com `GRAVEWRIGHT_MCP_ALLOW_REMOTE=false`, só
 aplicativos do mesmo computador podem se conectar, que é o uso normal quando o
-mestre roda o Runner.
+mestre usa o aplicativo nativo.
 
 ## Criar um token
+
+Esta é uma integração técnica opcional para clientes MCP externos, separada
+da instalação gráfica e da operação normal do VTT.
 
 Os tokens são criados num terminal aberto na pasta da instalação. Antes, configure
 o [armazenamento local de ferramentas](upgrading.md#armazenamento-local-das-ferramentas)
@@ -359,7 +362,7 @@ operador. O Gravewright usa sua [API HTTP](https://docs.comfy.org/development/co
    dos arquivos de perfil aceitam letras, números, sublinhados e hífens. O
    assistente só executa esses perfis geridos pelo operador, não grafos, caminhos
    ou URLs arbitrários.
-4. Reinicie o Runner para carregar o endereço e aplicar `0005_comfy_image_jobs`.
+4. Use Verificar instalação e reinicie o VTT pelo launcher nativo para carregar o endereço e aplicar `0005_comfy_image_jobs`.
    Os perfis são relidos a cada envio. `GRAVEWRIGHT_COMFYUI_WORKFLOWS` altera sua
    pasta; caminhos relativos partem da raiz da instalação.
 5. Peça ao assistente para conferir os workflows, gerar uma imagem adequada,

@@ -1067,33 +1067,24 @@ Some scenarios accept `--original /path/to/reference` for optional pixel compari
 
 `tests/e2e/realtime_processes.py` specifically starts a temporary `redis:7-alpine` Docker container and two ASGI processes. It requires Docker access and network/image availability; it cleans up its own container. It is separate from the default Django/Node suites.
 
-## Windows runner validation
+## Private runtime validation
 
-[`tests/e2e/runner.py`](../../tests/e2e/runner.py) starts the actual Python runner with temporary personal data and no Redis. It checks first-time setup, collected static assets, HTTP security, authenticated messages between two WebSocket sessions, occupied-port rejection and restart persistence of the configuration, session, campaign, chat and media. It checks that the project `.env` is preserved across restarts and existing development data remain unchanged. The scenario needs the development dependencies and Playwright Chromium above; ordinary runner startup does not.
+[`tests/e2e/runner.py`](../../tests/e2e/runner.py) tests the internal Python service
+with isolated data: first access, assets, HTTP, WebSockets, occupied ports and
+restart persistence. The filename is internal compatibility, not a public
+launcher. Never run these scenarios against operator data.
 
-[`config/test_frontend_preparation.py`](../../config/test_frontend_preparation.py) covers dependency reuse/installation, source and output changes, missing packages or a broken esbuild executable, failed-build retries, corrupt state and concurrent preparation. It also checks the batch `--plan`/`--record` handoff, incomplete dependencies and invalid manifests without running npm installation/build in those helper modes. These controlled subprocess tests belong to the normal Django suite and do not replace an actual npm build. Run the focused suite with `uv run --locked python manage.py test config.test_frontend_preparation --noinput`.
+[`config/test_frontend_preparation.py`](../../config/test_frontend_preparation.py)
+covers dependencies, input/output changes, esbuild and lockfile preservation.
+Run `uv run --locked python manage.py test config.test_frontend_preparation --noinput`
+with isolated test database and storage. Controlled tests do not replace a real
+npm build or a frozen native application.
 
-The [Windows workflow](../../.github/workflows/windows-runner.yml) uses CMD to run [`tests/windows/runner.py`](../../tests/windows/runner.py). On any operating system, its source check verifies that obsolete launcher scripts and references are absent:
-
-```sh
-python tests/windows/runner.py --source-check
-```
-
-On Windows, run the complete native scenario from the source root:
-
-```bat
-python tests\windows\runner.py
-```
-
-The scenario creates a temporary checkout with spaces, punctuation and Unicode in its path and runs the actual BAT without a data-directory override. Managed uv, Python, Node/npm, caches and temporary files stay under the project's `data/runner/`; state and logs stay under `data/`. A fake legacy AppData profile contains another installation's active pointer, and snapshots verify it remains unchanged. Repeated offline installation also ignores compatible external PATH tools. The test reads the icon shortcut through Windows COM, checks that an invalid port fails without pausing, and verifies creation and reuse of `.env`, preservation of `.venv`, Python/npm locks, saved configuration and user/machine/parent-process `PATH`. Generated frontend outputs are prepared only in the disposable checkout.
-
-The same scenario runs the frontend preparation unit tests and the real Python server scenario in Chromium. `--skip-browser` omits installation of the browser-test dependencies and the browser scenario while keeping the batch checks. Diagnostics are saved under `test-results/windows-runner/`. The temporary source, environment and campaign data are cleaned up when the scenario finishes.
-
-Use `"Install Windows.bat" --check --no-pause --data-dir "<temporary-data-directory>"` for a manual batch preparation check that exits without serving requests. This still installs missing dependencies, builds assets when needed and applies migrations. Workflow presence does not mean its jobs have already passed for a release; `--source-check` alone does not validate native batch execution.
-
-Before publishing a Windows build, run that workflow and check a normal double-click launch, automatic browser opening, Ctrl+C and closing the console on a Windows computer. The [runner guide](windows-runner.md) describes diagnostic mode with an isolated data directory. Tests run on Linux or another operating system verify the Python runtime there, not native Windows CMD or shortcut behavior.
-
-When reporting results, name the commands, versions and failures. A browser scenario that could not launch is not a passing test.
+Public installation acceptance requires the actual graphical application on
+each platform: preparation, settings, HTTP start, shutdown, repair, verification,
+offline reuse and update/recovery. No shell/batch installer or generated Runner
+may be required. Use the launcher scenarios below; a workflow's presence does
+not establish that it passed for a release.
 
 ## Graphical launcher
 

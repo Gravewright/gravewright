@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import shutil
 import socket
+import subprocess
 import sys
 import tempfile
 import time
@@ -11,9 +12,11 @@ from urllib.request import build_opener, ProxyHandler
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from scripts.launcher.core import Controller
+from scripts.launcher.core import Controller, external_environment
+from scripts.launcher import bootstrap
 from scripts.project_files import source_files, copy_files
 from scripts.runtime_storage import configure_runtime_storage
+from scripts.build_release import public_path
 
 
 def wait(controller, predicate, timeout=1200):
@@ -37,7 +40,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='ln-', dir=ROOT / 'data') as directory:
         project = Path(directory) / 'Gravewright São Paulo & (test) ! 100%'
         files = [name for name in source_files(ROOT) if not name.startswith(('dist/', 'build/', 'extensions/'))
-                 and name != 'logs.txt' and not name.startswith('Gravewright Runner')]
+                 and public_path(name)]
         copy_files(ROOT, project, files)
         with socket.socket() as port_socket:
             port_socket.bind(('127.0.0.1', 0))
@@ -63,10 +66,26 @@ def main():
             wait(controller, lambda: not controller.busy, timeout=60)
             controller.begin('check', settings)
             wait(controller, lambda: not controller.busy, timeout=120)
+            controller.begin('repair', settings)
+            wait(controller, lambda: not controller.busy, timeout=120)
             assert controller.prepared
+            # Run dependency-overlay regressions with the actual managed Python;
+            # the initial CI interpreter intentionally has no host dependencies.
+            runtime = bootstrap.load_prepared(project, external_environment())
+            assert runtime is not None
+            with (output / 'runtime-tests.log').open('w', encoding='utf-8') as log:
+                subprocess.run([str(runtime.python), '-B', '-m', 'unittest', 'discover',
+                                '-s', str(ROOT / 'tests/launcher'), '-p', 'test_runtime.py', '-v'],
+                               cwd=ROOT, env=runtime.environment, stdout=log,
+                               stderr=subprocess.STDOUT, check=True, timeout=120)
+            assert not list(project.glob('Install*'))
+            assert not list(project.glob('Gravewright Runner*'))
+            assert not (project / 'data/.runner-launchers').exists()
             (output / 'report.json').write_text(json.dumps({'platform': sys.platform,
                 'installation': True, 'http': True, 'graceful_stop': True,
-                'offline_restart': True, 'check': True}), encoding='utf-8')
+                'offline_restart': True, 'offline_repair': True,
+                'check': True, 'graphical_only': True,
+                'module_runtime': True}), encoding='utf-8')
         finally:
             if controller.session:
                 controller.stop()

@@ -15,6 +15,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from scripts.runtime_storage import configure_runtime_storage
+from scripts.build_release import legacy_entrypoint
 
 APPIMAGE_TOOL = ('https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage',
                  'ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0')
@@ -41,6 +42,22 @@ def checksum(path):
     with path.open('rb') as stream:
         digest = hashlib.file_digest(stream, 'sha256').hexdigest()
     path.with_name(path.name + '.sha256').write_text(f'{digest}  {path.name}\n', encoding='utf-8')
+
+
+def check_package(path, executable):
+    """Verify the complete GUI package, including paths added by the freezer."""
+    with zipfile.ZipFile(path) as archive:
+        names = set(archive.namelist())
+        legacy = sorted(name for name in names if legacy_entrypoint(name))
+        if legacy:
+            raise ValueError('Native package contains legacy terminal entry points: ' + ', '.join(legacy))
+        required = {executable, 'manage.py', 'pyproject.toml',
+                    'scripts/launcher/bootstrap.py', 'scripts/launcher/recovery.py',
+                    'scripts/gravewright_runner.py'}
+        if missing := required - names:
+            raise ValueError('Native package is incomplete: ' + ', '.join(sorted(missing)))
+        if archive.testzip():
+            raise RuntimeError('Package integrity check failed')
 
 
 def runtime_notices(directory):
@@ -132,10 +149,11 @@ def main():
         image_runtime = download(runtime, 'runtime-x86_64', APPIMAGE_RUNTIME)
         # Extract the build tool into our private build directory, not /tmp.
         subprocess.run([str(tool), '--appimage-extract'], cwd=runtime, check=True, stdout=subprocess.DEVNULL)
-        image = output / f'Gravewright-{version}-x86_64.AppImage'
+        # This launcher needs the adjacent application tree. Only the complete
+        # platform ZIP is a public installation artifact.
+        image = runtime / f'Gravewright-{version}-x86_64.AppImage'
         subprocess.run([str(runtime / 'squashfs-root/AppRun'), '--runtime-file', str(image_runtime),
                         str(appdir), str(image)], env={**os.environ, 'ARCH': 'x86_64'}, check=True)
-        checksum(image)
         shutil.copy2(image, staging / 'Gravewright.AppImage')
         executable = staging / 'Gravewright.AppImage'
     runtime_notices(staging / 'LICENSES/launcher-runtime')
@@ -157,9 +175,7 @@ def main():
             for path in sorted(staging.rglob('*')):
                 if path.is_file():
                     archive.write(path, path.relative_to(staging))
-        with zipfile.ZipFile(target) as archive:
-            if archive.testzip():
-                raise RuntimeError('Package integrity check failed')
+    check_package(target, executable.relative_to(staging).as_posix())
     checksum(target)
     print(f'Package ready: {target}')
 

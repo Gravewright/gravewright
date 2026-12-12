@@ -12,8 +12,16 @@ For mutations, examine the domain's transaction, request ID and expected-version
 
 ## Typical workflow
 
+This is an internal contributor and testing workflow. Users install, configure
+and run through the [native application](launcher.md). For a source checkout,
+use Python 3.14 or newer and uv, configure
+[installation-local tool storage](upgrading.md#local-tool-storage) first and
+preserve any existing `.env`. A new file can be copied from `.env.example`;
+never publish it or share it with fixtures.
+
 ```bash
 uv sync --locked
+uv run --locked python manage.py migrate
 uv run --locked python main.py
 ```
 
@@ -56,11 +64,11 @@ The current project version is **0.4.1**. The application manifests and release 
 | Location | Identifier |
 | --- | --- |
 | Full public release name | `Gravewright 0.4.1 — Alpha` |
-| Application and Runner version | `0.4.1` |
+| Application and private runtime version | `0.4.1` |
 | Python project and `uv.lock` | `0.4.1` |
 | Frontend package, package lock and update API | `0.4.1` |
 | Release tag | `v0.4.1` |
-| Source release artifact | `Gravewright-0.4.1-django.zip` |
+| Internal managed-update payload | `Gravewright-0.4.1-django.zip` |
 
 [`pyproject.toml`](../../pyproject.toml) is the source of the installed version. [`gravewright/version.py`](../../gravewright/version.py) derives its public identifier and label; keep the frontend package metadata aligned when changing it. API/SDK contract versions and third-party module versions have independent lifecycles.
 

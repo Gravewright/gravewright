@@ -9,14 +9,14 @@ import sys
 import tempfile
 import time
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from scripts.launcher.core import Controller, project_root, read_settings, save_settings, external_environment
 from scripts.project_files import source_files
-from scripts.windows.create_runner import create_runner as windows_runner
-from scripts.posix.create_runner import create_runner as posix_runner
+from scripts.launcher.recovery import recover_source
 
 
 class LauncherTests(unittest.TestCase):
@@ -61,10 +61,10 @@ class LauncherTests(unittest.TestCase):
         second.acquire()
         self.addCleanup(second.close)
         self.assertNotEqual(first.directory, second.directory)
-        (first.directory / 'installation.json').write_text(json.dumps({'project': str(self.root)}))
-        first.runner.write_text('prepared')
-        self.assertTrue(first.prepared)
-        self.assertFalse(second.prepared)
+        (first.directory / 'installation.json').write_text(json.dumps({'project': str(self.root), 'format': 2}))
+        with patch('scripts.launcher.core.bootstrap.load_prepared', return_value=object()):
+            self.assertTrue(first.prepared)
+            self.assertFalse(second.prepared)
 
     def test_updater_preserves_native_bundles_including_app_symlinks(self):
         (self.root / 'Gravewright.exe').write_text('binary')
@@ -114,17 +114,6 @@ class LauncherTests(unittest.TestCase):
             self.root.chmod(0o700)
         self.assertFalse((self.root / 'data').exists())
 
-    def test_windows_template_does_not_expand_placeholder_text_in_paths(self):
-        target = self.root / '@@DATA@@'
-        for name in ('scripts/windows/runner.bat', 'scripts/windows/launch_runner.py'):
-            path = target / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(ROOT / name, path)
-        windows_runner(target, sys.executable)
-        saved = next((target / 'data/.runner-launchers').glob('*.bat')).read_text()
-        self.assertIn('@@DATA@@', saved)
-        self.assertIn('--launcher-session', saved)
-
     def test_control_channel_requests_orderly_shutdown(self):
         session = self.root / 'session'
         session.mkdir()
@@ -155,54 +144,82 @@ finally: session.close()
                 process.kill()
                 process.wait()
 
-    def test_generated_help_skips_recovery_and_never_pauses(self):
-        for name in ('scripts/windows/runner.bat', 'scripts/windows/launch_runner.py', 'scripts/posix/runner.sh'):
-            path = self.root / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(ROOT / name, path)
-        (self.root / 'scripts/gravewright_runner.py').write_text(
-            'import argparse\np=argparse.ArgumentParser(description="Public Runner help")\n'
-            'p.add_argument("--data-dir")\np.add_argument("--launcher-session")\np.parse_args()\n')
-        generated = (windows_runner if os.name == 'nt' else posix_runner)(self.root, sys.executable)
-        journal = self.root / 'data/updates/transaction.json'
-        journal.parent.mkdir(parents=True)
-        journal.write_text('invalid recovery journal must not be read for help')
-        controller = Controller(self.root)
-        command, env = controller.command(generated, ['--help'])
-        result = subprocess.run(command, cwd=ROOT, env=env, capture_output=True, text=True, timeout=10)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('Public Runner help', result.stdout)
-        self.assertNotIn('--project', result.stdout)
-        self.assertTrue(journal.exists())
+    def runtime(self):
+        return SimpleNamespace(python=Path(sys.executable), environment=external_environment())
 
-    @unittest.skipUnless(os.name == 'nt', 'Requires native CMD')
-    def test_windows_port_validation_accepts_all_digits_and_normalizes_zeroes(self):
-        installer = (ROOT / 'Install Windows.bat').read_text()
-        validator = installer.split('\n:validate_port\n', 1)[1].split('\n:help\n', 1)[0]
-        script = self.root / 'validate-port.bat'
+    def service_fixture(self):
+        script = self.root / 'scripts/gravewright_runner.py'
+        script.parent.mkdir(parents=True, exist_ok=True)
         script.write_text(
-            '@echo off\nsetlocal EnableExtensions DisableDelayedExpansion\n'
-            'set "GW_PORT=%~1"\ncall :validate_port\nif errorlevel 1 exit /b 1\n'
-            'echo %GW_PORT%\nexit /b 0\n:validate_port\n' + validator)
-        controller = Controller(self.root)
-        for port in ('1', '80', '3000', '00400', '12345', '56789', '65535', '8888', '9999'):
-            with self.subTest(port=port):
-                command, env = controller.command(script, [port])
-                result = subprocess.run(command, cwd=ROOT, env=env, capture_output=True, text=True, timeout=10)
-                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                self.assertEqual(result.stdout.strip(), str(int(port)))
+            'import json,sys\nfrom pathlib import Path\n'
+            'with Path("calls.jsonl").open("a") as f: f.write(json.dumps(sys.argv[1:])+"\\n")\n'
+            'print("service completed")\n')
 
-    @unittest.skipUnless(os.name == 'nt', 'Requires native CMD')
-    def test_windows_invalid_ports_fail_before_installation_without_pause(self):
-        script = self.root / 'Install Windows.bat'
-        shutil.copy2(ROOT / script.name, script)
+    def test_managed_service_receives_literal_arguments_without_shell(self):
+        self.service_fixture()
         controller = Controller(self.root)
-        for port in ('70000', '0', ';', '3x', '000000', '-1'):
-            with self.subTest(port=port):
-                command, env = controller.command(script, ['--port', port, '--check'])
-                result = subprocess.run(command, cwd=ROOT, env=env, capture_output=True, text=True, timeout=10)
-                self.assertNotEqual(result.returncode, 0)
-                self.assertNotIn('[1/7]', result.stdout)
+        arguments = ['--value', '%PATH% & $(touch injected) ! "literal"']
+        with controller.log.open('w') as log:
+            controller.execute(self.runtime(), arguments, log)
+        actual = json.loads((self.root / 'calls.jsonl').read_text())
+        self.assertEqual(actual, ['--data-dir', str(self.root / 'data'), *arguments])
+        self.assertFalse((self.root / 'injected').exists())
+        self.assertIn('service completed', controller.log.read_text())
+
+    def test_first_start_prepares_and_configures_then_reuses_runtime_without_wrappers(self):
+        self.service_fixture()
+        controller = Controller(self.root)
+        runtime = self.runtime()
+        with patch('scripts.launcher.core.bootstrap.load_prepared', return_value=runtime), \
+                patch('scripts.launcher.core.bootstrap.prepare', return_value=runtime) as prepare:
+            controller.begin('start', {'language': 'en', 'port': 3017, 'browser': False})
+            controller.thread.join(timeout=10)
+            self.assertFalse(controller.busy)
+            self.assertIsNone(controller.failure)
+            self.assertTrue(controller.prepared)
+            self.assertEqual(prepare.call_count, 1)
+            controller.begin('check', {'language': 'en', 'port': 3017, 'browser': False})
+            controller.thread.join(timeout=10)
+            self.assertIsNone(controller.failure)
+            self.assertEqual(prepare.call_count, 1)
+        calls = [json.loads(row) for row in (self.root / 'calls.jsonl').read_text().splitlines()]
+        self.assertIn('--configure-marketplace', calls[0])
+        self.assertIn('--launcher-session', calls[1])
+        self.assertIn('3017', calls[1])
+        self.assertIn('--check', calls[2])
+        self.assertFalse(list(self.root.glob('Gravewright Runner*')))
+        self.assertFalse(list(self.root.glob('Install*')))
+        self.assertFalse(list(controller.directory.glob('session-*')))
+
+    def test_failed_repair_keeps_user_data_and_does_not_mark_prepared(self):
+        controller = Controller(self.root)
+        (self.root / '.env').write_text('private configuration')
+        (self.root / 'data/campaign').write_bytes(b'private campaign')
+        (controller.directory / 'installation.json').write_text(json.dumps({'project': str(self.root), 'format': 2}))
+        with patch('scripts.launcher.core.bootstrap.load_prepared', return_value=self.runtime()), \
+                patch('scripts.launcher.core.bootstrap.prepare', side_effect=OSError('download unavailable')):
+            controller.begin('repair', {'language': 'en', 'port': 3000, 'browser': False})
+            controller.thread.join(timeout=10)
+            self.assertIn('download unavailable', controller.failure)
+            self.assertFalse(controller.prepared)
+        self.assertEqual((self.root / '.env').read_text(), 'private configuration')
+        self.assertEqual((self.root / 'data/campaign').read_bytes(), b'private campaign')
+
+    def test_embedded_recovery_restores_missing_project_entrypoints(self):
+        backup = self.root / 'data/updates/backups/fixture/project'
+        backup.mkdir(parents=True)
+        (backup / 'manage.py').write_text('restored entrypoint')
+        (self.root / 'manage.py').unlink()
+        (self.root / 'pyproject.toml').unlink()
+        (self.root / 'partial-file').write_text('incomplete update')
+        journal = self.root / 'data/updates/transaction.json'
+        journal.write_text(json.dumps({'backup': 'fixture', 'project_files': ['manage.py'],
+            'incoming_files': ['manage.py', 'partial-file'], 'previous_python': sys.executable}))
+        self.assertEqual(project_root(self.root), self.root)
+        self.assertEqual(recover_source(self.root), sys.executable)
+        self.assertEqual((self.root / 'manage.py').read_text(), 'restored entrypoint')
+        self.assertFalse((self.root / 'partial-file').exists())
+        self.assertTrue(journal.exists(), 'Database recovery must still read its journal')
 
 
 if __name__ == '__main__':

@@ -25,6 +25,8 @@ sys.path.insert(0, str(ROOT))
 def main():
     global ROOT
     source_root = ROOT
+    from scripts.runtime_storage import configure_runtime_storage
+    configure_runtime_storage(source_root)
     work = Path(tempfile.mkdtemp(prefix='gravewright-auto-update-')).resolve()
     ROOT = work / 'application'
     local_patterns = shutil.ignore_patterns(
@@ -54,15 +56,11 @@ def main():
     if '--runner' in sys.argv:
         from scripts.gravewright_runner import prepare_environment
         prepare_environment(directory, port)
-        if os.name == 'nt':
-            from scripts.windows.create_runner import create_runner
-            runner_name, runner_suffix = 'Gravewright Runner.bat', '*.bat'
-        else:
-            from scripts.posix.create_runner import create_runner
-            runner_name = 'Gravewright Runner.command' if sys.platform == 'darwin' else 'Gravewright Runner.sh'
-            runner_suffix = '*.command' if sys.platform == 'darwin' else '*.sh'
-        create_runner(ROOT, sys.executable, directory, shutil.which('uv'))
-        original_runner = (ROOT / runner_name).read_bytes()
+        # The desktop service uses the managed profile without generating a
+        # terminal launcher. Frozen native binaries remain outside source updates.
+        native = ROOT / 'Gravewright.exe'
+        native.write_bytes(b'native executable fixture')
+        original_native = native.read_bytes()
     import django
     django.setup()
     from django.core.management import call_command
@@ -114,15 +112,14 @@ def main():
         with zipfile.ZipFile(target,'w',zipfile.ZIP_DEFLATED) as z:
             for name in files:
                 file=source_root/name
-                if not name or not file.is_file():continue
+                from scripts.build_release import public_path
+                if not name or not file.is_file() or not public_path(name):continue
                 data=file.read_bytes()
                 if name in ('pyproject.toml','uv.lock'):
                     data=data.replace(f'version = "{installed_version}"'.encode(), f'version = "0.1.0a{sequence}"'.encode())
                 if name=='config/managed_asgi.py' and failure=='startup':
                     data=b"raise RuntimeError('Intentional startup failure')\n"+data
-                if name in ('Install Windows.bat', 'scripts/windows/runner.bat'):
-                    data += f'\nrem release test {sequence}\n'.encode()
-                if name in ('Install Linux.sh', 'Install macOS.command', 'scripts/posix/runner.sh'):
+                if name == 'scripts/launcher/core.py':
                     data += f'\n# release test {sequence}\n'.encode()
                 z.writestr('release/'+name,data)
             z.writestr('release/new-release-file.txt', str(sequence))
@@ -178,28 +175,25 @@ def main():
             assert active == ROOT
             assert (ROOT / 'new-release-file.txt').read_text() == '1'
             assert not (ROOT / 'obsolete-release-file.txt').exists()
-            assert 'release test 1' in (ROOT / 'Install Windows.bat').read_text()
+            assert 'release test 1' in (ROOT / 'scripts/launcher/core.py').read_text()
             assert (ROOT / '.env').read_text() == '# local configuration must survive\n'
             old = supervisor.state / 'retained' / (ROOT.name + '.old')
             assert old.is_relative_to(ROOT), 'Retained rollback escaped the extracted installation'
             assert (old / 'obsolete-release-file.txt').is_file()
             assert (old / '.gravewright-rollback/database.sqlite3').is_file()
             if '--runner' in sys.argv:
-                immutable_launchers = list((directory / '.runner-launchers').glob(runner_suffix))
-                assert any('release test 1' in p.read_text() for p in immutable_launchers)
-                launcher_text = (ROOT / runner_name).read_text() if os.name == 'nt' else '\n'.join(p.read_text() for p in immutable_launchers)
-                assert str(Path(supervisor.python(ROOT)).absolute()) in launcher_text
-                if os.name != 'nt':
-                    assert os.access(ROOT / runner_name, os.X_OK), 'Updated POSIX launcher lost its executable mode'
-                    assert os.access(ROOT / ('Install macOS.command' if sys.platform == 'darwin' else 'Install Linux.sh'), os.X_OK)
-            print('PASS: in-place replacement, new/removed files, updated launchers, preserved .env and retained .old.',flush=True)
+                assert native.read_bytes() == original_native
+                assert not list(ROOT.glob('Gravewright Runner*'))
+                assert not list(ROOT.glob('Install*'))
+                assert not (directory / '.runner-launchers').exists()
+            print('PASS: in-place replacement, new/removed files, preserved graphical launcher and .env and retained .old.',flush=True)
             for failure in ['migration','startup']:
                 target=archive(2,failure)
                 supervisor.apply(job(target,2))
                 assert read(supervisor.state/'progress.json')['stage']=='rolled_back', (supervisor.state/'update.log').read_text()[-4000:]
                 assert supervisor.active==active
                 assert (ROOT / 'new-release-file.txt').read_text() == '1'
-                assert 'release test 1' in (ROOT / 'Install Windows.bat').read_text()
+                assert 'release test 1' in (ROOT / 'scripts/launcher/core.py').read_text()
                 preserved()
                 assert not (supervisor.state/'maintenance').exists()
                 print('PASS:',failure,'failure restores previous server, database and files.',flush=True)
@@ -218,7 +212,8 @@ def main():
             assert not (ROOT / 'new-release-file.txt').exists()
             assert (ROOT / 'obsolete-release-file.txt').is_file()
             if '--runner' in sys.argv:
-                assert (ROOT / runner_name).read_bytes() == original_runner
+                assert native.read_bytes() == original_native
+                assert not list(ROOT.glob('Gravewright Runner*'))
             preserved()
             print('PASS: optional .old retention and explicit rollback of code and data.', flush=True)
     finally:

@@ -7,10 +7,10 @@ Inglês é o idioma principal da documentação. Cada guia tem uma versão corre
 | Guia | O que explica |
 | --- | --- |
 | [Launcher gráfico](pt-BR/launcher.md) | Escolher um pacote por plataforma, preparar, iniciar, encerrar, reparar e atualizar uma instalação portátil |
-| [Executor Windows](pt-BR/windows-runner.md) | Instalação com dois cliques, execução local, atalho com ícone e dados pessoais |
-| [Executor Linux](pt-BR/linux-runner.md) | Detecção da distribuição, ferramentas privadas, execução local e verificações sem perguntas |
-| [Executor macOS](pt-BR/macos-runner.md) | Instalação Intel/Apple Silicon, launcher pelo Finder, ferramentas privadas e execução local |
-| [Primeiros passos](pt-BR/getting-started.md) | Dependências, configuração, migrações e primeiro acesso |
+| [Aplicativo Windows](pt-BR/windows-runner.md) | Preparo gráfico, configurações, início/encerramento e dados privados |
+| [Aplicativo Linux](pt-BR/linux-runner.md) | Preparo pelo AppImage, requisitos, configurações e diagnósticos |
+| [Aplicativo macOS](pt-BR/macos-runner.md) | Aplicativo Intel/Apple Silicon, preparo, configurações e diagnósticos |
+| [Primeiros passos](pt-BR/getting-started.md) | Preparo do aplicativo nativo, configurações pela interface e primeiro acesso |
 | [Atualização e recuperação](pt-BR/upgrading.md) | Atualização para a 0.4.1, migrações necessárias, atualização de dependências e recuperação por backup |
 | [Guia de uso](pt-BR/user-guide.md) | Campanhas, cenas, fichas, diários e fluxos da mesa |
 | [Diários e referências](pt-BR/journals.md) | Inserir vínculos no texto, abrir ferramentas nativas e preservar destinos privados ao editar ou copiar campanhas |

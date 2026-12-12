@@ -383,11 +383,19 @@ class Supervisor:
             allowed = set(source_files(candidate, [candidate / p.relative_to(self.origin)
                           for p in self.protected if p.is_relative_to(self.origin)]))
             incoming = sorted(allowed)
+            generator = None
             if self.profile == 'config.runner':
-                generator, required, generated = runner_layout()
+                if (candidate / 'scripts/launcher/bootstrap.py').is_file():
+                    required = ('scripts/launcher/bootstrap.py', 'scripts/launcher/core.py',
+                                'scripts/launcher/recovery.py', 'scripts/gravewright_runner.py')
+                    generated = ()
+                else:
+                    # Recovery of earlier source releases retains its original
+                    # launcher layout; current GUI releases create no wrappers.
+                    generator, required, generated = runner_layout()
                 for name in required:
                     if name not in incoming:
-                        raise ValueError('Release is missing the native installer or runner generator')
+                        raise ValueError('Release is missing a required desktop runtime file')
                 # Generated launchers and shortcuts are local outputs, not release inputs.
                 incoming.extend(name for name in generated if name not in incoming)
             self.notify('dependencies')
@@ -397,7 +405,7 @@ class Supervisor:
             self.env['GW_UV'] = uv
             self.command(candidate, uv, 'sync', '--locked', '--no-dev', '--project', str(candidate), '--python', previous_python)
             self.install_django_dependencies(candidate, self.python(candidate), read(self.modules / 'server-apps.json', {}), uv)
-            if self.profile == 'config.runner':
+            if generator is not None:
                 self.command(candidate, self.python(candidate), generator,
                              '--data-dir', self.env['GRAVEWRIGHT_RUNNER_DATA'], '--runtime-project', str(self.origin))
             self.command(candidate, self.python(candidate), 'manage.py', 'check')

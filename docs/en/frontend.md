@@ -941,15 +941,28 @@ npm test --prefix gravewright/maps/frontend
 
 The build uses the locked PixiJS and esbuild dependencies in [`maps/frontend/package-lock.json`](../../gravewright/maps/frontend/package-lock.json), targets ES2022, and keeps `/static/*` imports external. A shared render-profile module stays external so all features use the same runtime profile. The build also collects package license/notice files and writes `vendor/packages.json`; retain those outputs when redistributing built assets. It explicitly rejects including Vue packages.
 
-### Windows runner preparation
+### Native launcher preparation
 
-The [Gravewright Runner](windows-runner.md) reuses verified Node.js/npm inside data/runner, or downloads its managed copy into that installation when necessary. Its CMD batch file calls [`scripts/prepare_frontend.py`](../../scripts/prepare_frontend.py) in `--plan` mode to check package versions, fingerprints and a real esbuild operation. A matching healthy dependency installation can be reused even on first launch. The batch file itself executes `npm ci --include=dev --include=optional` when dependencies need installation, and the existing `npm run build` for the first preparation or an invalidated build. It then calls the helper in `--record` mode to verify and save the completed output state. esbuild is required during preparation even though Python development dependencies are omitted from normal runner installation.
+The [launcher](launcher.md) calls its private Python bootstrap in
+[`scripts/launcher/bootstrap.py`](../../scripts/launcher/bootstrap.py). It reuses
+verified tools in `data/runner/` and calls
+[`scripts/prepare_frontend.py`](../../scripts/prepare_frontend.py) to validate
+Node/npm, dependencies, inputs and outputs. When needed, the helper installs
+npm dependencies and runs the existing build. No batch or shell entrypoint
+mediates this flow.
 
-The plan returns exit code `0` for current assets, `10` for npm installation plus build, or `11` for build only. The batch launcher handles these decisions explicitly. Both helper modes accept `--node`, `--npm-cli` and `--state-dir`; the helper's default mode remains available to perform complete preparation in developer scripts and regression tests.
+The helper's `--plan` and `--record` modes remain internal interfaces for tests
+and development tooling. The graphical application uses complete preparation;
+users see progress and errors in the window.
 
-The npm project remains `gravewright/maps/frontend`; its ignored `node_modules/` is installed there and generated static assets are written to the destinations above. These outputs are committed application assets, so a source change followed by runner preparation can produce a version-control diff. Review and include the appropriate generated outputs and notices when contributing frontend changes.
-
-Preparation state stays inside the extracted project under `data/runner/frontend/<source-location-hash>/state.json`. Managed tools and npm/uv caches are also local to this installation. Dependency checks include the package files and selected Node/npm versions. Build checks include editable sources, the build script and hashes of generated outputs. The batch file requests an output manifest, including vendor notices, from `build.cjs` through its optional `GRAVEWRIGHT_BUILD_MANIFEST` process variable. A later launch skips a valid unchanged build; changed inputs or missing/modified outputs cause preparation again. A failed build stops launcher startup instead of serving an unverified frontend. `collectstatic` then copies the prepared public assets to the project-local data/staticfiles directory.
+The npm project remains `gravewright/maps/frontend`, with ignored `node_modules/`.
+Static outputs and notices use the destinations described above; review and
+include generated files when contributing frontend changes. State stays in
+`data/runner/frontend/<source-location-hash>/state.json`. The
+`GRAVEWRIGHT_BUILD_MANIFEST` output manifest records assets and license notices.
+Valid unchanged inputs and outputs are reused; failures stop preparation rather
+than starting with unverified assets. `collectstatic` copies assets into the
+installation's `data/staticfiles/`.
 
 The module domain-method registry has its own generation command:
 

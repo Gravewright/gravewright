@@ -50,11 +50,11 @@ Download the complete platform ZIP from the [0.4.1 release](https://github.com/G
 verify its SHA-256 and extract it into a writable folder. Open the launcher
 beside the project files and click **Prepare and start**.
 
-| Platform | Graphical launcher | Terminal alternative |
+| Platform | Native application | Guide |
 | --- | --- | --- |
-| Windows x64 | `Gravewright.exe` | [Windows installer and Runner](docs/en/windows-runner.md) |
-| Linux x64 | `Gravewright.AppImage` | [Linux installer and Runner](docs/en/linux-runner.md), also ARM64 |
-| macOS Intel / Apple Silicon | `Gravewright.app`, matching your architecture | [macOS installer and Runner](docs/en/macos-runner.md) |
+| Windows x64 | `Gravewright.exe` | [Windows installation](docs/en/windows-runner.md) |
+| Linux x86_64 | `Gravewright.AppImage` | [Linux installation](docs/en/linux-runner.md) |
+| macOS Intel / Apple Silicon | `Gravewright.app`, matching your architecture | [macOS installation](docs/en/macos-runner.md) |
 
 The [launcher](docs/en/launcher.md) shows progress, starts and stops the server,
 opens logs and offers verification and repair. Keep the complete extracted
@@ -64,15 +64,17 @@ Linux AppImage needs glibc 2.35+ and FUSE. macOS requires 13.5+; Intel preparati
 also requires Apple's Command Line Tools. Packages are unsigned and macOS
 packages are not notarized.
 
-The source ZIP **`Gravewright-0.4.1-django.zip`** includes the three terminal
-installers and remains the managed updater artifact. Existing installations can
-use **Administration → Updates**. Stop the VTT and back up `.env`, `data/` and
-local extensions together before upgrading; preserve those paths during manual
-replacement. Run the installer or managed update to apply the image-metadata migration and any earlier pending migrations. Reload connected browser tabs afterwards.
-See [upgrade and recovery](docs/en/upgrading.md).
+Installation, configuration and operation use the graphical interface.
+**The first upgrade from 0.4.0 or earlier to 0.4.1 requires the complete platform
+package**: the old updater depends on the removed installers. Stop the VTT,
+close the launcher and back up `.env`, `data/` and local extensions together.
+Preserve those paths when replacing files, then open the new native application
+and choose **Prepare and start**. Reload browser tabs afterwards. The new runtime
+retains future updates and recovery through the interface.
+See [upgrading and recovery](docs/en/upgrading.md).
 
 Most installation preferences now live in **Settings** and
-`data/configuration.json`; the Runner migrates recognized legacy `.env` values
+`data/configuration.json`; the application migrates recognized legacy `.env` values
 with a private recovery copy. Settings for individual tables stay with each
 table. The server listens on all interfaces; review
 [network and hosting settings](docs/en/deployment.md) before inviting players.
@@ -82,26 +84,11 @@ Start with [Map Builder](docs/en/map-builder.md) for editable maps and
 [assistant guide](docs/en/mcp.md) explains external model setup, MCP permissions,
 image imports and the optional ComfyUI workflow.
 
-## Run locally from a terminal
-
-Requirements: **Python 3.14 or newer**, [uv](https://docs.astral.sh/uv/), and a modern browser with WebGL support. Standard server settings require Redis when `DJANGO_DEBUG=false` and whenever multiple ASGI processes need to communicate. The generated Runners use a separate local profile; their installers manage Node.js/npm for frontend preparation. The terminal workflow below serves the committed assets; rebuilding them or running JavaScript tests requires Node.js.
-
-From a source checkout, first configure [installation-local tool storage](docs/en/upgrading.md#local-tool-storage) in the shell. The native installers do this automatically.
-
-```bash
-uv sync --locked
-cp -n .env.example .env
-uv run --locked python manage.py migrate
-uv run --locked python main.py
-```
-
-The copy command preserves an existing `.env`. Open **http://127.0.0.1:3000** and use `/setup` to create the first VTT owner. Later accounts register as participants. `createsuperuser` grants Django administration privileges; it does not create the VTT owner.
-
-The default database is `data/gravewright.sqlite3`; private uploads and installed modules live under `data/media/`. The root-level `db.sqlite3` is not the configured default. Keep `.env` and runtime data out of source control.
-
-See [getting started](docs/en/getting-started.md) for prerequisites, first login and troubleshooting. For public HTTPS and secure WebSockets, follow [deployment and backups](docs/en/deployment.md), including the Nginx proxy example and network settings.
-
 ## For developers
+
+Contributors can use the [development environment](docs/en/development.md) and
+its internal Python commands. Installation for play uses the native applications
+above.
 
 Start with the [documentation index](docs/README.md), [architecture](docs/en/architecture.md) and [code map](docs/en/code-map.md).
 

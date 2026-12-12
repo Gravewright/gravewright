@@ -1,4 +1,4 @@
-"""Build the VTT source ZIP from public Git files, without local installations.
+"""Build the internal updater payload from public Git files.
 
 Run ``python scripts/build_release.py`` after staging the release's new files.
 Use ``--include-untracked`` only for a reviewable working-tree snapshot before
@@ -29,6 +29,29 @@ from scripts.project_files import source_files
 MAX_FILES = 100_000
 MAX_EXPANDED_BYTES = 2 * 1024**3
 MAX_ARCHIVE_BYTES = 1024**3
+
+# These entry points predate the native graphical launcher. Keep their source
+# available to developers, but never offer them in an installation/update ZIP.
+LEGACY_LAUNCHER_FILES = frozenset({
+    'scripts/posix/install.sh', 'scripts/posix/create_runner.py',
+    'scripts/posix/runner.sh', 'scripts/posix/mac_tools.sh',
+    'scripts/windows/create_runner.py', 'scripts/windows/runner.bat',
+    'scripts/windows/launch_runner.py', 'scripts/windows/create_shortcut.py',
+})
+
+
+def legacy_entrypoint(name):
+    path = PurePosixPath(name)
+    basename = path.name.casefold()
+    suffix = path.suffix.casefold()
+    return (
+        path.as_posix().casefold() in LEGACY_LAUNCHER_FILES
+        or (basename.startswith('install') and suffix in ('.bat', '.sh', '.command', '.ps1'))
+        or (basename.startswith('gravewright runner.') and suffix in
+            ('.bat', '.lnk', '.sh', '.command', '.desktop'))
+        or (basename.startswith('.gravewright-') and suffix in
+            ('.bat', '.lnk', '.sh', '.command', '.desktop'))
+    )
 
 
 def metadata(root):
@@ -75,15 +98,13 @@ def public_path(name):
         return False
     if '\\' in name or ':' in name or name.startswith(('dist/', 'build/')):
         return False
+    if len(parts) == 1 and path.name.casefold() == 'logs.txt':
+        return False
     if parts[0] == 'extensions':
         return extension_readme(name)
     if parts[0] == 'data':
         return name == 'data/.gitkeep'
-    if path.name in ('Gravewright Runner.bat', 'Gravewright Runner.lnk',
-                     'Gravewright Runner.sh', 'Gravewright Runner.command',
-                     'Gravewright Runner.desktop'):
-        return False
-    if path.name.startswith('.Gravewright-') and path.suffix in ('.bat', '.lnk', '.sh', '.command', '.desktop'):
+    if legacy_entrypoint(name):
         return False
     if path.name.startswith('.env') and path.name != '.env.example':
         return False
@@ -125,13 +146,11 @@ def selection(root, output, *, include_untracked=False):
 def required_files(notes):
     return {
         'pyproject.toml', 'uv.lock', 'main.py', 'manage.py', '.env.example', 'AGENTS.md',
-        'Install Windows.bat', 'Install Linux.sh', 'Install macOS.command',
-        'scripts/posix/install.sh', 'scripts/posix/create_runner.py', 'scripts/posix/runner.sh',
-        'scripts/posix/mac_tools.sh', 'scripts/posix/mac_build.py',
-        'scripts/windows/create_runner.py', 'scripts/windows/runner.bat',
-        'scripts/windows/launch_runner.py', 'scripts/prepare_frontend.py', 'scripts/runtime_storage.py',
+        'scripts/posix/mac_build.py', 'scripts/prepare_frontend.py', 'scripts/runtime_storage.py',
+        'scripts/process_control.py', 'scripts/gravewright_runner.py',
         'scripts/gravewright_launcher.py', 'scripts/launcher_protocol.py',
         'scripts/launcher/__init__.py', 'scripts/launcher/core.py', 'scripts/launcher/ui.py',
+        'scripts/launcher/bootstrap.py', 'scripts/launcher/recovery.py',
         'gravewright/maps/scripts/build.cjs',
         'config/managed_asgi.py', 'scripts/managed_server.py',
         'scripts/build_release.py', 'scripts/update_supervisor.py',

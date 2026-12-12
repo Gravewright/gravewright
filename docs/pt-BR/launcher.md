@@ -2,73 +2,84 @@
 
 [Documentação](../README.pt-BR.md) · [English](../en/launcher.md)
 
-Escolha **Windows**, **macOS** (Apple Silicon ou Intel), **Linux** ou
-**Código-fonte** no [site](https://gravewright.com/pt-br.html). O ZIP completo
-da plataforma inclui o launcher e a aplicação. Confira o arquivo `.sha256`
-correspondente na [release 0.4.1](https://github.com/Gravewright/gravewright/releases/tag/v0.4.1).
-O ZIP de código-fonte contém instaladores de terminal, sem o binário gráfico.
+O aplicativo nativo é a interface para instalar, configurar, iniciar, parar,
+verificar, reparar e atualizar o Gravewright. Escolha **Windows**, **Linux** ou
+**macOS** (Apple Silicon ou Intel) no [site](https://gravewright.com/pt-br.html).
+Baixe o ZIP completo da plataforma e seu checksum na
+[release 0.4.1](https://github.com/Gravewright/gravewright/releases/tag/v0.4.1).
+O pacote `*-django.zip` é um payload interno do atualizador, não uma opção de
+instalação para jogar.
 
-Extraia o pacote completo em uma pasta gravável. Abra `Gravewright.exe` no
-Windows, `Gravewright.AppImage` no Linux ou `Gravewright.app` no macOS.
-Mantenha o launcher ao lado de `manage.py`, `pyproject.toml` e dos demais arquivos.
-Ele inclui seu próprio Python e Tk; não exige Python ou Node previamente
-instalados. A primeira preparação precisa de internet para baixar dependências
-ausentes. O AppImage atende Linux x86_64/glibc 2.35+ e exige FUSE; o instalador
-de terminal continua disponível para outras configurações Linux suportadas.
-Os pacotes macOS são separados para Intel e Apple Silicon e exigem macOS 13.5
-ou posterior. O Windows usa x64. Os pacotes ainda não são assinados ou notarizados.
+Extraia a pasta completa em um local gravável. Abra `Gravewright.exe` no Windows,
+`Gravewright.AppImage` no Linux ou `Gravewright.app` no macOS. Mantenha o aplicativo
+junto de `manage.py`, `pyproject.toml` e dos demais arquivos. Não é necessário
+abrir um terminal nem instalar Python ou Node previamente. O preparo usa serviços
+Python privados e não executa instaladores shell/batch ou gera launchers Runner.
 
-Clique em **Preparar e iniciar**. A janela mostra as sete etapas do instalador
-nativo e os diagnósticos, depois abre o VTT quando o Runner confirma que está
-pronto. Crie a primeira conta proprietária no navegador. As próximas execuções
-reutilizam o ambiente preparado. **Parar VTT** faz o encerramento normal do Runner.
-Fechar a janela pergunta se deseja encerrar o servidor; fechar apenas o navegador
-mantém o servidor ativo. É preciso aguardar o preparo terminar antes de fechar.
+O Linux exige x86_64, glibc 2.35+ e FUSE. Os pacotes macOS são separados para
+Intel e Apple Silicon e exigem macOS 13.5+; Intel também precisa das Command Line
+Tools da Apple. O Windows usa x64. Os pacotes ainda não são assinados, e os de
+macOS não são notarizados. Veja os guias de [Windows](windows-runner.md),
+[Linux](linux-runner.md) e [macOS](macos-runner.md) para requisitos e diagnósticos.
 
-O preparo inicial também configura o Marketplace oficial assinado, preservando catálogos personalizados.
+## Preparar, iniciar e configurar
 
-**Configurações** controla o idioma do launcher (inglês, português ou espanhol),
-a porta usada em suas execuções e a abertura automática do navegador. A porta
-inicial respeita o `.env` existente; salvar as preferências do launcher não o
-reescreve. Idioma do VTT, nome da mesa e configurações da instalação continuam
-dentro do VTT. O acesso segue as configurações de rede do VTT. Preferências e
-logs do launcher ficam em `data/launcher/`; ferramentas/caches, em `data/runner/`.
-Uma janela gráfica controla cada instalação. Duas pastas extraídas mantêm estados
-independentes, sem usar um ponteiro global para a versão ativa.
+Clique em **Preparar e iniciar**. A janela mostra progresso e diagnósticos
+até o servidor estar pronto; depois abre o navegador. Ferramentas e dependências
+ausentes precisam de internet; os próximos inícios reutilizam o ambiente
+preparado. Crie a primeira conta proprietária no navegador. Use **Iniciar VTT**
+nas próximas sessões e **Parar VTT** para encerrar normalmente. Fechar somente
+o navegador não para o servidor; ao fechar o launcher, confirme o encerramento
+pela janela. Aguarde o preparo terminar antes de fechar.
 
-**Verificar instalação** executa as verificações do Runner, incluindo migrações
-e coleta de assets quando necessário. **Reparar instalação** repete o preparo
-nativo, reutiliza downloads verificados e regenera o Runner. Nenhuma ação apaga
-campanhas, mas elas não são verificações somente de leitura. **Abrir logs** abre
-a pasta de `launcher.log`; os logs da aplicação continuam em `data/logs/`.
-Mantenha backups antes de atualizações ou reparos que envolvam novas migrações.
-Ao mover a pasta, o launcher prepara o novo local antes de iniciar.
+**Configurações** controla idioma do launcher, porta e abertura automática do
+navegador. Idioma do VTT, nome da mesa, rede e outras preferências ficam nas
+Configurações do próprio VTT. A porta inicial respeita um `.env` existente;
+salvar preferências do launcher não o reescreve. O preparo preserva segredos e
+configurações e configura o Marketplace oficial quando não há catálogo personalizado.
 
-Com o VTT em execução, **Atualizações** abre sua tela de atualização no navegador, com a autenticação normal do proprietário. O launcher
-não cria outra fonte de atualizações nem ignora backups e recuperação. Os
-binários (`Gravewright.exe`, `Gravewright.AppImage`, `Gravewright.app/`, `launcher/`)
-são preservados nas atualizações de código. Para substituir o próprio launcher,
-use o pacote da plataforma com a aplicação fechada. O arquivo `*-django.zip`
-continua sendo o artefato usado pelo atualizador gerenciado.
+Uma janela controla cada instalação. Todas as preferências, ferramentas e dados
+ficam na pasta extraída: `data/launcher/` para o launcher, `data/runner/` para
+ferramentas e caches, `data/logs/` para logs da aplicação. Duas instalações
+permanecem independentes, sem ponteiro global para a versão ativa.
 
-Instaladores de terminal e Runners gerados continuam disponíveis para automação
-e recuperação: [Windows](windows-runner.md), [Linux](linux-runner.md),
-[macOS](macos-runner.md). `--check` do instalador não espera uma tecla em nenhum
-sistema. Caminhos relativos partem da instalação, mesmo ao abrir de outra pasta.
+## Verificar, reparar e atualizar
+
+**Verificar instalação** confere o ambiente e pode aplicar migrações e coletar
+assets. **Reparar instalação** repete o preparo e reaproveita downloads
+verificados. As duas ações preservam campanhas, mas escrevem arquivos. Faça
+backup antes de atualizar ou reparar uma instalação importante. **Abrir logs**
+abre os diagnósticos pela interface. Depois de mover a pasta, prepare o novo
+local pelo launcher.
+
+**A primeira passagem da 0.4.0 ou anterior para a 0.4.1 exige o pacote completo
+da plataforma.** O atualizador antigo depende dos instaladores públicos
+removidos. Pare o VTT, feche o launcher, faça backup e substitua os arquivos
+preservando `.env`, `data/` e extensões; depois abra o aplicativo nativo novo.
+Veja [atualização e recuperação](upgrading.md).
+
+Em instalações com o novo runtime, **Atualizações** abre a Administração no
+navegador, com autenticação do proprietário. Download, validação, migrações,
+reinício e recuperação continuam pelo supervisor privado. Mantenha o launcher
+aberto durante a operação. Atualizações de código preservam o binário gráfico;
+para substituí-lo, use o pacote completo da plataforma com aplicação e launcher
+fechados. Nenhum script ou comando é necessário para o uso normal.
 
 ## Compilação e validação
 
 O workflow [Graphical launcher](../../.github/workflows/launcher.yml) gera Windows
 x64, Linux x64 e as duas arquiteturas macOS. Executa em alterações relevantes,
-tags de release e acionamento manual. Produz ZIPs por plataforma, SHA-256 e
-AppImage separado como artefatos do Actions; não publica uma GitHub Release.
-As versões dos pacotes vêm dos manifests existentes. O AppImage separado precisa
-ficar ao lado do código extraído do VTT.
+tags de release e acionamento manual. Os artefatos distribuíveis são ZIPs
+completos por plataforma e seus arquivos SHA-256; o workflow não publica uma
+GitHub Release. As versões vêm dos manifests existentes. O AppImage Linux é um
+intermediário privado em `data/launcher-build/`, copiado para o ZIP completo da
+plataforma em vez de ser oferecido como download separado.
 
 `python scripts/build_launcher.py` compila para o sistema atual usando apenas
 arquivos públicos rastreados pelo Git, selecionados por `scripts/build_release.py`.
 Dependências, downloads e temporários ficam em `data/launcher-build/`; resultados
-ficam em `dist/launcher/`. `--freeze-only` gera o executável sem empacotar o código.
+ficam em `dist/launcher/`. `--freeze-only` é uma opção interna de build que prepara
+o executável sem criar um ZIP distribuível da plataforma.
 O build usa o modo de diretório do PyInstaller, evitando extração de Python em
 temporários globais. O AppImage monta sua imagem somente de leitura pelo runtime
 da plataforma; dados graváveis continuam ao lado do AppImage. Downloads das
@@ -77,8 +88,9 @@ o build até a revisão do hash.
 
 O CI abre a interface do executável empacotado antes de disponibilizá-lo e roda
 `python tests/launcher/native.py` em instalação descartável: instalação real,
-HTTP pronto, encerramento normal, reinício offline e verificação.
+HTTP pronto, encerramento normal, reinício offline, reparo e verificação.
+Também verifica o preparo com dependências isoladas no ambiente de um módulo instalado.
 `python -m unittest discover -s tests/launcher -v` cobre o controle de sessão,
 caminhos, validação de preferências, instalações independentes e exclusões do
-atualizador. Os workflows nativos anteriores continuam cobrindo Runner e
-atualizações; simulações ou verificação de fontes não substituem esses jobs.
+atualizador. Os workflows nativos cobrem os contratos de runtime e atualização;
+simulações ou verificação de fontes não substituem esses jobs.

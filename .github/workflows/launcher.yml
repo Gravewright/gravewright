@@ -44,7 +44,7 @@ jobs:
       - name: Build and open the native package (Windows/macOS)
         if: runner.os != 'Linux'
         run: python scripts/build_launcher.py
-      - name: Exercise graphical control of the real installer and Runner
+      - name: Exercise graphical preparation and the managed service
         run: python tests/launcher/native.py
       - name: Upload platform package and checksums
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

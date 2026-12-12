@@ -10,6 +10,13 @@ while preserving campaigns, compatibility and existing work.
 - **The installation is portable.** Data, state, logs, tools, environments and
   caches default to locations inside the folder where the VTT was extracted.
   Never redirect these defaults to AppData, HOME, XDG or macOS Library folders.
+- **Installation and operation use the native graphical application.** Public
+  packages use `Gravewright.exe`, `Gravewright.AppImage` or `Gravewright.app` for
+  preparation, configuration, start, stop, verification, repair and updates.
+  Do not ship or recommend public shell/batch installers or generated Runner
+  launchers. Internal Python services, developer/test commands and existing
+  `data/runner/` storage names remain valid. The `*-django.zip` archive is an
+  internal managed-update payload, not a user-facing installation alternative.
 - **The core is independent of RPG systems.** Character sheets, rules, items,
   powers, system-specific initiative and catalogs belong to their system package.
   The core provides generic capabilities and contracts.
@@ -47,7 +54,7 @@ Verify files and commands in the current checkout before citing or running them.
 | `docs/en/api.md` and `docs/en/modules.md` | Public API, SDK and independent packages |
 | `docs/en/frontend.md` | JavaScript, rendering and asset preparation |
 | `docs/en/configuration.md` and `docs/en/deployment.md` | Configuration, security and recovery |
-| `windows-runner.md`, `linux-runner.md` and `macos-runner.md` under `docs/en/` | Native installers and execution |
+| `windows-runner.md`, `linux-runner.md` and `macos-runner.md` under `docs/en/` | Native graphical installation and operation |
 | `.github/workflows/` | Checks actually performed by CI |
 
 Guides have Portuguese counterparts under `docs/pt-BR/`. Read the documents
@@ -64,7 +71,7 @@ relevant to the task; do not invent tools, commands, files or project goals.
 | `gravewright/maps/` | Tabletop, maps, geometry and rendering |
 | `gravewright/modules/` | SDK, installation, permissions and module lifecycle |
 | `api/` | Public Python interface, distinct from HTTP `/api/` routes |
-| `scripts/` and root installers | Bootstrap, Runner, tools and packaging |
+| `scripts/` | Native launcher, private bootstrap/runtime services, tools and packaging |
 | `tests/` | JavaScript, browser and native acceptance scenarios |
 | `extensions/` | Extension locations; operator installations are not core source |
 | `data/` | Private data and local state; never bundle it in a release |
@@ -75,9 +82,9 @@ bypassing contracts with direct ORM writes or private host imports.
 
 ## 4. Installation-local storage contract
 
-The installation root contains `manage.py`, `pyproject.toml`, the installers and
-`.env`. Resolve relative paths against that root, regardless of the directory
-from which someone launched the installer.
+The installation root contains `manage.py`, `pyproject.toml`, the native launcher
+and `.env`. Resolve relative paths against that root, regardless of the directory
+from which someone launched the application.
 
 | Content | Default location inside the installation |
 | --- | --- |
@@ -87,7 +94,7 @@ from which someone launched the installer.
 | Runner compendiums and collected assets | `data/compendiums/` and `data/staticfiles/` |
 | Runner logs and locks | `data/logs/` and `data/runner.lock` |
 | Official Marketplace public keys | `data/marketplace/` |
-| Launcher recovery copies | `data/.runner-launchers/` |
+| Legacy launcher recovery copies, preserved only for older installations | `data/.runner-launchers/` |
 | Updater transactions, releases and backups | `data/updates/` |
 | Managed tools, environments, caches and temporary files | `data/runner/` |
 
@@ -107,9 +114,12 @@ isolated tests or operator configuration retain their documented semantics.
 Do not introduce them as defaults or use them to bypass this contract.
 
 Updates protect `.env`, `data/`, environments, caches and local extensions.
-Immutable launchers survive source replacement while remaining inside the
-installation. Staged preparation must generate launchers targeting the final
-installation. Do not remove another installation's files to repair a failure.
+Native application binaries survive source replacement while remaining inside
+the installation. Staged preparation must target the final installation without
+generating legacy shell/batch installers or Runner launchers. Preserve existing
+`data/.runner-launchers/` only as legacy recovery state from older installations;
+new native installations must not create it. Do not remove another installation's
+files to repair a failure.
 
 Storage changes require coverage of two installations, stale global state,
 spaces/Unicode, offline reuse, permission failures and recovery. Validate Windows,
@@ -210,7 +220,7 @@ Use disposable copies and isolated databases, media, modules and state. Do not
 edit the real `.env` to facilitate testing or run parallel suites against the same
 data, ports or result directories.
 
-Installers, Runner and updater changes need native execution beyond unit tests.
+Native launcher, private runtime and updater changes need native execution beyond unit tests.
 Consult `tests/windows/runner.py`, `tests/posix/smoke.py` and
 `tests/e2e/automatic_updates.py`. `--skip-browser` and `--source-check` do not
 validate the stages they omit.

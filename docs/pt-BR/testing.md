@@ -1133,33 +1133,24 @@ Alguns cenários aceitam `--original /caminho/da/referencia` para comparação o
 
 `tests/e2e/realtime_processes.py` inicia especificamente um contêiner Docker temporário `redis:7-alpine` e dois processos ASGI. Exige acesso ao Docker e disponibilidade de rede/imagem; remove seu próprio contêiner ao terminar. É separado das suítes padrão Django/Node.
 
-## Validação do executor Windows
+## Validação do runtime privado
 
-[`tests/e2e/runner.py`](../../tests/e2e/runner.py) inicia o executor Python real com dados pessoais temporários e sem Redis. Verifica configuração inicial, estáticos coletados, segurança HTTP, mensagens autenticadas entre duas sessões WebSocket, rejeição de porta ocupada e persistência de configuração, sessão, campanha, chat e mídia após reiniciar. Também confere que o `.env` do projeto é preservado após reiniciar e os dados de desenvolvimento existentes permanecem intactos. O cenário exige as dependências de desenvolvimento e o Chromium do Playwright acima; a inicialização comum do executor não exige isso.
+[`tests/e2e/runner.py`](../../tests/e2e/runner.py) testa o serviço Python interno
+com dados isolados: primeiro acesso, assets, HTTP, WebSockets, porta ocupada e
+persistência no reinício. O nome do arquivo é compatibilidade interna; ele não
+representa um launcher público. Não execute os cenários contra dados do operador.
 
-[`config/test_frontend_preparation.py`](../../config/test_frontend_preparation.py) cobre reaproveitamento/instalação de dependências, mudanças nos fontes e saídas, pacotes ausentes ou executável esbuild quebrado, novas tentativas após falha no build, estado corrompido e preparação concorrente. Também verifica a passagem entre os modos `--plan`/`--record` usados pelo arquivo em lote, dependências incompletas e manifestos inválidos, sem executar instalação/build npm nesses modos do helper. Esses testes com subprocessos controlados fazem parte da suíte Django normal e não substituem um build npm real. Execute a suíte específica com `uv run --locked python manage.py test config.test_frontend_preparation --noinput`.
+[`config/test_frontend_preparation.py`](../../config/test_frontend_preparation.py)
+cobre dependências, alterações de fontes/saídas, esbuild e preservação dos lockfiles.
+Execute `uv run --locked python manage.py test config.test_frontend_preparation --noinput`
+com banco de teste e armazenamento isolados. Testes controlados não substituem
+um build npm real nem um aplicativo nativo congelado.
 
-O [workflow Windows](../../.github/workflows/windows-runner.yml) usa CMD para executar [`tests/windows/runner.py`](../../tests/windows/runner.py). Em qualquer sistema operacional, sua verificação do código confere que scripts e referências do launcher antigo estão ausentes:
-
-```sh
-python tests/windows/runner.py --source-check
-```
-
-No Windows, execute o cenário nativo completo a partir da raiz do código:
-
-```bat
-python tests\windows\runner.py
-```
-
-O cenário cria um checkout temporário com espaços, pontuação e Unicode e executa o BAT real sem override de diretório de dados. uv, Python, Node/npm, caches e temporários gerenciados ficam em `data/runner/`; estado e logs ficam em `data/`. Um perfil AppData legado fictício contém o ponteiro de outra instalação, e snapshots comprovam que ele permanece intacto. A reinstalação offline também ignora ferramentas externas compatíveis no PATH. O teste lê o atalho pelo COM do Windows, confere falha sem pausa para porta inválida e verifica criação/reutilização do `.env`, preservação de `.venv`, locks Python/npm, configuração e `PATH` do usuário/máquina/processo pai. Assets gerados são preparados apenas no checkout descartável.
-
-O mesmo cenário executa os testes unitários de preparação do frontend e o cenário do servidor Python real no Chromium. `--skip-browser` omite a instalação das dependências de testes de navegador e o cenário no navegador, mantendo as verificações do arquivo em lote. Diagnósticos são salvos em `test-results/windows-runner/`. Código, ambiente e dados de campanha temporários são removidos ao terminar o cenário.
-
-Use `"Install Windows.bat" --check --no-pause --data-dir "<diretório-temporário-de-dados>"` para uma preparação manual pelo arquivo em lote que termina sem servir requisições. Isso ainda instala dependências ausentes, compila recursos quando necessário e aplica migrações. A existência do workflow não significa que seus jobs já passaram para uma versão; apenas `--source-check` não valida a execução nativa do arquivo em lote.
-
-Antes de publicar um pacote Windows, execute esse workflow e verifique a inicialização comum com dois cliques, abertura automática do navegador, Ctrl+C e fechamento do console em um computador Windows. O [guia do executor](windows-runner.md) descreve o modo de diagnóstico com diretório de dados isolado. Testes no Linux ou em outro sistema verificam o ambiente Python naquele sistema, não o CMD nem os atalhos nativos do Windows.
-
-Ao relatar resultados, informe comandos, versões e falhas. Um cenário que não conseguiu abrir o navegador não é um teste aprovado.
+A aceitação da instalação pública exige o aplicativo gráfico real em cada
+plataforma: preparo, configurações, início HTTP, encerramento, reparo, verificação,
+reuso offline e atualização/recuperação. Nenhum instalador shell/batch nem Runner
+gerado deve ser necessário. Use os cenários do launcher abaixo; a presença de um
+workflow não comprova que ele passou para uma release.
 
 ## Launcher gráfico
 
