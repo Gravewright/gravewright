@@ -98,7 +98,7 @@ básico é obrigatório; ative ou desative outras superfícies e objetos, escolh
 entrada externa para mapas fechados e ajuste a porcentagem de água quando a
 variante permitir. Confira a prévia antes de aplicar: a aplicação substitui o
 conteúdo do projeto atual e pode ser desfeita. Veja os
-[mapas procedurais](map-builder.md#masmorras-procedurais).
+[mapas procedurais](map-builder.md#mapas-procedurais).
 
 Com o [assistente do mestre](mcp.md) configurado, abra **☰ → Assistente do mestre**
 no Builder para adicionar imagens, luzes e efeitos ou configurar Objetos

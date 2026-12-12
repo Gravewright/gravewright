@@ -96,7 +96,7 @@ layer operations, Smart Objects, shortcuts, limits and troubleshooting.
 floor is required; turn other surfaces and objects on or off, choose an exterior
 entrance for enclosed maps and set water coverage where the variant supports it.
 Review the preview before applying it: application replaces the current project
-contents and can be undone. See [procedural maps](map-builder.md#procedural-dungeons).
+contents and can be undone. See [procedural maps](map-builder.md#procedural-maps).
 
 With the [GM assistant](mcp.md) configured, use **☰ → GM assistant** in the Builder
 to add artwork, lights and effects or configure Smart Objects from the catalog

@@ -4,6 +4,8 @@
 
 This inventory describes the dependencies and bundled material present in the source tree reviewed on **2026-09-11**, with the optional `vips` dependencies added on **2026-10-15** and Pillow updated to **13.0.0** on **2026-10-23**. Gravewright's project license does not replace third-party licenses. Copyright, attribution, source-distribution and other conditions attached to those components remain applicable. License texts are preserved in their original language; the Portuguese document translates the explanatory inventory only.
 
+For 0.4.1, the notices for Autobahn 26.11.2, Twisted 26.10.0, MessagePack 1.2.4 and cbor2 6.3.0 were checked against distributions installed from the updated lock. The cbor2 5.9.0 notice remains included for the conditional PyPy resolution.
+
 ## Evidence and coverage
 
 - Python: all **44 third-party packages** in [uv.lock](uv.lock), including direct, optional, transitive, development and platform-conditional dependencies. Forty installed distributions matched the original locked versions exactly. Pillow's notice was subsequently refreshed from its **13.0.0 Windows CPython 3.14 wheel**, downloaded from the locked URL and verified by SHA-256. The `tzdata` and `u-msgpack-python` wheels were downloaded from the URLs in the lock and verified against its SHA-256 hashes; neither package had to be installed. The two optional `vips` packages were subsequently installed from the updated lock in an isolated Windows environment; native notices also come from the matching upstream libvips archives and versioned component sources.
@@ -21,9 +23,9 @@ The verbatim supplementary texts are under [LICENSES/third-party](LICENSES/third
 | --- | --- | --- | --- | --- |
 | [asgiref](https://pypi.org/project/asgiref/3.12.1/) | 3.12.1 | `BSD-3-Clause` | Transitive | [asgiref](LICENSES/third-party/python/asgiref/) |
 | [attrs](https://pypi.org/project/attrs/26.1.0/) | 26.1.0 | `MIT` | Transitive | [attrs](LICENSES/third-party/python/attrs/) |
-| [autobahn](https://pypi.org/project/autobahn/26.7.1/) | 26.7.1 | `MIT` | Transitive | [autobahn](LICENSES/third-party/python/autobahn/) |
+| [autobahn](https://pypi.org/project/autobahn/26.11.2/) | 26.11.2 | `MIT` | Transitive | [autobahn](LICENSES/third-party/python/autobahn/) |
 | [automat](https://pypi.org/project/automat/25.4.16/) | 25.4.16 | `MIT` | Transitive | [automat](LICENSES/third-party/python/automat/) |
-| [cbor2](https://pypi.org/project/cbor2/5.9.0/) | 5.9.0 | `MIT` | Transitive | [cbor2](LICENSES/third-party/python/cbor2/) |
+| [cbor2](https://pypi.org/project/cbor2/6.3.0/) | 6.3.0 (CPython); 5.9.0 (PyPy) | `MIT` | Transitive | [6.3.0](LICENSES/third-party/python/cbor2/6.3.0/), [5.9.0](LICENSES/third-party/python/cbor2/) |
 | [cffi](https://pypi.org/project/cffi/2.1.1/) | 2.1.1 | `MIT-0` | Transitive | [cffi](LICENSES/third-party/python/cffi/) |
 | [channels](https://pypi.org/project/channels/4.3.2/) | 4.3.2 | `BSD-3-Clause` | Direct | [channels](LICENSES/third-party/python/channels/) |
 | [channels-redis](https://pypi.org/project/channels-redis/4.3.0/) | 4.3.0 | `BSD-3-Clause` | Direct | [channels-redis](LICENSES/third-party/python/channels-redis/) |
@@ -40,7 +42,7 @@ The verbatim supplementary texts are under [LICENSES/third-party](LICENSES/third
 | [jsonschema](https://pypi.org/project/jsonschema/4.26.0/) | 4.26.0 | `MIT` | Direct | [jsonschema](LICENSES/third-party/python/jsonschema/) |
 | [jsonschema-specifications](https://pypi.org/project/jsonschema-specifications/2025.9.1/) | 2025.9.1 | `MIT` | Transitive | [jsonschema-specifications](LICENSES/third-party/python/jsonschema-specifications/) |
 | [markupsafe](https://pypi.org/project/markupsafe/3.0.3/) | 3.0.3 | `BSD-3-Clause` | Transitive | [markupsafe](LICENSES/third-party/python/markupsafe/) |
-| [msgpack](https://pypi.org/project/msgpack/1.2.2/) | 1.2.2 | `Apache-2.0` | Transitive | [msgpack](LICENSES/third-party/python/msgpack/) |
+| [msgpack](https://pypi.org/project/msgpack/1.2.4/) | 1.2.4 | `Apache-2.0` | Transitive | [msgpack](LICENSES/third-party/python/msgpack/) |
 | [mutagen](https://pypi.org/project/mutagen/1.48.1/) | 1.48.1 | `GPL-2.0-or-later` | Direct | [mutagen](LICENSES/third-party/python/mutagen/) |
 | [packaging](https://pypi.org/project/packaging/26.3/) | 26.3 | `Apache-2.0 OR BSD-2-Clause` | Transitive | [packaging](LICENSES/third-party/python/packaging/) |
 | [pillow](https://pypi.org/project/pillow/13.0.0/) | 13.0.0 | `MIT-CMU` | Direct | [pillow](LICENSES/third-party/python/pillow/) |
@@ -56,7 +58,7 @@ The verbatim supplementary texts are under [LICENSES/third-party](LICENSES/third
 | [rpds-py](https://pypi.org/project/rpds-py/2026.6.3/) | 2026.6.3 | `MIT` | Transitive | [rpds-py](LICENSES/third-party/python/rpds-py/) |
 | [service-identity](https://pypi.org/project/service-identity/26.1.0/) | 26.1.0 | `MIT` | Transitive | [service-identity](LICENSES/third-party/python/service-identity/) |
 | [sqlparse](https://pypi.org/project/sqlparse/0.6.0/) | 0.6.0 | `BSD-3-Clause` | Transitive | [sqlparse](LICENSES/third-party/python/sqlparse/) |
-| [twisted](https://pypi.org/project/twisted/26.4.0/) | 26.4.0 | `MIT` | Transitive | [twisted](LICENSES/third-party/python/twisted/) |
+| [twisted](https://pypi.org/project/twisted/26.10.0/) | 26.10.0 | `MIT` | Transitive | [twisted](LICENSES/third-party/python/twisted/) |
 | [txaio](https://pypi.org/project/txaio/26.6.1/) | 26.6.1 | `MIT` | Transitive | [txaio](LICENSES/third-party/python/txaio/) |
 | [typing-extensions](https://pypi.org/project/typing-extensions/4.16.0/) | 4.16.0 | `PSF-2.0` | Transitive | [typing-extensions](LICENSES/third-party/python/typing-extensions/) |
 | [tzdata](https://pypi.org/project/tzdata/2026.3/) | 2026.3 | `Apache-2.0` | Transitive; Windows | [tzdata](LICENSES/third-party/python/tzdata/) |
