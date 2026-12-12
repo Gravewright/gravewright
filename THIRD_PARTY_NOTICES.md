@@ -4,7 +4,7 @@
 
 This inventory describes the dependencies and bundled material present in the source tree reviewed on **2026-09-11**, with the optional `vips` dependencies added on **2026-10-15** and Pillow updated to **13.0.0** on **2026-10-23**. Gravewright's project license does not replace third-party licenses. Copyright, attribution, source-distribution and other conditions attached to those components remain applicable. License texts are preserved in their original language; the Portuguese document translates the explanatory inventory only.
 
-For 0.4.1, the notices for Autobahn 26.11.2, Twisted 26.10.0, MessagePack 1.2.4 and cbor2 6.3.0 were checked against distributions installed from the updated lock. The cbor2 5.9.0 notice remains included for the conditional PyPy resolution.
+For 0.4.1, the notices for Django 6.1.4, Autobahn 26.11.2, Twisted 26.10.0, MessagePack 1.2.4 and cbor2 6.3.0 were checked against distributions installed from the updated lock. The cbor2 5.9.0 notice remains included for the conditional PyPy resolution.
 
 ## Evidence and coverage
 
@@ -33,7 +33,7 @@ The verbatim supplementary texts are under [LICENSES/third-party](LICENSES/third
 | [cryptography](https://pypi.org/project/cryptography/50.0.1/) | 50.0.1 | `Apache-2.0 OR BSD-3-Clause` | Direct | [cryptography](LICENSES/third-party/python/cryptography/) |
 | [daphne](https://pypi.org/project/daphne/4.2.3/) | 4.2.3 | `BSD-3-Clause` | Direct | [daphne](LICENSES/third-party/python/daphne/) |
 | [datastar-py](https://pypi.org/project/datastar-py/1.0.2/) | 1.0.2 | `MIT` | Direct | [datastar-py](LICENSES/third-party/python/datastar-py/) |
-| [django](https://pypi.org/project/django/6.1.1/) | 6.1.1 | `BSD-3-Clause` | Direct | [django](LICENSES/third-party/python/django/) |
+| [django](https://pypi.org/project/django/6.1.4/) | 6.1.4 | `BSD-3-Clause` | Direct | [django](LICENSES/third-party/python/django/) |
 | [greenlet](https://pypi.org/project/greenlet/3.5.5/) | 3.5.5 | `MIT AND PSF-2.0` | Development | [greenlet](LICENSES/third-party/python/greenlet/) |
 | [hyperlink](https://pypi.org/project/hyperlink/21.0.0/) | 21.0.0 | `MIT` | Transitive | [hyperlink](LICENSES/third-party/python/hyperlink/) |
 | [idna](https://pypi.org/project/idna/3.19/) | 3.19 | `BSD-3-Clause` | Transitive | [idna](LICENSES/third-party/python/idna/) |

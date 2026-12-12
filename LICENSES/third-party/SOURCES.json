@@ -100,71 +100,71 @@
   {
     "file": "LICENSES/third-party/python/django/AUTHORS",
     "package": "django",
-    "version": "6.1.1",
-    "source": "Installed django==6.1.1: django-6.1.1.dist-info/licenses/AUTHORS; artifacts pinned in uv.lock",
-    "sha256": "a564771f483ddae26be57ad4ba21a32783ef8b9c8b15171f87b3539bb8caef21"
+    "version": "6.1.4",
+    "source": "Installed django==6.1.4: django-6.1.4.dist-info/licenses/AUTHORS; artifacts pinned in uv.lock",
+    "sha256": "8049e980e3677ab344cf53afc0bffd168cbf42cbbdec498d466a086197890159"
   },
   {
     "file": "LICENSES/third-party/python/django/LICENSE",
     "package": "django",
-    "version": "6.1.1",
-    "source": "Installed django==6.1.1: django-6.1.1.dist-info/licenses/LICENSE; artifacts pinned in uv.lock",
+    "version": "6.1.4",
+    "source": "Installed django==6.1.4: django-6.1.4.dist-info/licenses/LICENSE; artifacts pinned in uv.lock",
     "sha256": "b846415d1b514e9c1dff14a22deb906d794bc546ca6129f950a18cd091e2a669"
   },
   {
     "file": "LICENSES/third-party/python/django/LICENSE.python",
     "package": "django",
-    "version": "6.1.1",
-    "source": "Installed django==6.1.1: django-6.1.1.dist-info/licenses/LICENSE.python; artifacts pinned in uv.lock",
+    "version": "6.1.4",
+    "source": "Installed django==6.1.4: django-6.1.4.dist-info/licenses/LICENSE.python; artifacts pinned in uv.lock",
     "sha256": "765e2b1e339fef8d3e9f12892e7e072a8be309996a0be43ffc5796398ec4e7d4"
   },
   {
     "file": "LICENSES/third-party/python/django/django/contrib/admin/static/admin/css/vendor/select2/LICENSE-SELECT2.md",
     "package": "django",
-    "version": "6.1.1",
-    "source": "Installed django==6.1.1: django/contrib/admin/static/admin/css/vendor/select2/LICENSE-SELECT2.md; artifacts pinned in uv.lock",
+    "version": "6.1.4",
+    "source": "Installed django==6.1.4: django/contrib/admin/static/admin/css/vendor/select2/LICENSE-SELECT2.md; artifacts pinned in uv.lock",
     "sha256": "4ee0cbc51370afde358652a0f977972053729ed578b6a42f5e2a037d114f0b39"
   },
   {
     "file": "LICENSES/third-party/python/django/django/contrib/admin/static/admin/js/vendor/jquery/LICENSE.txt",
     "package": "django",
-    "version": "6.1.1",
-    "source": "Installed django==6.1.1: django/contrib/admin/static/admin/js/vendor/jquery/LICENSE.txt; artifacts pinned in uv.lock",
+    "version": "6.1.4",
+    "source": "Installed django==6.1.4: django/contrib/admin/static/admin/js/vendor/jquery/LICENSE.txt; artifacts pinned in uv.lock",
     "sha256": "d4db9ebe6f29f5168eac45ad713f055623ac5d0dcd5ba92da23d650ae012020d"
   },
   {
     "file": "LICENSES/third-party/python/django/django/contrib/admin/static/admin/js/vendor/select2/LICENSE.md",
     "package": "django",
-    "version": "6.1.1",
-    "source": "Installed django==6.1.1: django/contrib/admin/static/admin/js/vendor/select2/LICENSE.md; artifacts pinned in uv.lock",
+    "version": "6.1.4",
+    "source": "Installed django==6.1.4: django/contrib/admin/static/admin/js/vendor/select2/LICENSE.md; artifacts pinned in uv.lock",
     "sha256": "4ee0cbc51370afde358652a0f977972053729ed578b6a42f5e2a037d114f0b39"
   },
   {
     "file": "LICENSES/third-party/python/django/django/contrib/admin/static/admin/js/vendor/xregexp/LICENSE.txt",
     "package": "django",
-    "version": "6.1.1",
-    "source": "Installed django==6.1.1: django/contrib/admin/static/admin/js/vendor/xregexp/LICENSE.txt; artifacts pinned in uv.lock",
+    "version": "6.1.4",
+    "source": "Installed django==6.1.4: django/contrib/admin/static/admin/js/vendor/xregexp/LICENSE.txt; artifacts pinned in uv.lock",
     "sha256": "73af2949bff9296cb0f816c3be19a4da4e95adc94c1f924796e8bad3f03f2f29"
   },
   {
     "file": "LICENSES/third-party/python/django/django/contrib/gis/gdal/LICENSE",
     "package": "django",
-    "version": "6.1.1",
-    "source": "Installed django==6.1.1: django/contrib/gis/gdal/LICENSE; artifacts pinned in uv.lock",
+    "version": "6.1.4",
+    "source": "Installed django==6.1.4: django/contrib/gis/gdal/LICENSE; artifacts pinned in uv.lock",
     "sha256": "570a045a8372b6cd6a00e30ebafe8e3e8dfc0a7fe3d4ef2cc5f16d419eb63aeb"
   },
   {
     "file": "LICENSES/third-party/python/django/django/contrib/gis/geos/LICENSE",
     "package": "django",
-    "version": "6.1.1",
-    "source": "Installed django==6.1.1: django/contrib/gis/geos/LICENSE; artifacts pinned in uv.lock",
+    "version": "6.1.4",
+    "source": "Installed django==6.1.4: django/contrib/gis/geos/LICENSE; artifacts pinned in uv.lock",
     "sha256": "08bf24b7551238ae325295245425b1caeb9ad0f42f9e2d303c7b353502632045"
   },
   {
     "file": "LICENSES/third-party/python/django/django/dispatch/license.txt",
     "package": "django",
-    "version": "6.1.1",
-    "source": "Installed django==6.1.1: django/dispatch/license.txt; artifacts pinned in uv.lock",
+    "version": "6.1.4",
+    "source": "Installed django==6.1.4: django/dispatch/license.txt; artifacts pinned in uv.lock",
     "sha256": "54004c4b606964ebc163af16d04607c16e428f8a78a026fecb53f70c09f4a94f"
   },
   {
