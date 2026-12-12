@@ -182,7 +182,11 @@ class BootstrapTests(unittest.TestCase):
         archive = self.directory / 'archive.zip'
         with zipfile.ZipFile(archive, 'w') as stream:
             for name in names:
-                stream.writestr(name, b'content')
+                # Keep malicious names intact even on Windows, where ZipInfo's
+                # constructor would otherwise normalize the fixture itself.
+                info = zipfile.ZipInfo('placeholder')
+                info.filename = info.orig_filename = name
+                stream.writestr(info, b'content')
         return archive
 
     def test_zip_traversal_absolute_duplicate_and_symlink_rejected(self):
@@ -196,6 +200,19 @@ class BootstrapTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             boot.extract(archive, self.directory / 'linked')
         self.assertFalse((self.directory / 'escape').exists())
+
+    def test_zip_original_names_are_checked_before_platform_normalization(self):
+        for index, name in enumerate(('a\\b', 'safe\x00hidden')):
+            archive = self.zip([name])
+            with self.subTest(name=name), patch.object(zipfile.os, 'sep', '\\'):
+                with zipfile.ZipFile(archive) as stream:
+                    member = stream.infolist()[0]
+                    self.assertEqual(member.orig_filename, name)
+                    self.assertNotEqual(member.filename, name)
+                target = self.directory / f'normalized-{index}'
+                with self.assertRaises(ValueError):
+                    boot.extract(archive, target)
+                self.assertFalse(list(target.iterdir()))
 
     def tar(self, link=None, special=False):
         archive = self.directory / 'archive.tar.gz'
@@ -329,8 +346,9 @@ class BootstrapTests(unittest.TestCase):
             if path.name == 'tmp':
                 raise PermissionError(str(path))
             return original(path, *args, **kwargs)
-        with patch.object(Path, 'mkdir', fail), self.assertRaisesRegex(PermissionError, 'data/runner/tmp'):
+        with patch.object(Path, 'mkdir', fail), self.assertRaises(PermissionError) as caught:
             boot.prepare(self.root, self.emit, self.env)
+        self.assertEqual(Path(str(caught.exception)), self.root / 'data/runner/tmp')
         self.assertFalse((self.directory / 'old-profile').exists())
 
     def test_mac_intel_reports_missing_clt_and_arm_does_not_require_build_tools(self):

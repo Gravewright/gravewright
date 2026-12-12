@@ -45,14 +45,17 @@ class DesktopUpdateTests(unittest.TestCase):
                     ready_calls.append(True)
                     if failure and len(ready_calls) == 1:
                         raise RuntimeError('Intentional startup failure')
-                with patch('scripts.update_supervisor.download'), \
+                with patch.dict(os.environ, {'GW_UV': 'fixture-uv'}), \
+                        patch('scripts.update_supervisor.download'), \
                         patch('scripts.update_supervisor.extract', return_value=candidate), \
                         patch.object(supervisor, 'command') as commands, \
                         patch.object(supervisor, 'start'), patch.object(supervisor, 'stop'), \
                         patch.object(supervisor, 'ready', side_effect=ready):
                     supervisor.apply({'version': '2.0.0', 'artifact': {'size': 1}, 'keep_old': False})
                 self.assertEqual(read(supervisor.state / 'progress.json')['stage'],
-                                 'rolled_back' if failure else 'complete')
+                                 'rolled_back' if failure else 'complete',
+                                 (supervisor.state / 'update.log').read_text()
+                                 if (supervisor.state / 'update.log').exists() else '')
                 self.assertEqual((origin / 'Gravewright.exe').read_bytes(), b'original native executable')
                 self.assertEqual((origin / '.env').read_text(), 'private configuration')
                 with closing(sqlite3.connect(database)) as connection:

@@ -269,7 +269,10 @@ def extract(archive, destination):
                 raise ValueError('Runtime archive exceeds its expanded size limit.')
             seen = set()
             for item in entries:
-                path = _member_path(item.filename)
+                # ZipInfo normalizes Windows separators and truncates NULs in
+                # filename. Validate the original archive name before either
+                # transformation can hide an invalid member.
+                path = _member_path(item.orig_filename)
                 if path.as_posix().casefold() in seen or stat.S_ISLNK(item.external_attr >> 16):
                     raise ValueError('Duplicate or linked ZIP runtime path.')
                 seen.add(path.as_posix().casefold())
