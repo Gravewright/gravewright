@@ -199,6 +199,7 @@ class MapAsset(models.Model):
     file = models.FileField(upload_to="maps/assets/%Y/%m/")
     width = models.PositiveIntegerField()
     height = models.PositiveIntegerField()
+    builder_metadata = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
 

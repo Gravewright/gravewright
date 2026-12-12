@@ -1,0 +1,13 @@
+Trees Top-down Fake Shadow
+Author: Prime_8
+Source: https://opengameart.org/content/trees-top-down-fake-shadow
+Download: https://opengameart.org/sites/default/files/trees_192rez_topDown_png.7z
+Archive SHA-256: 1969f976b8fe6843035a82f2c412b4e0c717df67d6b1254b9a36573401cc245f
+License: CC0-1.0
+License URL: https://creativecommons.org/publicdomain/zero/1.0/
+
+No license file is included in the 7z. The author publication page explicitly labels this work CC0.
+
+Original image bytes retained without cropping, resizing or compositing.
+
+This is a Gravewright provenance record, not an upstream license notice.

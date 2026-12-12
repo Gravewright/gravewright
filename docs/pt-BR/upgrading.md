@@ -2,9 +2,9 @@
 
 [Documentação](../README.pt-BR.md) · [English](../en/upgrading.md)
 
-Este guia cobre a release **Gravewright 0.4.0 — Alpha**. Seu artefato de
-código-fonte é `Gravewright-0.4.0-django.zip`, com o arquivo correspondente
-`Gravewright-0.4.0-django.zip.sha256`. Consulte as [notas da release](../releases/0.4.0.md)
+Este guia cobre a release **Gravewright 0.4.1 — Alpha**. Seu artefato de
+código-fonte é `Gravewright-0.4.1-django.zip`, com o arquivo correspondente
+`Gravewright-0.4.1-django.zip.sha256`. Consulte as [notas da release](../releases/0.4.1.md)
 para os recursos e [implantação](deployment.md) para servidores públicos.
 
 ## Antes de atualizar
@@ -84,28 +84,42 @@ também se aplicam a servidores públicos.
 
 ### Numeração e pacotes da mesma versão
 
-O identificador da release é **0.4.0**, depois da **0.3.10**. O atualizador compara
+O identificador da release é **0.4.1**, depois da **0.4.0**. O atualizador compara
 números de versão; instalações anteriores compatíveis descobrem esta release
 pelo repositório configurado. O projeto continua em Alpha e o SDK de navegador
 permanece `1.0.0`; APIs opcionais exigem verificação de capacidade. Notas
 históricas preservam seus identificadores.
 
 Uma instalação que informa a versão anterior numerada incorretamente como
-**3.0.1** considera a 0.4.0 uma versão inferior e não a recebe pela descoberta
+**3.0.1** considera a 0.4.1 uma versão inferior e não a recebe pela descoberta
 automática. Faça backup do código, banco e mídias correspondentes, depois siga
-a instalação manual com o pacote completo da 0.4.0 e seu checksum. Isso corrige
+a instalação manual com o pacote completo da 0.4.1 e seu checksum. Isso corrige
 a numeração da release; não tente fazer downgrade do banco apenas sobrepondo
 código antigo. Se precisar recuperar a instalação, restaure juntos código,
 banco e mídias correspondentes.
 
-Um host que já informa **0.4.0** não recebe uma reedição da 0.4.0 pela descoberta
+Um host que já informa **0.4.1** não recebe uma reedição da 0.4.1 pela descoberta
 de versões. Siga a atualização manual com o ZIP substituto e seu próprio
 checksum. Não faça downgrade de um banco apenas sobrepondo código antigo;
 recuperação exige código, banco e mídias correspondentes.
 
-## Migração de banco e configurações na 0.4.0
+## Migração de banco e configurações na 0.4.1
 
-Em comparação com a 0.3.10, esta release acrescenta:
+Em comparação com a 0.4.0, esta release acrescenta:
+
+| Migração | Capacidade armazenada |
+| --- | --- |
+| [maps/0016_mapasset_builder_metadata.py](../../gravewright/maps/migrations/0016_mapasset_builder_metadata.py) | Campo JSON `MapAsset.builder_metadata` para tipos, coleções, famílias e créditos das imagens importadas de módulos |
+
+Imagens existentes recebem metadados vazios; a migração não instala pacotes nem
+altera os posicionamentos salvos. Imagens de módulos já importadas continuam na
+campanha com seus créditos quando o módulo é desativado ou removido. A biblioteca
+incluída é opcional e só adiciona imagens quando o mestre instala um pacote.
+
+### Migrações anteriores da 0.4.0
+
+Ao atualizar de uma versão anterior à 0.4.0, preserve também estas migrações,
+introduzidas depois da 0.3.10:
 
 | Migração | Capacidade armazenada |
 | --- | --- |
@@ -162,7 +176,7 @@ para as regras detalhadas de seleção.
 
 ## Verificação e recuperação
 
-Depois de iniciar, confira se a Administração informa **0.4.0**. Entre como mestre
+Depois de iniciar, confira se a Administração informa **0.4.1**. Entre como mestre
 e jogador em uma campanha sintética ou copiada. Verifique gestor e mesa, PDF
 mapeado, upload de mapa/importação Universal VTT, relógio e pista cujo conteúdo
 continua oculto até completar. Confira visibilidade de diários privados,
@@ -175,7 +189,9 @@ Confira também as cenas individuais por jogador, o grid salvo do mapa vazio, as
 preferências do cursor, os públicos das barras dos tokens e um objeto reutilizável
 do Builder. Ensaie uma ação de shader de Objeto Inteligente antes de aplicá-la à
 cena em uso. Gere e desfaça um mapa procedural, reabra um projeto do Builder e
-confira a arte das portas. Se o assistente estiver ativo, teste uma pequena
+confira a arte das portas. Desenhe e desfaça uma sala, teste o spray de objetos
+e confira os créditos de uma imagem de módulo importada. Se o assistente estiver
+ativo, teste uma pequena
 edição e desfaça; verifique a importação de trabalhos ComfyUI separadamente
 quando configurado. Confira se o launcher para e reinicia a mesma instalação
 com as preferências salvas.

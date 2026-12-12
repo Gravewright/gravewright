@@ -1,0 +1,13 @@
+Omnihunter Basic Furniture
+Author: Tatermand · Omnihunter project
+Source: https://opengameart.org/content/top-down-basic-furniture
+Download: https://opengameart.org/sites/default/files/BasicFurniture_0.zip
+Archive SHA-256: 22711518f9047e9240f6222613eb4fb6625cebcb3abca5eddcf3d12988815d1e
+License: CC-BY-SA-3.0
+License URL: https://creativecommons.org/licenses/by-sa/3.0/
+
+The PNG-only ZIP has no license file. The author publication page explicitly labels the pack CC BY-SA 3.0 and requests credit to the Omnihunter project.
+
+Original image bytes retained without cropping, resizing or compositing. Modular furniture parts, wall parts and door parts are decoration sprites, not complete native doors. Biocarpet is the sole floor texture.
+
+This is a Gravewright provenance record, not an upstream license notice.

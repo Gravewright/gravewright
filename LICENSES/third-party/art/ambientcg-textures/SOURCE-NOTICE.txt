@@ -1,0 +1,28 @@
+ambientCG — selected overhead surface textures
+Author: ambientCG / Lennart Demes
+License: CC0 1.0 Universal
+https://docs.ambientcg.com/license/
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Original 1K JPG Color images extracted unchanged from the official 1K-JPG archives.
+Selection and descriptive filenames by Gravewright.
+No PBR maps, 3D models or preview renders are included.
+Lava color is present in the original Color JPG; no emission compositing was applied.
+Full license: ../CC0-1.0.txt
+
+Ice 004 — ambientCG / Lennart Demes
+https://ambientcg.com/view?id=Ice004
+https://ambientcg.com/get?file=Ice004_1K-JPG.zip
+Archive: Ice004_1K-JPG.zip
+Archive SHA-256: 1a6772c5de0cb7bc634757f008b1b0dba8cad80fbd668fb42f253475cd4a650a
+Original member: Ice004_1K-JPG_Color.jpg
+Image SHA-256: b252fa104968ba8becd90b3f48477d98ac125e908c7ba56db0860e55774b916d
+
+Lava 001 — ambientCG / Lennart Demes
+https://ambientcg.com/view?id=Lava001
+https://ambientcg.com/get?file=Lava001_1K-JPG.zip
+Archive: Lava001_1K-JPG.zip
+Archive SHA-256: c3b734e9f98d96d095bfbe9e918248b8d806de64e90b30eea6f0636349d538ef
+Original member: Lava001_1K-JPG_Color.jpg
+Image SHA-256: 534c6875728bbd5fdc7b7d3555f9b673dc562d42c63916c723eb5abb64c074ea
+

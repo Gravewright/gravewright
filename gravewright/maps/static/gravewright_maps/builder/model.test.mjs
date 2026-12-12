@@ -9,10 +9,67 @@ import { clone, newDocument, normalizeDocument, defaultLayers, nearestWall, door
     documentEditingMode, setEditingMode, normalizeFloorPaint, applyFloorContours, fillFloorShape, floorContainsPoint, applyTerrainStroke,
     readyMapGeometry, setBackgroundImage, createEmptyObject, doorDisplaySegment, doorRotationPoint, documentBounds } from './model.js';
 import { terrainBrushAlpha } from './terrain-brush.js';
+import { applyBuilderLimits } from './limits.js';
 
 function documentWithLayer(name) {
     return { ...newDocument(name), layers: defaultLayers() };
 }
+
+test('floor tools use the current installation dimensions, including maps beyond 200 cells', () => {
+    try {
+        const doc = documentWithLayer(); Object.assign(doc, { columns: 400, rows: 300, cellSize: 16 });
+        const layerId = doc.layers[0].id, point = { x: 300, y: 250 };
+        applyBuilderLimits({ maxColumns: 400, maxRows: 400, maxPixels: 67_108_864 });
+        assert.deepEqual(floorBrushCells(doc, point), [point]);
+        assert.deepEqual(floorRectangleCells(doc, point, { x: 301, y: 251 }), [point]);
+        assert.equal(floorCircleCells(doc, { x: 300.5, y: 250.5 }, { x: 301, y: 250.5 }).length, 1);
+        assert.deepEqual(floorPolygonCells(doc, [point, { x: 301, y: 250 }, { x: 301, y: 251 }, { x: 300, y: 251 }]), [point]);
+        assert.equal(paintFloorCells(doc, [point], { layerId }), true);
+        assert.equal(sampleFloor(doc, { x: 300.5, y: 250.5 }, { layerId }).id, doc.floors[0].id);
+        assert.deepEqual(floodFloorCells(doc, point, { layerId }), [point]);
+        assert.equal(eraseFloorCells(doc, [point], { layerId }).changed, true);
+        applyBuilderLimits();
+        const before = clone(doc);
+        assert.deepEqual(floorBrushCells(doc, point), []);
+        assert.equal(paintFloorCells(doc, [point], { layerId }), false);
+        assert.equal(eraseFloorCells(doc, [point], { layerId }).ok, false);
+        assert.deepEqual(doc, before);
+    } finally { applyBuilderLimits(); }
+});
+
+test('floor mutations and duplication honor raised and lowered object limits atomically', () => {
+    try {
+        for (const maximum of [4000, 2000, 500]) for (const action of ['paint', 'erase', 'contour', 'terrain', 'duplicate']) {
+            applyBuilderLimits({ maxObjects: maximum });
+            const doc = documentWithLayer(), layerId = doc.layers[0].id;
+            doc.lights = Array.from({ length: Math.min(2000, maximum) - 1 }, (_, index) => ({ id: `light-${index}`, layerId, x: 1, y: 1 }));
+            doc.floors = [floorRow(doc, 'base', null, 1, 1, 3, 3)];
+            const before = clone(doc), choices = new Map(), fragmentIds = new Map();
+            const options = { layerId, choices, fragmentIds };
+            const result = action === 'paint' ? paintFloorCells(doc, [{ x: 6, y: 6 }], options)
+                : action === 'erase' ? eraseFloorCells(doc, [{ x: 2, y: 2 }], options).ok
+                : action === 'contour' ? applyFloorContours(doc, [floorBox(6, 6, 1, 1)], options).ok
+                : action === 'terrain' ? applyTerrainStroke(doc, [{ x: 6, y: 6 }], options).ok
+                : duplicateSelection(doc, [{ kind: 'floors', id: 'base' }]).length > 0;
+            assert.equal(result, maximum === 4000, `${action} at ${maximum}`);
+            if (maximum !== 4000) {
+                assert.deepEqual(doc, before, action); assert.equal(choices.size, 0); assert.equal(fragmentIds.size, 0);
+            } else assert.deepEqual(doc.lights, before.lights);
+        }
+    } finally { applyBuilderLimits(); }
+});
+
+test('lower installation limits still allow floor operations with remaining capacity', () => {
+    try {
+        applyBuilderLimits({ maxObjects: 500, maxColumns: 50, maxRows: 50 });
+        const doc = documentWithLayer(), layerId = doc.layers[0].id;
+        assert.equal(paintFloorCells(doc, [{ x: 1, y: 1 }], { layerId }), true);
+        assert.equal(eraseFloorCells(doc, [{ x: 1, y: 1 }], { layerId }).changed, true);
+        assert.equal(applyFloorContours(doc, [floorBox(3, 3, 2, 2)], { layerId }).changed, true);
+        assert.equal(applyTerrainStroke(doc, [{ x: 7, y: 7 }], { layerId }).changed, true);
+        assert.equal(duplicateSelection(doc, [{ kind: 'floors', id: doc.floors[0].id }]).length, 1);
+    } finally { applyBuilderLimits(); }
+});
 
 const wall = () => ({ id: 'wall', assetId: null, x1: 2, y1: 2, x2: 10, y2: 2, thickness: .18 });
 const door = () => ({ id: 'door', assetId: null, x1: 5, y1: 2, x2: 7, y2: 2, thickness: .18, state: 'closed' });

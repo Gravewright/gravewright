@@ -177,7 +177,32 @@ A biblioteca local de RPG acrescenta **4.180 SVGs do Game-icons.net** (CC BY 3.0
 | Ícone do executor Windows | [gravewright.ico](scripts/windows/gravewright.ico) converte o símbolo CSS existente em tamanhos de ícone Windows. A [nota de origem e licença](scripts/windows/ICON-NOTICE.md) preserva a atribuição da interface original e os termos Apache-2.0. |
 | Fontes | O CSS usa nomes de fontes do sistema e alternativas; não foram encontrados binários de fontes nem folhas de estilo remotas de webfonts na árvore da aplicação. Mencionar uma fonte do sistema não significa distribuir seu arquivo. |
 | PDF incluído | [blank-a4.pdf](gravewright/pdf_system/static/gravewright_pdf_system/assets/blank-a4.pdf) contém instruções do Gravewright e referencia a fonte padrão PDF Helvetica; não incorpora um binário de fonte. O arquivo não traz atribuição separada a terceiros. |
-| Conteúdo do usuário | Mapas, imagens, sons, músicas, PDFs e conteúdo de campanhas/módulos enviados são fornecidos durante a execução. Seus direitos e permissões não são inferidos da licença do Gravewright nem deste inventário. Não foram encontrados arquivos independentes de imagem raster, áudio ou fonte nos fontes da aplicação fora dos dados ignorados de execução. |
+| Conteúdo do usuário | Mapas, imagens, sons, músicas, PDFs e conteúdo de campanhas/módulos enviados são fornecidos durante a execução. Seus direitos e permissões não são inferidos da licença do Gravewright nem deste inventário. |
+
+O Map Builder inclui **985 imagens originais vistas de cima e texturas de superfície**, oferecidas em **22 grupos instaláveis** em **Instalar pacotes incluídos**, abaixo de **Importar assets**. As imagens ficam locais até serem selecionadas para instalação numa campanha. Artes isométricas, oblíquas e frontais são excluídas. As folhagens e os troncos de Warlock's Gauntlet usam **CC-BY-3.0**, com atribuição a **Warlock's Gauntlet artists - rAum, jackFlower, DrZoliparia, Neil2D**. Preserve essa atribuição e licença. As demais imagens usam **CC0-1.0**, exceto **Omnihunter Basic Furniture**, mantido sob **CC-BY-SA-3.0** com atribuição a **Tatermand / projeto Omnihunter**. Preserve créditos e licença ao redistribuir; adaptações permanecem sujeitas ao compartilhamento pela mesma licença. Essas licenças das imagens são distintas da licença da aplicação.
+
+| Fonte | Autor | Imagens incluídas | Licença |
+| --- | --- | ---: | --- |
+| [Scribble Dungeons](https://kenney.nl/assets/scribble-dungeons) | Kenney | 30 | CC0-1.0 |
+| [Top-down Shooter](https://kenney.nl/assets/top-down-shooter) | Kenney | 29 | CC0-1.0 |
+| [Poly Haven surface textures](https://polyhaven.com/textures) | Dimitrios Savva, Rob Tuytel, eye-candy.xyz, Amal Kumar | 11 | CC0-1.0 |
+| [Trees Top-down Fake Shadow](https://opengameart.org/content/trees-top-down-fake-shadow) | Prime_8 | 13 | CC0-1.0 |
+| [Omnihunter Basic Furniture](https://opengameart.org/content/top-down-basic-furniture) | Tatermand · Omnihunter project | 55 | CC-BY-SA-3.0 |
+| [Cozy Top-Down Path](https://grab3d.com/tilesets/cozy-topdown-path/) | Grab3D | 28 | CC0-1.0 |
+| [Free Flat Greyscale Dungeon Assets](https://markgosbell.itch.io/70-free-flat-greyscale-dungeon-assets) | Mark Gosbell | 69 | CC0-1.0 |
+| [Free Nature Assets Flat Greyscale](https://markgosbell.itch.io/50-free-nature-assets-flat-greyscale) | Mark Gosbell | 50 | CC0-1.0 |
+| [Free Flat Greyscale Dungeon Assets 2](https://markgosbell.itch.io/free-flat-greyscale-dungeon-assets) | Mark Gosbell | 28 | CC0-1.0 |
+| [Classic Cave Map Symbols](https://markgosbell.itch.io/classic-cave-map-symbols) | Mark Gosbell | 145 | CC0-1.0 |
+| [Classic Dungeon Map Symbols](https://markgosbell.itch.io/classic-dungeon-map-symbols) | Mark Gosbell | 84 | CC0-1.0 |
+| [Classic Science Fiction Symbols](https://markgosbell.itch.io/classic-science-fiction-symbols) | Mark Gosbell | 181 | CC0-1.0 |
+| [Furniture Pack · Top-down](https://opengameart.org/content/furniture-kit) | Kenney | 116 | CC0-1.0 |
+| [Cartography Pack · Planar Graphics](https://opengameart.org/content/cartography-pack) | Kenney | 29 | CC0-1.0 |
+| [ambientCG surface textures](https://ambientcg.com/) | ambientCG / Lennart Demes | 2 | CC0-1.0 |
+| [Pirate Pack](https://kenney.nl/assets/pirate-pack) | Kenney | 89 | CC0-1.0 |
+| [Top-down foliage collection](https://opengameart.org/content/top-down-foliage-collection) | Warlock's Gauntlet artists - rAum, jackFlower, DrZoliparia, Neil2D | 24 | CC-BY-3.0 |
+| [Top-down pixerly tree trunks and bushes](https://opengameart.org/content/top-down-pixerly-tree-trunks-and-bushes) | Warlock's Gauntlet artists - rAum, jackFlower, DrZoliparia, Neil2D | 2 | CC-BY-3.0 |
+
+Os [créditos incluídos](gravewright/maps/static/gravewright_maps/builder/bundled-assets/CREDITS.html) identificam todos os criadores e apontam para licenças completas e avisos originais disponíveis localmente. O [catálogo](gravewright/maps/static/gravewright_maps/builder/bundled-assets/catalog.json) registra nomes originais, URLs de origem/download, dimensões e hashes SHA-256; os [avisos das imagens](LICENSES/third-party/art/) preservam os avisos dos arquivos ou identificam a autorização do autor quando o pacote não traz um aviso. Os três conjuntos clássicos de Mark Gosbell foram encomendados por Probabletrain para Dungeon Scrawl. Os créditos do Poly Haven também são registrados por textura. 2-Minute Tabletop e Forgotten Adventures não foram incluídos porque seus termos de redistribuição não autorizam esta biblioteca integrada.
 
 ## Downloads dos instaladores e executores
 

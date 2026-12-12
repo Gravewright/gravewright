@@ -11,7 +11,7 @@ English is the primary documentation. Each guide has a corresponding Portuguese 
 | [Linux runner](en/linux-runner.md) | Distribution detection, private tools, local execution and unattended checks |
 | [macOS runner](en/macos-runner.md) | Intel/Apple Silicon installation, Finder launcher, private tools and local execution |
 | [Getting started](en/getting-started.md) | Dependencies, configuration, migrations and first login |
-| [Upgrade and recovery](en/upgrading.md) | Preparing for 0.4.0, required migrations, dependency updates and recovery from a backup |
+| [Upgrade and recovery](en/upgrading.md) | Upgrading to 0.4.1, required migrations, dependency updates and recovery from a backup |
 | [User guide](en/user-guide.md) | Campaigns, scenes, sheets, journals and table workflows |
 | [Journals and references](en/journals.md) | Insert links to campaign resources in rich text, open native tools and preserve private targets during edits and campaign copies |
 | [GM MCP endpoint](en/mcp.md) | Configure the GM assistant, edit maps and Smart Objects, publish scenes and generate assets with optional ComfyUI |
@@ -20,7 +20,7 @@ English is the primary documentation. Each guide has a corresponding Portuguese 
 | [Progress clocks](en/clocks.md) | Shared progress, audience controls, scene scope and pinned clocks on the table and in campaign management |
 | [Clues](en/clues.md) | Progressive discoveries, private GM notes, player revelation and MapBuilder mechanisms |
 | [Mind maps](en/mindmaps.md) | Collaborative topic graphs, permission-filtered links to 37 native resource types and MapBuilder actions |
-| [Map Builder](en/map-builder.md) | Manual and procedural maps, optional components, entrances, water coverage, artwork, Smart Objects and scene updates |
+| [Map Builder](en/map-builder.md) | Drawn rooms, object spray, procedural maps, image library and credited packs, Smart Objects and scene updates |
 | [Universal VTT importer/exporter](en/universal-vtt.md) | Import workflows, native maps/walls/doors/lights, warnings and error recovery |
 | [Smart Objects direction](en/smart-objects-direction.md) | Delivered node-editor stages, element capabilities, references and proposed extensions |
 | [Realtime direction](en/realtime-direction.md) | Approved stages for socket lanes, recoverable contention, one envelope per commit, changed-only delivery and presence |
@@ -40,6 +40,6 @@ Project policies: [contributing](../CONTRIBUTING.md), [security](../SECURITY.md)
 
 For the dice implementation, see the existing [grammar architecture](../gravewright/dice/grammar/ARCHITECTURE.md) and [notation reference](../gravewright/dice/grammar/notation/GRAMMAR.md). Machine-readable module contracts live in [contracts/](../gravewright/modules/contracts/); the [transport note](../gravewright/modules/contracts/transport.md) accompanies them.
 
-Current project version: [Gravewright 0.4.0 — Alpha](releases/0.4.0.md). Portable graphical launcher, procedural maps with optional components, MCP editing of maps and Smart Objects, image imports and optional ComfyUI. Installation settings move into the interface, with new assistant and language-package migrations. See [upgrade and recovery](en/upgrading.md) before updating.
+Current project version: [Gravewright 0.4.1 — Alpha](releases/0.4.1.md). Room drawing, object spray, collapsible panels, organic procedural generation, favorites and collections, and optional credited top-down packs. See [upgrade and recovery](en/upgrading.md) before updating.
 
-Historical notes remain unchanged: [0.3.9](releases/0.3.9.md) covers compendium modules, journal compendiums and independent scene-layer updates; [0.3.8](releases/0.3.8.md) covers batch initiative, the personal dock and shared measurements; [0.3.7](releases/0.3.7.md) covers realtime performance and bounded projection reads; [0.3.2](releases/0.3.2.md) covers campaign preparation, journal history/trash, clocks, clues, mind maps and PDF mapping; [0.3.1](releases/0.3.1.md) covers forms, object models and scene synchronization; [0.3.0](releases/0.3.0.md) covers the original Map Builder and Universal VTT support; [0.2.3](releases/0.2.3.md) retains the earlier release history. Historical numbering and migration statements describe those releases, not the current version.
+Historical notes remain unchanged: [0.4.0](releases/0.4.0.md) covers the graphical launcher, assistant and settings migration; [0.3.9](releases/0.3.9.md) covers compendium modules, journal compendiums and independent scene-layer updates; [0.3.8](releases/0.3.8.md) covers batch initiative, the personal dock and shared measurements; [0.3.7](releases/0.3.7.md) covers realtime performance and bounded projection reads; [0.3.2](releases/0.3.2.md) covers campaign preparation, journal history/trash, clocks, clues, mind maps and PDF mapping; [0.3.1](releases/0.3.1.md) covers forms, object models and scene synchronization; [0.3.0](releases/0.3.0.md) covers the original Map Builder and Universal VTT support; [0.2.3](releases/0.2.3.md) retains the earlier release history. Historical numbering and migration statements describe those releases, not the current version.

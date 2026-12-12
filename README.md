@@ -9,7 +9,7 @@
 
 Gravewright is a self-hosted virtual tabletop for running role-playing games in a browser. This repository contains the Django implementation: server-rendered Jinja2 pages, Datastar interactions, a JavaScript/PixiJS board and Django Channels WebSockets.
 
-The current project version is **0.4.0**, an alpha preview. The source includes campaigns, maps and scenes, independent system sheets and the bundled PDF System, tokens, chat and dice, journals and quests, progress clocks and clues, collaborative mind maps, audio, cards, combat, compendiums and installable browser modules and trusted Django apps. Game rules and document types belong to their system providers. See the [user guide](docs/en/user-guide.md) for the main workflows and current limitations, and [release identifiers](docs/en/development.md#release-identifiers) for package and tag names.
+The current project version is **0.4.1**, an alpha preview. The source includes campaigns, maps and scenes, independent system sheets and the bundled PDF System, tokens, chat and dice, journals and quests, progress clocks and clues, collaborative mind maps, audio, cards, combat, compendiums and installable browser modules and trusted Django apps. Game rules and document types belong to their system providers. See the [user guide](docs/en/user-guide.md) for the main workflows and current limitations, and [release identifiers](docs/en/development.md#release-identifiers) for package and tag names.
 
 ## Campaign preparation and play
 
@@ -31,11 +31,22 @@ concurrent editing and backup behavior.
 
 ## Install and run locally
 
-Gravewright 0.4.0 adds a graphical launcher, procedural maps, campaign-scoped
-MCP editing and optional ComfyUI image generation. Read the
-[release notes](docs/releases/0.4.0.md) for migration and compatibility details.
+Gravewright **0.4.1** expands the [Map Builder](docs/en/map-builder.md):
 
-Download the complete platform ZIP from the [0.4.0 release](https://github.com/Gravewright/gravewright/releases/tag/v0.4.0),
+- Draw rooms in six shapes with editable floors and walls; scatter objects with
+  adjustable quantity and spacing.
+- Generate curved dungeon rooms, organic caves, connected cities and forests
+  spread across the grid, with capacity and settings specific to each map type.
+- Use collapsible panels, map-only mode, favorites, recent images and collections
+  to organize your library and procedural materials.
+- Optionally install 985 credited top-down images or image packs supplied by
+  modules. Licenses are available in the installer and
+  [third-party notices](THIRD_PARTY_NOTICES.md); 2-Minute Tabletop remains excluded
+  while permission is pending.
+
+See the [complete 0.4.1 notes](docs/releases/0.4.1.md#english).
+
+Download the complete platform ZIP from the [0.4.1 release](https://github.com/Gravewright/gravewright/releases/tag/v0.4.1),
 verify its SHA-256 and extract it into a writable folder. Open the launcher
 beside the project files and click **Prepare and start**.
 
@@ -53,12 +64,11 @@ Linux AppImage needs glibc 2.35+ and FUSE. macOS requires 13.5+; Intel preparati
 also requires Apple's Command Line Tools. Packages are unsigned and macOS
 packages are not notarized.
 
-The source ZIP **`Gravewright-0.4.0-django.zip`** includes the three terminal
+The source ZIP **`Gravewright-0.4.1-django.zip`** includes the three terminal
 installers and remains the managed updater artifact. Existing installations can
 use **Administration → Updates**. Stop the VTT and back up `.env`, `data/` and
 local extensions together before upgrading; preserve those paths during manual
-replacement. Run the installer or managed update to apply the new assistant and
-language-package migrations. Reload connected browser tabs afterwards.
+replacement. Run the installer or managed update to apply the image-metadata migration and any earlier pending migrations. Reload connected browser tabs afterwards.
 See [upgrade and recovery](docs/en/upgrading.md).
 
 Most installation preferences now live in **Settings** and

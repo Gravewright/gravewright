@@ -1,0 +1,13 @@
+Cozy Top-Down Path
+Author: Grab3D
+Source: https://grab3d.com/tilesets/cozy-topdown-path/
+Download: https://grab3d.com/dl/2d/cozy-topdown-path/cozy-topdown-path-tileset.zip
+Archive SHA-256: 397ebfde6fa3962a90215e31dffe334fc82f58127c57d3214cdedd16c1bcc6ac
+License: CC0-1.0
+License URL: https://creativecommons.org/publicdomain/zero/1.0/
+
+Verbatim package LICENSE.txt dedicates all package imagery to CC0; its procedural-rendering/AI-assisted-code disclosure is preserved.
+
+Original image bytes retained without cropping, resizing or compositing. Includes 128px floor tiles and matching 2x overhead sprites. Keep authored tile orientation for consistent lighting.
+
+This is a Gravewright provenance record, not an upstream license notice.

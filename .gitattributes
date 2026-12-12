@@ -7,6 +7,7 @@
 
 # Keep copied third-party notices byte-for-byte as supplied upstream.
 LICENSES/** -text
+gravewright/maps/static/gravewright_maps/builder/bundled-assets/licenses/** -text
 
 # Even simple PDFs can look like text; never rewrite their byte offsets.
 *.pdf binary

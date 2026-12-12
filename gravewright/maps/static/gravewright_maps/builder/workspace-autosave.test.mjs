@@ -236,3 +236,22 @@ test('unreadable replies remain uncertain while a parsed rejection carries its c
     readable = true;
     await assert.rejects(api(), error => error.status === 409 && error.conflict && error.message === 'Changed elsewhere');
 });
+
+test('closing a modal cancels its API request without cancelling the workspace', async () => {
+    const workspace = new AbortController(), modal = new AbortController(), requests = [];
+    const api = createProjectApi({ base: '/api/map-builder', signal: workspace.signal, t: translate,
+        fetch: async (url, options) => {
+            requests.push(options.signal);
+            return { ok: true, json: async () => url === '/__gravewright/csrf' ? { header: 'X-CSRF', token: 'token' } : {} };
+        } });
+    await api('/dungeons/capacity', { columns: 15 }, 'POST', { signal: modal.signal });
+    modal.abort();
+    assert.ok(requests.every(signal => signal.aborted));
+    assert.equal(workspace.signal.aborted, false);
+    await api();
+    assert.equal(requests.at(-1).aborted, false);
+    const nextModal = new AbortController();
+    await api('/dungeons/capacity', {}, 'POST', { signal: nextModal.signal });
+    workspace.abort();
+    assert.equal(requests.at(-1).aborted, true);
+});

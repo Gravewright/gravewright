@@ -33,16 +33,17 @@ export function recoverProjectDraft({ campaignId, projectId, folderId, storage }
 /** Page-owned transport; cancellation and CSRF lifetime end with the workspace. */
 export function createProjectApi({ base, signal, t, csrfUrl = '/__gravewright/csrf', fetch: request = globalThis.fetch }) {
     let csrf;
-    return async function api(path = '', body, method = body ? 'POST' : 'GET') {
+    return async function api(path = '', body, method = body ? 'POST' : 'GET', options = {}) {
+        const requestSignal = options.signal && signal ? AbortSignal.any([signal, options.signal]) : options.signal || signal;
         if (body && !csrf) {
-            const response = await request(csrfUrl, { credentials: 'same-origin', cache: 'no-store', signal });
+            const response = await request(csrfUrl, { credentials: 'same-origin', cache: 'no-store', signal: requestSignal });
             if (!response.ok) {
                 const cause = new Error(t('Request failed ({status}).', { status: response.status })); cause.status = response.status; throw cause;
             }
             csrf = await response.json();
         }
         const response = await request(path.startsWith('/api/') ? path : base + path, {
-            method, credentials: 'same-origin', cache: 'no-store', signal,
+            method, credentials: 'same-origin', cache: 'no-store', signal: requestSignal,
             headers: { ...(body && !(body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
                 ...(body ? { [csrf.header]: csrf.token } : {}) },
             ...(body ? { body: body instanceof FormData ? body : JSON.stringify(body) } : {}),

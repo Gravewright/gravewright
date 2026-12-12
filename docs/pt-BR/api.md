@@ -46,7 +46,7 @@ Todo domínio abaixo possui `state(payload = {}, options)` e os métodos listado
 | `cards` | `define`, `instantiate`, `create`, `draw`, `shuffle`, `reset`, `deleteDeck`, `discard`, `return`, `give`, `place`, `take`, `flip`, `move` |
 | `audio` | `updateTrack`, `deleteTrack`, `createPlaylist`, `updatePlaylist`, `deletePlaylist`, `createSpatialSound`, `updateSpatialSound`, `deleteSpatialSound`, `play`, `pause`, `stop`, `seek`, `setVolume`, `startScore`, `pauseScore`, `resumeScore`, `stopScore`, `nextScore`, `previousScore` |
 | `compendiums` | `create`, `configure`, `read`, `delete`, `add`, `remove`, `import`, `setPermissions` |
-| `mapBuilder` | `read`, `save`, `generate`, `update`, `sync`, `adopt` |
+| `mapBuilder` | `read`, `save`, `generate`, `update`, `sync`, `adopt`, `assetPacks`, `importAssetPack` |
 | `blueprints` | `save`, `templates`, `readTemplate`, `saveTemplate`, `deleteTemplate`, `test`, `testDraft`, `control` |
 | `library` | `createFolder`, `updateFolder`, `deleteFolder`, `move`, `delete` |
 | `ownership` | `read`, `update`; `state`/`read` exigem `{kind, id}` |
@@ -173,6 +173,8 @@ revisões esperadas dos serviços nativos. Os payloads públicos usam estes nome
 | `mapBuilder.generate` | `{projectId, expectedVersion}`; cria uma cena privada |
 | `mapBuilder.update` / `sync` | `{projectId, expectedVersion, expectedSceneVersion}` |
 | `mapBuilder.adopt` | `{sceneId, expectedSceneVersion}` |
+| `mapBuilder.assetPacks` | `{}` → `{packs}`; módulos de imagens ativos para o mestre da campanha |
+| `mapBuilder.importAssetPack` | `{moduleId, packId}` → `{assets, classifications, pack}`; cópias e créditos na campanha, sem alterar projeto/cena; reutilize `options.requestId` ao repetir a mesma operação |
 | `blueprints.state` | `{sceneId}`; rede de automações autorizada |
 | `blueprints.save` | `{sceneId, elementId, expectedVersion, expectedProjectVersion, blueprint}` |
 | `blueprints.templates` / `readTemplate` | `{}` / `{templateId}` |
@@ -646,6 +648,16 @@ Imports e assinaturas públicas; `campaign_id`/`user_id` representam identificad
 | `api.events` | `Change`, `resource_changed` |
 | `api.errors` | `AuthError`, `JournalError`, `MapError`, `RollError` |
 
+As entradas de assets dos projetos do Map Builder aceitam `defaultSize` opcional
+(número finito entre 0,05 e 100 células para o maior lado). A omissão preserva o
+comportamento de posicionamento existente; alterar o valor não redimensiona
+objetos já criados. As receitas de prévia procedural aceitam `collection`
+opcional (null ou nome de coleção de até 80 caracteres). As imagens e os membros
+das famílias devem pertencer à coleção escolhida. Os tamanhos iniciais dos objetos
+preservam as proporções dentro dos limites nativos e do mapa; posicionamentos
+impossíveis são omitidos. O projeto retornado mantém o catálogo completo de
+assets. Veja o [guia do Map Builder](map-builder.md).
+
 Use argumentos posicionais como no exemplo quando nomes de parâmetros diferirem. `resources` seleciona `items`, `combat`, `cards`, `audio`, `compendiums`, `clocks`, `clues` ou `mindmaps` pelo nome. `dice.evaluate` calcula localmente; `dice.roll` salva/publica uma rolagem. Exceções Python preservam tipos/códigos dos serviços originais, sem a normalização de sete códigos do navegador.
 
 ### Transações e hooks do servidor
@@ -725,3 +737,5 @@ durante a ativa??o para que as superf?cies reutilizem o cat?logo. N?o ? necess?r
 permiss?o HTTP nem servi?o externo de tradu??o. Sem Translator/pacotes de idioma,
 a interface usa ingl?s. O adaptador nativo `gravewright.i18n` consulta o cat?logo
 da interface; m?dulos instalados devem usar o contexto recebido.
+
+[Formato e exemplo completo de módulo de imagens](modules.md#módulos-de-imagens-para-o-map-builder).

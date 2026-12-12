@@ -1,0 +1,6 @@
+Pirate Pack
+Source: https://kenney.nl/assets/pirate-pack
+Author: Kenney
+License: CC0-1.0
+License URL: https://creativecommons.org/publicdomain/zero/1.0/
+Selected PNG files are redistributed unchanged. No cropping, resizing or compositing.

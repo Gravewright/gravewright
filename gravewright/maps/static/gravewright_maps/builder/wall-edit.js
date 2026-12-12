@@ -33,7 +33,8 @@ function inspect(document) {
     for (const kind of objectKinds) {
         if (kind in document && !Array.isArray(document[kind])) return null;
         for (const row of document[kind] || []) {
-            if (!row || typeof row.id !== 'string' || !row.id || identifiers.has(row.id) || !layers.has(row.layerId) || ++count > 2000) return null;
+            if (!row || typeof row.id !== 'string' || !row.id || identifiers.has(row.id) || !layers.has(row.layerId)
+                || ++count > builderLimits.maxObjects) return null;
             identifiers.add(row.id);
         }
     }
@@ -48,7 +49,7 @@ function validWall(document, wall) {
     return inside(document, endpointPoint(wall, 1)) && inside(document, endpointPoint(wall, 2))
         && Number.isFinite(wall.thickness) && wall.thickness >= .05 && wall.thickness <= 2 && length(wall) >= minimumLength;
 }
-function limits(maxObjects) { return Number.isInteger(maxObjects) && maxObjects >= 1 && maxObjects <= 2000; }
+function limits(maxObjects) { return Number.isInteger(maxObjects) && maxObjects >= 1 && maxObjects <= builderLimits.maxObjects; }
 function projection(wall, point) {
     const dx = wall.x2 - wall.x1, dy = wall.y2 - wall.y1;
     const t = Math.max(0, Math.min(1, ((point.x - wall.x1) * dx + (point.y - wall.y1) * dy) / (dx * dx + dy * dy)));
@@ -177,7 +178,7 @@ export function moveWallNode(document, nodeKey, point, { layerId } = {}) {
 }
 
 /** Add only uncovered collinear spans, optionally joining new endpoints into existing segments. */
-export function addWall(document, wall, { maxObjects = 2000, makeId = () => crypto.randomUUID(), fragmentIds = new Map(), connect = true } = {}) {
+export function addWall(document, wall, { maxObjects = builderLimits.maxObjects, makeId = () => crypto.randomUUID(), fragmentIds = new Map(), connect = true } = {}) {
     const context = inspect(document);
     if (!context || !wall || !limits(maxObjects) || !(fragmentIds instanceof Map) || typeof makeId !== 'function'
         || typeof connect !== 'boolean') return failure(wallError);
@@ -231,7 +232,7 @@ export function addWall(document, wall, { maxObjects = 2000, makeId = () => cryp
 }
 
 /** Split only the selected wall; its first half retains its identity and authored art. */
-export function splitWall(document, wallId, point, { maxObjects = 2000, makeId = () => crypto.randomUUID(),
+export function splitWall(document, wallId, point, { maxObjects = builderLimits.maxObjects, makeId = () => crypto.randomUUID(),
     fragmentIds = new Map(), tolerance = .25 } = {}) {
     const context = inspect(document), wall = context && document.walls.find(value => value.id === wallId);
     if (!context || !wall || !limits(maxObjects) || !(fragmentIds instanceof Map) || typeof makeId !== 'function'

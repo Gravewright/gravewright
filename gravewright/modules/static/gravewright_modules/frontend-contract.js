@@ -170,7 +170,9 @@ export const FRONTEND_CONTRACT = {
       "generate": "generate",
       "update": "update",
       "sync": "sync",
-      "adopt": "adopt"
+      "adopt": "adopt",
+      "assetPacks": "asset-packs",
+      "importAssetPack": "import-asset-pack"
     },
     "blueprints": {
       "save": "save",

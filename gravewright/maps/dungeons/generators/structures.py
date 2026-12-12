@@ -1,5 +1,7 @@
 """Buildings whose rooms share walls: castles (BSP + shape grammar) and temples (graph grammar + BSP)."""
 
+import math
+
 from ..graphs import bsp
 from ..layout import LAYOUT_ATTEMPTS, Layout, door_between, rect_room, zone_depths
 from ..noise import Simplex
@@ -42,13 +44,11 @@ def castle(recipe, streams):
     """
     columns, rows, count = recipe["columns"], recipe["rows"], recipe["rooms"]
     look = theme(recipe)
-    if count < 5:
-        raise DungeonError("A castle needs at least {count} rooms.", count=5)
-    if columns < 24 or rows < 22:
-        raise DungeonError("A castle needs a map of at least {columns} × {rows} cells.", columns=24, rows=22)
+    if count < 5 or columns < 24 or rows < 22:
+        return compact(recipe, streams)
     rng = streams["rooms"]
     moat = look.get("moat", True)
-    for attempt in range(LAYOUT_ATTEMPTS):
+    for attempt in range(0 if recipe.get("_reserved") else LAYOUT_ATTEMPTS):
         layout = Layout(columns, rows, "castle")
         margin = 4 if moat and min(columns, rows) >= 30 else 3
         left, top, right, bottom = margin, margin, columns - margin, rows - margin - 2
@@ -70,7 +70,7 @@ def castle(recipe, streams):
         kx = left + (width - keep_w) // 2
         parts = bsp(kx, top, keep_w, keep_h, keep_rooms, rng, minimum=3)
         if parts is None:
-            raise DungeonError("A castle needs a map of at least {columns} × {rows} cells.", columns=24, rows=22)
+            continue
         for px, py, pw, ph in parts:
             rooms.append(rect_room(px, py, pw, ph, label="hall"))
         # Outbuildings stand against the side walls and the back corners, between the towers.
@@ -88,7 +88,7 @@ def castle(recipe, streams):
         for index, (x, y, w, h) in enumerate(sorted(slots[:buildings], key=lambda slot: (slot[0], slot[1]))):
             rooms.append(rect_room(x, y, w, h, label=labels[index % len(labels)]))
         if buildings > len(slots):
-            layout.warnings.append({"template": "Only {count} rooms fit.", "params": {"count": len(rooms) + 1}})
+            continue
         courtyard = rect_room(left, top, width, height, label="courtyard")
         rooms.insert(2, courtyard)
         layout.rooms = rooms
@@ -140,7 +140,7 @@ def castle(recipe, streams):
         _grounds(layout, streams["lighting"], look, (left, top, right, bottom), towers and tower, moat,
                  recipe.get("detail", 1))
         return layout
-    raise DungeonError("A castle needs a map of at least {columns} × {rows} cells.", columns=24, rows=22)
+    return compact(recipe, streams)
 
 
 def _grounds(layout, rng, look, curtain, tower, moat, detail=1):
@@ -209,7 +209,7 @@ def temple(recipe, streams):
     """Graph grammar: Temple → Porch, Narthex, Nave(Chapel pairs), Sanctum(Vestries, Treasury); BSP splits the wings."""
     columns, rows, count = recipe["columns"], recipe["rows"], recipe["rooms"]
     if count < 4:
-        raise DungeonError("A temple needs at least {count} rooms.", count=4)
+        return compact(recipe, streams)
     rng = streams["rooms"]
     # Rewriting the room program: each rule adds a symmetric pair or one rear room.
     program, extra = {"chapels": 0, "vestries": 0, "treasury": 0}, count - 4
@@ -225,9 +225,8 @@ def temple(recipe, streams):
     nave_min = max(6, program["chapels"] * (chapel_h + 1) + 1)
     treasury_h = 3 if program["treasury"] else 0
     if 2 + 2 + nave_min + 4 + treasury_h > rows - 2 or largest < 11:
-        raise DungeonError("{rooms} rooms do not fit in a {columns} × {rows} map. Use fewer rooms or a larger map.",
-                           rooms=count, columns=columns, rows=rows)
-    for attempt in range(LAYOUT_ATTEMPTS):
+        return compact(recipe, streams)
+    for attempt in range(0 if recipe.get("_reserved") else LAYOUT_ATTEMPTS):
         # Proportions vary with the seed; later attempts fall back to the smallest ones.
         roomy = attempt < LAYOUT_ATTEMPTS // 2
         width = max(11, largest - (rng.between(0, 4) if roomy else 0))
@@ -285,8 +284,7 @@ def temple(recipe, streams):
         layout.role_names = False
         _sanctify(layout, streams["lighting"], theme(recipe), nave_x, nave_top, nave_w, nave_h, left, width)
         return layout
-    raise DungeonError("{rooms} rooms do not fit in a {columns} × {rows} map. Use fewer rooms or a larger map.",
-                       rooms=count, columns=columns, rows=rows)
+    return compact(recipe, streams)
 
 
 def _sanctify(layout, rng, look, nave_x, nave_top, nave_w, nave_h, left, width):
@@ -331,3 +329,50 @@ def _sanctify(layout, rng, look, nave_x, nave_top, nave_w, nave_h, left, width):
         if cells:
             layout.extra_floors.append({"cells": cells, "paint": look["moss"], "label": "moss", "order": "over", "slot": "cover",
                                         "opacity": .7, "organic": True})
+
+
+def _compact_boxes(columns, rows, count):
+    """Center a balanced floor plan, growing small keeps instead of stranding them in a corner."""
+    choices = []
+    for across in range(1, count + 1):
+        down = math.ceil(count / across)
+        if across * 4 <= columns - 4 and down * 4 <= rows - 4:
+            shape_error = abs(math.log((across / down) / (columns / rows)))
+            choices.append((shape_error + .15 * (across * down - count), across, down))
+    _, across, down = min(choices)
+    width, height = min(12, (columns - 4) // across), min(12, (rows - 4) // down)
+    left, top = (columns - across * width) // 2, (rows - down * height) // 2
+    return [(left + x * width, top + y * height, width, height)
+            for y in range(down) for x in (range(across) if y % 2 == 0 else range(across - 1, -1, -1))][:count]
+
+
+def compact(recipe, streams):
+    """A compact keep or chapel, with adjacent rooms and an exact room budget.
+
+    The full grammar remains preferred. This smaller grammar also supports a
+    single hall/sanctuary without inventing extra approach or courtyard rooms.
+    """
+    columns, rows, count = recipe["columns"], recipe["rows"], recipe["rooms"]
+    look, kind = theme(recipe), recipe["type"]
+    layout = Layout(columns, rows, kind)
+    boxes = _compact_boxes(columns, rows, count)
+    labels = (["sanctum"] if kind == "temple" else ["throne"]) if count == 1 else (
+        ["narthex"] + ["chapel"] * (count - 2) + ["sanctum"] if kind == "temple" else
+        ["gatehouse"] + ["hall"] * (count - 2) + ["throne"])
+    rooms = [rect_room(*box, label=label) for box, label in zip(boxes, labels)]
+    _rooms_into(layout, rooms)
+    for number in range(1, count):
+        if not door_between(layout, number, number + 1):
+            raise DungeonError("The generated layout could not be verified. Try another seed.")
+    if not _roles(layout, 1, count):
+        raise DungeonError("The generated layout could not be verified. Try another seed.")
+    layout.role_names = False
+    if kind == "castle":
+        layout.extra_floors.append({"box": (0, 0, columns, rows), "paint": look["ground"],
+                                    "label": "ground", "slot": "ground", "order": "under", "backdrop": True})
+        _halls(layout, streams["lighting"])
+    else:
+        centerpiece(layout, count, "altar", 1.5, offset=(0, -1))
+        for number in range(1, count + 1):
+            furnish(layout, streams["lighting"], number, "candle", 1, size=.5)
+    return layout

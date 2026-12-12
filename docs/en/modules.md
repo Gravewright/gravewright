@@ -22,7 +22,7 @@ belong together in one installable system package. Do not require a separately
 installed Server Rules companion under Modules. The core validates descriptors,
 authorization and storage without interpreting a game's rules. The version
 references above describe historical minimum hosts; see the
-[0.4.0 release notes](../releases/0.4.0.md) for the current upgrade details and
+[0.4.1 release notes](../releases/0.4.1.md) for the current upgrade details and
 [API reference](api.md) for the current browser and Python markers.
 
 ## Trust and installation boundaries
@@ -70,7 +70,7 @@ example.actor-counter/
 }
 ```
 
-Choose your actual license and include its text in `LICENSE.txt`. An extension's license need not match this illustrative value; see the licensing policy. The manifest schema rejects unknown keys and requires every field shown; only a [compendium module](#compendiums-supplied-by-packages) may omit `entry`. IDs must contain at least one dot or hyphen, begin with a lowercase letter, and use lowercase letters/digits in their components. Versions use three numeric components, without prerelease/build suffixes. SDK ranges support whitespace-separated comparisons such as `>=1.0.0 <2.0.0`; `^`, `~`, wildcards, and `||` are not supported. The package loader currently checks SDK **1.0.0**; the separate domain API reports **1.2.0**.
+Choose your actual license and include its text in `LICENSE.txt`. An extension's license need not match this illustrative value; see the licensing policy. The manifest schema rejects unknown keys and requires every field shown; a [compendium module](#compendiums-supplied-by-packages) or [image module](#map-builder-image-modules) may omit `entry`. IDs must contain at least one dot or hyphen, begin with a lowercase letter, and use lowercase letters/digits in their components. Versions use three numeric components, without prerelease/build suffixes. SDK ranges support whitespace-separated comparisons such as `>=1.0.0 <2.0.0`; `^`, `~`, wildcards, and `||` are not supported. The package loader currently checks SDK **1.0.0**; the separate domain API reports **1.2.0**.
 
 The domain contract's `api.capabilities()` describes explicit methods without granting permissions. Trusted system packages register their own operations with `api.systems.register_api(system_id, operations)` from `AppConfig.ready()`; browser modules discover the current campaign provider through `api.system.state()` and call it through `api.system.call(operation, data, options)`. Binary uploads accept `File`/`Blob`; downloads return `{blob, name, contentType, size}`. These methods retain CSRF, native authorization, activation leases and the owning context's lifetime; disposal cancels pending work. See the [API reference](api.md) for payloads, revisions and timeout options.
 
@@ -747,3 +747,87 @@ after disposal throws `stale_context`; opening an already mounted element
 throws `conflict`. This helper is available to `start`, `customize`, registration
 and surface callbacks. `api.ui.register` retains its existing registration-phase
 behavior.
+
+## Map Builder image modules
+
+Image modules are ordinary browser packages containing a manifest, one or more
+JSON image catalogs and local PNG/JPEG/WebP artwork. They need no `entry` or
+JavaScript. An optional entry may supply additional browser features. Install the
+ZIP through **Modules → Install from ZIP**, activate its exact version for the
+campaign, then open **Map Builder → Install module packs**. This host capability
+starts in 0.4.1; older hosts reject the new manifest field.
+
+Minimal `manifest.json` (choose the actual license of your artwork):
+
+```json
+{
+  "id": "example.overhead-art",
+  "name": "Overhead Art",
+  "version": "1.0.0",
+  "sdk": {"requires": ">=1.0.0 <2.0.0", "tested": "1.0.0"},
+  "description": "Top-down textures and objects for Map Builder",
+  "author": "Your name",
+  "license": "CC0-1.0",
+  "mapBuilder": {"packs": ["packs/garden.json"]}
+}
+```
+
+`packs/garden.json`, with paths relative to the package root:
+
+```json
+{
+  "id": "garden",
+  "name": "Garden",
+  "author": "Your name",
+  "license": "CC0-1.0",
+  "perspective": "top-down",
+  "assets": [
+    {"id": "grass", "name": "Grass", "file": "art/grass.png", "role": "floor", "collection": "Garden"},
+    {"id": "tree", "name": "Tree", "file": "art/tree.png", "role": "decoration", "collection": "Garden", "family": "Trees"}
+  ]
+}
+```
+
+Include `art/grass.png`, `art/tree.png` and your license text in the ZIP alongside
+`manifest.json` and `packs/garden.json`. `source` and `licenseUrl` are optional
+HTTP(S) credit links at catalog level. Roles are `floor`, `wall`, `door` and
+`decoration`; collection/family names have at most 80 characters. A family uses a
+single role. Artwork must be directly overhead; the required perspective value
+is `top-down`. Declaring this value does not automatically convert perspective.
+
+A package can declare at most 16 catalogs, each with 1–512 images. JSON is capped
+at 1 MiB, individual static images at 16 MiB/16 million pixels, and a catalog at
+256 million decoded pixels. Normal archive quotas still apply. `mapBuilder`
+cannot be combined with `system`, `content`, `locales` or `django` in one package.
+Paths, decoded formats, release integrity and campaign activation are validated
+on the server; remote image URLs and executable catalogs are not supported.
+
+The GM imports copies into the campaign library. Imports preserve author/license
+metadata and classification defaults, and retry safely without duplicating images.
+Disabling or removing the module does not remove copies already in use. Project
+classification is a separate revisioned edit; importing alone does not alter a
+scene. The built-in installer adds the classifications as one undo step.
+
+A module with browser code uses its supplied `api`:
+
+```js
+const {packs} = await api.mapBuilder.assetPacks();
+const pack = packs.find(pack => pack.moduleId === 'example.overhead-art');
+const requestId = crypto.randomUUID(); // Reuse only when retrying this import.
+const imported = await api.mapBuilder.importAssetPack(
+  {moduleId: pack.moduleId, packId: pack.id}, {requestId}
+);
+const {project} = await api.mapBuilder.read({projectId});
+const known = new Set(project.document.assets.map(asset => asset.assetId));
+project.document.assets.push(...imported.classifications.filter(asset => !known.has(asset.assetId)));
+await api.mapBuilder.save({
+  projectId, expectedVersion: project.version,
+  folderId: project.folderId, document: project.document
+});
+```
+
+Python callers use `api.map_builder.asset_packs(campaign_id, user_id)` and
+`api.map_builder.import_asset_pack(campaign_id, user_id, module_id, pack_id,
+request_id=uuid)`. Both require a campaign GM; mounted browser calls additionally
+retain their activation lease. Read the current project before saving; handle
+revision conflicts by refreshing instead of replacing the expected version.

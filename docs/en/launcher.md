@@ -6,7 +6,7 @@ Choose the **Windows**, **macOS** (Apple Silicon or Intel), **Linux** or
 **Source code** download on the [website](https://gravewright.com/).
 The complete platform ZIP includes both the launcher and the application.
 Verify the matching `.sha256` file from the
-[0.4.0 release](https://github.com/Gravewright/gravewright/releases/tag/v0.4.0).
+[0.4.1 release](https://github.com/Gravewright/gravewright/releases/tag/v0.4.1).
 The source ZIP contains terminal installers but no frozen graphical binary.
 
 Extract the complete package into a writable folder. Open `Gravewright.exe`

@@ -1,6 +1,7 @@
 /** Editable wall nodes; the workspace owns the document, camera and undo history. */
 import { clone, round, snapWallSegment } from './model.js';
 import { wallNodes, moveWallNode, splitWall, extendWall, snapWallPoint } from './wall-edit.js';
+import { builderLimits } from './limits.js';
 
 const namespace = 'http://www.w3.org/2000/svg';
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -13,7 +14,7 @@ const svg = (name, attrs) => {
 };
 
 export function createWallControls({ getDocument, setDocument, getScale, getSnap, getSelection, enabled,
-    onPreview, onCommit, onError, onArmed, onCancel, onFocus, t, maxObjects = () => 2000 }) {
+    onPreview, onCommit, onError, onArmed, onCancel, onFocus, t, maxObjects = () => builderLimits.maxObjects }) {
     let gesture;
     const selectedWall = () => {
         const refs = getSelection();

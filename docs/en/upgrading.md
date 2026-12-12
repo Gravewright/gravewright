@@ -2,9 +2,9 @@
 
 [Documentation](../README.md) · [Português](../pt-BR/upgrading.md)
 
-This guide covers the **Gravewright 0.4.0 — Alpha** release. Its source
-artifact is `Gravewright-0.4.0-django.zip`, with the matching
-`Gravewright-0.4.0-django.zip.sha256`. See the [release notes](../releases/0.4.0.md)
+This guide covers the **Gravewright 0.4.1 — Alpha** release. Its source
+artifact is `Gravewright-0.4.1-django.zip`, with the matching
+`Gravewright-0.4.1-django.zip.sha256`. See the [release notes](../releases/0.4.1.md)
 for features and [deployment](deployment.md) for public-server configuration.
 
 ## Before upgrading
@@ -81,28 +81,42 @@ also apply to public deployments.
 
 ### Numbering and same-version packages
 
-The release identifier is **0.4.0**, following **0.3.10**. The updater compares
+The release identifier is **0.4.1**, following **0.4.0**. The updater compares
 version numbers; compatible earlier installations discover this release through
 the configured repository. The project remains in Alpha and the browser SDK
 remains `1.0.0`; optional APIs still need capability checks. Historical release
 notes retain their original identifiers.
 
 An installation reporting the earlier incorrectly numbered **3.0.1** considers
-0.4.0 a lower version and will not receive it through automatic discovery.
+0.4.1 a lower version and will not receive it through automatic discovery.
 Back up its matching source, database and media, then use the manual installation
-procedure with the complete 0.4.0 archive and matching checksum. This corrects
+procedure with the complete 0.4.1 archive and matching checksum. This corrects
 the release numbering; do not try to downgrade the database by swapping older
 code over it. If recovery is needed, restore matching source, database and media
 together.
 
-A host already reporting **0.4.0** will not receive a reissued 0.4.0 through
+A host already reporting **0.4.1** will not receive a reissued 0.4.1 through
 version discovery. Use the manual upgrade procedure with the replacement ZIP
 and its own checksum. Do not downgrade a database by swapping older source over
 it; recovery requires matching source, database and media.
 
-## Database and settings migration in 0.4.0
+## Database and settings migration in 0.4.1
 
-Compared with 0.3.10, this release adds:
+Compared with 0.4.0, this release adds:
+
+| Migration | Stored capability |
+| --- | --- |
+| [maps/0016_mapasset_builder_metadata.py](../../gravewright/maps/migrations/0016_mapasset_builder_metadata.py) | `MapAsset.builder_metadata` JSON field for imported module image roles, collections, families and credits |
+
+Existing images receive empty metadata; the migration installs no packs and
+changes no saved placements. Imported module images remain in the campaign
+with their credits when the module is disabled or removed. The included library
+is optional and only adds images when a GM installs a pack.
+
+### Earlier 0.4.0 migrations
+
+When upgrading from a release older than 0.4.0, also retain these migrations,
+introduced after 0.3.10:
 
 | Migration | Stored capability |
 | --- | --- |
@@ -158,7 +172,7 @@ selection rules.
 
 ## Verification and recovery
 
-After startup, check that Administration reports **0.4.0**. Sign in as a GM and
+After startup, check that Administration reports **0.4.1**. Sign in as a GM and
 a player using a synthetic or copied campaign. Verify the campaign manager and
 table, a mapped PDF, map upload/Universal VTT import, a clock, and a clue whose
 content remains hidden until completion. Check private journal visibility,
@@ -170,7 +184,8 @@ isolated automated scenarios. Also check individual scene assignments, the saved
 blank-map grid, cursor preferences, token bar audiences and a reusable Builder
 object. Rehearse a Smart Object shader action before applying it to a live scene.
 Generate and undo a procedural map, reopen a saved Builder project and check
-its door artwork. If assistant integrations are enabled, test a small map edit
+its door artwork. Draw and undo a room, test object spray and check the credits
+on an imported module image. If assistant integrations are enabled, test a small map edit
 and undo; verify ComfyUI job import separately when configured. Check that the
 launcher stops and restarts the same installation with its saved preferences.
 

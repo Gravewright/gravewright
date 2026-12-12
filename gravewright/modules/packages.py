@@ -455,6 +455,9 @@ class ModulePackages:
                         validate_collection(value, provider, actor_types, item_types)
                     except ValueError as error:
                         raise ModuleFailure('invalid_data', f'{relative}: {error}') from None
+            if "mapBuilder" in manifest:
+                from gravewright.maps.builder_asset_packs import validate_archive
+                validate_archive(package, manifest)
             if (
                 manifest["id"] != record["id"]
                 or manifest["version"] != record["version"]
@@ -472,7 +475,7 @@ class ModulePackages:
                 for app in manifest["django"]["apps"]:
                     if app.split(".")[0] + "/__init__.py" not in package.namelist():
                         raise ModuleFailure("invalid_data", "Missing Django app package")
-            elif "entry" in manifest or not compendium_module(manifest):
+            elif "entry" in manifest or not (compendium_module(manifest) or "mapBuilder" in manifest):
                 entry = str(safe_path(manifest["entry"]))
                 if Path(entry).suffix not in (".js", ".mjs") or entry not in package.namelist():
                     raise ModuleFailure("invalid_data", "Missing JavaScript entry")
@@ -559,6 +562,8 @@ class ModulePackages:
         self._verify_stored_record(record)
         archive = self.directory / "archives" / (row.digest + ".zip")
         try:
+            if archive.stat().st_size > MAX_ARCHIVE:
+                raise ModuleFailure("invalid_data", "Installed archive changed")
             raw = archive.read_bytes()
             if hashlib.sha256(raw).hexdigest() != record["sha256"]:
                 raise ModuleFailure("invalid_data", "Installed archive changed")
@@ -585,6 +590,8 @@ class ModulePackages:
                         p.is_symlink() for p in (path, *path.parents)
                     ):
                         raise ModuleFailure("invalid_data", "Installed package changed")
+                    if path.stat().st_size != package.getinfo(name).file_size:
+                        raise ModuleFailure("invalid_data", "Installed package changed")
                     extracted = path.read_bytes()
                     if extracted != package.read(name):
                         raise ModuleFailure("invalid_data", "Installed package changed")
@@ -607,7 +614,7 @@ class ModulePackages:
                 module_id=module_id, version=version, revoked=False
             ).first()
             if installed and "django" not in installed.manifest:
-                # A compendium module may have no browser code, and a language package
+                # Declarative compendium/image modules may have no browser code, and a language package
                 # only translates the table; both stay in the selection without mounting.
                 language = bool(installed.locale_catalogs)
                 descriptors.append(

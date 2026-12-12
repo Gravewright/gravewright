@@ -8,8 +8,8 @@ from django.core.files.base import ContentFile
 from django.test import TestCase, override_settings
 from PIL import Image
 
-from gravewright.maps import builder_services, extra_objects
-from gravewright.maps.models import MapAsset, Scene
+from gravewright.maps import builder_render, builder_services, extra_objects, objects, services
+from gravewright.maps.models import Broadcast, MapAsset, Scene
 from . import test_builder_projects as fixtures
 
 
@@ -83,6 +83,43 @@ class BuilderExpansionTests(TestCase):
             with self.subTest(doc=doc):
                 response = self.save(document=doc)
                 self.assertEqual(response.status_code, 400, response.content)
+
+    def test_generated_decorations_are_public_native_images_not_baked_map_artwork(self):
+        doc = self.expanded()
+        doc["layers"][0].update(visible=True, locked=False)
+        plain = deepcopy(doc)
+        plain["decorations"] = []
+        with builder_render.render(doc, self.campaign.pk) as decorated:
+            with Image.open(decorated) as image:
+                pixels = image.convert("RGBA").tobytes()
+        with builder_render.render(plain, self.campaign.pk) as undecorated:
+            with Image.open(undecorated) as image:
+                self.assertEqual(pixels, image.convert("RGBA").tobytes())
+        self.assertEqual(self.save(document=doc).status_code, 200)
+        response = self.generate()
+        self.assertEqual(response.status_code, 200, response.content)
+        scene = Scene.objects.get(pk=response.json()["scene"]["id"])
+        image = scene.elements.get(kind="images")
+        # The native public image layer is historically named "map". Its
+        # editor workspace is Images/composition, separate from background tiles.
+        self.assertEqual(image.data["layer"], "map")
+        self.assertEqual(image.data["asset_id"], doc["decorations"][0]["assetId"])
+        scene.visibility = "players"
+        scene.save(update_fields=["visibility"])
+        Broadcast.objects.update_or_create(campaign=self.campaign, defaults={"scene": scene})
+        player = services.member(self.campaign.pk, self.player.pk)
+        self.assertEqual([entry["id"] for entry in objects.layer_state(scene, player)["images"]], [str(image.pk)])
+
+    def test_catalog_retains_imported_asset_credit_metadata_without_a_live_package(self):
+        metadata = {"collection": "Test art", "author": "Test author", "license": "CC0-1.0"}
+        self.floor.builder_metadata = metadata
+        self.floor.save(update_fields=["builder_metadata"])
+        response = self.client.get(self.base)
+        self.assertEqual(response.status_code, 200, response.content)
+        assets = {row["id"]: row for row in response.json()["assets"]}
+        self.assertEqual(assets[str(self.floor.pk)]["builder"], metadata)
+        self.assertNotIn("builder", assets[str(self.wall.pk)])
+        self.assertNotIn(str(self.foreign_asset.pk), assets)
 
     def test_extreme_fitted_decorations_generate_update_and_clone_with_editable_boxes(self):
         from gravewright.administration.archives import export_campaign, import_campaign

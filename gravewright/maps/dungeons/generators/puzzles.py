@@ -89,7 +89,7 @@ def solve(variables, domains, score):
 def puzzle(recipe, streams):
     look = theme(recipe)
     layout = traditional({**recipe, "doors": True}, streams, separate=True)
-    if not recipe["doors"] or not recipe["mechanisms"]:
+    if len(layout.rooms) < 2 or not recipe["doors"] or not recipe["mechanisms"]:
         return layout
     rng = streams["graph"]
     rooms = layout.rooms

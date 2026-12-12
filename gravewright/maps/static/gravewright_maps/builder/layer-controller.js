@@ -1,5 +1,6 @@
 /** Layer list, active paint layer and object-selection controls. */
 import { objectKinds } from './model.js';
+import { builderLimits } from './limits.js';
 import { layerContents, layerSummaries, mergeLayerDown, moveSelectionToLayer, reorderLayer, duplicateLayer } from './layer-model.js';
 
 export function createLayerController({ root, state, t, signal, selection, library, isBusy,
@@ -50,7 +51,7 @@ export function createLayerController({ root, state, t, signal, selection, libra
         $('[data-builder-layer-summary]').textContent = current ? t('Painting on: {name}', { name: current.name }) : t('Create a layer to start building your map.');
         $('[data-builder-layers-empty]').hidden = Boolean(summaries.length);
         $('[data-builder-create-first-layer]').hidden = Boolean(summaries.length) || state.preview;
-        $('[data-builder-layer-add]').disabled = isBusy() || state.preview || summaries.length >= 32 || !$('[data-builder-layer-name]').value.trim();
+        $('[data-builder-layer-add]').disabled = isBusy() || state.preview || summaries.length >= builderLimits.maxLayers || !$('[data-builder-layer-name]').value.trim();
         for (const control of root.querySelectorAll('[data-builder-layers-show-all], [data-builder-layers-unlock-all]')) control.disabled = isBusy() || state.preview || !summaries.length;
         const count = objectKinds.reduce((total, kind) => total + (state.document[kind]?.length || 0), 0);
         for (const layer of summaries) {
@@ -62,14 +63,14 @@ export function createLayerController({ root, state, t, signal, selection, libra
             active.setAttribute('aria-pressed', String(layer.id === state.activeLayer));
             active.textContent = layer.id === state.activeLayer ? '\u25cf' : '\u25cb';
             row.querySelector('[data-builder-layer-active-badge]').hidden = layer.id !== state.activeLayer;
-            const count = row.querySelector('[data-builder-layer-count-for]');
-            count.textContent = count.title = t('{count} objects', { count: layer.count });
+            const countLabel = row.querySelector('[data-builder-layer-count-for]');
+            countLabel.textContent = countLabel.title = t('{count} objects', { count: layer.count });
             const transfer = row.querySelector('[data-builder-layer-transfer]');
             transfer.disabled = isBusy() || state.preview || !layer.visible || layer.locked || !state.selections.some(ref => selection.item(ref)?.layerId !== layer.id);
             row.querySelector('[data-builder-layer-select]').disabled = isBusy() || state.preview || !layer.visible || layer.locked || !layer.count;
             row.querySelector('[data-builder-layer-merge]').disabled = isBusy() || state.preview || !layer.canMergeDown;
             row.querySelector('[data-builder-layer-remove]').disabled = isBusy() || state.preview || layer.count > 0 || layer.locked;
-            row.querySelector('[data-builder-layer-copy]').disabled = isBusy() || state.preview || layer.locked || summaries.length >= 32 || count + layer.count > (state.limits.maxObjects || 2000);
+            row.querySelector('[data-builder-layer-copy]').disabled = isBusy() || state.preview || layer.locked || summaries.length >= builderLimits.maxLayers || count + layer.count > builderLimits.maxObjects;
             row.querySelector('[data-builder-layer-drag]').draggable = !isBusy() && !state.preview;
             for (const button of row.querySelectorAll('[data-builder-layer-object]')) {
                 const ref = { kind: button.dataset.builderLayerObjectKind, id: button.dataset.builderLayerObject };

@@ -165,6 +165,21 @@
       "required": ["compendiums"],
       "additionalProperties": false
     },
+    "mapBuilder": {
+      "type": "object",
+      "description": "Declarative top-down image packs for the Map Builder. Paths are relative to the package root. Image-only modules do not require a JavaScript entry.",
+      "properties": {
+        "packs": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1, "maxLength": 240 }
+        }
+      },
+      "required": ["packs"],
+      "additionalProperties": false
+    },
     "system": {
       "type": "object",
       "description": "Registers this package ID and name as an installed campaign system.",
@@ -245,6 +260,19 @@
   "additionalProperties": false,
   "allOf": [
     {
+      "if": { "required": ["mapBuilder"] },
+      "then": {
+        "not": {
+          "anyOf": [
+            { "required": ["system"] },
+            { "required": ["content"] },
+            { "required": ["locales"] },
+            { "required": ["django"] }
+          ]
+        }
+      }
+    },
+    {
       "if": { "required": ["system"] },
       "then": { "properties": { "content": { "not": { "required": ["requiresSystem"] } } } }
     },
@@ -286,7 +314,7 @@
       },
       "else": {
         "if": {
-          "required": ["content"],
+          "anyOf": [{ "required": ["content"] }, { "required": ["mapBuilder"] }],
           "not": { "required": ["system"] }
         },
         "else": {

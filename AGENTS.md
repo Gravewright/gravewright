@@ -25,6 +25,9 @@ while preserving campaigns, compatibility and existing work.
   private files alongside application code.
 - **Distribute only authorized content.** Permission to implement sheet and item
   structures does not authorize shipping books, catalogs or rulebook text.
+- **Map Builder asset selections use a direct overhead view.** Recommend and
+  bundle only top-down artwork; exclude isometric, oblique and three-quarter
+  views. For mixed-perspective packs, evaluate and select only the overhead files.
 - Technical convenience does not override these decisions. A product change
   requires an explicit instruction from the owner, including existing conversation
   context. Do not ask again when that instruction has already been given.
@@ -156,6 +159,8 @@ Use existing colors, tokens, typography and interaction patterns. Modals must
 support focus, keyboard navigation, closing, scrolling and smaller viewports.
 Visually inspect layout changes using synthetic data, long content and empty
 states. Do not present buttons for functionality with no implemented action.
+Keep procedural map settings contextual without explanatory banners describing
+the selected map type or why unrelated controls do not apply.
 
 Fixed design-token dimensions use plain pixel values. Reuse existing tokens and
 add a new one when a value is shared across components. Padding, margins and
@@ -164,10 +169,23 @@ must remain at least 12px, including relative sizes and font shorthands.
 Component-specific widths and heights may use literal pixels. Keep responsive
 geometry as CSS expressions and preserve authored document and scene text sizes.
 
-`en` is the default language; preserve explicit user choices. Integrate translations
-through the official mechanism and the owning package, considering `en`, `pt-BR`
-and `es` where available. Do not translate authored content or legal notices whose
-wording must remain exact. Keep English and Portuguese documentation aligned.
+All application interface text must go through the official
+[Gravewright Translator](https://github.com/Gravewright/translator) module and its
+host integration. This includes buttons, labels, menus, placeholders, tooltips,
+accessibility labels, empty states, progress, validation and error messages,
+including messages generated dynamically or returned by the server. Use the
+existing translation APIs and catalog mechanism; do not introduce parallel
+dictionaries, locale conditionals or hardcoded localized interface text.
+Register new or changed source messages in the official translation workflow
+and update the corresponding catalog entries, preserving interpolation
+placeholders. Verify the affected interface in the supported languages.
+
+`en` is the default language and fallback; preserve explicit user choices.
+Translations belonging to an extension stay in its owning package and integrate
+with Translator. Consider `en`, `pt-BR` and `es` where available without limiting
+support for additional languages. Do not translate authored content or legal
+notices whose wording must remain exact. Keep English and Portuguese
+documentation aligned.
 
 Dispose of listeners, timers, subscriptions, render objects and asynchronous work
 when components or modules close. Avoid expensive per-frame work, repeated queries

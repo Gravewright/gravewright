@@ -34,6 +34,9 @@ def table(request, campaign_id, detached_chat=False):
         for m in campaign.memberships.all()
     )
     layers = DOCK["layers"] if owner else DOCK["layers"][:1]
+    requested_layer = request.GET.get("layer")
+    initial_layer = (requested_layer if owner and not detached_chat
+                     and any(layer["id"] == requested_layer for layer in layers) else "game")
     member_role = next(m.role for m in campaign.memberships.all() if m.user_id == request.user.pk)
     from gravewright.campaigns.catalog import get_ruleset
     from gravewright.campaigns.systems import resolve_system_id, sheet_provider
@@ -53,6 +56,7 @@ def table(request, campaign_id, detached_chat=False):
         "owner": owner,
         "member_role": member_role,
         "layers": layers,
+        "initial_layer": initial_layer,
         "tools": {
             layer["id"]: [
                 tool

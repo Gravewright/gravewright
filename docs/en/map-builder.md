@@ -7,7 +7,7 @@ from materials or import a finished image, add native walls, doors, objects,
 lights and effects, then generate or update a scene. The project remains editable
 separately from the scene used at the table.
 
-This guide describes **0.4.0**. See the [release notes](../releases/0.4.0.md). The
+This guide describes **0.4.1**. See the [release notes](../releases/0.4.1.md). The
 [Smart Objects design direction](smart-objects-direction.md) distinguishes
 implemented capabilities from proposals.
 
@@ -141,7 +141,7 @@ selection rectangle before using selection actions.
    the map size in the status bar, to choose dimensions, cell size and background.
    Use the **Layers** tab to rename **Layer 1** or add another named layer.
 3. Start with the default solid floor, plain wall and native door, or choose
-   **Import assets** at the bottom of the **Library** tab for your own artwork. In the import modal,
+   **Library → Manage assets → Import assets** for your own artwork. In the import modal,
    choose image files and their type: **Floor**, **Wall**, **Door** or **Object**. Optionally
    assign them to an existing asset family or create a new one. Select an image
    or family in the library to use its brush.
@@ -152,7 +152,7 @@ selection rectangle before using selection actions.
    **Appearance**. A frontal illustration will flatten; replace the artwork
    rather than changing the opening to compensate. Previews do not modify files.
 4. Choose **Paint** on the left rail or the **Floor** category in the library. In
-   the tool options bar, choose freehand brush, rectangle, circle or polygon
+   the left settings panel, choose freehand brush, rectangle, circle or polygon
    under **Brush** and paint the floor. Draw walls and doors by dragging
    between their start and end points. A door is an independent segment and
    needs no existing wall. Drawing it over a collinear wall replaces that span.
@@ -187,20 +187,42 @@ The header holds the Gravewright brand, the editable map name with its
 **Back to game**, **Test behavior**, **Builder tools**, **Scene network**,
 **Map settings** and **Scene review**.
 
-Below the header, the tool options bar shows the map editing mode (**Tiles** or
-**Painting**), the active tool and its options, such as **Brush**, **Size**,
-**Snap to the grid**, material, the active layer and light settings, followed by
-**Undo** and **Redo**. When the options exceed the width, the bar scrolls
-horizontally. The **?** button explains the brush shortcuts.
+A compact toolbar sits inside the canvas area, keeping editing mode (**Tiles**
+or **Painting**), **Snap to the grid** and history close to the map. Polygon **Finish**
+and **Cancel** stay available while drawing; the toolbar does not scroll horizontally.
 
-The left rail holds **Select (V)**, **Paint (F)**, **Erase (E)**, **Bucket fill
+On screens wider than 1,100 px, the left **Tool settings** panel is visible by default.
+It shows the active tool's name, **Brush settings** and a larger **Selected material**
+preview. All contextual settings live here: size, brush shape and operation,
+material or native preset, Painting hardness and intensity, **Paint on**
+and layer status, object placement and spray, independent dimensions and rotation,
+and light color, animation and numeric settings. Size, rotation, hardness and
+intensity sliders stay synchronized with their numeric fields, so dragging and
+typing change the same setting. The **?** button explains brush shortcuts.
+
+Essential controls stay visible for the current tool. Expand **Advanced settings**
+for less frequent adjustments, such as independent object dimensions;
+collapsing that section preserves its values. Hide or show **Tool settings** and
+the asset library independently with their toolbar buttons. **Map only (Tab)**
+hides both panels and the editor chrome while retaining the current map view.
+Press Tab or Escape, or choose **Return to editor**, to restore the previous panel
+states. Tab keeps its normal keyboard-navigation behavior inside fields, buttons,
+links and modals.
+
+At widths up to 1,100 px, **More options** opens the same panel over the workspace,
+preserving its settings. Its content scrolls vertically. Use the close button,
+**Escape** or a click outside to close it; the close button and Escape return focus
+to **More options**. Controls remain keyboard accessible in both layouts.
+
+The left rail holds **Select (V)**, **Paint (F)**, **Room**, **Erase (E)**, **Bucket fill
 (G)**, **Pan (H)**, **Zoom (Z)** and **Rectangle selection (M)**. The canvas sits
-between the rail and the side panel; the status bar below it shows the map size
+between the left controls and the right side panel; the status bar below it shows the map size
 in cells (which opens **Map settings**), the object count, zoom and **Fit map**.
 The side panel has **Library** and **Layers** tabs, plus **Selection** while
 something is selected. **Map settings** and **Scene review** open in the same
 panel with a close button. On screens up to 900 px wide the side panel moves
-below the canvas, and its arrow folds it down to its tabs.
+below the canvas. Its arrow hides the panel; the toolbar's library button shows
+it again.
 
 **Select (V)** supports Shift-click and dragging a selection box for multiple
 objects. **Rectangle selection (M)** always drags a selection box, even when it
@@ -213,7 +235,7 @@ clicked point; Alt-click, Shift-click or a right-click zooms out. The brush
 it; Painting always uses 0.05–20 cells. **[ / ]** also adjusts the size. The size
 field is available for the freehand floor brush, including its area eraser.
 **Erase (E)** deletes a whole clicked object; use **Operation → Erase floor** in
-the tool options bar to erase only part of a floor. Editing controls pause in
+the left settings panel to erase only part of a floor. Editing controls pause in
 Preview or while an operation requiring exclusive access is running. Background
 automatic saving keeps editing available.
 
@@ -231,24 +253,137 @@ use **Ctrl+Z** to undo and **Ctrl+Shift+Z** or **Ctrl+Y** to redo.
 
 ### Library
 
-The **Library** tab provides search, the **Collection** filter, the asset
-categories **Floor**, **Walls**, **Doors**, **Objects**, **Lights**, **Effects**
-and **Region**, and **Import assets** with **Library settings** (the gear) at the
-bottom. Categories start folded with the message *Select a category to see its
-assets*. Opening a category shows its cards right below its header and arms the
-matching tool; clicking the open category folds it again without changing the
-tool. Only one category is open at a time. **Objects** includes **Empty Object**;
+The **Library** tab keeps search, the **Collection** filter and a compact row of
+category icons visible above the thumbnail gallery. Tooltips and accessible names
+identify **Floor**,
+**Walls**, **Doors**, **Objects**, **Lights**, **Effects** and **Region**. Choose
+a category to see its cards and arm the matching tool; only one category's
+gallery is shown at a time. Clicking the active category keeps it open.
+**Objects** includes **Empty Object**;
 **Effects** turns the filter into the **Particles/Shaders** selector; **Region**
 arms the region tool. The category of the active brush is marked.
 
-Search, the filter, the categories and the import button keep their positions
-when switching categories, including native lights and effects. Empty filtered
+The gallery has its own vertical scrolling area, keeping search, filters and
+categories in place while browsing long collections, including native lights and
+effects. Thumbnails display artwork without permanent text labels; their names
+are available in tooltips and in the **Selected material** card. **Manage assets**
+at the bottom expands the actions for **Import assets**,
+**Install included packs**, **Install module packs** and **Library settings**.
+Empty filtered
 results show a message. Checkboxes use the same compact native control across
 settings, layers and object properties, with label and Space-key activation. On
 entry, the gallery offers only images classified for each category in this
 project. Choosing a native light or effect preset activates its placement tool.
-The material selector in the tool options bar follows the active brush and
+The material selector in the left settings panel follows the active brush and
 includes its default appearance.
+
+Use **Library view** to switch between **All images**, **Favorites** and **Recently
+used**. Each image's star adds or removes it from Favorites without placing it.
+Recently used lists artwork used for placement, with the newest first. The
+collection filter remains selected when changing categories. These preferences,
+favorites and recent images are saved in this browser for the current profile and
+campaign; they do not change the shared project or other players' preferences.
+
+Choose small, medium or large **Thumbnail size**. Hover over an image or focus it
+with the keyboard for a larger preview with its authored name; Escape dismisses
+the preview. Touch browsing does not depend on hover.
+
+In an image's import or edit form, **Initial size (cells)** accepts 0.05 to 100
+cells. Selecting an object uses this as its longest side and preserves its
+proportions. Selecting a floor uses it as the brush size, within that brush's
+0.05–20-cell range or 1–20 whole cells with snapping. Leave it blank for
+**Automatic size**, which preserves the current brush dimensions. This preference belongs to that image's metadata
+in the current project. Changing it affects future placement; existing floors
+and objects retain their dimensions. Walls and doors use their drawn endpoints
+and do not expose this size setting.
+
+Selecting an image family uses its members from the current collection. Changing
+the collection filter afterward does not change the already selected brush;
+select the family again to choose from the new collection. Object spray respects
+each member's initial size and proportions, with the brush size applying a
+proportional adjustment to the family.
+
+### Included free asset packs
+
+Open **Library → Manage assets → Install included packs** and
+select a pack. **Import assets** continues to upload your own files.
+The preview shows its author, license and image count; **View asset credits**
+opens the full attribution. The import adds the images to the campaign library
+and classifies them for this project, in a collection named after their pack.
+They can then be painted, placed or chosen in the procedural material slots.
+All included files are local; using the packs needs no external download.
+
+Search by image or pack name and expand the collection/type filters to narrow
+the previews. Select an image for a larger view, or **Show more images** to inspect
+the next page. Filters affect previews; **Install selected pack** installs the
+whole pack. After installation, **Open in library** opens its collection.
+The campaign library also searches names and collections and shows matching counts.
+
+The selection contains **985 original images in 22 installable groups** from
+Kenney, Mark Gosbell (including classic symbols commissioned by Probabletrain),
+Prime_8, Tatermand/Omnihunter, Grab3D and Poly Haven contributors Dimitrios Savva,
+Rob Tuytel, eye-candy.xyz and Amal Kumar, plus ambientCG/Lennart Demes and the
+Warlock's Gauntlet artists rAum, jackFlower, DrZoliparia and Neil2D. It includes
+overhead furniture, trees, dungeon and
+science-fiction props, flat cartography symbols, paper and 1024×1024 terrain
+textures. Isometric, oblique and frontal illustrations are excluded.
+
+The installer assigns each image to its floor, wall or object category, displays
+progress and checks the project's asset limit before starting. Keep installing
+other packs in the same window. After an interrupted installation, retrying or
+reopening the window during the same workspace session reuses completed uploads.
+The catalog is not automatically installed into every project.
+
+Omnihunter furniture is **CC BY-SA 3.0**: preserve attribution and license, and
+share adaptations under that license. Warlock's Gauntlet foliage and stumps use
+**CC BY 3.0** and require the attribution
+shown in the credits. The remaining selected artwork is **CC0 1.0**.
+Original image bytes, author notices and full license texts are retained locally.
+The complete source and license inventory is in [third-party notices](../../THIRD_PARTY_NOTICES.md).
+2-Minute Tabletop was reviewed but is not bundled because its
+[terms](https://2minutetabletop.com/faq/license-and-attribution/) restrict reuse
+and redistribution. You can continue importing your own authorized images.
+
+### Choosing artwork for each procedural map type
+
+Install the relevant collections, then choose their images in the procedural
+map's material and object slots. Installation makes images available; it does
+not replace the current project's materials automatically. Surface textures are
+flat color images and do not require a 3D material renderer.
+
+The procedural form's **Asset collection** limits material and object choices to
+one collection from this project. Leave it unfiltered to use all collections.
+Choose each image or family explicitly: filtering never substitutes artwork from
+another collection, and default surfaces remain available. A family's choices
+are restricted to members of the selected collection. Images uploaded through
+this form join the selected collection in the current project and become the
+chosen material for their slot. Configured initial sizes
+also apply to procedural objects, preserving proportions and fitting the map;
+small images respect the minimum supported dimension, and route-blocking objects
+are not enlarged. If an image's proportions cannot fit the map while keeping the
+minimum dimension, that procedural object and its attached collision/light are
+omitted rather than distorting the image.
+
+| Map type | Suitable included artwork |
+| --- | --- |
+| Dungeon | Poly Haven stone floors; Scribble Dungeons and Mark Gosbell dungeon furniture and traps |
+| Cave | Rocky terrain, ambientCG ice or lava; Mark Gosbell cave rocks and Nature Assets mushrooms |
+| Hybrid | Stone or wood floors; dungeon objects combined with cave symbols |
+| Castle | Stone floors, snow or sand; overhead furniture and dungeon stairs |
+| Temple | Monastery stone floor; classic dungeon altars, benches and statues |
+| Catacombs | Stone floor; classic dungeon coffins, crosses and statues |
+| Labyrinth | Stone, ice or grass surfaces; overhead foliage and dungeon objects |
+| Ruins | Mossy wood and rocky ground; overhead stumps, foliage and classic cave rubble |
+| Forest | Forest floor, grass and snow; overhead trees, palms, bushes, stumps and mushrooms |
+| City | Cobblestone, wood and sand; overhead furniture, carts, barrels and Pirate Pack boats for ports |
+| World | Sand, grass, rock, snow and ice surfaces; flat cartography graphics and overhead ships |
+| Puzzle | Stone or wood floor; classic dungeon traps, chests, triggers and secret doors |
+
+The perspective review excludes isometric terrain columns, frontal buildings
+and angled sprites. Mog and Synecdoche packs remain outside the catalog because
+their original downloads could not be accessed for inspection. Screaming Brain's
+dungeon tilesheets require extraction and background preparation before they
+can serve as individual assets; they are not installed as single objects.
 
 ### Selection and project layers
 
@@ -297,7 +432,7 @@ review** show their title and the current map name above their content; their
 close button or **Escape** outside a text field returns to the previous tab and
 restores focus to the control that opened them.
 
-The tool options bar shows Painting's hardness and intensity together; the **?**
+The **Tool settings** panel shows Painting's hardness and intensity together; the **?**
 button contains the brush instructions and shortcuts. **Selection** provides a
 **Select on map** action when nothing is selected. **Saved projects** keeps long
 project names readable, and **Scene review** groups the map and object counts
@@ -309,7 +444,7 @@ layers: create, rename, reorder,
 hide or lock them, and choose the active layer for new objects. Move selected
 objects between layers in **Selection** or with **Move here** on the destination
 layer. The list shows the top layer first, with counts and active/hidden/locked
-states. **Paint on** in the tool options bar changes the active layer. **Select** selects
+states. **Paint on** in the left settings panel changes the active layer. **Select** selects
 editable objects in a layer; **Solo** temporarily
 isolates it, including its native lights and effects. **Show all** ends isolation
 and reveals all layers; **Unlock all** removes their locks.
@@ -351,16 +486,18 @@ previous visibility and resumes editing.
 | **Painting** | Soft terrain transitions and gradual material blending | Brush strokes and their masks, with the same project objects and layers |
 | **Import ready-made map** | A finished PNG/JPEG/WebP/TIFF to trace or decorate | One background image plus the objects you place over it |
 | **Import Universal VTT** | A `.uvtt`, `.dd2vtt` or `.df2vtt` containing grid/wall/door/light data | A new linked scene and Builder project, with an image background and editable compatible objects |
-| **Procedural dungeons** | A complete dungeon, cave, building, city, forest or world map generated from a few settings | Ordinary floors, walls, doors, lights and mechanism regions on named layers |
+| **Procedural maps** | A complete dungeon, cave, building, city, forest or world map generated from a few settings | Ordinary floors, walls, doors, lights and mechanism regions on named layers |
 
 Tiles and Painting are modes of the same project; switching modes preserves
 existing work. A ready-made background can be used with either mode. For file
 format support, warnings and interchange limits, follow the
 [Universal VTT guide](universal-vtt.md).
 
-## Procedural dungeons
+<a id="procedural-dungeons"></a>
 
-**Procedural dungeons**, in the header, generates a complete map inside the
+## Procedural maps
+
+**Procedural maps**, in the header, generates a complete map inside the
 current project. Only the campaign GM can use it. The generator writes ordinary
 project content, so everything it creates can be edited, saved, turned into a
 scene and updated like hand-drawn work.
@@ -371,7 +508,7 @@ scene and updated like hand-drawn work.
 
    | Type | Result |
    | --- | --- |
-   | **Dungeon** | Rooms of uneven size joined by corridors; columns in the great halls |
+   | **Dungeon** | Rectangular, circular, oval, octagonal and cross-shaped rooms joined by corridors; columns in the great halls |
    | **Cave** | Irregular caverns and grottos joined by winding tunnels, rock pillars, pools and rocks |
    | **Hybrid** | Rectangular rooms joined by rough cave passages |
    | **Castle** | Grounds, moat, thick curtain wall, corner towers, gatehouse, courtyard with a well, keep halls (great hall, throne room) and outbuildings (barracks, stables, smithy…) |
@@ -403,13 +540,21 @@ scene and updated like hand-drawn work.
    | Puzzle dungeon | Vault · Clockwork (up to four locks) · Arcane (every optional loop is secret) · Gauntlet (twice the traps) |
 
 2. Set the width and height in cells (the project's cell size is kept), the
-   number of **Rooms** (2–32) and **Extra connections** (0–8). Extra connections
+   number of **Rooms** from a selector starting at **1**. The server calculates
+   the maximum for the dimensions, map type and variant, reserving space for
+   chambers and passages (up to 32). For example, a 15 × 15 prison offers 1–3.
+   Changing size, type or variant refreshes the choices and reduces an oversized
+   selection automatically. Generation waits for this calculation; a failed
+   request offers **Retry**. **Extra connections** also uses a selector, starting
+   at 0 and limited by the room graph (up to 8). Extra connections
    add loops between rooms, so players are not always forced to backtrack; in a
    labyrinth they open more loops in the maze. The meaning of a room follows the
-   type: clearings in a forest, the largest buildings in a city and provinces on
-   a world map. A castle needs at least 5 rooms and 24 × 22 cells; a temple
-   needs at least 4 rooms. Settings a type does not use are disabled, and a hint
-   beside the controls explains the selected type.
+   type: caverns in caves, clearings in a forest and the largest buildings in a
+   city. Controls use these names and only appear for types that use them.
+   World maps have no room or corridor settings; their provinces are generated
+   automatically. Castles and temples support a single chamber and use compact
+   layouts on small maps. Forest contours and world biomes keep smooth outlines,
+   including when you set a specific water percentage.
 3. A labyrinth also offers **Maze algorithm**: randomized Prim grows the maze
    from one point and makes many short dead ends; randomized Kruskal joins
    random walls everywhere and makes longer, more even corridors.
@@ -463,11 +608,18 @@ scene and updated like hand-drawn work.
    **Generate another** (same settings, new seed), **Settings** (reopen the
    form with the current values) and **Discard**. A preview writes nothing.
 
+   **Background color** lets you replace the theme's background. Disable
+   **Use the variant background** and pick a color; it is kept when applying, saving,
+   reopening settings and generating another map. Untextured full-map ground
+   layers also use this color; selected material images and individual terrain
+   colors retain their appearance. Re-enable the theme option to restore its
+   palette. Validation messages stay in the form with a correction to try.
+
 **Apply** replaces the project's content with the generated map as one step:
 **Undo** restores the previous map. When the project already has content, the
 form says so before you generate. The project name and its image library are
 kept; a ready-made background image is replaced by the generated map. A world
-map uses the sea as the map background.
+map uses the sea palette by default; a custom color overrides the background.
 
 The result has the layers **Floors**, **Walls and doors**, **Objects** when it
 places objects with images, **Lights** when lit and **Mechanisms** when it has
@@ -479,10 +631,31 @@ thickets, clearings, trails, pools and biomes are rounded contours rather than
 grid steps. Thickets block sight and light but not movement, with an edge that
 paints no wall line; province borders are thin lines that block nothing. Open
 maps (forests, ruins, cities, castles) use their ground color as the map
-background unless the **Ground** slot has an image. The project records how it was generated (type,
+background by default. **Background color** overrides it; an image in the
+**Ground** slot keeps its artwork. The project records how it was generated (type,
 seed, rooms and which element belongs to which room), so later tools can
 explain and extend it; deleting a generated element simply removes it from that
 record.
+
+Cave chambers vary in size and position, with tunnels that can curve diagonally.
+Water, lava and their depth and bank layers follow the cave floor, including
+the edges of rock islands. Coverage measures the liquid inside that floor.
+
+Corridors meet circular, oval and octagonal rooms along straight approaches to
+the room outline. Floor and walls share those intersections, keeping entrances
+free of inward notches and gaps between short wall segments.
+
+Cities have winding avenues, circular squares and paths from every building
+door to the public streets. Compact layouts retain yards and distribute their
+buildings across the map. Roofs have editable overhead slopes and ridges;
+selected roof textures replace their default colors. Port piers stay above
+water and connect to the streets.
+
+Forests have an editable ground layer covering the entire grid, including its
+edges. Clearings, winding trails, hills and water sit on that continuous terrain.
+Selected trees and other scenery are sampled across the whole map, including
+thickets; tree crowns keep clearings and trails open. Background color and a
+selected ground texture still customize the base surface.
 
 ### Exterior entrances and water coverage
 
@@ -548,9 +721,11 @@ secret doors. A constraint solver then places each lock's pressure plate in a
 room the players can reach before that lock, preferring dead ends. The preview
 summary lists the solution step by step (which plate opens which door).
 
-Settings that cannot work are reported instead of producing a partial map: too
-many rooms for the map size, a map above the image pixel limit or a type that
-needs more rooms. Large maps first give up optional detail (trees, bushes,
+The quantity selector prevents requests above the supported room capacity;
+the server validates the same limit for direct API requests. If randomized
+placement cannot fit an allowed count, reserved placements provide a complete
+layout with the selected count. Other limits, such as the image pixel budget,
+still produce diagnostics instead of a partial map. Large maps first give up optional detail (trees, bushes,
 niches, rubble, slopes, shallow water) until they fit the builder's object and
 painting limits; only a map that still does not fit is refused. Every generated map is
 checked before it is offered: with all doors open, a token can walk from the
@@ -587,14 +762,14 @@ of the Tiles snapping setting; grid visibility remains your display choice.
 Returning to Tiles restores its snapping controls without converting existing
 strokes.
 
-The **Size** field in the tool options bar sets the brush diameter, from 0.05
+The **Size** control in the left settings panel sets the brush diameter, from 0.05
 to 20 cells. **Edge hardness (%)** controls the solid center and the softness of
 the outer edge. **Brush intensity (%)** controls how strongly each brush dab
 adds material. Holding the pointer down while stationary continues building up
 the material; passing over an area again blends it further. Textures retain
 their map-space scale and orientation while different materials mix.
 
-In the tool options bar, choose **Operation → Erase floor** for a soft area eraser using the
+In the left settings panel, choose **Operation → Erase floor** for a soft area eraser using the
 same size, hardness and intensity. It clears earlier floors on the active layer,
 revealing lower layers or the background; other layers, walls, doors and native
 objects are preserved. New paint added afterward is unaffected by that earlier
@@ -607,7 +782,7 @@ scene updates preserve the soft masks and mixed textures.
 
 ## Import a finished map
 
-Choose **Library → Import assets → Import ready-made map**, or use the same action in
+Choose **Library → Manage assets → Import assets → Import ready-made map**, or use the same action in
 **Map settings** or **Saved projects**. Upload one PNG, JPEG, WebP or TIFF image
 (up to 25 MB), or choose an image already in this campaign. Set its width and
 height in cells and cell size. An empty project suggests a bounded grid from the
@@ -637,12 +812,12 @@ image assets and are outside this import workflow.
 
 Each type category shows only that project's images of the selected type.
 Campaign images without a project type remain available under **Unclassified
-images** in the tool options bar's **Material**. Select one there to assign the active
+images** in the left settings panel's **Selected material**. Select one there to assign the active
 tool's type; its card then appears in the matching category. This classification
 does not change the campaign image or its use in another project.
 
 Use the library's **Collection** filter to show one collection or **All collections**.
-Open **Library settings** (the gear beside **Import assets**) to edit
+Open **Library → Manage assets → Library settings** to edit
 the selected image's project name, collection and type. Collections are
 optional names of up to 80 characters, with surrounding spaces removed. A family
 card appears when at least one member belongs to the selected collection; choosing
@@ -726,15 +901,45 @@ floors. The project has a configured combined object limit
 (8,000 by default). If a stroke or shape would exceed that limit, the whole operation
 is rejected without changing the map.
 
+### Drawing rooms
+
+Choose **Room** on the left rail, then select **Rectangle**, **Circle**, **Ellipse**, **Triangle**,
+**Hexagon** or **Octagon** in the tool settings. Choose the floor and wall
+materials separately and set the wall thickness. Click and drag across the map
+to preview the room; release to create its floor and surrounding walls together.
+They remain ordinary editable floor and wall objects, and the complete room is
+one undo step. **Escape** cancels the unfinished gesture.
+
+Grid snapping aligns the room's bounding handles, preserving curved circle and
+ellipse outlines. With snapping disabled, the bounds follow the pointer freely.
+
+### Object size and spray
+
+With an object image or family selected, **Size** and its −/+ buttons scale the
+placement box proportionally. Size is its longest side in cells; **Width** and **Height**
+remain available in the left settings panel for independent adjustment. **Shift + left-drag** resizes without
+placing objects; drag right to increase or left to decrease. Escape restores the
+previous dimensions.
+
+In the left settings panel, choose **Object spray** in **Placement** to scatter multiple objects per click or
+along a drag. **Quantity** (1–100) sets the requested number per dab; **Spacing
+(cells)** (0.1–20) sets the minimum center-to-center distance on the active layer.
+Grid snapping, rotated map bounds and the map's object limit still apply. If the
+requested batch cannot fit, the notification reports the actual number placed.
+Each drag is one undo step, and Escape cancels an unfinished stroke. Builder tools
+shares these settings and also offers size/rotation variation.
+
 ### Native lights, effects and editing windows
 
-The tool options bar controls floor stamp size, wall/door
-thickness, floor texture orientation and object dimensions/rotation for the active
-tool. Its material selector also chooses a family, a library image or the default
+The left settings panel provides floor or object size, the active material,
+wall/door thickness, floor texture orientation and
+independent object dimensions/rotation for the active tool. The material selector
+also chooses a family, a library image or the default
 appearance. **Snap to the grid** toggles snapping. The **Objects** brush
 places an image inside its configured bounding box while preserving the image's
 aspect ratio. **Lights** in the library offers the VTT's **Steady**, **Torch** and
-**Pulse** presets. Choose one and click the map to place a native light. Selection
+**Pulse** presets. Choose one and click the map to place a native light. Its placement
+settings are available in the left settings panel. Selection
 exposes bright/dim radii, color, intensity, animation, cone angle, rotation,
 elevation and enabled state. Light placement requires the host's dynamic lighting
 feature. Lights do not use image assets.
@@ -815,6 +1020,14 @@ activates a plus, and arrow keys move an endpoint by one cell with grid snapping
 on, or 0.1 cell with it off; Shift uses a whole cell. Enter confirms an armed
 extension at the current pointer position. Invalid or out-of-bounds edits leave
 the source unchanged.
+
+Wall drawing, extension, splitting and node editing respect the project object
+limit from **Settings → Map Builder**, including installations configured above
+2,000 objects. New segments count toward that same limit.
+
+Floor painting, duplication and saved object placement also use the configured
+object limit. Floor dimensions follow the map's cell limit; adding and copying
+layers use the configured layer limit. Refused edits preserve existing objects.
 
 Extension prompts and recovery messages appear at the lower left of the canvas,
 aligned with the zoom controls. On narrow screens, messages sit above the view
@@ -989,7 +1202,7 @@ own shortcuts; a running exclusive operation or Preview can disable editing.
 
 ## Practical limits
 
-The table shows the default limits in 0.4.0. The owner can adjust project size,
+The table shows the default limits in 0.4.1. The owner can adjust project size,
 object, image and layer limits in **Settings → Map Builder**. The server validates
 the active limits; an operation exceeding a budget is rejected. The
 [developer contract](#http-operations-and-limits) lists additional shape,
@@ -2412,6 +2625,7 @@ All endpoints below are under `/api/containers/<campaign_id>/map-builder`:
 | `GET /templates/<template_id>` | Read a typed template definition and revision |
 | `POST /templates/<template_id>` | Create/update a snapshot template |
 | `DELETE /templates/<template_id>` | Delete a template with its expected revision |
+| `POST /dungeons/capacity` | Calculate quantity limits for the map dimensions, type and variant (GM-only, read-only) |
 | `GET /testing-catalog` | GM-only campaign actor choices for rehearsal |
 | `POST /test` | Rehearse an unsaved document without saving or generating it |
 
@@ -2474,3 +2688,14 @@ Use the [Smart Objects design direction](smart-objects-direction.md) for propose
 adapters, visual node organization, animation and cross-scene/group transport.
 The supported behaviors and their limits are documented in this guide; future
 plans do not change saved project, permission or system-package contracts.
+
+
+### Module image packs
+
+**Library → Manage assets → Install module packs** lists image packs
+from modules activated for this campaign. Choose a pack to see its author, license
+and source; installation adds its floor, wall, door and object classifications to
+the current project. Imported campaign copies and credits survive module removal.
+See [image module format and API](modules.md#map-builder-image-modules).
+Creating or updating a scene returns the GM to **Images**; placed objects remain
+separate editable images, preserving their public or GM-only visibility.

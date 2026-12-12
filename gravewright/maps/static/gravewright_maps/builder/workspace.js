@@ -4,13 +4,17 @@ import { mountModal } from '/static/gravewright_table/modal.js';
 import { createProjectApi, createProjectPersistence, recoverProjectDraft } from './project-persistence.js';
 import { createWorkspaceLibrary } from './workspace-library.js';
 import { createWorkspaceImport } from './workspace-import.js';
-import { createDungeonGenerator } from './dungeon-generator.js';
+import { createModuleAssetInstaller } from './module-assets.js';
+import { tableApi } from '/static/gravewright_modules/frontend-api.js';
+import { createDungeonGenerator, generationError, previewSummary } from './dungeon-generator.js';
 import { createCanvasRenderer, ringPath } from './canvas-renderer.js';
 import { createInspectorController } from './inspector-controller.js';
 import { createObjectMenu } from './object-menu.js';
 import { interactiveObjectPresets } from './interactive-presets.js';
 import { defaultBlueprint } from './blueprint-model.js';
 import { createLayerController } from './layer-controller.js';
+import { assetDimensions } from './library-preferences.js';
+import { createRoom, ROOM_SHAPES } from './room-model.js';
 import { createFloorPainter } from './floor-painter.js';
 import { createTerrainPainter } from './terrain-painter.js';
 import { createWallControls } from './wall-controls.js';
@@ -19,6 +23,8 @@ import { wallProperties, nativeWallProperties, wallPropertyFields } from './wall
 import { torchChildren, torchOwner, torchComponentState } from './torch-model.js';
 import { createRegion, regionInstance } from './region-model.js';
 import { createProductivity } from './productivity.js';
+import { createToolOptions } from './tool-options.js';
+import { objectSprayRadius } from './productivity-model.js';
 import { openPlayerTest } from './player-test.js';
 
 import { openBlueprintEditor } from './blueprint-editor.js';
@@ -41,6 +47,7 @@ const svgNS = 'http://www.w3.org/2000/svg';
 const strings = {
     select: 'Select an object to edit its properties.',
     floor: 'Drag to paint the floor.',
+    room: 'Drag to draw a room. Esc cancels.',
     wall: 'Drag between two points to draw a wall.',
     door: 'Drag between two points to draw a door.',
     decoration: 'Click or drag to place a decorative object.',
@@ -82,6 +89,7 @@ function mountWorkspace(root) {
     state.paintMode ||= 'brush';
     state.paintOperation ||= 'paint';
     state.brushShape ||= 'square';
+    if (!ROOM_SHAPES.includes(state.roomShape)) state.roomShape = 'rectangle';
     state.samplingFloor = false;
     state.soloLayer = state.document.layers.some(layer => layer.id === state.soloLayer) ? state.soloLayer : null;
     if (!['floor', 'wall', 'door', 'decoration', 'light', 'effect'].includes(state.libraryRole)) state.libraryRole = 'floor';
@@ -116,7 +124,7 @@ function mountWorkspace(root) {
     const terrainMode = () => documentEditingMode(state.document) === 'paint';
     const floorSnap = () => !terrainMode() && state.snap;
     const undo = retainedUndo || history(state.document); retainedUndo = undo;
-    let busy = false, gesture, brushResize, disposed = false, productivity;
+    let busy = false, busyLabel = 'Working…', gesture, brushResize, disposed = false, productivity, toolOptions;
     let ready = false, bootstrapFailed = false, lastFailure;
     let filterActorCatalog;
     const filterTokenCatalogs = new Map();
@@ -137,7 +145,7 @@ function mountWorkspace(root) {
             : t(cause.message), [], 'error'),
         onWallArtReady: id => {
             renderLayerVisibility();
-            if (gesture?.tool === 'wall' && gesture.assetId === id) ghost();
+            if (gesture?.tool === 'wall' && gesture.assetId === id || gesture?.tool === 'room' && gesture.roomOptions.wallAssetId === id) ghost();
             testPreviewRefresh?.();
         },
     });
@@ -206,7 +214,7 @@ function mountWorkspace(root) {
         const failed = ['error', 'conflict', 'blocked'].includes(status);
         const saving = status === 'saving';
         const pending = dirty() || status === 'pending' || Boolean(state.saveAttempt);
-        $('[data-builder-save-state]').textContent = busy ? t('Working…') : failed ? t(status === 'error' ? 'Autosave failed' : 'Autosave paused')
+        $('[data-builder-save-state]').textContent = busy ? t(busyLabel) : failed ? t(status === 'error' ? 'Autosave failed' : 'Autosave paused')
             : saving ? t('Saving…') : pending ? t('Waiting to save…') : state.version ? t(state.sceneId ? 'Project saved' : 'Saved') : t('Not saved');
         $('[data-builder-save-state]').title = state.sceneId
             ? t('Edits save to the project. Update the scene to apply them in the game.') : '';
@@ -234,8 +242,9 @@ function mountWorkspace(root) {
     });
     const { dirty, rememberDraft, operation } = autosave;
     function startAutosave() { autosave.start(); }
-    function setBusy(value) {
-        if (value) objectMenu?.close(false);
+    function setBusy(value, label = 'Working…') {
+        if (value) { objectMenu?.close(false); toolOptions?.close(); }
+        busyLabel = label;
         busy = value; root.setAttribute('aria-busy', String(value));
         for (const element of root.querySelectorAll('button,input,select,textarea')) element.disabled = value;
         if (!value) applyPreviewControls();
@@ -250,10 +259,10 @@ function mountWorkspace(root) {
         const [actors, tokens] = await Promise.all([filterActorCatalog, sceneId ? filterTokenCatalogs.get(sceneId) : Promise.resolve([])]);
         return { actors, tokens };
     }
-    async function run(callback) {
+    async function run(callback, label = 'Working…') {
         if (busy) return;
         lastFailure = null;
-        flushFocusedField(); cancelDrawing(); setBusy(true);
+        flushFocusedField(); cancelDrawing(); setBusy(true, label);
         try { await autosave.pendingWrite?.catch(() => {}); await callback(); return true; }
         catch (cause) {
             if (cause.name === 'AbortError' || disposed) return;
@@ -262,7 +271,7 @@ function mountWorkspace(root) {
             if (cause.conflict) notify(cause.message, [
                 ['Reload saved project', () => openProject(state.id)], ['Save a copy', saveCopy],
             ], 'error');
-            else notify(cause.message, [], 'error');
+            else notify(cause instanceof TypeError ? t('Could not complete this operation. Check your connection and try again.') : cause.message, [], 'error');
             return false;
         } finally { if (!disposed) setBusy(false); }
     }
@@ -362,6 +371,7 @@ function mountWorkspace(root) {
     }
     function setTool(name) {
         if (state.preview) return;
+        if (name !== state.tool) toolOptions?.close();
         cancelDrawing(); state.samplingFloor = false; state.tool = name; viewport.dataset.tool = name; root.dataset.tool = name;
         if (name !== 'select') state.boxSelect = false;
         viewport.dataset.boxSelect = String(state.boxSelect);
@@ -374,13 +384,14 @@ function mountWorkspace(root) {
         }
         $('[data-builder-tool-help]').textContent = t(strings[name]);
         const activeTool = $('[data-builder-active-tool]');
-        if (activeTool) activeTool.textContent = t(state.boxSelect ? 'Rectangle selection' : { select: 'Select', floor: 'Floor', wall: 'Wall', door: 'Door', decoration: 'Object', light: 'Light', particle: 'Particles', shader: 'Shader', region: 'Region', erase: 'Erase', pan: 'Pan', zoom: 'Zoom' }[name]);
+        if (activeTool) activeTool.textContent = t(state.boxSelect ? 'Rectangle selection' : { select: 'Select', floor: 'Floor', room: 'Room', wall: 'Wall', door: 'Door', decoration: 'Object', light: 'Light', particle: 'Particles', shader: 'Shader', region: 'Region', erase: 'Erase', pan: 'Pan', zoom: 'Zoom' }[name]);
         const shortcut = $('[data-builder-active-shortcut]'), key = state.boxSelect ? 'M' : { select: 'V', floor: 'F', wall: 'W', door: 'D', erase: 'E', pan: 'H', zoom: 'Z' }[name];
         shortcut.hidden = !key; shortcut.textContent = key || '';
         $('[data-builder-panel-tool-help]').textContent = t(strings[name]);
         for (const section of root.querySelectorAll('[data-builder-brush-context]')) {
             section.hidden = section.dataset.builderBrushContext === 'rotation' ? !['floor', 'decoration'].includes(name)
-                : section.dataset.builderBrushContext !== (['wall', 'door'].includes(name) ? 'structure' : name);
+                : section.dataset.builderBrushContext === 'structure' ? !['wall', 'door', 'room'].includes(name)
+                    : section.dataset.builderBrushContext !== name;
         }
         const materialContext = $('[data-builder-brush-material-context]');
         if (materialContext) materialContext.hidden = !['floor', 'wall', 'door', 'decoration'].includes(name);
@@ -400,9 +411,15 @@ function mountWorkspace(root) {
             else if (name !== 'region') setRole(name, false);
             renderLayerVisibility();
         }
+        if (name === 'room') {
+            setCategory('structure', false); state.layers.floors = true; state.layers.walls = true;
+            state.libraryRole = ['floor', 'wall'].includes(state.libraryRole) ? state.libraryRole : 'floor';
+            state.libraryFilter = state.libraryRole; setRole(state.libraryRole, false); renderLayerVisibility();
+        }
         renderDockTools(); applyPreviewControls(); renderSelection();
     }
     function renderDockTools() {
+        state.libraryOpen = true;
         const empty = state.tool === 'decoration' && !state.selectedAssets.decoration && !state.selectedFamilies.decoration;
         for (const button of root.querySelectorAll('[data-builder-dock-tool]')) {
             button.setAttribute('aria-pressed', String(button.dataset.builderDockTool === 'empty' ? empty
@@ -413,15 +430,12 @@ function mountWorkspace(root) {
             button.setAttribute('aria-pressed', String(state.tool !== 'region' && button.dataset.builderRole === state.libraryRole));
             button.setAttribute('aria-expanded', String(state.libraryOpen && button.dataset.builderRole === state.libraryFilter));
         }
-        // One category is open at a time; its assets follow its header in reading and Tab order.
+        // Categories stay reachable above the independently scrolling library.
         root.dataset.libraryOpen = String(state.libraryOpen);
-        const content = $('#builder-library-content'), open = $('[data-builder-role][aria-expanded=true]');
-        if (open && open.nextElementSibling !== content) open.after(content);
+        const content = $('#builder-library-content');
+
         content.hidden = !state.libraryOpen;
         $('[data-builder-library-choose]').hidden = state.libraryOpen;
-    }
-    function setLibraryOpen(open) {
-        state.libraryOpen = open; renderDockTools(); rememberDraft();
     }
     function chooseQuickTool(name) {
         if (busy || state.preview) return;
@@ -438,7 +452,37 @@ function mountWorkspace(root) {
         }
         viewport.focus({ preventScroll: true }); rememberDraft();
     }
+    function objectBrushSize() { return Math.max(state.brush.width, state.brush.height); }
+    function renderObjectBrushControls() {
+        const values = { size: objectBrushSize(), mode: state.objectBrush?.enabled ? 'spray' : 'single',
+            quantity: state.objectBrush?.quantity ?? 5, spacing: state.objectBrush?.spacing ?? 1 };
+        for (const [key, value] of Object.entries(values)) {
+            const input = $(`[data-builder-object-${key}]`);
+            if (document.activeElement !== input) input.value = String(value);
+            input.disabled = busy || state.preview;
+        }
+        $('[data-builder-object-spray-controls]').hidden = !state.objectBrush?.enabled;
+        for (const button of root.querySelectorAll('[data-builder-object-adjust]')) button.disabled = busy || state.preview;
+        for (const field of ['width', 'height']) {
+            const input = $(`[data-builder-brush=${field}]`);
+            if (document.activeElement !== input) input.value = String(state.brush[field]);
+        }
+        toolOptions?.refresh();
+    }
+    function resizeObjectBrush(value, dimensions = state.brush) {
+        const longest = Math.max(dimensions.width, dimensions.height);
+        const smallest = Math.min(dimensions.width, dimensions.height);
+        const size = clamp(value, .05 * longest / smallest, 100);
+        state.brush.width = round(dimensions.width * size / longest);
+        state.brush.height = round(dimensions.height * size / longest);
+    }
+    function setObjectBrushSize(value) {
+        if (busy || state.preview || !Number.isFinite(value) || value < .05 || value > 100) return false;
+        cancelDrawing(); resizeObjectBrush(value); $('[data-builder-object-size]').value = String(objectBrushSize());
+        renderObjectBrushControls(); rememberDraft(); return true;
+    }
     function renderPaintControls() {
+        renderObjectBrushControls();
         const mode = documentEditingMode(state.document), painting = mode === 'paint';
         if (displayedMode !== mode) {
             if (!painting && state.snap) state.tileBrushSize = clamp(Math.round(state.tileBrushSize), 1, 20);
@@ -452,8 +496,8 @@ function mountWorkspace(root) {
         $('[data-builder-stamp-shape]').hidden = painting || state.tool !== 'floor' || state.paintMode !== 'brush';
         $('[data-builder-terrain-controls]').hidden = !painting || state.tool !== 'floor';
         $('[data-builder-terrain-help]').hidden = !painting;
-        $('.map-builder__painting-layer').hidden = !['floor', 'wall', 'door', 'decoration', 'light', 'particle', 'shader', 'region'].includes(state.tool);
-        $('[data-builder-panel-tool-help]').hidden = !['select', 'erase', 'pan', 'zoom', 'region'].includes(state.tool);
+        $('.map-builder__painting-layer').hidden = !['room', 'floor', 'wall', 'door', 'decoration', 'light', 'particle', 'shader', 'region'].includes(state.tool);
+        $('[data-builder-panel-tool-help]').hidden = !['select', 'erase', 'pan', 'zoom', 'region', 'room'].includes(state.tool);
         for (const [field, selector] of [['hardness', '[data-builder-terrain-hardness]'], ['intensity', '[data-builder-terrain-intensity]']]) {
             const input = $(selector);
             if (document.activeElement !== input) input.value = String(Math.round(state.terrainBrush[field] * 100));
@@ -469,6 +513,7 @@ function mountWorkspace(root) {
         brushSize.min = floorSnap() ? '1' : '.05'; brushSize.step = floorSnap() ? '1' : '.05';
         if (document.activeElement !== brushSize) brushSize.value = String(state.brush.floorSize);
         brushSize.disabled = busy || state.preview || state.tool !== 'floor' || state.paintMode !== 'brush';
+        toolOptions?.refresh();
         const floorTool = state.tool === 'floor' && state.paintOperation === 'paint' && !state.samplingFloor;
         for (const button of root.querySelectorAll('[data-builder-quick-tool]')) {
             const name = button.dataset.builderQuickTool;
@@ -503,8 +548,12 @@ function mountWorkspace(root) {
     function finishBrushResize(cancelled = false) {
         if (!brushResize) return false;
         const previous = brushResize; brushResize = undefined;
-        if (cancelled) state.brush.floorSize = previous.size;
-        if (terrainMode()) state.terrainBrush.size = state.brush.floorSize; else state.tileBrushSize = state.brush.floorSize;
+        if (previous.tool === 'decoration') {
+            if (cancelled) { state.brush.width = previous.width; state.brush.height = previous.height; }
+        } else {
+            if (cancelled) state.brush.floorSize = previous.size;
+            if (terrainMode()) state.terrainBrush.size = state.brush.floorSize; else state.tileBrushSize = state.brush.floorSize;
+        }
         $('[data-builder-ghost]').replaceChildren(); renderPaintControls();
         if (!cancelled) rememberDraft();
         return true;
@@ -512,12 +561,13 @@ function mountWorkspace(root) {
     function resizeBrush(event) {
         if (!brushResize || !Number.isFinite(event?.clientX)) return;
         const value = brushResize.size + (event.clientX - brushResize.clientX) / 40;
-        state.brush.floorSize = floorSnap() ? clamp(Math.round(value), 1, 20) : clamp(Math.round(value * 20) / 20, .05, 20);
+        if (brushResize.tool === 'decoration') resizeObjectBrush(Math.round(value * 20) / 20, brushResize);
+        else state.brush.floorSize = floorSnap() ? clamp(Math.round(value), 1, 20) : clamp(Math.round(value * 20) / 20, .05, 20);
         renderPaintControls(); renderBrushCursor(brushResize.point);
         const label = svg('text', { transform: `translate(${brushResize.point.x} ${brushResize.point.y}) scale(${1 / camera.scale})`,
             x: 0, y: 24, 'text-anchor': 'middle', fill: '#fff', stroke: '#10171c', 'stroke-width': 3,
             'paint-order': 'stroke', 'pointer-events': 'none', 'data-builder-resize-preview': '' });
-        label.style.fontSize = '12px'; label.textContent = t('{size} cells', { size: state.brush.floorSize });
+        label.style.fontSize = '12px'; label.textContent = t('{size} cells', { size: brushResize.tool === 'decoration' ? objectBrushSize() : state.brush.floorSize });
         $('[data-builder-ghost]').append(label);
     }
     function setSnap(value) {
@@ -563,7 +613,8 @@ function mountWorkspace(root) {
         if (busy || state.preview) return;
         flushFocusedField();
         state.libraryRole = role; state.libraryFilter = role; state.libraryOpen = true;
-        setTool(role === 'effect' ? state.effectLibraryTool : role);
+        if (state.tool === 'room' && ['floor', 'wall'].includes(role)) { cancelDrawing(); setRole(role, false); }
+        else setTool(role === 'effect' ? state.effectLibraryTool : role);
         setSidebarTab('library'); rememberDraft();
     }
     function chooseNativePreset(tool, id, closePanel = false) {
@@ -591,7 +642,19 @@ function mountWorkspace(root) {
     const library = createWorkspaceLibrary({
         root, state, t, locale: () => translator.locale, signal, isBusy: () => busy, commit,
         onBrushChosen: (role, closePanel) => {
-            setTool(role); setMobilePanel('workspace'); if (closePanel) setSidebarTab('library');
+            if (state.tool === 'room' && ['floor', 'wall'].includes(role)) { cancelDrawing(); setRole(role, false); rememberDraft(); }
+            else {
+                setTool(role);
+                const id = brushAssetIds(role)[0], size = assetInfo(id)?.defaultSize;
+                if (Number.isFinite(size) && role === 'decoration') {
+                    const dimensions = assetDimensions(assetById(id), size);
+                    if (dimensions) Object.assign(state.brush, dimensions);
+                    renderObjectBrushControls(); rememberDraft();
+                } else if (Number.isFinite(size) && role === 'floor') {
+                    setFloorBrushSize(floorSnap() ? clamp(Math.round(size), 1, 20) : clamp(size, .05, 20));
+                }
+            }
+            setMobilePanel('workspace'); if (closePanel) setSidebarTab('library');
         },
         renderDockTools, chooseNativePreset, applyPreviewControls, selected,
         openImport: asset => openImport(asset), notify,
@@ -602,17 +665,25 @@ function mountWorkspace(root) {
             target.assetId = assetId;
             if (kind === 'floors') delete target.paint;
             state.selectedAssets[roleForKind(kind)] = target.assetId;
-            commit(); renderCanvas(); renderLayers(); renderProperties();
+            recordUsage(selectionRefs()); commit(); renderCanvas(); renderLayers(); renderProperties();
         },
     });
-    const { assetById, roleFor, assetInfo, assetName, assetUsedByOtherRole, classify,
+    const { recordUsage, brushDimensions, assetById, roleFor, assetInfo, assetName, assetUsedByOtherRole, classify,
         familyGroups, brushAssetIds, chooseBrushAsset, chooseFamily, chooseMaterial,
         renderBrushMaterial, renderAssets, renderMaterials } = library;
-    const { openImport } = createWorkspaceImport({
+    const { openImport, openIncludedPacks } = createWorkspaceImport({
         root, state, t, locale: () => translator.locale, signal, isBusy: () => busy, isDisposed: () => disposed,
         beforeOpen: () => { cancelDrawing(); flushFocusedField(); },
         modals: { get current() { return activeModal; }, set current(value) { activeModal = value; }, mount: mountModal },
         setBusy, api, refreshLibrary, removeAsset, renderLayers, openMapImport, library, commit,
+    });
+    const moduleApi = tableApi(root.dataset.campaignId).mapBuilder;
+    const moduleAssetInstaller = createModuleAssetInstaller({ root, state, t, signal, commit, refreshLibrary, library, renderLayers,
+        isBusy: () => busy, isDisposed: () => disposed, setBusy,
+        beforeOpen: () => { cancelDrawing(); flushFocusedField(); },
+        modals: { get current() { return activeModal; }, set current(value) { activeModal = value; }, mount: mountModal },
+        listPacks: options => moduleApi.assetPacks({}, options),
+        importPack: (payload, requestId, options) => moduleApi.importAssetPack(payload, { ...options, requestId }),
     });
     const dungeons = createDungeonGenerator({
         root, state, t, locale: () => translator.locale, signal, isBusy: () => busy || state.preview && !dungeonPreview,
@@ -628,9 +699,9 @@ function mountWorkspace(root) {
         if (!state.preview) setPreview(true);
         const report = result.report;
         $('[data-builder-dungeon-summary]').textContent = [
-            t('Dungeon preview: {rooms} rooms, {connections} connections, {doors} doors.', report),
+            previewSummary(report, t),
             ...(report.crossings ? [t('Water crossings: {count}.', { count: report.crossings })] : []),
-            ...(report.dryRouteCells ? [t('Dry routes between rooms preserved.')] : []),
+            ...(report.dryRouteCells ? [t('Dry routes preserved.')] : []),
             ...(report.waterPercent != null ? [t('Water coverage: {percent}%.', { percent: report.waterPercent })] : []),
             ...(report.entrance ? [t('Exterior entrance: {side}.', { side: t({ north: 'North', south: 'South', east: 'East', west: 'West' }[report.entrance.side]) })] : []),
             ...(report.locks || report.traps || report.secrets
@@ -666,20 +737,21 @@ function mountWorkspace(root) {
         setSelection([]); commit();
         renderForm(); renderAssets(); renderCanvas(); renderLayers(); renderProperties();
         camera.resize(state.document.columns, state.document.rows, state.document.cellSize);
-        notify(t('Dungeon applied. Undo restores the previous map.'));
+        notify(t('Map applied. Undo restores the previous map.'));
         viewport.focus({ preventScroll: true });
     }
     async function rerollDungeon() {
         if (busy) return;
-        setBusy(true);
+        setBusy(true, 'Generating map…');
         try { await dungeons.reroll(); }
-        catch (cause) { if (cause.name !== 'AbortError' && !disposed) notify(cause.message, [], 'error'); }
+        catch (cause) { if (cause.name !== 'AbortError' && !disposed) notify(generationError(cause, t), [], 'error'); }
         finally { if (!disposed) setBusy(false); }
     }
     function cancelDrawing() {
         finishBrushResize(true);
         terrainPainter?.cancel(); clearTerrainPreview();
         camera?.cancel();
+        productivity?.cancelBrush();
         floorPainter?.cancel();
         wallControls?.cancel();
         $('[data-builder-ghost]').replaceChildren();
@@ -840,7 +912,7 @@ function mountWorkspace(root) {
     }
     function applyPreviewControls() {
         $('[data-builder-collection-filter]').disabled = busy || state.preview;
-        for (const control of root.querySelectorAll('[data-builder-quick-name], [data-builder-quick-tool], [data-builder-import], [data-family-name], [data-builder-tool], [data-builder-dock-tool], [data-builder-category], [data-builder-role], [data-builder-form] input, [data-builder-properties] input, [data-builder-properties] select, [data-builder-properties] textarea, [data-builder-properties] button, [data-builder-upload], [data-builder-classify] input, [data-builder-asset-role], [data-asset-id], [data-builder-material-id], [data-builder-brush-material], [data-builder-paint-mode], [data-builder-layer-list] input, [data-builder-layer-list] button, [data-builder-layer-add], [data-builder-layer-name], [data-builder-create-first-layer], [data-builder-brush], [data-builder-native-preset], [data-builder-light-preset], [data-builder-particle-preset], [data-builder-shader-preset], [data-builder-snap-step], [data-builder-duplicate], [data-builder-rotate], [data-builder-select-all], [data-builder-toggle-grid], [data-builder-toggle-snap]')) {
+        for (const control of root.querySelectorAll('[data-builder-room-shape], [data-builder-room-material], [data-builder-quick-name], [data-builder-quick-tool], [data-builder-import], [data-builder-included-packs], [data-builder-module-packs], [data-family-name], [data-builder-tool], [data-builder-dock-tool], [data-builder-category], [data-builder-role], [data-builder-form] input, [data-builder-properties] input, [data-builder-properties] select, [data-builder-properties] textarea, [data-builder-properties] button, [data-builder-upload], [data-builder-classify] input, [data-builder-asset-role], [data-asset-id], [data-builder-material-id], [data-builder-brush-material], [data-builder-paint-mode], [data-builder-layer-list] input, [data-builder-layer-list] button, [data-builder-layer-add], [data-builder-layer-name], [data-builder-create-first-layer], [data-builder-brush], [data-builder-native-preset], [data-builder-light-preset], [data-builder-particle-preset], [data-builder-shader-preset], [data-builder-snap-step], [data-builder-duplicate], [data-builder-rotate], [data-builder-select-all], [data-builder-toggle-grid], [data-builder-toggle-snap]')) {
             control.disabled = state.preview || busy || control.matches('[data-builder-material-id]') && !selected()
                 || control.matches('[data-builder-brush-material]') && !['floor', 'wall', 'door', 'decoration'].includes(state.tool);
             control.disabled ||= control.dataset.builderFilterDisabled === 'true';
@@ -852,6 +924,8 @@ function mountWorkspace(root) {
             button.disabled ||= index + Number(button.dataset.builderLayerMove) < 0 || index + Number(button.dataset.builderLayerMove) >= state.document.layers.length;
         }
         for (const control of root.querySelectorAll('[data-builder-brush-adjust], [data-builder-brush-shape], [data-builder-paint-operation], [data-builder-sample-material], [data-builder-active-layer-select], [data-builder-layers-show-all], [data-builder-layers-unlock-all]')) control.disabled = busy || state.preview;
+        $('[data-builder-options-toggle]').disabled = busy || state.preview;
+        if (state.preview) toolOptions?.close();
         $('[data-builder-network]').disabled = busy || state.preview;
         $('[data-builder-dungeons]').disabled = busy || state.preview;
         for (const button of root.querySelectorAll('[data-builder-dungeon-bar] button')) button.disabled = busy || !dungeonPreview;
@@ -923,7 +997,7 @@ function mountWorkspace(root) {
         },
     });
     productivity = createProductivity({root,state,t,signal,base,refs:selectionRefs,select:setSelection,commit,
-        render:()=>{renderCanvas();renderLayers();renderProperties();},setTool,brushAssets:brushAssetIds,notify,
+        render:()=>{renderCanvas();renderLayers();renderProperties();renderObjectBrushControls();},setTool,brushAssets:brushAssetIds,brushDimensions,notify,
         remember:rememberDraft,isBusy:()=>busy||!ready||!!activeModal,playerTest:openPlayerSimulation});
     async function openPlayerSimulation() {
         if(busy||activeModal)return;
@@ -1063,9 +1137,11 @@ function mountWorkspace(root) {
             if (!editable(target)) return false;
             gesture = { before: clone(state.document), areaRadius: target.id }; return true;
         }
-        if (state.tool === 'floor' && state.paintMode === 'brush' && !state.samplingFloor && event.button === 0 && event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey) {
+        if ((state.tool === 'decoration' || state.tool === 'floor' && state.paintMode === 'brush' && !state.samplingFloor) && event.button === 0 && event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey) {
             if (point.x < 0 || point.y < 0 || point.x > bounds.width || point.y > bounds.height) return false;
-            brushResize = { point: { x: point.x, y: point.y }, clientX: event.clientX, size: state.brush.floorSize };
+            brushResize = { point: { x: point.x, y: point.y }, clientX: event.clientX, tool: state.tool,
+                size: state.tool === 'decoration' ? objectBrushSize() : state.brush.floorSize,
+                width: state.brush.width, height: state.brush.height };
             resizeBrush(event); return true;
         }
         const wallControl = wallControls?.start(point, event);
@@ -1078,7 +1154,7 @@ function mountWorkspace(root) {
             gesture={before,scatter:true};renderCanvas();return true;
         }
         if (!resumePaint && (hasNativeEditor(target?.kind) || target?.kind === 'decorations' && (isSmartDecoration(itemFor(target)) || itemFor(target)?.assetId))
-            && !['select', 'erase'].includes(state.tool) && !floorPainter.polygon) {
+            && !['select', 'erase', 'room'].includes(state.tool) && !floorPainter.polygon) {
             gesture = { before, pendingEdit: { point, event, target } }; return true;
         }
         if (state.tool === 'select') {
@@ -1109,6 +1185,14 @@ function mountWorkspace(root) {
         const layer = state.document.layers.find(item => item.id === state.activeLayer);
         if (!layer) { event.preventDefault(); requestFirstLayer(); return false; }
         if (!layerVisible(layer) || layer.locked) { notify(t('Choose a visible, unlocked layer before painting.'), [], 'error'); return false; }
+        if (state.tool === 'room') {
+            setSelection([]); renderSelection(); viewport.focus({ preventScroll: true });
+            gesture = { before, tool: 'room', start: point, point, roomOptions: {
+                shape: state.roomShape, snap: state.snap, thickness: state.brush.thickness,
+                floorAssetId: sampleAssetId(brushAssetIds('floor')), wallAssetId: sampleAssetId(brushAssetIds('wall')),
+                layerId: state.activeLayer, maxObjects: state.limits.maxObjects || 2000 } };
+            move(point); return true;
+        }
         if (state.tool === 'floor') {
             setSelection([]); renderSelection();
             viewport.focus({ preventScroll: true });
@@ -1145,8 +1229,9 @@ function mountWorkspace(root) {
         if (['particle', 'shader'].includes(tool)) return { ...nativeFactory(tool, state.nativeChoices[tool], point.x, point.y), id: base.id, layerId };
         if (tool === 'decoration') {
             const dragged = Math.hypot(point.x - start.x, point.y - start.y) > .1, bounds = documentBounds(state.document);
-            const width = Math.min(bounds.width, dragged ? Math.max(.05, Math.abs(point.x - start.x)) : state.brush.width);
-            const height = Math.min(bounds.height, dragged ? Math.max(.05, Math.abs(point.y - start.y)) : state.brush.height);
+            const dimensions = brushDimensions(gesture.assetId);
+            const width = Math.min(bounds.width, dragged ? Math.max(.05, Math.abs(point.x - start.x)) : dimensions.width);
+            const height = Math.min(bounds.height, dragged ? Math.max(.05, Math.abs(point.y - start.y)) : dimensions.height);
             const object = { ...base, x: clamp(dragged ? Math.min(start.x, point.x) : start.x, 0, bounds.width - width),
                 y: clamp(dragged ? Math.min(start.y, point.y) : start.y, 0, bounds.height - height), width, height, rotation: state.brush.rotation };
             return object.assetId ? object : { ...object, empty: true, name: t('Empty Object'), lever: { state: 'off' } };
@@ -1163,6 +1248,14 @@ function mountWorkspace(root) {
             return;
         }
         if (!gesture?.tool) return;
+        if (gesture.tool === 'room') {
+            const result = gesture.candidate;
+            if (result?.document) container.append(canvasRenderer.roomPreview(result.document, result.refs));
+            else container.append(svg('rect', { x: Math.min(gesture.start.x, gesture.point.x), y: Math.min(gesture.start.y, gesture.point.y),
+                width: Math.abs(gesture.start.x - gesture.point.x), height: Math.abs(gesture.start.y - gesture.point.y),
+                fill: 'none', stroke: '#e08b80', 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke', 'data-builder-room-preview': '' }));
+            return;
+        }
         const shape = objectNode(kindForTool(gesture.tool), brushObject());
         shape.setAttribute('opacity', .65); container.append(shape);
         if (isNativeKind(kindForTool(gesture.tool))) {
@@ -1189,6 +1282,12 @@ function mountWorkspace(root) {
         }
         if (floorPainter.active) { floorPainter.move(['brush', 'fill'].includes(state.paintMode) ? point : bounded(point, false, floorSnap())); return; }
         if (!gesture) return;
+        if (gesture.tool === 'room') {
+            if (gesture.candidate && gesture.point.x === point.x && gesture.point.y === point.y) return;
+            gesture.point = point;
+            gesture.candidate = createRoom(gesture.before, gesture.start, point, gesture.roomOptions);
+            ghost(); return;
+        }
         if (gesture.marquee) {
             gesture.point = point;
             gesture.dragged ||= Math.hypot(point.x - gesture.start.x, point.y - gesture.start.y) > 4 / camera.scale;
@@ -1226,7 +1325,7 @@ function mountWorkspace(root) {
         if (floorPainter.active) { floorPainter.end(['brush', 'fill'].includes(state.paintMode) ? point : bounded(point, false, floorSnap())); return; }
         if (!gesture) return;
         move(point);
-        if(gesture?.scatter){gesture=undefined;if(productivity.finishBrush()){commit();renderCanvas();renderLayers();renderProperties();}return;}
+        if(gesture?.scatter){gesture=undefined;if(productivity.finishBrush()){recordUsage(selectionRefs());commit();renderCanvas();renderLayers();renderProperties();}return;}
         if (floorPainter.active) { floorPainter.end(['brush', 'fill'].includes(state.paintMode) ? point : bounded(point, false, floorSnap())); return; }
         if (!gesture) return;
         if (gesture.areaRadius) {
@@ -1235,6 +1334,15 @@ function mountWorkspace(root) {
         if (gesture.pendingEdit) {
             const target = gesture.pendingEdit.target; gesture = undefined;
             setSelection([target]); renderSelection(); renderProperties(); return;
+        }
+        if (gesture.tool === 'room') {
+            const result = gesture.candidate;
+            gesture = undefined; $('[data-builder-ghost]').replaceChildren();
+            if (result?.error) notify(t(result.error), [], 'error');
+            else if (result?.document) {
+                state.document = result.document; setSelection(result.refs); recordUsage(result.refs); commit();
+            }
+            renderCanvas(); renderLayers(); renderProperties(); return;
         }
         if (gesture.tool) {
             const kind = kindForTool(gesture.tool), item = brushObject();
@@ -1254,11 +1362,12 @@ function mountWorkspace(root) {
         }
         const changed = gesture.tool || gesture.moved;
         gesture = undefined; $('[data-builder-ghost]').replaceChildren();
-        if (changed) { commit(); renderCanvas(); }
+        if (changed) { if (changed !== true) recordUsage(selectionRefs()); commit(); renderCanvas(); }
         renderLayers(); renderProperties();
     }
     function cancel() {
         finishBrushResize(true);
+        productivity?.cancelBrush();
         terrainPainter?.cancel(); clearTerrainPreview();
         floorPainter?.cancel();
         wallControls?.cancel();
@@ -1285,7 +1394,7 @@ function mountWorkspace(root) {
             renderPaintControls();
         },
         onCommit: (document, refs) => {
-            state.document = document; setSelection(refs); commit(); renderCanvas(); renderLayers(); renderProperties();
+            state.document = document; setSelection(refs); recordUsage(refs); commit(); renderCanvas(); renderLayers(); renderProperties();
             $('[data-builder-ghost]').replaceChildren(); renderPaintControls();
         },
         onCancel: () => { $('[data-builder-ghost]').replaceChildren(); renderCanvas(); renderPaintControls(); },
@@ -1308,7 +1417,7 @@ function mountWorkspace(root) {
             });
         },
         onCommit: (document, refs) => {
-            clearTerrainPreview(); state.document = document; setSelection(refs); commit(); renderCanvas(); renderLayers(); renderProperties();
+            clearTerrainPreview(); state.document = document; setSelection(refs); recordUsage(refs); commit(); renderCanvas(); renderLayers(); renderProperties();
             $('[data-builder-ghost]').replaceChildren();
         },
         onCancel: () => { clearTerrainPreview(); $('[data-builder-ghost]').replaceChildren(); if (!disposed) renderCanvas(); },
@@ -1320,7 +1429,7 @@ function mountWorkspace(root) {
         enabled: () => !busy && !state.preview && ['select', 'wall'].includes(state.tool),
         maxObjects: () => state.limits.maxObjects || 2000, t,
         onPreview: () => { renderCanvas(); },
-        onCommit: refs => { if (refs?.length) setSelection(refs.slice(0, 1)); hideNotice(); commit(); renderCanvas(); renderLayers(); renderProperties(); },
+        onCommit: refs => { if (refs?.length) { setSelection(refs.slice(0, 1)); recordUsage(refs); } hideNotice(); commit(); renderCanvas(); renderLayers(); renderProperties(); },
         onError: message => notify(t(message), [], 'error'),
         onArmed: () => notify(t('Click to extend the wall. Esc cancels.'), [['Cancel', () => wallControls.cancel()]]),
         onCancel: hideNotice,
@@ -1341,7 +1450,7 @@ function mountWorkspace(root) {
         const matrix = $('[data-builder-canvas]').getScreenCTM(); if (!matrix) return;
         const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
         if (wallControls.armed) { if (!viewport.hasPointerCapture(event.pointerId)) wallControls.move(point); return; }
-        if (state.tool !== 'floor' || brushResize) return;
+        if (!['floor', 'decoration'].includes(state.tool) || brushResize) return;
         if (floorPainter.polygon) floorPainter.move(bounded(point, false, floorSnap()));
         else if (!floorPainter.active && !terrainPainter.active && !gesture && !viewport.classList.contains('is-panning')) renderBrushCursor(point);
     }, { signal });
@@ -1351,6 +1460,21 @@ function mountWorkspace(root) {
         if (point.x < 0 || point.y < 0 || point.x >= bounds.width || point.y >= bounds.height) return;
         const layer = state.document.layers.find(item => item.id === state.activeLayer);
         if (!brushResize && (!layerVisible(layer) || layer.locked)) return;
+        if (state.tool === 'decoration') {
+            if (state.objectBrush?.enabled) guide.append(svg('circle', { cx: point.x, cy: point.y,
+                r: objectSprayRadius(state.objectBrush), fill: 'none', stroke: '#e4bf76',
+                'stroke-width': 1, 'stroke-dasharray': '4 3', 'vector-effect': 'non-scaling-stroke',
+                'pointer-events': 'none', 'data-builder-spray-cursor': '' }));
+            const spraying = state.objectBrush?.enabled, anchor = bounded(point);
+            const width = spraying ? state.brush.width : Math.min(bounds.width, state.brush.width);
+            const height = spraying ? state.brush.height : Math.min(bounds.height, state.brush.height);
+            const x = spraying ? anchor.x - width / 2 : clamp(anchor.x, 0, bounds.width - width);
+            const y = spraying ? anchor.y - height / 2 : clamp(anchor.y, 0, bounds.height - height);
+            guide.append(svg('rect', { x, y, width, height,
+                transform: `rotate(${state.brush.rotation} ${x + width / 2} ${y + height / 2})`, fill: '#e4bf7629', stroke: '#e4bf76',
+                'stroke-width': 1, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none', 'data-builder-brush-cursor': '' }));
+            return;
+        }
         if (state.samplingFloor) {
             guide.append(svg('circle', { cx: point.x, cy: point.y, r: 7 / camera.scale, fill: 'none', stroke: '#e4bf76', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke', 'data-builder-brush-cursor': '' })); return;
         }
@@ -1762,7 +1886,7 @@ function mountWorkspace(root) {
     function openProject(id) { return run(async () => {
         const result = await api('/projects/' + id);
         acceptProject(await synchronizedProject(result.project)); hideNotice();
-    }); }
+    }, 'Opening project…'); }
     async function saveCurrent({ settings = true, retry = false } = {}) {
         if (!ready) {
             const cause = new Error(t('The editor is still loading. Retry loading the project.')); cause.validation = true; throw cause;
@@ -1786,12 +1910,12 @@ function mountWorkspace(root) {
         state.pending = new Map([...state.pending].filter(([key]) => !key.startsWith('/projects/' + previousId + ':')));
         startAutosave();
         await saveCurrent(); hideNotice();
-    }); }
+    }, 'Saving a copy…'); }
     async function confirmLeave(callback) {
         if (busy) return;
         flushFocusedField(); cancelDrawing();
         if (!dirty() && !autosave.pendingWrite && !state.recoveryConflict && !['error', 'conflict', 'pending', 'saving'].includes(autosave.state.status)) { hideNotice(); return callback(); }
-        if (await run(async () => { await saveCurrent({ retry: true }); hideNotice(); })) return callback();
+        if (await run(async () => { await saveCurrent({ retry: true }); hideNotice(); }, 'Saving…')) return callback();
         const cause = state.recoveryConflict ? { conflict: true,
             message: t('A previous save could not be confirmed. Reload the saved project or save a copy.') } : autosave.state.error;
         notify(cause?.message || t('Could not save automatically. Your changes are kept in this tab.'), [
@@ -1838,7 +1962,7 @@ function mountWorkspace(root) {
         if (busy) return;
         const focused = document.activeElement;
         if (focused === quickName) commitQuickName();
-        if (focused?.matches('[data-builder-property], [data-builder-asset-name], [data-builder-asset-collection], [data-builder-layer-title], [data-builder-brush]') && focused.checkValidity()) focused.dispatchEvent(new Event('change'));
+        if (focused?.matches('[data-builder-property], [data-builder-asset-name], [data-builder-asset-collection], [data-builder-layer-title], [data-builder-brush], [data-builder-object-size], [data-builder-object-quantity], [data-builder-object-spacing]') && focused.checkValidity()) focused.dispatchEvent(new Event('change'));
         if (form.contains(focused) && form.checkValidity()) applySettings();
     }
     function commitQuickName(preserveInput = false) {
@@ -1875,6 +1999,43 @@ function mountWorkspace(root) {
         else commitBrushSize();
         viewport.focus({ preventScroll: true });
     }, { signal });
+    const objectSizeInput = $('[data-builder-object-size]');
+    function commitObjectSize() {
+        if (!objectSizeInput.checkValidity() || !setObjectBrushSize(Number(objectSizeInput.value))) objectSizeInput.value = String(objectBrushSize());
+    }
+    objectSizeInput.addEventListener('change', commitObjectSize, { signal });
+    objectSizeInput.addEventListener('blur', commitObjectSize, { signal });
+    objectSizeInput.addEventListener('keydown', event => {
+        if (event.isComposing || !['Enter', 'Escape'].includes(event.key)) return;
+        event.preventDefault(); event.stopPropagation();
+        if (event.key === 'Escape') objectSizeInput.value = String(objectBrushSize()); else commitObjectSize();
+        viewport.focus({ preventScroll: true });
+    }, { signal });
+    for (const button of root.querySelectorAll('[data-builder-object-adjust]')) button.addEventListener('click', () => {
+        setObjectBrushSize(clamp(round(objectBrushSize() + Number(button.dataset.builderObjectAdjust) * (state.snap ? 1 : .1)), .05, 100));
+    }, { signal });
+    $('[data-builder-object-mode]').addEventListener('change', event => {
+        if (busy || state.preview) return;
+        const enabled = event.target.value === 'spray';
+        cancelDrawing(); state.objectBrush.enabled = enabled;
+        renderObjectBrushControls(); rememberDraft();
+    }, { signal });
+    for (const field of ['quantity', 'spacing']) {
+        const input = $(`[data-builder-object-${field}]`);
+        const update = () => {
+            if (busy || state.preview) return;
+            if (input.checkValidity()) { const value = Number(input.value); cancelDrawing(); state.objectBrush[field] = value; rememberDraft(); }
+            input.value = String(state.objectBrush[field]);
+        };
+        input.addEventListener('change', update, { signal });
+        input.addEventListener('blur', update, { signal });
+        input.addEventListener('keydown', event => {
+            if (event.isComposing || !['Enter', 'Escape'].includes(event.key)) return;
+            event.preventDefault(); event.stopPropagation();
+            if (event.key === 'Escape') input.value = String(state.objectBrush[field]); else update();
+            viewport.focus({ preventScroll: true });
+        }, { signal });
+    }
     root.addEventListener('click', event => {
         // A failed start keeps the menu reachable so the GM can return to the game.
         if (busy || !ready && !event.target.closest('[data-builder-notice], .map-builder__back, [data-builder-menu-toggle]')) { event.preventDefault(); event.stopImmediatePropagation(); }
@@ -1911,7 +2072,8 @@ function mountWorkspace(root) {
     for (const [field, selector] of [['hardness', '[data-builder-terrain-hardness]'], ['intensity', '[data-builder-terrain-intensity]']]) {
         $(selector).addEventListener('change', event => {
             if (busy || state.preview || !event.target.checkValidity()) return;
-            cancelDrawing(); state.terrainBrush[field] = Number(event.target.value) / 100; rememberDraft(); renderPaintControls();
+            const value = Number(event.target.value) / 100;
+            cancelDrawing(); state.terrainBrush[field] = value; rememberDraft(); renderPaintControls();
         }, { signal });
     }
     $('[data-builder-sample-material]').addEventListener('click', chooseEyedropper, { signal });
@@ -1940,6 +2102,18 @@ function mountWorkspace(root) {
             state.libraryCollection = event.target.value; renderAssets();
         }
         rememberDraft();
+    }, { signal });
+    $('[data-builder-room-shape]').value = state.roomShape;
+    $('[data-builder-room-shape]').addEventListener('change', event => {
+        if (busy || state.preview) return;
+        const shape = event.target.value; cancelDrawing();
+        if (ROOM_SHAPES.includes(shape)) state.roomShape = shape;
+        rememberDraft();
+    }, { signal });
+    for (const input of root.querySelectorAll('[data-builder-room-material]')) input.addEventListener('change', event => {
+        if (busy || state.preview) return;
+        const value = event.target.value; cancelDrawing();
+        chooseMaterial(value, input.dataset.builderRoomMaterial);
     }, { signal });
     $('[data-builder-brush-material]')?.addEventListener('change', event => chooseMaterial(event.target.value), { signal });
     $('[data-builder-native-preset]')?.addEventListener('change', event => chooseNativePreset(state.tool, event.target.value), { signal });
@@ -1973,7 +2147,7 @@ function mountWorkspace(root) {
             if (state.brush[input.dataset.builderBrush] === next) return;
             cancelDrawing();
             state.brush[input.dataset.builderBrush] = next;
-            rememberDraft();
+            renderObjectBrushControls(); rememberDraft();
         }, { signal });
     }
     $('[data-builder-snap-step]').value = String(state.snapStep);
@@ -1981,7 +2155,7 @@ function mountWorkspace(root) {
     $('[data-builder-layer-add]').addEventListener('click', () => {
         if (busy || state.preview) return;
         cancelDrawing();
-        if (state.document.layers.length >= 32) { notify(t('This project has reached the layer limit.'), [], 'error'); return; }
+        if (state.document.layers.length >= builderLimits.maxLayers) { notify(t('This project has reached the layer limit.'), [], 'error'); return; }
         const input = $('[data-builder-layer-name]'), name = input.value.trim();
         if (!name) { notify(t('Name your layer before adding it.')); input.focus(); return; }
         const layer = { id: crypto.randomUUID(), name, visible: true, locked: false };
@@ -1991,7 +2165,7 @@ function mountWorkspace(root) {
     }, { signal });
     $('[data-builder-create-first-layer]').addEventListener('click', requestFirstLayer, { signal });
     $('[data-builder-layer-name]').addEventListener('input', event => {
-        $('[data-builder-layer-add]').disabled = busy || state.preview || state.document.layers.length >= 32 || !event.target.value.trim();
+        $('[data-builder-layer-add]').disabled = busy || state.preview || state.document.layers.length >= builderLimits.maxLayers || !event.target.value.trim();
     }, { signal });
     $('[data-builder-layer-name]').addEventListener('keydown', event => {
         if (event.key !== 'Enter') return;
@@ -2010,6 +2184,7 @@ function mountWorkspace(root) {
         state.selectedAssets[state.role] = null; state.selectedAssets[role] = id; commit(); setRole(role);
     }, { signal });
     $('[data-builder-import]').addEventListener('click', () => openImport(), { signal });
+    $('[data-builder-included-packs]').addEventListener('click', openIncludedPacks, { signal });
     for (const button of root.querySelectorAll('[data-builder-ready-map]')) button.addEventListener('click', openMapImport, { signal });
     for (const button of root.querySelectorAll('[data-builder-empty-object]')) button.addEventListener('click', () => chooseBrushAsset(null, 'decoration'), { signal });
     $('[data-builder-background-remove]').addEventListener('click', () => {
@@ -2030,10 +2205,7 @@ function mountWorkspace(root) {
     }, { signal });
     for (const button of root.querySelectorAll('[data-builder-quick-tool]')) button.addEventListener('click', () => chooseQuickTool(button.dataset.builderQuickTool), { signal });
     for (const button of root.querySelectorAll('[data-builder-role]')) button.addEventListener('click', () => {
-        // The open category header folds its assets away without changing the tool.
-        if (state.libraryOpen && state.libraryFilter === button.dataset.builderRole) {
-            if (!busy && !state.preview) setLibraryOpen(false);
-        } else setLibraryRole(button.dataset.builderRole);
+        setLibraryRole(button.dataset.builderRole);
     }, { signal });
     for (const button of root.querySelectorAll('[data-builder-panel]')) button.addEventListener('click', () => setMobilePanel(button.dataset.builderPanel), { signal });
     for (const button of root.querySelectorAll('[data-builder-sidebar-tab]')) button.addEventListener('click', () => {
@@ -2088,9 +2260,9 @@ function mountWorkspace(root) {
     $('[data-builder-open]').addEventListener('click', () => {
         const open = projectsPanel.hidden;
         setProjectsOpen(open);
-        if (open) run(refreshLibrary);
+        if (open) run(refreshLibrary, 'Refreshing library…');
     }, { signal });
-    $('[data-builder-save]').addEventListener('click', () => run(async () => { await saveCurrent({ retry: true }); hideNotice(); }), { signal });
+    $('[data-builder-save]').addEventListener('click', () => run(async () => { await saveCurrent({ retry: true }); hideNotice(); }, 'Saving…'), { signal });
     function applyScene(updateOnly = false) {
         return run(async () => {
             await synchronizeCurrent();
@@ -2102,12 +2274,16 @@ function mountWorkspace(root) {
                 const cause = new Error(t('The generated scene changed. Reload the project before updating it.'));
                 cause.conflict = true; throw cause;
             }
-            notify(t(sceneId ? 'Updating the linked scene…' : 'Generating a new private scene…'));
+            setBusy(true, sceneId ? 'Updating the linked scene…' : 'Generating a new private scene…');
+            notify(t(busyLabel));
             const result = await operation('/projects/' + state.id + (sceneId ? '/update' : '/generate'), {
                 expected_version: state.version, ...(sceneId ? { expected_scene_version: expectedSceneVersion } : {}),
             });
-            projectMetadata(result.project, true); location.assign($('.map-builder__back').href);
-        });
+            projectMetadata(result.project, true);
+            notify(t(sceneId ? 'Scene updated. Opening the game…' : 'Scene generated. Opening the game…'));
+            const destination = new URL($('.map-builder__back').href);
+            destination.searchParams.set('layer', 'composition'); location.assign(destination.href);
+        }, 'Saving…');
     }
     $('[data-builder-generate]').addEventListener('click', () => applyScene(), { signal });
     $('[data-builder-review-generate]').addEventListener('click', () => $('[data-builder-generate]').click(), { signal });
@@ -2169,6 +2345,7 @@ function mountWorkspace(root) {
     }, { signal });
     setMobilePanel('workspace'); renderForm(); renderAssets(); renderProjects(); renderCanvas(); renderLayers(); renderProperties();
     setCategory(state.category, false); setSidebarTab('library'); setLibraryCollapsed(state.libraryCollapsed);
+    toolOptions = createToolOptions(root, signal, t, cancelDrawing);
     const preview = state.preview; state.preview = false; setTool(state.tool);
     if (preview) setPreview(true);
     camera.resize(state.document.columns, state.document.rows, state.document.cellSize);
@@ -2217,7 +2394,7 @@ function mountWorkspace(root) {
     document.addEventListener('visibilitychange', synchronizeOnReturn, { signal });
     if (recoveryError) notify(t(recoveryError), [], 'error');
     else if (recovered) notify(t('Recovered unsaved work from this tab.'));
-    return () => { if (!autosave.discarded) flushFocusedField(); cancelDrawing(); disposed = true; autosave.dispose(); activeModal?.close(true); terrainPainter?.dispose(); clearTerrainPreview(); canvasRenderer.dispose(); nativeEffects?.dispose(); guideObserver.disconnect(); camera.dispose(); rememberDraft(); abort.abort(); };
+    return () => { if (!autosave.discarded) flushFocusedField(); cancelDrawing(); disposed = true; autosave.dispose(); moduleAssetInstaller.dispose(); toolOptions.dispose(); activeModal?.close(true); terrainPainter?.dispose(); clearTerrainPreview(); canvasRenderer.dispose(); nativeEffects?.dispose(); guideObserver.disconnect(); camera.dispose(); rememberDraft(); abort.abort(); };
 }
 if (root) {
     let dispose = mountWorkspace(root);

@@ -192,11 +192,26 @@ def change_locale(page, locale, campaign):
     assert result == 200, (locale, result)
 
 
+def builder_options(page, selector):
+    """Reveal a real tool setting through its responsive toolbar disclosure."""
+    control = page.locator(selector)
+    if control.evaluate("el => !!el.closest('[data-builder-options-panel]')"):
+        if not page.locator('[data-builder-options-panel]').is_visible():
+            page.locator('[data-builder-options-toggle]').click()
+        advanced = page.locator('[data-builder-advanced-settings]')
+        if control.evaluate("el => !!el.closest('[data-builder-advanced-settings]')") and not advanced.evaluate('el => el.open'):
+            advanced.locator(':scope > summary').click()
+    return control
+
+
 def builder_workspace(page):
     """Close an auxiliary panel, the menu or the projects list; the canvas stays visible."""
+    options_close = page.locator('[data-builder-options-close]')
+    if page.viewport_size['width'] <= 1100 and options_close.is_visible():
+        options_close.click()
     for popover, toggle in (('[data-builder-menu]', '[data-builder-menu-toggle]'),
                             ('[data-builder-projects-panel]', '[data-builder-open]')):
-        if page.locator(popover).is_visible():
+        if page.locator(popover).is_visible() and page.locator(toggle).is_visible():
             page.locator(toggle).click()
     close = page.locator('[data-builder-close-panel]')
     if close.is_visible():
@@ -230,8 +245,11 @@ def builder_library_tab(page):
 def builder_sidebar(page, tab):
     """Open a side panel tab, an auxiliary panel or the projects list through visible controls."""
     if tab == 'tools':
-        # Tool options live in the bar below the header and are always visible.
+        # Secondary controls live in the responsive tool settings panel.
         builder_workspace(page)
+        toggle = page.locator('[data-builder-options-toggle]')
+        if toggle.is_visible() and toggle.is_enabled():
+            toggle.click()
         return
     if tab == 'projects':
         if not page.locator('[data-builder-projects-panel]').is_visible():
@@ -261,8 +279,6 @@ def builder_category(page, role):
     """Open a library category; choosing it also selects its tool."""
     builder_sidebar(page, 'library')
     header = page.locator(f'[data-builder-role={role}]')
-    if header.get_attribute('aria-expanded') == 'true':
-        header.click()  # folding first makes the next click choose the tool again
     header.click()
 
 
@@ -281,9 +297,17 @@ def builder_tool(page, tool):
         builder_category(page, tool)
 
 
+def builder_manage_assets(page):
+    """Expand the real library management disclosure."""
+    builder_sidebar(page, 'library')
+    menu = page.locator('[data-builder-manage-assets]')
+    if not menu.evaluate('el => el.open'):
+        menu.locator('summary').click()
+
+
 def builder_library_settings(page):
     """Open Library settings (the gear beside Import assets)."""
-    builder_sidebar(page, 'library')
+    builder_manage_assets(page)
     toggle = page.locator('[data-builder-library-settings]')
     if toggle.get_attribute('aria-expanded') != 'true':
         toggle.click()

@@ -4,11 +4,11 @@
 
 The [graphical launcher](launcher.md) is the desktop entrypoint. The scripts below remain available for terminals, diagnosis and automation.
 
-Download the complete Linux x86_64 (`Gravewright-0.4.0-linux-x86_64.zip`) package from the
-[0.4.0 release](https://github.com/Gravewright/gravewright/releases/tag/v0.4.0),
+Download the complete Linux x86_64 (`Gravewright-0.4.1-linux-x86_64.zip`) package from the
+[0.4.1 release](https://github.com/Gravewright/gravewright/releases/tag/v0.4.1),
 verify its matching SHA-256 file and extract it before opening `Gravewright.AppImage`.
 Choose **Prepare and start**; see [launcher](launcher.md) for requirements and
-controls. The source-only `Gravewright-0.4.0-django.zip` uses the scripts below.
+controls. The source-only `Gravewright-0.4.1-django.zip` uses the scripts below.
 
 ## Install, configure, then run
 

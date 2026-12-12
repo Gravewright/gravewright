@@ -1,0 +1,57 @@
+/* Essential tool controls, independent side panels and an unobstructed map. */
+.map-builder__essential-settings,
+.map-builder__advanced-body,
+.map-builder__light-advanced { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; }
+.map-builder__advanced-settings { border-top: 1px solid var(--border); padding-top: var(--space-3); }
+.map-builder__advanced-settings > summary { cursor: pointer; min-height: 32px; padding-block: var(--space-2); color: var(--text-muted); font-size: 13px; }
+.map-builder__advanced-body { padding-top: var(--space-3); }
+.map-builder .map-builder__settings-heading > button,
+.map-builder .map-builder__more-options,
+.map-builder .map-builder__library-toggle { display: inline-flex; }
+.map-builder .map-builder__more-options { flex: 0 0 32px; width: 32px; padding: var(--space-1); }
+.map-builder__more-options > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.map-builder .map-builder__layout-button { display: inline-flex; flex: 0 0 32px; align-items: center; justify-content: center; width: 32px; min-width: 32px; height: 32px; padding: var(--space-1); }
+.map-builder__layout-button > svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.map-builder.is-tools-collapsed { --builder-tools-width: 0px; }
+.map-builder.is-library-collapsed { --builder-library-width: 0px; }
+.map-builder.is-library-collapsed .map-builder__panel { display: none; }
+.map-builder__library-toggle > svg { transform: none; }
+.map-builder .map-builder__return-editor { position: absolute; z-index: 40; top: var(--space-3); right: var(--space-3); width: auto; max-width: calc(100% - 2 * var(--space-3)); gap: var(--space-2); padding-inline: var(--space-3); font-size: 13px; box-shadow: var(--shadow-sm); }
+@media (max-width: 1100px) and (min-width: 901px) {
+  .map-builder.is-library-collapsed .map-builder__body { grid-template-columns: 44px minmax(0, 1fr) 0px; }
+}
+@media (max-width: 900px) {
+  .map-builder__panel { height: min(55dvh, max(min(40dvh, 360px), calc(var(--builder-thumbnail) + 232px))); }
+  .map-builder__panel-bar { padding-block: var(--space-1); }
+  .map-builder .map-builder__library-panel { gap: var(--space-1); }
+  .map-builder .map-builder__category { height: 32px; }
+  .map-builder__library-search :is(input, select),
+  .map-builder__library-browse select { height: 32px; min-height: 32px; padding-block: var(--space-1); }
+  .map-builder__library-footer { padding-top: var(--space-1); }
+  .map-builder__library-footer > summary { min-height: 32px; }
+  .map-builder.is-library-collapsed .map-builder__body { grid-template-rows: minmax(0, 1fr) 0px; }
+  .map-builder__options { gap: var(--space-1); }
+  .map-builder .map-builder__layout-button,
+  .map-builder .map-builder__more-options { flex-basis: 28px; width: 28px; min-width: 28px; height: 30px; }
+  .map-builder__library-toggle > svg { transform: rotate(90deg); }
+}
+@media (max-width: 480px) {
+  .map-builder__options { gap: var(--space-0); padding-inline: var(--space-0); }
+  .map-builder .map-builder__editing-mode { padding-right: var(--space-0); }
+  .map-builder__options .map-builder__editing-mode > select { width: 66px; padding-inline: var(--space-1); }
+  .map-builder__options .map-builder__grid-tools { gap: var(--space-0); }
+  .map-builder__options .map-builder__snap { width: 28px; min-width: 28px; padding-inline: var(--space-0); }
+  .map-builder__options .map-builder__switch { width: 28px; flex: 0 0 28px; }
+  .map-builder__options .map-builder__snap[aria-pressed=true] .map-builder__switch::after { transform: translateX(8px); }
+  .map-builder__history-tools { padding-left: var(--space-0); gap: var(--space-0); }
+  .map-builder .map-builder__history-tools > button { width: 26px; min-width: 26px; }
+}
+.map-builder.is-map-only { grid-template-rows: minmax(0, 1fr); }
+.map-builder.is-map-only > .map-builder__header,
+.map-builder.is-map-only .map-builder__rail,
+.map-builder.is-map-only .map-builder__tool-settings,
+.map-builder.is-map-only .map-builder__panel,
+.map-builder.is-map-only .map-builder__options,
+.map-builder.is-map-only .map-builder__status { display: none !important; }
+.map-builder.is-map-only .map-builder__body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); grid-template-areas: 'canvas'; }
+.map-builder.is-map-only .map-builder__workspace { grid-template-rows: minmax(0, 1fr); }

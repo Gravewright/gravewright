@@ -72,6 +72,36 @@ class WorkspaceTests(TestCase):
         preview = self.client.get(f'/inside/dialog/preview/{self.campaign.pk}')
         self.assertContains(preview, f'/game/{self.campaign.pk}')
 
+    def test_gm_can_open_images_workspace_without_changing_the_default_or_scene(self):
+        from gravewright.maps.models import SceneNavigation
+
+        self.client.force_login(self.owner)
+        response = self.client.get(self.path, {"layer": "composition"})
+        self.assertContains(response, "_layer:'composition'")
+        self.assertContains(response, "$_layer='game';$_tool='select'")
+        self.assertContains(response, 'data-menubar-shortcut="layer-composition"')
+        self.assertFalse(SceneNavigation.objects.exists())
+        self.assertContains(self.client.get(self.path), "_layer:'game'")
+        for invalid in ("missing", "composition';alert(1)", "map"):
+            self.assertContains(self.client.get(self.path, {"layer": invalid}), "_layer:'game'")
+        self.assertContains(self.client.get(self.path + '/chat', {"layer": "composition"}), "_layer:'game'")
+
+    def test_layer_url_intent_does_not_expose_gm_controls_to_other_roles(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from gravewright.campaigns.models import StreamerLink
+
+        membership = Membership.objects.create(campaign=self.campaign, user=self.player)
+        StreamerLink.objects.create(campaign=self.campaign, guest=self.player,
+                                    digest='a' * 64, expires_at=timezone.now() + timedelta(hours=1))
+        self.client.force_login(self.player)
+        for role in ("player", "streamer"):
+            membership.role = role
+            membership.save(update_fields=["role"])
+            response = self.client.get(self.path, {"layer": "composition"})
+            self.assertContains(response, "_layer:'game'")
+            self.assertNotContains(response, 'data-menubar-shortcut="layer-composition"')
+
     def test_campaign_text_is_escaped_and_deleted_tables_are_unreachable(self):
         self.client.force_login(self.owner)
         self.campaign.name = '<script>alert(1)</script>'

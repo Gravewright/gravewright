@@ -9,7 +9,7 @@
 
 Gravewright é uma mesa virtual que você pode hospedar para jogar RPG pelo navegador. Este repositório contém a implementação em Django: páginas renderizadas com Jinja2, interações com Datastar, tabuleiro JavaScript/PixiJS e WebSockets com Django Channels.
 
-A versão atual do projeto é **0.4.0**, uma prévia alpha. O código inclui campanhas, mapas e cenas, fichas independentes por sistema e o PDF System integrado, tokens, chat e dados, diários e missões, relógios de progresso e pistas, mapas mentais colaborativos, áudio, cartas, combate, compêndios e módulos de navegador e apps Django confiáveis instaláveis. Regras e tipos de documento pertencem aos provedores de cada sistema. O [guia de uso](docs/pt-BR/user-guide.md) apresenta os principais fluxos e as limitações atuais; consulte os [identificadores da versão](docs/pt-BR/development.md#identificadores-da-versão) para os nomes de pacotes e tags.
+A versão atual do projeto é **0.4.1**, uma prévia alpha. O código inclui campanhas, mapas e cenas, fichas independentes por sistema e o PDF System integrado, tokens, chat e dados, diários e missões, relógios de progresso e pistas, mapas mentais colaborativos, áudio, cartas, combate, compêndios e módulos de navegador e apps Django confiáveis instaláveis. Regras e tipos de documento pertencem aos provedores de cada sistema. O [guia de uso](docs/pt-BR/user-guide.md) apresenta os principais fluxos e as limitações atuais; consulte os [identificadores da versão](docs/pt-BR/development.md#identificadores-da-versão) para os nomes de pacotes e tags.
 
 ## Preparação da campanha e jogo
 
@@ -31,11 +31,22 @@ explicam autorização, edição concorrente e comportamento dos backups.
 
 ## Instalar e executar localmente
 
-O Gravewright 0.4.0 traz launcher gráfico, mapas procedurais, edição MCP limitada
-à campanha e geração opcional de imagens pelo ComfyUI. Leia as
-[notas da release](docs/releases/0.4.0.md) sobre migração e compatibilidade.
+O Gravewright **0.4.1** amplia o [Map Builder](docs/pt-BR/map-builder.md):
 
-Baixe o ZIP completo da plataforma na [release 0.4.0](https://github.com/Gravewright/gravewright/releases/tag/v0.4.0),
+- Desenhe salas com seis formatos, chão e paredes editáveis; espalhe objetos com
+  quantidade e espaçamento ajustáveis.
+- Gere masmorras com salas curvas, cavernas orgânicas, cidades conectadas e
+  florestas distribuídas por toda a grade, com capacidade e opções por tipo.
+- Use painéis recolhíveis, modo somente mapa, favoritos, imagens recentes e
+  coleções para organizar a biblioteca e os materiais procedurais.
+- Instale opcionalmente 985 imagens top-down com créditos, ou pacotes de imagens
+  fornecidos por módulos. As licenças ficam no instalador e nos
+  [avisos de terceiros](THIRD_PARTY_NOTICES.pt-BR.md); 2-Minute Tabletop permanece
+  fora da distribuição enquanto a autorização está pendente.
+
+Veja as [notas completas da 0.4.1](docs/releases/0.4.1.md#português).
+
+Baixe o ZIP completo da plataforma na [release 0.4.1](https://github.com/Gravewright/gravewright/releases/tag/v0.4.1),
 confira o SHA-256 e extraia para uma pasta gravável. Abra o launcher ao lado dos
 arquivos do projeto e clique em **Preparar e iniciar**.
 
@@ -53,12 +64,12 @@ O AppImage exige glibc 2.35+ e FUSE. O macOS exige 13.5+; a preparação no Inte
 exige também as Command Line Tools da Apple. Os pacotes não têm assinatura e
 os de macOS ainda não têm notarização.
 
-O ZIP de código **`Gravewright-0.4.0-django.zip`** inclui os três instaladores de
+O ZIP de código **`Gravewright-0.4.1-django.zip`** inclui os três instaladores de
 terminal e continua sendo o pacote usado pelo atualizador gerenciado. Instalações
 existentes podem usar **Administração → Atualizações**. Pare o VTT e faça backup
 conjunto de `.env`, `data/` e extensões locais antes de atualizar; preserve esses
 caminhos na substituição manual. Execute o instalador ou a atualização gerenciada
-para aplicar as novas migrações do assistente e dos pacotes de idioma.
+para aplicar a migração de metadados de imagens e as migrações anteriores pendentes.
 Depois, recarregue as abas. Veja [atualização e recuperação](docs/pt-BR/upgrading.md).
 
 A maioria das preferências da instalação fica em **Configurações** e

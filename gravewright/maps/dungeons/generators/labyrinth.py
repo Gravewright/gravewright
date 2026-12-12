@@ -1,8 +1,8 @@
 """Mazes from a randomized Prim or Kruskal spanning tree, with open plazas as rooms."""
 
-import math
 from collections import deque
 
+from ..capacity import maze_cell_size
 from ..layout import LAYOUT_ATTEMPTS, Layout, edge, rect_room
 from ..props import place, prop
 from ..recipe import DungeonError
@@ -10,13 +10,12 @@ from ..themes import theme
 
 # Each maze cell is at least two grid cells wide; large maps widen the corridors so
 # the maze keeps a playable number of walls.
-MAZE_CELLS = 1_100
 MAZE_ZONES = 20_000
 
 
 def labyrinth(recipe, streams):
     columns, rows, count = recipe["columns"], recipe["rows"], recipe["rooms"]
-    CELL = max(2, math.ceil(math.sqrt(columns * rows / MAZE_CELLS)))
+    CELL = maze_cell_size(columns, rows)
     width, height = (columns - 2) // CELL, (rows - 2) // CELL
     if width < 5 or height < 5 or count * 9 > width * height // 2:
         raise DungeonError("{rooms} rooms do not fit in a {columns} × {rows} map. Use fewer rooms or a larger map.",
@@ -24,12 +23,15 @@ def labyrinth(recipe, streams):
     ox, oy = (columns - width * CELL) // 2, (rows - height * CELL) // 2
     rng = streams["rooms"]
     look = theme(recipe)
-    for _ in range(LAYOUT_ATTEMPTS):
+    for attempt in range(LAYOUT_ATTEMPTS if recipe.get("_reserved") else 0, LAYOUT_ATTEMPTS + 1):
         # Plazas are 2 × 2 maze cells kept at least one maze cell apart.
         # The goal plaza lies at the heart of the maze and the entrance plaza on its south edge.
         plazas = [((width - 2) // 2, (height - 2) // 2), (rng.between(0, width - 2), height - 2)]
         if abs(plazas[1][0] - plazas[0][0]) < 3 and abs(plazas[1][1] - plazas[0][1]) < 3:
             plazas = plazas[:1]
+        plazas = plazas[:count]
+        if attempt == LAYOUT_ATTEMPTS:
+            plazas = [(x, y) for y in range(0, height - 1, 3) for x in range(0, width - 1, 3)][:count]
         for _ in range(count - len(plazas)):
             for _ in range(300):
                 px, py = rng.between(0, width - 2), rng.between(0, height - 2)
