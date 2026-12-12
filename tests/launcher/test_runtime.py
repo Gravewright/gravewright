@@ -30,8 +30,8 @@ class RuntimeHandoffTests(unittest.TestCase):
             overlay = data / 'updates/releases/fixture/.venv'
             venv.EnvBuilder(with_pip=False).create(overlay)
             python = overlay / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
-            site = Path(subprocess.check_output([str(python), '-I', '-c',
-                'import sysconfig; print(sysconfig.get_path("purelib"))'], text=True).strip())
+            site = Path(subprocess.check_output([str(python), '-I', '-X', 'utf8', '-c',
+                'import sysconfig; print(sysconfig.get_path("purelib"))'], encoding='utf-8').strip())
             dependency = 'gravewright_selected_runtime_fixture'
             (site / (dependency + '.py')).write_text('VALUE = "selected-runtime-only"\n')
             self.assertIsNone(importlib.util.find_spec(dependency))
@@ -169,8 +169,8 @@ class OverlayRuntimeTests(unittest.TestCase):
         self.overlay = self.data / 'updates/releases/fixture/.venv'
         venv.EnvBuilder(with_pip=False).create(self.overlay)
         self.python = self.overlay / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
-        result = subprocess.run([str(self.python), '-I', '-c', 'import sysconfig; print(sysconfig.get_path("purelib"))'],
-                                capture_output=True, text=True, check=True, env=self.env)
+        result = subprocess.run([str(self.python), '-I', '-X', 'utf8', '-c', 'import sysconfig; print(sysconfig.get_path("purelib"))'],
+                                capture_output=True, encoding='utf-8', check=True, env=self.env)
         site = Path(result.stdout.strip())
         # Reuse the already locked host dependencies; no network/global install.
         (site / 'host-fixture.pth').write_text(str(Path(django.__file__).resolve().parent.parent) + '\n')
