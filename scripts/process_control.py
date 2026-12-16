@@ -67,8 +67,17 @@ class WindowsJob:
         self.handle=self.api.CreateJobObjectW(None,None)
         if not self.handle:raise c.WinError(c.get_last_error())
         limits=Extended();limits.basic.flags=0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-        if not self.api.SetInformationJobObject(self.handle,9,c.byref(limits),c.sizeof(limits)) or not self.api.AssignProcessToJobObject(self.handle,int(process._handle)):
+        if not self.api.SetInformationJobObject(self.handle,9,c.byref(limits),c.sizeof(limits)):
             error=c.WinError(c.get_last_error());self.close();raise error
+        if not self.api.AssignProcessToJobObject(self.handle,int(process._handle)):
+            code=c.get_last_error()
+            error=c.WinError(code)
+            self.close()
+            # A short-lived child can exit between Popen and job assignment.
+            # Only a confirmed exit permits continuing without process ownership.
+            if code == 5 and process.poll() is not None:
+                return
+            raise error
 
     def close(self):
         if self.handle:

@@ -241,6 +241,7 @@ def check(page, base, keys_file, keys, feed):
     page.evaluate("""async id => {
         const {HttpClient} = await import('/static/gravewright_modules/http-client.js');
         await new HttpClient().post(`/api/containers/${id}/onboarding`, {dismissed:true});
+        await new HttpClient().post(`/api/containers/${id}/entry-preferences`, {dismissed:true});
     }""", campaign_id)
     page.goto(base + '/game/' + campaign_id)
     page.get_by_role('button', name='Actors', exact=True).click()
