@@ -9,7 +9,7 @@
 
 Gravewright is a self-hosted virtual tabletop for running role-playing games in a browser. This repository contains the Django implementation: server-rendered Jinja2 pages, Datastar interactions, a JavaScript/PixiJS board and Django Channels WebSockets.
 
-The current project version is **0.4.1**, an alpha preview. The source includes campaigns, maps and scenes, independent system sheets and the bundled PDF System, tokens, chat and dice, journals and quests, progress clocks and clues, collaborative mind maps, audio, cards, combat, compendiums and installable browser modules and trusted Django apps. Game rules and document types belong to their system providers. See the [user guide](docs/en/user-guide.md) for the main workflows and current limitations, and [release identifiers](docs/en/development.md#release-identifiers) for package and tag names.
+The current project version is **0.4.2**, an alpha preview. The source includes campaigns, maps and scenes, independent system sheets and the bundled PDF System, tokens, chat and dice, journals and quests, progress clocks and clues, collaborative mind maps, audio, cards, combat, compendiums and installable browser modules and trusted Django apps. Game rules and document types belong to their system providers. See the [user guide](docs/en/user-guide.md) for the main workflows and current limitations, and [release identifiers](docs/en/development.md#release-identifiers) for package and tag names.
 
 ## Campaign preparation and play
 
@@ -29,6 +29,14 @@ clues and private documents are filtered on the server. A scene or document link
 does not grant permission to its target. See the guides for authorization,
 concurrent editing and backup behavior.
 
+## New in 0.4.2
+
+- Choose Gravewright Mode or Classic Mode, with a fixed sidebar and collapsible tools.
+- Preview your interface choice in entry settings; configure condition style and quality.
+- Use compact dice cards, scene-only `/rs` rolls and campaign-wide `/roll` rolls.
+- Open doors near your token, with lock feedback and short sounds; GMs unlock before opening.
+- Use consistent tool windows, direct map text editing and a configurable dice tray.
+
 ## Install and run locally
 
 Gravewright **0.4.1** expands the [Map Builder](docs/en/map-builder.md):
@@ -44,9 +52,9 @@ Gravewright **0.4.1** expands the [Map Builder](docs/en/map-builder.md):
   [third-party notices](THIRD_PARTY_NOTICES.md); 2-Minute Tabletop remains excluded
   while permission is pending.
 
-See the [complete 0.4.1 notes](docs/releases/0.4.1.md#english).
+See the [complete 0.4.2 notes](docs/releases/0.4.2.md#english).
 
-Download the complete platform ZIP from the [0.4.1 release](https://github.com/Gravewright/gravewright/releases/tag/v0.4.1),
+Download the complete platform ZIP from the [0.4.2 release](https://github.com/Gravewright/gravewright/releases/tag/v0.4.2),
 verify its SHA-256 and extract it into a writable folder. Open the launcher
 beside the project files and click **Prepare and start**.
 

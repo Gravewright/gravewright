@@ -2,10 +2,10 @@
 
 [Documentation](../README.md) · [Português](../pt-BR/upgrading.md)
 
-This guide covers **Gravewright 0.4.1 — Alpha**. Users install and update through
+This guide covers **Gravewright 0.4.2 — Alpha**. Users install and update through
 the native application and complete Windows, Linux or macOS packages.
-`Gravewright-0.4.1-django.zip` is an internal payload for compatible managed
-updates, not a public installer. See the [release notes](../releases/0.4.1.md).
+`Gravewright-0.4.2-django.zip` is an internal payload for compatible managed
+updates, not a public installer. See the [release notes](../releases/0.4.2.md).
 
 ## Before upgrading
 
@@ -70,7 +70,7 @@ installation or operation workflow for playing.
 
 ### Numbering and same-version packages
 
-The release identifier is **0.4.1**, following **0.4.0**. The updater compares
+The release identifier is **0.4.2**, following **0.4.1**. The updater compares
 version numbers; the first transition from the old installer runtime requires
 the complete platform package described above. The project remains in Alpha and the browser SDK
 remains `1.0.0`; optional APIs still need capability checks. Historical release
@@ -88,6 +88,17 @@ A host already reporting **0.4.1** will not receive a reissued 0.4.1 through
 version discovery. Use the manual upgrade procedure with the replacement ZIP
 and its own checksum. Do not downgrade a database by swapping older source over
 it; recovery requires matching source, database and media.
+
+## Updating from 0.4.1 to 0.4.2
+
+Use the native application or Administration's compatible-update workflow after
+backing up the installation. The complete platform package is still required
+when moving from 0.4.0 or earlier to the native runtime.
+
+Migration `gravewright_campaigns.0006_onboarding_entry_settings_dismissed` stores
+the entry-settings opt-out separately from legacy onboarding. Existing members
+see the new prompt unless they explicitly save the opt-out. Campaign content and
+previous interface preferences remain intact. Reload table tabs after updating.
 
 ## Database and settings migration in 0.4.1
 
@@ -161,7 +172,7 @@ selection rules.
 
 ## Verification and recovery
 
-After startup, check that Administration reports **0.4.1**. Sign in as a GM and
+After startup, check that Administration reports **0.4.2**. Sign in as a GM and
 a player using a synthetic or copied campaign. Verify the campaign manager and
 table, a mapped PDF, map upload/Universal VTT import, a clock, and a clue whose
 content remains hidden until completion. Check private journal visibility,

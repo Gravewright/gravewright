@@ -2,10 +2,10 @@
 
 [Documentação](../README.pt-BR.md) · [English](../en/upgrading.md)
 
-Este guia cobre a **Gravewright 0.4.1 — Alpha**. Usuários instalam e atualizam
+Este guia cobre a **Gravewright 0.4.2 — Alpha**. Usuários instalam e atualizam
 pelo aplicativo nativo e pelos pacotes completos de Windows, Linux ou macOS.
-O `Gravewright-0.4.1-django.zip` é payload interno de atualizações compatíveis,
-não um instalador público. Veja as [notas da release](../releases/0.4.1.md).
+O `Gravewright-0.4.2-django.zip` é payload interno de atualizações compatíveis,
+não um instalador público. Veja as [notas da release](../releases/0.4.2.md).
 
 ## Antes de atualizar
 
@@ -71,7 +71,7 @@ de instalação ou operação do aplicativo para jogar.
 
 ### Numeração e pacotes da mesma versão
 
-O identificador da release é **0.4.1**, depois da **0.4.0**. O atualizador compara
+O identificador da release é **0.4.2**, depois da **0.4.1**. O atualizador compara
 números de versão; a primeira transição do runtime antigo exige o pacote
 completo da plataforma descrito acima. O projeto continua em Alpha e o SDK de navegador
 permanece `1.0.0`; APIs opcionais exigem verificação de capacidade. Notas
@@ -85,10 +85,22 @@ a numeração da release; não tente fazer downgrade do banco apenas sobrepondo
 código antigo. Se precisar recuperar a instalação, restaure juntos código,
 banco e mídias correspondentes.
 
-Um host que já informa **0.4.1** não recebe uma reedição da 0.4.1 pela descoberta
+Um host que já informa **0.4.2** não recebe uma reedição da 0.4.1 pela descoberta
 de versões. Siga a atualização manual com o ZIP substituto e seu próprio
 checksum. Não faça downgrade de um banco apenas sobrepondo código antigo;
 recuperação exige código, banco e mídias correspondentes.
+
+## Atualização da 0.4.1 para a 0.4.2
+
+Use o aplicativo nativo ou a atualização compatível da Administração depois de
+fazer backup da instalação. O pacote completo da plataforma continua necessário
+para sair da 0.4.0 ou anterior e entrar no runtime nativo.
+
+A migração `gravewright_campaigns.0006_onboarding_entry_settings_dismissed` salva
+a opção de ocultar os ajustes de entrada separadamente das boas-vindas antigas.
+Participantes existentes veem a nova modal até salvar explicitamente a opção de
+ocultá-la. Conteúdo da campanha e preferências anteriores de interface são
+preservados. Recarregue as abas da mesa depois da atualização.
 
 ## Migração de banco e configurações na 0.4.1
 
@@ -163,7 +175,7 @@ para as regras detalhadas de seleção.
 
 ## Verificação e recuperação
 
-Depois de iniciar, confira se a Administração informa **0.4.1**. Entre como mestre
+Depois de iniciar, confira se a Administração informa **0.4.2**. Entre como mestre
 e jogador em uma campanha sintética ou copiada. Verifique gestor e mesa, PDF
 mapeado, upload de mapa/importação Universal VTT, relógio e pista cujo conteúdo
 continua oculto até completar. Confira visibilidade de diários privados,
