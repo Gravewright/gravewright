@@ -136,6 +136,25 @@ class BuilderBlueprintTests(TestCase):
         self.assertEqual(catalog["sounds"], [{"id": str(self.sound.pk), "name": "Door click",
             "url": f"/game/audio/{self.sound.pk}", "duration": 1}])
 
+    def test_gm_must_unlock_before_operating_a_locked_door(self):
+        self.generated()
+        for automated in (True, False):
+            with self.subTest(automated=automated):
+                if not automated:
+                    self.door_object.data.pop("blueprint", None)
+                    self.door_object.save()
+                self.command("locked", action="update", version=self.door_object.version)
+                self.door_object.refresh_from_db()
+                before = deepcopy(self.door_object.data)
+                with self.assertRaisesMessage(services.MapError, "This door cannot be operated."):
+                    self.command("open")
+                self.door_object.refresh_from_db()
+                self.assertEqual(self.door_object.data, before)
+                self.command("closed", action="update", version=self.door_object.version)
+                self.command("open")
+                self.door_object.refresh_from_db()
+                self.assertEqual(self.door_object.data["door_state"], "open")
+
     def test_unknown_foreign_and_misclassified_references_fail_before_save(self):
         foreign_sound = Track.objects.create(campaign=self.other, name="Private", duration=1)
         original = deepcopy(self.doc)

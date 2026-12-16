@@ -344,6 +344,7 @@ function wallController(element, options) {
       setDoorState(w, w.door_state === "locked" ? "closed" : "locked");
       return;
     }
+    if (props.gm && w.door_state === "locked") return;
     context.value = void 0;
     void run("walls", "door", { wall_id: w.id, door_state: w.door_state === "open" ? "closed" : "open" });
   }

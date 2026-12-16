@@ -1087,7 +1087,10 @@ Drawings saved before 0.3.8 have no recorded author and only GMs can edit them.
 Map door controls identify open doors with a green open-door icon, closed doors
 with a gold door icon, and locked doors with a coral padlock. No caption appears
 below the icons; translated tooltips and accessible names identify the state.
-Click/Enter still operates the door, and the GM's right-click locks or unlocks it.
+Click/Enter operates unlocked doors. A locked door stays locked even for the GM:
+right-click first to unlock it, then click/Enter to open it. The server also
+rejects a GM's ordinary door gesture if the door has since been locked.
+Explicit state edits and authored player interaction graphs retain their contracts.
 Locating an element from Automation smoothly centers it and brings zoom to at
 least 150%. A closer user-selected zoom is preserved; ordinary focus pings retain
 the current zoom. The GM can zoom out to 10% to see a wider map area; other roles

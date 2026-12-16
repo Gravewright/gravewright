@@ -1160,7 +1160,11 @@ têm autor registrado e só GMs podem editá-los.
 Os controles de portas no mapa mostram uma porta aberta verde, uma porta fechada
 dourada ou um cadeado coral conforme o estado. Não há legenda abaixo dos ícones;
 tooltips e nomes acessíveis traduzidos identificam o estado. Clique/Enter continua
-operando a porta, e o clique direito do mestre tranca ou destranca.
+operando portas destrancadas. Uma porta trancada permanece assim até para o mestre:
+primeiro clique com o botão direito para destrancar, depois clique ou Enter para
+abrir. O servidor também recusa o gesto comum do mestre se a porta tiver sido
+trancada nesse intervalo. Edições explícitas de estado e interações programadas
+para jogadores mantêm seus contratos.
 Localizar um elemento pela Automação centraliza-o suavemente e aproxima o zoom
 até pelo menos 150%. Um zoom maior escolhido pelo usuário é preservado; pings
 comuns de foco mantêm o zoom atual. O GM pode afastar até 10% para enxergar uma

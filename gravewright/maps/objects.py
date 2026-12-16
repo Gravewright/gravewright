@@ -437,6 +437,9 @@ def apply(scene, who, area, action, p):
         target = choice(p.get("door_state"), {"open", "closed", "locked"})
         if obj.data["kind"] != "door":
             raise MapError("Choose a door.")
+        # A GM must unlock explicitly before using the ordinary door gesture.
+        if who.role == "gm" and obj.data["door_state"] == "locked":
+            raise MapError("This door cannot be operated.")
         from .blueprint_runtime import automation_paused
         # Paused blueprints keep their state; objects without a blueprint use native controls.
         automated = obj.data.get("blueprint") is not None and not automation_paused(scene)

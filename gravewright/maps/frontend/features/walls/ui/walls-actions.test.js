@@ -10,7 +10,7 @@ function fixture(t, state = 'closed', failure = null) {
         blueprint: { version: 2, graphs: { interact: { nodes: [{ id: 'event', type: 'event', event: 'interact' },
             { id: 'message', type: 'showMessage' }], edges: [{ from: 'event', output: 'next', to: 'message', kind: 'execution' }] } } } };
     const calls = [], refreshes = [], changes = [], element = new EventTarget();
-    const controller = wallController(element, { props: { state: { walls: [wall] }, containerId: 'campaign', blockId: 'scene' },
+    const controller = wallController(element, { props: { gm: true, state: { walls: [wall] }, containerId: 'campaign', blockId: 'scene' },
         command: async (...args) => { calls.push(args); if (failure) throw failure; return {}; },
         read: async (...args) => { refreshes.push(args); return { walls: [wall] }; },
         emit: (...args) => changes.push(args), repaint() {} });
@@ -36,6 +36,21 @@ test('explicit GM states use the update CAS contract instead of replaying the cu
         assert.deepEqual(f.calls, [['walls', 'update', { wall_id: 'door', version: 7, door_state: state }]]);
         assert.deepEqual(f.wall, before);
     }
+});
+
+test('GM clicks leave a locked door untouched until the right-click unlock finishes', async t => {
+    const f = fixture(t, 'locked');
+    f.controller.call('operate', f.wall);
+    await settle();
+    assert.deepEqual(f.calls, []);
+    f.controller.call('operate', f.wall, true);
+    f.controller.call('operate', f.wall);
+    await settle();
+    assert.deepEqual(f.calls, [['walls', 'update', { wall_id: 'door', version: 7, door_state: 'closed' }]]);
+    f.wall.door_state = 'closed';
+    f.controller.call('operate', f.wall);
+    await settle();
+    assert.deepEqual(f.calls.at(-1), ['walls', 'door', { wall_id: 'door', door_state: 'open' }]);
 });
 
 test('the quick lock shortcut is an explicit GM update while normal clicks retain the gesture channel', async t => {
