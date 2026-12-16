@@ -8,6 +8,7 @@ import { canInteractWithBlueprintDoor } from './builder/blueprint-model.js';
 import { createTranslator } from '/static/gravewright_modules/i18n.js';
 import { createDoorSoundTracker, playTableSound } from '/static/gravewright_table/sound-effects.js';
 import { createDoorFeedback } from './door-feedback.js';
+import { createDoorVisibility } from './door-visibility.js';
 import {
   getPath,
   mergePatch,
@@ -70,6 +71,14 @@ export function patchSVG(root, next) {
 }
 export function createLayers(surface, board, map, gm, initial) {
   const translator = createTranslator();
+  const doorVisible = createDoorVisibility();
+  let tokenVision;
+  const visionChanged = ({ detail }) => {
+    if (detail.sceneId !== map.id) return;
+    tokenVision = detail.vision;
+    paint();
+  };
+  window.addEventListener('gravewright:token-vision', visionChanged);
   const doorSounds = createDoorSoundTracker(initial.walls);
   const resetDoorSounds = () => doorSounds.reset();
   window.addEventListener('gravewright:connected', resetDoorSounds);
@@ -409,6 +418,8 @@ export function createLayers(surface, board, map, gm, initial) {
 
       }
       for (const w of state.walls.filter((w) => w.kind === "door")) {
+        if (!doorVisible(w, state, tokenVision ?? state.vision, map.gridSize * map.imageScale, gm,
+          map.width * map.imageScale, map.height * map.imageScale)) continue;
         const appearance = DOOR_APPEARANCES[w.door_state] || DOOR_APPEARANCES.closed;
         const label = `${translator.t('Door')}: ${translator.t(appearance.label)}`;
         const g = node("g", {
@@ -572,6 +583,7 @@ export function createLayers(surface, board, map, gm, initial) {
     destroy() {
       closed = true;
       window.removeEventListener('gravewright:connected', resetDoorSounds);
+      window.removeEventListener('gravewright:token-vision', visionChanged);
       doorFeedback.destroy();
       window.removeEventListener('gravewright:selection-edit',editSelection);
       extra?.destroy();

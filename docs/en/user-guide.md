@@ -107,6 +107,35 @@ edits survive a timeout; ask the assistant to inspect existing work and continue
 
 ## During a game
 
+Players see door controls only when a token they control has vision of the door.
+Sight range, blocking walls, elevation and manual fog apply; without an eligible
+token, no door controls appear. Visibility updates as tokens move or their vision
+changes. The GM retains the door controls. Operating a door also requires the
+player's token to be within one cell; locked doors must be unlocked first.
+
+In a light's editor, **Reveal vision** lets that source reveal its illuminated
+area to players even without a token there. The same checkbox appears for a
+shader with **Emit light** above zero. It starts unchecked, is saved with the
+source and respects light-blocking walls, reach and direction. Turning off the
+source or its emission removes the shared sight; manual fog remains authoritative.
+Doors inside that shared sight become visible, but their interaction reach still
+requires a player's token.
+
+As GM, select a light in the Lighting layer to see its radius on the map. Drag
+the circle's edge or its handle to resize it with a live preview; releasing saves
+the radius, while Escape cancels. Bright and dim ranges scale together. A focused
+handle also accepts arrow keys (Shift for larger steps). Unlimited lights have
+no finite outline; set a finite dim radius in the editor to use this control.
+The outline shows the configured reach; walls and directional cones still limit
+the actual illumination. Players do not see these editing controls.
+
+The same radius control is available to the GM for a selected source in the
+Sound layer. Drag its edge or handle, release to save, or press Escape to cancel.
+In the source editor, **Increase volume near the source** enables distance-based
+volume for controlled tokens. Uncheck it for constant volume inside the radius;
+outside the radius the source is silent. Wall attenuation still applies when
+enabled. Existing sources retain their volume behavior.
+
 Open **Mind maps**, **Clues** and **Clocks** from their icons in the lower dock.
 Hover or focus an icon to read its tooltip. The campaign manager keeps these
 tools in its sidebar.

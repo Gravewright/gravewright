@@ -74,6 +74,7 @@ def effect(kind, raw, previous=None):
         result["kind"] = choice(p["kind"], PARTICLES)
         copy_name(result, {**(previous or {}), **raw})
     else:
+        result["provides_vision"] = boolean(p.get("provides_vision", False))
         result.update(
             name=clean_name(p["name"]),
             blend_mode=choice(p["blend_mode"], {"normal", "add", "screen", "multiply"}),

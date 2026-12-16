@@ -1638,5 +1638,9 @@
   "audit.empty": "No administrative events recorded.",
   "audit.errors.denied": "Only a campaign GM can view administrative history.",
   "audit.errors.invalid_filter": "Invalid audit event filter.",
-  "audit.errors.failed": "Could not load administrative history."
+  "audit.errors.failed": "Could not load administrative history.",
+  "lighting.editor.provides_vision": "Reveal vision",
+  "lighting.radius.handle": "Light radius",
+  "audio.radius.handle": "Sound radius",
+  "audio.source.proximity": "Increase volume near the source"
 }

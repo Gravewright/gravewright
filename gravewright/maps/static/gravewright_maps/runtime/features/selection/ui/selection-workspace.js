@@ -5,6 +5,7 @@ import { applySelection, transformMeasures } from "../model/selection-commands.j
 import { effects, translatedCopies } from "../../effects/model/effects.js";
 import { resizeImage } from "../../images/model/image-transform.js";
 import { previewBoardImage } from "../../images/model/image-preview.js";
+import { resizeLight } from "../../lighting/model/light-resize.js";
 import { text as gwText } from "../../../shared/config/i18n/text.js";
 import { isGMImage, canMoveImageToGame } from "../../images/model/image-layer.js";
 import { objectInSelectionWorkspace } from "../model/selection-scope.js";
@@ -17,7 +18,9 @@ function createSelection(surface, board, map, gm, api, stateAPI, measurements) {
   notice.className = "selection-workspace__error";
   notice.hidden = true;
   surface.append(notice);
-  let state = api.state, selected = [], drag, preview, resizePreview, busy = false, menu, dialog, timer, pingTimer, clipboard = [], lastPoint = { x: 0, y: 0 };
+  let state = api.state, selected = [], drag, preview, resizePreview, rangePreview, rangeFrame, busy = false, menu, dialog, timer, pingTimer, clipboard = [], lastPoint = { x: 0, y: 0 };
+  const soundUnit = () => cell() / (map.measureValue || 1);
+  const soundRadius = (value) => Math.max(0.01, Math.min(1e6, Math.round(value * 100) / 100));
   const cell = () => map.gridSize * map.imageScale, origin = () => ({ x: (map.gridOffsetX || 0) * map.imageScale, y: (map.gridOffsetY || 0) * map.imageScale });
   const active = () => stateAPI.getPath("_tool") === "select" && !document.querySelector(".grid-calibration-panel") && document.querySelector("#table-workspace")?.dataset.role !== "streamer";
   const scope = () => `${stateAPI.getPath("_layer") || "game"}:${stateAPI.getPath("_tool")}`;
@@ -50,6 +53,20 @@ function createSelection(surface, board, map, gm, api, stateAPI, measurements) {
     for (const o of all().filter((o2) => ["light", "particle", "shader", "sound"].includes(o2.kind))) group.append(node("circle", { cx: o.x, cy: o.y, r: 5 / v.scale, fill: o.kind === "sound" ? "#65c9b8" : "#cda5e8" }));
     for (const original of chosen()) {
       if (original.kind === "token") continue;
+      if (gm && ["light", "sound"].includes(original.kind) && selected.length === 1) {
+        const source = rangePreview?.id === original.id ? rangePreview : original.data, isLight = original.kind === "light", radius = isLight ? source.dim_radius : source.radius, unit = isLight ? cell() : soundUnit(), kind = original.kind;
+        if (radius > 0) {
+          const at = preview ? transformedPoint(original, preview.center, preview.dx, preview.dy, preview.angle) : original, r = radius * unit;
+          group.append(node("circle", { cx: at.x, cy: at.y, r, fill: "none", stroke: "#ffe29a", "stroke-width": 2 / v.scale, "pointer-events": "none", [`data-${kind}-range`]: original.id }));
+          group.append(node("circle", { cx: at.x, cy: at.y, r, fill: "none", stroke: "transparent", "stroke-width": 14 / v.scale, "pointer-events": "stroke", cursor: "ew-resize", [`data-${kind}-resize`]: original.id, "data-radius-resize": kind }));
+          const handle = node("circle", { cx: at.x + r, cy: at.y, r: 6 / v.scale, fill: "#e9c46a", stroke: "#171d23", "stroke-width": 2 / v.scale, "pointer-events": "all", cursor: "ew-resize", tabindex: 0, role: "slider", "aria-label": gwText(isLight ? "Light radius" : "Sound radius"), "aria-valuemin": isLight ? 0.1 : 0.01, "aria-valuemax": isLight ? 200 : 1e6, "aria-valuenow": radius, [`data-${kind}-resize`]: original.id, "data-radius-resize": kind });
+          const title = node("title", {});
+          title.textContent = gwText("Drag to resize");
+          handle.append(title);
+          group.append(handle);
+        }
+        continue;
+      }
       const o = resizePreview?.id === original.id ? { ...original, ...resizePreview, width: resizePreview.natural_width * resizePreview.scale, height: resizePreview.natural_height * resizePreview.scale } : original;
       const vertices = corners(o), points = vertices.map((p) => preview ? transformedPoint(p, preview.center, preview.dx, preview.dy, preview.angle) : p).map((p) => `${p.x},${p.y}`).join(" ");
       group.append(node("polygon", { points, fill: "#e1b46608", stroke: "#ffe29a", "stroke-width": 1.5 / v.scale, "stroke-dasharray": `${5 / v.scale} ${3 / v.scale}`, "data-selected-object": o.key }));
@@ -76,9 +93,15 @@ function createSelection(surface, board, map, gm, api, stateAPI, measurements) {
   function cancel() {
     clearTimeout(timer);
     clearTimeout(pingTimer);
+    cancelAnimationFrame(rangeFrame);
+    rangeFrame = void 0;
     if (drag && surface.hasPointerCapture(drag.id)) surface.releasePointerCapture(drag.id);
     drag = void 0;
     preview = void 0;
+    if (rangePreview) {
+      if (rangePreview.kind === "light") void board.update({ state });
+      rangePreview = void 0;
+    }
     if (resizePreview) {
       resizePreview = void 0;
       void previewBoardImage(board, state);
@@ -90,6 +113,16 @@ function createSelection(surface, board, map, gm, api, stateAPI, measurements) {
   const ignored = (e) => e.target.closest("button,input,textarea,select,dialog,.gw-window,.directory-context-menu,.game-dock,.door-controls,.smart-image-controls,.image-workspace,.card-placement");
   function down(e) {
     if (!active() || busy || e.button !== 0 || ignored(e)) return;
+    if (gm && e.target.closest("[data-radius-resize]")) {
+      const o2 = chosen()[0];
+      if (!["light", "sound"].includes(o2?.kind) || selected.length !== 1) return;
+      stop(e);
+      cancel();
+      const p2 = point(e);
+      drag = { id: e.pointerId, from: p2, to: p2, moving: true, source: { ...o2.data, kind: o2.kind } };
+      surface.setPointerCapture(e.pointerId);
+      return;
+    }
     const p = point(e), handle = e.target.closest("[data-image-resize]");
     if (handle) {
       const o2 = chosen()[0];
@@ -120,6 +153,18 @@ function createSelection(surface, board, map, gm, api, stateAPI, measurements) {
     if (!drag || drag.id !== e.pointerId) return;
     stop(e);
     drag.to = lastPoint;
+    if (drag.source) {
+      const source = drag.source, distance = Math.hypot(lastPoint.x - source.x, lastPoint.y - source.y);
+      rangePreview = { ...source, ...source.kind === "light" ? resizeLight(source, distance / cell()) : { radius: soundRadius(distance / soundUnit()) } };
+      if (!rangeFrame) rangeFrame = requestAnimationFrame(() => {
+        rangeFrame = void 0;
+        if (!signal.aborted && rangePreview) {
+          if (rangePreview.kind === "light") void board.update({ state: { ...state, lights: state.lights.map((light) => light.id === rangePreview.id ? rangePreview : light) } });
+          paint();
+        }
+      });
+      return;
+    }
     if (drag.image) {
       resizePreview = resizeImage(drag.image, drag.corner, drag.from, lastPoint);
       void previewBoardImage(board, state, resizePreview);
@@ -137,12 +182,22 @@ function createSelection(surface, board, map, gm, api, stateAPI, measurements) {
   }
   function up(e) {
     if (!drag || drag.id !== e.pointerId) return;
+    const moved = Math.hypot(point(e).x - drag.from.x, point(e).y - drag.from.y) * board.viewport().scale > 3;
+    if (drag.source && !moved) {
+      stop(e);
+      cancel();
+      return;
+    }
     move(e);
     stop(e);
-    const t = preview, image = drag.image && resizePreview, original = drag.image;
+    const t = preview, image = drag.image && resizePreview, original = drag.image, source = drag.source && rangePreview;
     clearTimeout(pingTimer);
     if (surface.hasPointerCapture(e.pointerId)) surface.releasePointerCapture(e.pointerId);
     drag = void 0;
+    if (source) {
+      void saveRadius(source);
+      return;
+    }
     if (image) {
       if (image.scale !== original.scale) void saveResize(image);
       else cancel();
@@ -152,6 +207,35 @@ function createSelection(surface, board, map, gm, api, stateAPI, measurements) {
     else {
       preview = void 0;
       publish();
+    }
+  }
+  async function saveRadius(source, focus = false) {
+    busy = true;
+    notice.hidden = true;
+    cancelAnimationFrame(rangeFrame);
+    rangeFrame = void 0;
+    try {
+      if (source.kind === "light") await api.command("lights", "update", { light_id: source.id, dim_radius: source.dim_radius, bright_radius: source.bright_radius });
+      else await window.gravewrightTableMedia.areaCommand("spatial-sounds", "update", { rid: source.id, expected_version: source.version, patch: { radius: source.radius * soundUnit() } });
+      await api.read();
+    } catch (error) {
+      if (!signal.aborted) {
+        notice.textContent = error.message;
+        notice.hidden = false;
+        try {
+          await api.read();
+        } catch (refreshError) {
+          notice.textContent += "\n" + refreshError.message;
+        }
+      }
+    } finally {
+      busy = false;
+      rangePreview = void 0;
+      if (!signal.aborted) {
+        if (source.kind === "light") void board.update({ state });
+        paint();
+        if (focus) svg.querySelector("[data-radius-resize][role=slider]")?.focus();
+      }
     }
   }
   async function saveResize(image) {
@@ -289,6 +373,14 @@ function createSelection(surface, board, map, gm, api, stateAPI, measurements) {
   }
   function key(e) {
     if (!active() || e.target.closest?.("input,textarea,select,[contenteditable=true],[role=dialog],[role=alertdialog]") || document.querySelector(".ownership-modal-overlay:not([hidden])")) return;
+    if (gm && e.target.hasAttribute?.("data-radius-resize") && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+      const object = chosen()[0], source = object?.data;
+      if (!source || busy) return;
+      stop(e);
+      const step = (e.shiftKey ? 1 : 0.1) * (["ArrowUp", "ArrowRight"].includes(e.key) ? 1 : -1);
+      void saveRadius({ ...source, kind: object.kind, ...object.kind === "light" ? resizeLight(source, source.dim_radius + step) : { radius: soundRadius(source.radius + step) } }, true);
+      return;
+    }
     if (e.target.closest?.(".image-workspace")) return;
     if (e.target.hasAttribute?.("data-image-resize") && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
       const image = chosen()[0]?.data;
@@ -331,6 +423,12 @@ function createSelection(surface, board, map, gm, api, stateAPI, measurements) {
     if (!mixed()) select((window.gravewrightTokenSelection || []).map((id) => "token:" + id));
   }, { signal });
   window.addEventListener("gravewright:map-viewport", paint, { signal });
+  window.addEventListener("gravewright:resources", ({ detail }) => {
+    if (detail.module === "audio" && detail.sceneId === map.id) {
+      state = { ...state, spatialSounds: detail.state.spatialSounds || [] };
+      paint();
+    }
+  }, { signal });
   return { update(next) {
     if (selectionScope !== scope()) {
       cancel();

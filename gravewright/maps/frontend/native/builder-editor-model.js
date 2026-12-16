@@ -4,9 +4,9 @@ import { PARTICLE_DEFAULTS } from '../features/effects/model/particle-profiles.j
 import { shaderPresets } from '../features/scene-layers/lib/shader-presets.js';
 
 const fields = {
-    lights: ['bright_radius', 'dim_radius', 'intensity', 'color', 'enabled', 'angle', 'rotation', 'animation'],
+    lights: ['bright_radius', 'dim_radius', 'intensity', 'color', 'enabled', 'angle', 'rotation', 'animation', 'provides_vision'],
     particles: ['kind', 'scale', 'density', 'color', 'enabled', 'rotation', 'light_response', 'light_emission'],
-    shaders: ['name', 'source', 'radius', 'scale', 'intensity', 'opacity', 'speed', 'color', 'rotation', 'blend_mode', 'enabled', 'light_response', 'light_emission'],
+    shaders: ['name', 'source', 'radius', 'scale', 'intensity', 'opacity', 'speed', 'color', 'rotation', 'blend_mode', 'enabled', 'light_response', 'light_emission', 'provides_vision'],
 };
 const radiusFields = { bright_radius: 'brightRadius', dim_radius: 'dimRadius' };
 const presetSource = /^gravewright-preset:\/\/([^/]+)\/v1$/;
@@ -39,6 +39,7 @@ export function validateBuilderNativeDraft(kind, draft) {
         if (typeof draft[key] !== 'number' || !Number.isFinite(draft[key]) || draft[key] < min || draft[key] > max) throw new Error(invalid);
     }
     if (typeof draft.enabled !== 'boolean' || !/^#[0-9a-f]{6}$/i.test(draft.color)) throw new Error(invalid);
+    if (kind !== 'particles' && typeof draft.provides_vision !== 'boolean') throw new Error(invalid);
     if (kind === 'lights' && !['none', 'torch', 'pulse', 'candle', 'fire', 'arcane', 'smoke'].includes(draft.animation)) throw new Error(invalid);
     if (kind === 'particles' && !Object.hasOwn(PARTICLE_DEFAULTS, draft.kind)) throw new Error(invalid);
     if (kind === 'shaders') {

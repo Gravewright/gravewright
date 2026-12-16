@@ -289,7 +289,16 @@ export function sourceController(element, options) {
     const listeners = Object.entries(events).map(([name, fn]) => { const handler = (e) => { fn(e); options.repaint(); }; element.addEventListener(name, handler); return [name, handler]; });
     const key = (e) => { keyboard(e); options.repaint(); };
     document.addEventListener('keydown', key, true);
-    return { get view() { return { items: items.value, selection: selection.value, selected: selected.value, clipboard: clipboard.value, context: context.value, picker: picker.value, lightChoice: lightChoice.value, editor: editor.value, editing: editing.value, draft: draft.value, error: error.value, busy: busy.value, clearConfirm: clearConfirm.value, delta: delta.value, marquee: marquee.value }; }, call(name, ...args) { const methods = { open, action, choose, closePicker, closeEditor, changed, save, copy, paste, remove, clear, closeMenu: () => context.value = undefined, closeClear: () => clearConfirm.value = false }; const result = methods[name](...args); options.repaint(); return result; }, update(next) { Object.assign(props, next); const available = new Set(items.value.map(e => e.key)); selection.value = selection.value.filter(k => available.has(k)); options.repaint(); }, destroy() { if (saveTimer && editor.value === 'light' && editing.value) {
+    return { get view() { return { items: items.value, selection: selection.value, selected: selected.value, clipboard: clipboard.value, context: context.value, picker: picker.value, lightChoice: lightChoice.value, editor: editor.value, editing: editing.value, draft: draft.value, error: error.value, busy: busy.value, clearConfirm: clearConfirm.value, delta: delta.value, marquee: marquee.value }; }, call(name, ...args) { const methods = { open, action, choose, closePicker, closeEditor, changed, save, copy, paste, remove, clear, closeMenu: () => context.value = undefined, closeClear: () => clearConfirm.value = false }; const result = methods[name](...args); options.repaint(); return result; }, update(next) {
+        // Keep an open light editor aligned with direct on-map radius changes.
+        if (next.state && editor.value === 'light' && editing.value) {
+            const before = props.state.lights.find(light => light.id === editing.value);
+            const after = next.state.lights.find(light => light.id === editing.value);
+            if (before && after) for (const field of ['dim_radius', 'bright_radius']) {
+                if (draft.value[field] === before[field]) draft.value[field] = after[field];
+            }
+        }
+        Object.assign(props, next); const available = new Set(items.value.map(e => e.key)); selection.value = selection.value.filter(k => available.has(k)); options.repaint(); }, destroy() { if (saveTimer && editor.value === 'light' && editing.value) {
             const data = { ...payload('light', draft.value), light_id: editing.value };
             queue = queue.then(() => writer.command(containerId, blockId, 'lights', 'update', data)).catch(() => { });
         } closed = true; abort.abort(); clearTimeout(saveTimer); clearTimeout(shaderTimer); cancelAnimationFrame(previewFrame); validator.dispose(); for (const [name, fn] of listeners)

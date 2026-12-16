@@ -65,9 +65,11 @@ test('worker misses keep the previous polygon, translated, until the newest answ
     assert.equal(polygons.pending, false);
     assert.deepEqual([...updates.at(-1)[0].polygon], [0, 0, 10, 0, 10, 10]);
     const moved = polygons.update([{ ...torch, x: 130, y: 90 }], walls, cell, width, height);
+    assert.equal(moved[0].visionReady, false, 'a stale polygon cannot reveal shared vision');
     assert.deepEqual([...moved[0].polygon], [30, -10, 40, -10, 40, 0], 'the old shape follows the light meanwhile');
     assert.equal(worker.messages.at(-1).sources[0].x, 130);
     worker.answer([new Float64Array([1, 2, 3, 4, 5, 6])]);
+    assert.equal(updates.at(-1)[0].visionReady, true);
     assert.deepEqual([...updates.at(-1)[0].polygon], [1, 2, 3, 4, 5, 6]);
     polygons.dispose();
     assert.ok(worker.terminated);

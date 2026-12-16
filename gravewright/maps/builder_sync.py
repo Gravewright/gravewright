@@ -79,7 +79,7 @@ def projection(data, kind, cell, mapping):
         result.update(x=data["x"] / cell, y=data["y"] / cell,
                       brightRadius=data["bright_radius"], dimRadius=data["dim_radius"])
         result.update({key: deepcopy(data[key]) for key in
-                       ("color", "intensity", "rotation", "angle", "animation", "elevation") if key in data})
+                       ("color", "intensity", "rotation", "angle", "animation", "elevation", "provides_vision") if key in data})
     elif kind in NATIVE_EFFECT_FIELDS:
         result.update(x=data["x"] / cell, y=data["y"] / cell)
         result.update({key: deepcopy(data[key]) for key in NATIVE_EFFECT_FIELDS[kind]

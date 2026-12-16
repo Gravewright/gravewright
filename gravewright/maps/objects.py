@@ -110,6 +110,7 @@ def light(raw, previous=None):
         "animation": "none",
         "color": "#ffd8a8",
         "enabled": True,
+        "provides_vision": False,
         "elevation": 0,
         **(previous or {}),
         **raw,
@@ -131,6 +132,7 @@ def light(raw, previous=None):
         p["animation"], {"none", "torch", "pulse", "candle", "fire", "arcane", "smoke"}
     )
     data["enabled"] = boolean(p["enabled"])
+    data["provides_vision"] = boolean(p["provides_vision"])
     return copy_name(data, p)
 
 

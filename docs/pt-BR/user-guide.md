@@ -110,6 +110,37 @@ assistente para verificar o trabalho existente e continuar.
 
 ## Durante a partida
 
+Jogadores só veem os controles de portas quando um token que controlam tem visão
+da porta. Alcance de visão, paredes, elevação e névoa manual são respeitados; sem
+um token apto, nenhum controle de porta aparece. A visibilidade acompanha o
+movimento e as mudanças de visão do token. O GM mantém os controles. Para operar
+a porta, o token do jogador também precisa estar a até uma célula; portas
+trancadas precisam ser destrancadas primeiro.
+
+No editor de uma luz, **Revelar visão** permite que a fonte revele sua área
+iluminada aos jogadores, mesmo sem um token ali. O mesmo checkbox aparece em
+shaders com **Emitir luz** acima de zero. Ele começa desmarcado, fica salvo na
+fonte e respeita paredes que bloqueiam luz, alcance e direção. Desligar a fonte
+ou sua emissão remove essa visão compartilhada; a névoa manual continua valendo.
+Portas nessa área tornam-se visíveis, mas o alcance para operá-las ainda exige
+um token do jogador.
+
+Como GM, selecione uma luz na camada Iluminação para ver seu raio no mapa.
+Arraste a borda do círculo ou sua alça para redimensionar com prévia em tempo
+real; soltar salva o raio e Escape cancela. Os alcances de luz forte e fraca
+mudam proporcionalmente. A alça focada também aceita as setas (Shift aumenta
+o passo). Luzes ilimitadas não têm contorno finito; defina um raio de luz fraca
+finito no editor para usar esse controle. O contorno mostra o alcance configurado;
+paredes e cones direcionais continuam limitando a iluminação real. Jogadores
+não veem esses controles de edição.
+
+O mesmo controle de raio está disponível ao GM para uma fonte selecionada na
+camada Som. Arraste a borda ou a alça, solte para salvar ou pressione Escape para
+cancelar. No editor da fonte, **Aumentar volume ao se aproximar da origem** ajusta
+o volume pela distância dos tokens controlados. Desmarque para manter volume
+constante dentro do raio; fora dele a fonte fica inaudível. A atenuação por paredes
+continua valendo quando ativada. Fontes existentes preservam seu comportamento.
+
 Abra **Mapas mentais**, **Pistas** e **Relógios** pelos ícones no dock inferior.
 Passe o mouse ou foque um ícone para ver sua dica. O gestor de campanha mantém
 essas ferramentas na barra lateral.

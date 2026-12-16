@@ -76,7 +76,7 @@ LIMITS = _Limits()
 NATIVE_EFFECT_FIELDS = {
     "particles": ("kind", "scale", "density", "color", "enabled", "rotation", "light_response", "light_emission"),
     "shaders": ("name", "source", "radius", "scale", "intensity", "opacity", "speed", "color", "rotation",
-                "blend_mode", "enabled", "light_response", "light_emission"),
+                "blend_mode", "enabled", "light_response", "light_emission", "provides_vision"),
 }
 LIVE_ENABLED_KINDS = ("lights", "particles", "shaders")
 WALL_PROPERTY_FIELDS = ("presentation", "behavior", "vertical", "discovered")
@@ -793,16 +793,18 @@ def clean_document(raw, who, *, scene_id=None):
                 raise services.MapError("A decoration lies outside the map.")
             doc["decorations"].append(row)
         for item in raw.get("lights", []):
-            row = base(item, "light", ("id", "x", "y", "brightRadius", "dimRadius", "color", "intensity", "enabled", "rotation", "angle", "animation", "elevation"))
+            row = base(item, "light", ("id", "x", "y", "brightRadius", "dimRadius", "color", "intensity", "enabled", "rotation", "angle", "animation", "elevation", "provides_vision"))
             row.pop("assetId")
             row["x"] = number(item.get("x"), 0, bound_columns, "light x")
             row["y"] = number(item.get("y"), 0, bound_rows, "light y")
             native = objects.light({"x": row["x"], "y": row["y"],
                                     "bright_radius": item.get("brightRadius"), "dim_radius": item.get("dimRadius"),
                                     **{key: item.get(key) for key in ("color", "intensity", "enabled")},
-                                    **{key: item[key] for key in ("rotation", "angle", "animation", "elevation") if key in item}})
+                                    **{key: item[key] for key in ("rotation", "angle", "animation", "elevation", "provides_vision") if key in item}})
             row.update(brightRadius=native["bright_radius"], dimRadius=native["dim_radius"],
                        **{key: native[key] for key in ("color", "intensity", "enabled", "rotation", "angle", "animation")})
+            if "provides_vision" in item:
+                row["provides_vision"] = native["provides_vision"]
             if "elevation" in item:
                 row["elevation"] = native["elevation"]
             doc["lights"].append(row)
@@ -816,6 +818,8 @@ def clean_document(raw, who, *, scene_id=None):
                 native = effect(kind, {"x": row["x"], "y": row["y"],
                                        **{key: item[key] for key in allowed if key in item}})
                 row.update({key: native[key] for key in allowed})
+                if "provides_vision" not in item:
+                    row.pop("provides_vision", None)
                 doc[kind].append(row)
         # Light targets refer to authored source IDs, so validate graphs after
         # every source object has been collected, independently of list order.
@@ -1097,13 +1101,13 @@ def native_objects(doc, scene, *, dynamic_planes=(), stored=None):
     for row in doc.get("lights", []):
         data = objects.light({"x": row["x"] * cell, "y": row["y"] * cell,
                               "bright_radius": row["brightRadius"], "dim_radius": row["dimRadius"],
-                              **{key: row[key] for key in ("color", "intensity", "enabled", "rotation", "angle", "animation", "elevation") if key in row}})
+                              **{key: row[key] for key in ("color", "intensity", "enabled", "rotation", "angle", "animation", "elevation", "provides_vision") if key in row}})
         append(row["id"], "lights", data, row)
     from .extra_objects import effect
     for kind, allowed in NATIVE_EFFECT_FIELDS.items():
         for row in doc.get(kind, []):
             data = effect(kind, {"x": row["x"] * cell, "y": row["y"] * cell,
-                                 **{key: row[key] for key in allowed}})
+                                 **{key: row[key] for key in allowed if key in row}})
             append(row["id"], kind, data, row)
     visible_layers = {layer["id"]: layer["visible"] for layer in doc.get("layers", [])}
     for row in doc.get("regions", []):

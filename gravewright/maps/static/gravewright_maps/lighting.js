@@ -242,7 +242,7 @@ export function lightingWorkspace(surface, board, map, gm, api) {
       editor.dataset.id = view.editing;
       editor.querySelector("header button").onclick = () =>
         controller.call("closeEditor");
-      for (const event of ["pointerdown", "wheel", "keydown"])
+      for (const event of ["pointerdown", "wheel", "keydown", "click"])
         editor.addEventListener(event, (e) => e.stopPropagation());
       editor.oninput = (e) => {
         const input = e.target;

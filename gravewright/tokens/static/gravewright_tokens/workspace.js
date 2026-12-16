@@ -751,6 +751,7 @@ export function createTokens(surface, board, map, gm, initial) {
       .filter(
         (t) =>
           t.visionEnabled !== false &&
+          (gm || !t.hidden) &&
           (preview ? v.selected.includes(t.id) : !gm && t.canControl),
       )
       .map((t) => ({
@@ -771,6 +772,9 @@ export function createTokens(surface, board, map, gm, initial) {
     if (key !== lastRender) {
       lastRender = key;
       board.update(presentation);
+      window.dispatchEvent(new CustomEvent('gravewright:token-vision', {
+        detail: { sceneId: map.id, vision: presentation.tokenPresentation.vision },
+      }));
     }
     dialog(v);
   }

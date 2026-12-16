@@ -35,6 +35,7 @@ var SceneLayers = class {
   #effectRun = 0;
   #doorRun = 0;
   #visionKey = "";
+  #visionState;
   #fogLayer;
   #fogTexture;
   #fogCanvas;
@@ -353,6 +354,7 @@ var SceneLayers = class {
     this.#zoneLayer = void 0;
     this.#zoneKey = "";
     this.#visionKey = "";
+    this.#visionState = void 0;
     this.#lightState = void 0;
     this.#lightPolygons?.dispose();
     this.#lightPolygons = void 0;
@@ -412,7 +414,7 @@ var SceneLayers = class {
       const sceneIdentity = JSON.stringify([state.containerId, state.blockId, state.sceneId, gm]);
       this.clear(sceneIdentity === this.#sceneIdentity);
       this.#sceneIdentity = sceneIdentity;
-      this.#mount(profile);
+      this.#mount(profile, width, height);
       last = void 0;
     }
     this.#last = keys;
@@ -439,7 +441,7 @@ var SceneLayers = class {
     }
     const awaitingLights = last && !limited && !changed.lighting && this.#lightPolygons.pending && this.#visionIdentity === "gm" && visionKey === this.#visionKey;
     if (awaitingLights) {
-    } else if (!last || changed.walls || changed.lighting || effects && !limited) {
+    } else if (!last || changed.walls || changed.lighting || effects) {
       this.#visionKey = visionKey;
       this.darkness(
         { ...this.#lightState, vision: state.vision, previewTokenVision: state.previewTokenVision },
@@ -455,7 +457,7 @@ var SceneLayers = class {
     this.board.invalidate?.();
   }
   /** Mounted layers and resources shared by every part of one scene. */
-  #mount(profile) {
+  #mount(profile, width, height) {
     this.#profile = profile;
     this.#quality = effectQuality(profile);
     this.#started = performance.now();
@@ -469,7 +471,10 @@ var SceneLayers = class {
     this.#drawingLayer = this.layer("drawings", 185);
     this.#drawingLayer.visible = !this.#drawingOverlay;
     this.#cardLayer = this.layer("cards", 210);
+    const lightBounds = new Graphics().rect(0, 0, width, height).fill("white");
+    this.layer("light-bounds", 239).addChild(lightBounds);
     this.#lightLayer = this.layer("lights", 240);
+    this.#lightLayer.mask = lightBounds;
     this.#shaderLayer = this.layer("shaders", 245);
     this.#particleLayer = this.layer("particles", 250);
     const canvas = document.createElement("canvas");
@@ -750,9 +755,9 @@ var SceneLayers = class {
     if (this.#closed || !this.#lightLayer) return;
     this.mountLights(rows);
     this.#startEffects();
-    const state = this.#lightState;
-    if (state && this.#visionIdentity === "gm" && sceneDarkness(state.lighting) > 0)
-      this.paintDarkness({ ...state, previewTokenVision: false }, ...this.#geometry, this.#gm, []);
+    const state = this.#visionState;
+    if (state && sceneDarkness(state.lighting) > 0)
+      this.paintDarkness(state, ...this.#geometry, this.#gm, this.#visionPolygons);
     this.board.invalidate?.();
   }
   mountParticles(rows, cell) {
@@ -847,6 +852,7 @@ var SceneLayers = class {
     this.#visionCanvas = void 0;
   }
   queueVision(state, cell, width, height, gm) {
+    this.#visionState = state;
     if (sceneDarkness(state.lighting) === 0) {
       this.clearVision();
       return;
@@ -884,6 +890,7 @@ var SceneLayers = class {
     ]));
   }
   darkness(state, cell, width, height, gm) {
+    this.#visionState = state;
     const darkness = sceneDarkness(state.lighting);
     if (darkness === 0) {
       this.clearVision();
@@ -951,7 +958,8 @@ var SceneLayers = class {
       ctx.save();
       ctx.globalCompositeOperation = "destination-out";
       ctx.fillStyle = "#000";
-      for (const polygon of polygons) {
+      const shared = this.#lightRows.filter(({ light, visionReady }) => visionReady && light.provides_vision === true && light.enabled && light.intensity > 0);
+      for (const polygon of [...polygons, ...shared.map((row) => row.polygon)]) {
         ctx.beginPath();
         for (let i = 0; i < polygon.length; i += 2)
           if (i === 0) ctx.moveTo(polygon[i], polygon[i + 1]);

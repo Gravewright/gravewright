@@ -15,6 +15,7 @@ from gravewright.tokens.models import Token
 @override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class SpatialProjectionTests(TestCase):
     setUp = fixtures.TableModuleTests.setUp
+    command = fixtures.TableModuleTests.command
 
     def prepare(self):
         self.scene.visibility = 'players'
@@ -83,3 +84,29 @@ class SpatialProjectionTests(TestCase):
         self.source(x=-50, falloff='smooth', occlusion=False)
         values = {row['falloff']: row['effectiveGain'] for row in self.state()['spatialSounds']}
         self.assertEqual(values, {'constant': .8, 'linear': 0, 'smooth': 0})
+
+    def test_radius_and_proximity_updates_preserve_permissions_and_versions(self):
+        from gravewright.maps.services import MapError
+        self.prepare()
+        source = self.source(falloff='constant', occlusion=False)
+        patch = {'sceneId': str(self.scene.pk), 'id': str(source.pk),
+                 'version': source.version, 'radius': 2, 'falloff': 'smooth'}
+        with self.assertRaises(MapError):
+            self.command('audio', 'spatial-update', patch, self.player)
+        self.command('audio', 'spatial-update', patch)
+        source.refresh_from_db()
+        self.assertEqual(source.data['radius'], 2)
+        self.assertEqual(source.data['falloff'], 'smooth')
+        near = self.state()['spatialSounds'][0]['effectiveGain']
+        self.token.grid_x = 1
+        self.token.save(update_fields=['grid_x'])
+        far = self.state()['spatialSounds'][0]['effectiveGain']
+        self.assertGreater(near, far)
+        with self.assertRaises(MapError):
+            self.command('audio', 'spatial-update', patch)
+        self.command('audio', 'spatial-update', {
+            **patch, 'version': source.version, 'falloff': 'constant'})
+        self.assertEqual(self.state()['spatialSounds'][0]['effectiveGain'], .8)
+        self.token.grid_x = 3
+        self.token.save(update_fields=['grid_x'])
+        self.assertEqual(self.state()['spatialSounds'][0]['effectiveGain'], 0)

@@ -35,6 +35,7 @@ export class SceneLayers {
     #effectRun = 0;
     #doorRun = 0;
     #visionKey = '';
+    #visionState;
     #fogLayer;
     #fogTexture;
     #fogCanvas;
@@ -319,6 +320,7 @@ export class SceneLayers {
         this.#zoneLayer = undefined;
         this.#zoneKey = '';
         this.#visionKey = '';
+        this.#visionState = undefined;
         this.#lightState = undefined;
         this.#lightPolygons?.dispose();
         this.#lightPolygons = undefined;
@@ -374,7 +376,7 @@ export class SceneLayers {
             const sceneIdentity = JSON.stringify([state.containerId, state.blockId, state.sceneId, gm]);
             this.clear(sceneIdentity === this.#sceneIdentity);
             this.#sceneIdentity = sceneIdentity;
-            this.#mount(profile);
+            this.#mount(profile, width, height);
             last = undefined;
         }
         this.#last = keys;
@@ -406,7 +408,7 @@ export class SceneLayers {
         const awaitingLights = last && !limited && !changed.lighting && this.#lightPolygons.pending
             && this.#visionIdentity === 'gm' && visionKey === this.#visionKey;
         if (awaitingLights) { /* #lightRowsReady paints the veil. */ }
-        else if (!last || changed.walls || changed.lighting || effects && !limited) {
+        else if (!last || changed.walls || changed.lighting || effects) {
             this.#visionKey = visionKey;
             this.darkness({ ...this.#lightState, vision: state.vision, previewTokenVision: state.previewTokenVision },
                 cell, width, height, gm);
@@ -418,7 +420,7 @@ export class SceneLayers {
         this.board.invalidate?.();
     }
     /** Mounted layers and resources shared by every part of one scene. */
-    #mount(profile) {
+    #mount(profile, width, height) {
         this.#profile = profile;
         this.#quality = effectQuality(profile);
         this.#started = performance.now();
@@ -432,7 +434,12 @@ export class SceneLayers {
         this.#drawingLayer = this.layer("drawings", 185);
         this.#drawingLayer.visible = !this.#drawingOverlay;
         this.#cardLayer = this.layer("cards", 210);
+        // Wall occlusion can extend beyond the image; keep additive light inside
+        // the scene, including while cached polygons follow a moving light.
+        const lightBounds = new Graphics().rect(0, 0, width, height).fill('white');
+        this.layer('light-bounds', 239).addChild(lightBounds);
         this.#lightLayer = this.layer("lights", 240);
+        this.#lightLayer.mask = lightBounds;
         this.#shaderLayer = this.layer("shaders", 245);
         this.#particleLayer = this.layer("particles", 250);
         const canvas = document.createElement('canvas');
@@ -705,11 +712,9 @@ export class SceneLayers {
         if (this.#closed || !this.#lightLayer) return;
         this.mountLights(rows);
         this.#startEffects();
-        // Only the GM's unrestricted veil cuts light polygons; a token preview or a
-        // player's veil follows vision alone. The stored state may predate a preview toggle.
-        const state = this.#lightState;
-        if (state && this.#visionIdentity === 'gm' && sceneDarkness(state.lighting) > 0)
-            this.paintDarkness({ ...state, previewTokenVision: false }, ...this.#geometry, this.#gm, []);
+        const state = this.#visionState;
+        if (state && sceneDarkness(state.lighting) > 0)
+            this.paintDarkness(state, ...this.#geometry, this.#gm, this.#visionPolygons);
         this.board.invalidate?.();
     }
     mountParticles(rows, cell) {
@@ -799,6 +804,7 @@ export class SceneLayers {
         this.#visionCanvas = undefined;
     }
     queueVision(state, cell, width, height, gm) {
+        this.#visionState = state;
         if (sceneDarkness(state.lighting) === 0) { this.clearVision(); return; }
         // Revoke old observers before yielding; a worker may finish before RAF.
         const identity = this.visionIdentity(state, gm);
@@ -831,6 +837,7 @@ export class SceneLayers {
             source.radius, source.elevation, source.angle, source.rotation]));
     }
     darkness(state, cell, width, height, gm) {
+        this.#visionState = state;
         const darkness = sceneDarkness(state.lighting);
         if (darkness === 0) {
             this.clearVision();
@@ -905,7 +912,8 @@ export class SceneLayers {
             ctx.save();
             ctx.globalCompositeOperation = "destination-out";
             ctx.fillStyle = "#000";
-            for (const polygon of polygons) {
+            const shared = this.#lightRows.filter(({ light, visionReady }) => visionReady && light.provides_vision === true && light.enabled && light.intensity > 0);
+            for (const polygon of [...polygons, ...shared.map(row => row.polygon)]) {
                 ctx.beginPath();
                 for (let i = 0; i < polygon.length; i += 2)
                     if (i === 0) ctx.moveTo(polygon[i], polygon[i + 1]);

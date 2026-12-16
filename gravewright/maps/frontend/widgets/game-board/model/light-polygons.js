@@ -128,7 +128,7 @@ export class LightPolygons {
                 const dx = light.x - entry.x, dy = light.y - entry.y;
                 polygon = Float64Array.from(polygon, (value, index) => value + (index % 2 ? dy : dx));
             }
-            rows.push({ light, radius, polygon });
+            rows.push({ light, radius, polygon, visionReady: entry.valid && entry.geometry === geometry });
         }
         return rows;
     }

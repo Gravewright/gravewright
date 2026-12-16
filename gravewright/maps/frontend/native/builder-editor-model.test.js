@@ -5,6 +5,18 @@ import { createLight, createParticle, createShader, shaderPresets } from './buil
 
 const identify = item => ({ id: 'source-id', layerId: 'custom-layer', ...item, authored: { reference: 'preserved' } });
 
+test('light and shader shared vision survives the native editor round trip', () => {
+    for (const [kind, source] of [['lights', createLight()], ['shaders', createShader()]]) {
+        const draft = builderNativeDraft(kind, source);
+        assert.equal(draft.provides_vision, false);
+        draft.provides_vision = true;
+        const next = builderNativeItem(kind, source, draft);
+        assert.equal(builderNativeDraft(kind, next).provides_vision, true);
+        draft.provides_vision = 'true';
+        assert.throws(() => builderNativeItem(kind, source, draft));
+    }
+});
+
 test('private native drafts leave source objects unchanged and no-op saves preserve absent legacy fields', () => {
     for (const [kind, item] of [['lights', createLight()], ['particles', createParticle()], ['shaders', createShader()]]) {
         const source = identify(item), before = structuredClone(source), draft = builderNativeDraft(kind, source);

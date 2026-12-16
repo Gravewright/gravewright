@@ -30,7 +30,7 @@ class BuilderEffectTests(TestCase):
         self.legacy = deepcopy(self.doc)
         self.doc = expanded.BuilderExpansionTests.expanded(self)
         layer = self.doc["layers"][0]["id"]
-        self.doc["lights"][0].update(animation="arcane", angle=95, rotation=135, elevation=3.5)
+        self.doc["lights"][0].update(animation="arcane", angle=95, rotation=135, elevation=3.5, provides_vision=True)
         self.doc["particles"] = [{"id": str(uuid.uuid4()), "layerId": layer, "x": 1.25, "y": 2.5,
             "kind": "firefly", "scale": 4.5, "density": .75, "color": "#eedd44", "enabled": True,
             "rotation": 270, "light_response": .4, "light_emission": 1.2}]
@@ -38,7 +38,7 @@ class BuilderEffectTests(TestCase):
             "name": "Swirling mist", "source": "void main() { finalColor = vec4(uColor * 0.2, 0.2); }",
             "radius": 2.75, "scale": 1.25, "intensity": .45, "opacity": .6, "speed": 1.5,
             "color": "#5577aa", "rotation": 35, "blend_mode": "screen", "enabled": True,
-            "light_response": .3, "light_emission": .2}]
+            "light_response": .3, "light_emission": .2, "provides_vision": True}]
 
     def generated(self):
         saved = self.save()

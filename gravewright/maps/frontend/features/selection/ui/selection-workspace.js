@@ -4,6 +4,7 @@ import {applySelection,transformMeasures} from '../model/selection-commands.js';
 import {effects,translatedCopies} from '../../effects/model/effects.js';
 import {resizeImage} from '../../images/model/image-transform.js';
 import {previewBoardImage} from '../../images/model/image-preview.js';
+import {resizeLight} from '../../lighting/model/light-resize.js';
 import {text as gwText} from '../../../shared/config/i18n/text.js';
 import {isGMImage,canMoveImageToGame} from '../../images/model/image-layer.js';
 
@@ -15,7 +16,9 @@ export function createSelection(surface,board,map,gm,api,stateAPI,measurements){
  const abort=new AbortController(),signal=abort.signal,svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
  svg.classList.add('selection-workspace');svg.setAttribute('aria-label','Scene object selection');surface.append(svg);
  const notice=document.createElement('p');notice.className='selection-workspace__error';notice.hidden=true;surface.append(notice);
- let state=api.state,selected=[],drag,preview,resizePreview,busy=false,menu,dialog,timer,pingTimer,clipboard=[],lastPoint={x:0,y:0};
+ let state=api.state,selected=[],drag,preview,resizePreview,rangePreview,rangeFrame,busy=false,menu,dialog,timer,pingTimer,clipboard=[],lastPoint={x:0,y:0};
+ const soundUnit=()=>cell()/(map.measureValue||1);
+ const soundRadius=value=>Math.max(.01,Math.min(1e6,Math.round(value*100)/100));
  const cell=()=>map.gridSize*map.imageScale,origin=()=>({x:(map.gridOffsetX||0)*map.imageScale,y:(map.gridOffsetY||0)*map.imageScale});
  const active=()=>stateAPI.getPath('_tool')==='select'&&!document.querySelector('.grid-calibration-panel')&&document.querySelector('#table-workspace')?.dataset.role!=='streamer';
  const scope=()=>`${stateAPI.getPath('_layer')||'game'}:${stateAPI.getPath('_tool')}`;
@@ -35,6 +38,17 @@ export function createSelection(surface,board,map,gm,api,stateAPI,measurements){
   for(const o of all().filter(o=>['light','particle','shader','sound'].includes(o.kind)))group.append(node('circle',{cx:o.x,cy:o.y,r:5/v.scale,fill:o.kind==='sound'?'#65c9b8':'#cda5e8'}));
   for(const original of chosen()){
    if(original.kind==='token')continue;
+   if(gm&&['light','sound'].includes(original.kind)&&selected.length===1){
+    const source=rangePreview?.id===original.id?rangePreview:original.data,isLight=original.kind==='light',radius=isLight?source.dim_radius:source.radius,unit=isLight?cell():soundUnit(),kind=original.kind;
+    if(radius>0){
+     const at=preview?transformedPoint(original,preview.center,preview.dx,preview.dy,preview.angle):original,r=radius*unit;
+     group.append(node('circle',{cx:at.x,cy:at.y,r,fill:'none',stroke:'#ffe29a','stroke-width':2/v.scale,'pointer-events':'none',[`data-${kind}-range`]:original.id}));
+     group.append(node('circle',{cx:at.x,cy:at.y,r,fill:'none',stroke:'transparent','stroke-width':14/v.scale,'pointer-events':'stroke',cursor:'ew-resize',[`data-${kind}-resize`]:original.id,'data-radius-resize':kind}));
+     const handle=node('circle',{cx:at.x+r,cy:at.y,r:6/v.scale,fill:'#e9c46a',stroke:'#171d23','stroke-width':2/v.scale,'pointer-events':'all',cursor:'ew-resize',tabindex:0,role:'slider','aria-label':gwText(isLight?'Light radius':'Sound radius'),'aria-valuemin':isLight ? .1 : .01,'aria-valuemax':isLight?200:1e6,'aria-valuenow':radius,[`data-${kind}-resize`]:original.id,'data-radius-resize':kind});
+     const title=node('title',{});title.textContent=gwText('Drag to resize');handle.append(title);group.append(handle);
+    }
+    continue;
+   }
    const o=resizePreview?.id===original.id?{...original,...resizePreview,width:resizePreview.natural_width*resizePreview.scale,height:resizePreview.natural_height*resizePreview.scale}:original;
    const vertices=corners(o),points=vertices.map(p=>preview?transformedPoint(p,preview.center,preview.dx,preview.dy,preview.angle):p).map(p=>`${p.x},${p.y}`).join(' ');group.append(node('polygon',{points,fill:'#e1b46608',stroke:'#ffe29a','stroke-width':1.5/v.scale,'stroke-dasharray':`${5/v.scale} ${3/v.scale}`,'data-selected-object':o.key}));
    if(o.kind==='image'&&selected.length===1&&stateAPI.getPath('_layer')!=='composition')vertices.forEach((p,i)=>{
@@ -45,11 +59,12 @@ export function createSelection(surface,board,map,gm,api,stateAPI,measurements){
  }
  function publish(){const value=preview?{...preview,objects:drag?.objects||chosen()}:undefined;board.previewSelection?.(value);window.dispatchEvent(new CustomEvent('gravewright:selection-preview',{detail:value}));paint();}
  function select(keys){selected=keys;window.dispatchEvent(new CustomEvent('gravewright:mixed-selection',{detail:{ids:chosen().filter(o=>o.kind==='token').map(o=>o.id),mixed:mixed()}}));paint();}
- function cancel(){clearTimeout(timer);clearTimeout(pingTimer);if(drag&&surface.hasPointerCapture(drag.id))surface.releasePointerCapture(drag.id);drag=undefined;preview=undefined;if(resizePreview){resizePreview=undefined;void previewBoardImage(board,state);}menu?.remove();menu=undefined;publish();}
+ function cancel(){clearTimeout(timer);clearTimeout(pingTimer);cancelAnimationFrame(rangeFrame);rangeFrame=undefined;if(drag&&surface.hasPointerCapture(drag.id))surface.releasePointerCapture(drag.id);drag=undefined;preview=undefined;if(rangePreview){if(rangePreview.kind==='light')void board.update({state});rangePreview=undefined;}if(resizePreview){resizePreview=undefined;void previewBoardImage(board,state);}menu?.remove();menu=undefined;publish();}
  // Dedicated image controls own their gestures; capture listeners must let them through.
  const ignored=e=>e.target.closest('button,input,textarea,select,dialog,.gw-window,.directory-context-menu,.game-dock,.door-controls,.smart-image-controls,.image-workspace,.card-placement');
  function down(e){
   if(!active()||busy||e.button!==0||ignored(e))return;
+  if(gm&&e.target.closest('[data-radius-resize]')){const o=chosen()[0];if(!['light','sound'].includes(o?.kind)||selected.length!==1)return;stop(e);cancel();const p=point(e);drag={id:e.pointerId,from:p,to:p,moving:true,source:{...o.data,kind:o.kind}};surface.setPointerCapture(e.pointerId);return;}
   const p=point(e),handle=e.target.closest('[data-image-resize]');
   if(handle){const o=chosen()[0];if(o?.kind!=='image')return;stop(e);cancel();drag={id:e.pointerId,from:p,to:p,moving:true,image:{...o.data},corner:[{x:-1,y:-1},{x:1,y:-1},{x:1,y:1},{x:-1,y:1}][Number(handle.dataset.imageResize)]};surface.setPointerCapture(e.pointerId);return;}
   const o=pick(p);
@@ -63,14 +78,22 @@ export function createSelection(surface,board,map,gm,api,stateAPI,measurements){
   paint();
  }
  function move(e){if(!active())return;lastPoint=point(e);if(!drag||drag.id!==e.pointerId)return;stop(e);drag.to=lastPoint;
+  if(drag.source){const source=drag.source,distance=Math.hypot(lastPoint.x-source.x,lastPoint.y-source.y);rangePreview={...source,...(source.kind==='light'?resizeLight(source,distance/cell()):{radius:soundRadius(distance/soundUnit())})};if(!rangeFrame)rangeFrame=requestAnimationFrame(()=>{rangeFrame=undefined;if(!signal.aborted&&rangePreview){if(rangePreview.kind==='light')void board.update({state:{...state,lights:state.lights.map(light=>light.id===rangePreview.id?rangePreview:light)}});paint();}});return;}
   if(drag.image){resizePreview=resizeImage(drag.image,drag.corner,drag.from,lastPoint);void previewBoardImage(board,state,resizePreview);paint();return;}
   if(Math.hypot(lastPoint.x-drag.from.x,lastPoint.y-drag.from.y)*board.viewport().scale>10)clearTimeout(pingTimer);
   if(drag.moving){preview={center:centerOf(drag.objects),dx:lastPoint.x-drag.from.x,dy:lastPoint.y-drag.from.y,angle:0};publish();}
   else{const a=drag.from,b=lastPoint;select([...new Set([...drag.additive,...all().filter(o=>corners(o).every(p=>p.x>=Math.min(a.x,b.x)&&p.x<=Math.max(a.x,b.x)&&p.y>=Math.min(a.y,b.y)&&p.y<=Math.max(a.y,b.y))).map(o=>o.key)])]);}
  }
- function up(e){if(!drag||drag.id!==e.pointerId)return;move(e);stop(e);const t=preview,image=drag.image&&resizePreview,original=drag.image;clearTimeout(pingTimer);if(surface.hasPointerCapture(e.pointerId))surface.releasePointerCapture(e.pointerId);drag=undefined;
+ function up(e){if(!drag||drag.id!==e.pointerId)return;const moved=Math.hypot(point(e).x-drag.from.x,point(e).y-drag.from.y)*board.viewport().scale>3;if(drag.source&&!moved){stop(e);cancel();return;}move(e);stop(e);const t=preview,image=drag.image&&resizePreview,original=drag.image,source=drag.source&&rangePreview;clearTimeout(pingTimer);if(surface.hasPointerCapture(e.pointerId))surface.releasePointerCapture(e.pointerId);drag=undefined;
+  if(source){void saveRadius(source);return;}
   if(image){if(image.scale!==original.scale)void saveResize(image);else cancel();return;}
   if(t&&Math.abs(t.dx)+Math.abs(t.dy)>.5)void execute('transform',t);else{preview=undefined;publish();}
+ }
+ async function saveRadius(source,focus=false){
+  busy=true;notice.hidden=true;cancelAnimationFrame(rangeFrame);rangeFrame=undefined;
+  try{if(source.kind==='light')await api.command('lights','update',{light_id:source.id,dim_radius:source.dim_radius,bright_radius:source.bright_radius});else await window.gravewrightTableMedia.areaCommand('spatial-sounds','update',{rid:source.id,expected_version:source.version,patch:{radius:source.radius*soundUnit()}});await api.read();}
+  catch(error){if(!signal.aborted){notice.textContent=error.message;notice.hidden=false;try{await api.read();}catch(refreshError){notice.textContent+='\n'+refreshError.message;}}}
+  finally{busy=false;rangePreview=undefined;if(!signal.aborted){if(source.kind==='light')void board.update({state});paint();if(focus)svg.querySelector('[data-radius-resize][role=slider]')?.focus();}}
  }
  async function saveResize(image){
   busy=true;notice.hidden=true;
@@ -113,6 +136,7 @@ export function createSelection(surface,board,map,gm,api,stateAPI,measurements){
  function editObject(object,event){window.dispatchEvent(new CustomEvent('gravewright:selection-edit',{detail:{object,event}}));}
  function double(e){if(!active()||ignored(e))return;const o=pick(point(e));if(!o||o.kind==='token')return;stop(e);editObject(o,e);}
  function key(e){if(!active()||e.target.closest?.('input,textarea,select,[contenteditable=true],[role=dialog],[role=alertdialog]')||document.querySelector('.ownership-modal-overlay:not([hidden])'))return;
+  if(gm&&e.target.hasAttribute?.('data-radius-resize')&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)){const object=chosen()[0],source=object?.data;if(!source||busy)return;stop(e);const step=(e.shiftKey?1:.1)*(['ArrowUp','ArrowRight'].includes(e.key)?1:-1);void saveRadius({...source,kind:object.kind,...(object.kind==='light'?resizeLight(source,source.dim_radius+step):{radius:soundRadius(source.radius+step)})},true);return;}
   if(e.target.closest?.('.image-workspace'))return;
   if(e.target.hasAttribute?.('data-image-resize')&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)){
    const image=chosen()[0]?.data;if(!image||busy)return;stop(e);const corner=[{x:-1,y:-1},{x:1,y:-1},{x:1,y:1},{x:-1,y:1}][Number(e.target.dataset.imageResize)],factor=['ArrowUp','ArrowRight'].includes(e.key)?1.1:1/1.1,angle=image.rotation*Math.PI/180,dx=corner.x*image.natural_width*image.scale*(factor-1),dy=corner.y*image.natural_height*image.scale*(factor-1);
@@ -129,5 +153,6 @@ export function createSelection(surface,board,map,gm,api,stateAPI,measurements){
  window.addEventListener('keydown',key,{capture:true,signal});window.addEventListener('blur',cancel,{signal});
  window.addEventListener('gravewright:token-selection',()=>{if(!mixed())select((window.gravewrightTokenSelection||[]).map(id=>'token:'+id));},{signal});
  window.addEventListener('gravewright:map-viewport',paint,{signal});
+ window.addEventListener('gravewright:resources',({detail})=>{if(detail.module==='audio'&&detail.sceneId===map.id){state={...state,spatialSounds:detail.state.spatialSounds||[]};paint();}},{signal});
  return {update(next){if(selectionScope!==scope()){cancel();selected=[];selectionScope=scope();}state=next;const valid=new Set(all().map(o=>o.key));selected=selected.filter(k=>valid.has(k));if(!active()){cancel();selected=[];}paint();},destroy(){abort.abort();cancel();dialog?.close();svg.remove();notice.remove();}};
 }
