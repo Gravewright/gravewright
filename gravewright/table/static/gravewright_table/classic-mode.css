@@ -1,0 +1,62 @@
+/* Classic changes placement, never the component that owns an action or data. */
+body[data-interface-mode=classic] { --classic-sidebar-width:320px; --classic-rail-width:47px; --classic-bar-height:37px; --classic-tab-size:36px; --classic-side-space:var(--classic-sidebar-width); }
+body[data-classic-collapsed] { --classic-side-space:0px; }
+body[data-interface-mode=classic] #table-workspace { --game-dock-height:0px!important; }
+body[data-interface-mode=classic] .game-table__stage { inset:var(--game-menubar-height) var(--classic-side-space) 0 0; }
+body[data-interface-mode=classic] .game-table .game-dock { inset:calc(50% + var(--game-menubar-height) / 2) auto auto 0; width:var(--classic-rail-width); padding:var(--space-2) var(--space-1); transform:translateY(-50%); border:0; border-radius:0; background:transparent; box-shadow:none; backdrop-filter:none; align-items:center; pointer-events:none; }
+body[data-interface-mode=classic] .game-dock__row { flex-direction:column; flex-wrap:nowrap; align-items:center; width:100%; }
+body[data-interface-mode=classic] .game-dock [data-shortcut-layer] { flex-direction:column; gap:var(--space-half); flex-wrap:nowrap; max-height:calc(100dvh - 100px); overflow-y:auto; overflow-x:hidden; pointer-events:auto; }
+body[data-interface-mode=classic][data-classic-tools-collapsed] .game-dock [data-shortcut-layer] { display:none!important; }
+.classic-tools-toggle,.classic-restore { display:grid; place-items:center; flex-shrink:0; width:36px; height:28px; padding:var(--space-0); border:0; border-radius:var(--radius-sm); background:transparent; color:var(--text); cursor:pointer; pointer-events:auto; }
+.classic-tools-toggle svg,.classic-restore svg { width:16px; height:16px; }
+.classic-tools-toggle[aria-expanded=false] svg { transform:rotate(180deg); }
+.classic-tools-toggle:hover,.classic-restore:hover { background:var(--surface-raised); color:var(--accent); }
+.classic-tools-toggle:focus-visible { outline:2px solid var(--focus-ring); outline-offset:-2px; }
+body[data-interface-mode=classic] .game-dock :is([data-dock-primary],.game-dock__split,[data-dock-menu-toggle]) { display:none; }
+body[data-interface-mode=classic] .game-dock [data-shortcut-layer] .game-dock__item { width:36px; height:36px; min-height:36px; flex-shrink:0; border-radius:var(--radius-sm); background:none; box-shadow:none; outline:none; transform:none; color:var(--text); }
+body[data-interface-mode=classic] .game-dock [data-shortcut-layer] .game-dock__item::after { content:none; }
+body[data-interface-mode=classic] .game-dock [data-shortcut-layer] .game-dock__item:hover { color:var(--text-bright); }
+body[data-interface-mode=classic] .game-dock [data-shortcut-layer] :is(.game-dock__item--on,.game-dock__item[aria-expanded=true]) { color:var(--layer-accent,var(--accent)); }
+body[data-interface-mode=classic] .game-dock :is([data-shortcut-layer] .game-dock__item,[data-classic-tools-toggle]):focus-visible { outline:none; color:var(--text-bright); }
+body[data-interface-mode=classic] .game-dock :is([data-shortcut-layer] .game-dock__item,[data-classic-tools-toggle]):focus-visible svg { --table-icon-focus-scale:1.2; }
+body[data-interface-mode=classic] .game-dock [data-classic-tools-toggle] { background:none; box-shadow:none; }
+body[data-interface-mode=classic] .game-dock [data-shortcut-layer] .game-dock__tip { display:none; }
+body[data-interface-mode=classic] .game-dock__overflow { position:fixed; top:76px; right:var(--space-2); left:auto; bottom:auto; width:min(300px,calc(100vw - 24px)); max-height:calc(100dvh - 90px); transform:none; }
+body[data-interface-mode=classic] .game-dock__overflow .game-dock__group { display:flex; }
+.classic-sidebar { position:fixed; z-index:7; top:var(--game-menubar-height); right:0; bottom:0; width:var(--classic-sidebar-width); background:var(--surface); border-left:1px solid var(--border); }
+.classic-sidebar__bar { display:grid; grid-template-columns:minmax(0,var(--classic-tabs-track,1fr)) repeat(2,minmax(var(--classic-tab-size),1fr)); height:var(--classic-bar-height); border-bottom:1px solid var(--border); padding:var(--space-0) var(--space-1); }
+.classic-sidebar__tabs { display:flex; flex:1; min-width:0; overflow:hidden; }
+.classic-sidebar__bar button { display:grid; flex:1 1 0; width:100%; min-width:var(--classic-tab-size); min-height:36px; place-items:center; border:0; border-radius:0; padding:var(--space-0); background:transparent; color:var(--text-muted); cursor:pointer; }
+.classic-sidebar__bar > .classic-tools-toggle { align-self:center; height:28px; min-height:28px; border-radius:var(--radius-sm); color:var(--text); }
+.classic-sidebar__bar button svg { width:17px; height:17px; }
+.classic-sidebar__bar > .classic-tools-toggle svg { width:16px; height:16px; }
+.classic-sidebar__bar button[aria-selected=true],.classic-sidebar__bar .classic-sidebar__overflow-active { color:var(--accent); box-shadow:inset 0 -2px var(--accent); }
+.classic-sidebar button:hover { background:var(--surface-raised); color:var(--accent); }
+.classic-sidebar button:focus-visible,.classic-sidebar__resize:focus-visible,.classic-restore:focus-visible { outline:2px solid var(--focus-ring); outline-offset:-2px; }
+.classic-sidebar__empty { padding:var(--space-4); color:var(--text-muted); font-size:13px; }
+.classic-sidebar__resize { position:absolute; z-index:2; inset:0 auto 0 -3px; width:6px; cursor:col-resize; touch-action:none; }
+.classic-restore { position:fixed; z-index:8; top:calc(var(--game-menubar-height) + var(--space-3)); right:var(--space-3); }
+body[data-interface-mode=classic] [data-classic-docked] { position:fixed!important; top:calc(var(--game-menubar-height) + var(--classic-bar-height))!important; right:0!important; bottom:0!important; left:auto!important; width:var(--classic-sidebar-width)!important; height:calc(100dvh - var(--game-menubar-height) - var(--classic-bar-height))!important; min-width:0!important; min-height:0!important; max-width:none!important; max-height:none!important; transform:none!important; resize:none!important; border:0!important; border-left:1px solid var(--border)!important; border-radius:0!important; box-shadow:none!important; z-index:7!important; margin:var(--space-0)!important; overflow:hidden!important; }
+body[data-interface-mode=classic] [data-classic-docked]:not([data-classic-active]) { display:none!important; }
+body[data-interface-mode=classic] [data-classic-docked] > header { display:none!important; }
+body[data-interface-mode=classic] [data-classic-docked] > :is(.game-directory,.game-panel__chat,.clue-panel__body,.clock-panel__body,.mindmap-directory__body) { flex:1; min-height:0; overflow:auto; }
+body[data-interface-mode=classic] [data-classic-docked] { pointer-events:auto; }
+@media(max-width:760px) { body[data-interface-mode=classic] { --classic-sidebar-width:min(320px,calc(100vw - 47px))!important; --classic-side-space:0px; } .classic-sidebar__resize { display:none; } }
+
+.classic-panel-menu { position:fixed; z-index:15; top:calc(var(--game-menubar-height) + var(--classic-bar-height) + var(--space-1)); right:var(--space-2); display:grid; width:min(280px,calc(100vw - 24px)); max-height:calc(100dvh - 50px - var(--classic-bar-height)); overflow:auto; padding:var(--space-2); border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--surface); box-shadow:var(--shadow-window); }
+.classic-panel-menu button { display:flex; align-items:center; gap:var(--space-2); min-height:32px; padding:var(--space-1) var(--space-2); border:0; border-radius:var(--radius-sm); background:transparent; color:var(--text); font:inherit; font-size:13px; text-align:left; cursor:pointer; }
+.classic-panel-menu button:hover,.classic-panel-menu button:focus-visible { background:var(--accent-glow); color:var(--accent); }
+.classic-panel-menu svg { width:17px; height:17px; flex-shrink:0; }
+body[data-interface-mode=classic] .drawing-paint { left:calc(var(--classic-rail-width) + 8px); bottom:var(--space-3); transform:none; max-width:calc(100vw - 70px); }
+body[data-interface-mode=classic] [data-classic-docked] > .journal-directory { min-height:0; flex:1; overflow:auto; }
+/* Chrome sits above the hosted panel without intercepting its content. */
+.classic-sidebar { z-index:8; pointer-events:none; background:transparent; }
+.classic-sidebar__bar { background:var(--surface); pointer-events:auto; }
+.classic-sidebar__resize { pointer-events:auto; }
+.classic-sidebar__empty { background:var(--surface); }
+.classic-sidebar__bar .rpg-icon,.classic-panel-menu .rpg-icon { width:17px; height:17px; }
+body[data-interface-mode=classic] .game-dock [data-shortcut-layer] { padding:var(--space-0); background:transparent; }
+body[data-interface-mode=classic] .clock-hud { right:calc(var(--classic-side-space) + 12px); }
+body[data-interface-mode=classic] .clue-hud { left:calc(var(--classic-rail-width) + 12px); }
+/* Floating directories must not cover the settings modal. */
+.game-table .house-menu-scrim { z-index:50; }

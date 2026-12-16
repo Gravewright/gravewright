@@ -1,0 +1,54 @@
+/* Shared optical sizing for tabletop controls. Source SVGs remain unmodified. */
+:root { --table-icon-size:22px; --table-tool-icon-size:24px; }
+.game-dock { --table-icon-size:var(--table-tool-icon-size); }
+:is(.game-menubar,.game-dock,.classic-sidebar__bar,.classic-panel-menu) button svg[data-ui-icon],
+:is(.classic-tools-toggle,.classic-restore,.game-dice-tray > button) svg[data-ui-icon] {
+    width:var(--table-icon-size);
+    height:var(--table-icon-size);
+    min-width:var(--table-icon-size);
+    min-height:var(--table-icon-size);
+    flex-shrink:0;
+    transform-origin:center;
+    scale:calc(var(--table-icon-optical-scale,1) * var(--table-icon-focus-scale,1));
+}
+.game-menubar button,.classic-sidebar__bar button { color:var(--text); }
+
+/* Measured SVG bounds target 85% of the control box. Cards and journals
+   receive extra optical compensation for their separated shapes and detail. */
+svg[data-ui-icon="ArrowLeft"] { --table-icon-optical-scale:1.133; }
+svg[data-ui-icon="Atom"] { --table-icon-optical-scale:1.133; }
+svg[data-ui-icon="Books"] { --table-icon-optical-scale:1.088; }
+svg[data-ui-icon="CaretLeft"] { --table-icon-optical-scale:1.236; }
+svg[data-ui-icon="CaretRight"] { --table-icon-optical-scale:1.236; }
+svg[data-ui-icon="ChatCircleText"] { --table-icon-optical-scale:1.046; }
+svg[data-ui-icon="CircleHalf"] { --table-icon-optical-scale:1.046; }
+svg[data-ui-icon="Cursor"] { --table-icon-optical-scale:1.133; }
+svg[data-ui-icon="Door"] { --table-icon-optical-scale:0.971; }
+svg[data-ui-icon="DotsThree"] { --table-icon-optical-scale:1.360; }
+svg[data-ui-icon="Eye"] { --table-icon-optical-scale:0.907; }
+svg[data-ui-icon="FolderOpen"] { --table-icon-optical-scale:0.971; }
+svg[data-ui-icon="Gear"] { --table-icon-optical-scale:1.040; }
+svg[data-ui-icon="GridFour"] { --table-icon-optical-scale:1.236; }
+svg[data-ui-icon="Images"] { --table-icon-optical-scale:1.046; }
+svg[data-ui-icon="Lightbulb"] { --table-icon-optical-scale:0.971; }
+svg[data-ui-icon="MagicWand"] { --table-icon-optical-scale:1.007; }
+svg[data-ui-icon="MaskHappy"] { --table-icon-optical-scale:1.046; }
+svg[data-ui-icon="PencilSimple"] { --table-icon-optical-scale:1.088; }
+svg[data-ui-icon="RpgCards"] { --table-icon-optical-scale:1.080; }
+svg[data-ui-icon="RpgCombat"] { --table-icon-optical-scale:0.922; }
+svg[data-ui-icon="RpgDice"] { --table-icon-optical-scale:0.923; }
+svg[data-ui-icon="RpgInventory"] { --table-icon-optical-scale:0.917; }
+svg[data-ui-icon="RpgJournal"] { --table-icon-optical-scale:1.000; }
+svg[data-ui-icon="RpgMap"] { --table-icon-optical-scale:0.982; }
+svg[data-ui-icon="Ruler"] { --table-icon-optical-scale:0.971; }
+svg[data-ui-icon="Sparkle"] { --table-icon-optical-scale:0.938; }
+svg[data-ui-icon="SpeakerSlash"] { --table-icon-optical-scale:0.938; }
+svg[data-ui-icon="SunHorizon"] { --table-icon-optical-scale:0.907; }
+svg[data-ui-icon="Trash"] { --table-icon-optical-scale:1.046; }
+svg[data-ui-icon="UsersThree"] { --table-icon-optical-scale:0.907; }
+svg[data-ui-icon="Wall"] { --table-icon-optical-scale:1.046; }
+svg[data-ui-icon="Waveform"] { --table-icon-optical-scale:1.046; }
+svg[data-ui-icon="ArrowsLeftRight"] { --table-icon-optical-scale:1.236; }
+svg[data-ui-icon="ClockCounterClockwise"] { --table-icon-optical-scale:1.088; }
+svg[data-ui-icon="MagnifyingGlass"] { --table-icon-optical-scale:1.045; }
+svg[data-ui-icon="SlidersHorizontal"] { --table-icon-optical-scale:1.133; }

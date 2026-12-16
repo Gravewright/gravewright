@@ -9,7 +9,6 @@ import {imageInWorkspace} from '../features/images/model/image-layer.js';
 import {openRegionEditor} from '../features/regions/ui/region-editor.js';
 import Sources from '../features/scene-layers/ui/SceneSourcesWorkspace.native.js';
 import Library from '../features/table-library/ui/AssetUploadLibrary.native.js';
-import { vMovableResizable } from '../shared/lib/dom/movable-resizable.js';
 class HttpClient {
     signal;
     constructor(_base, signal = () => undefined) {
@@ -67,6 +66,7 @@ export function createTools(surface, board, map, gm, api, stateAPI) {
         // Everyone except streamers draws on the table layer; only GMs draw privately on the GM layer.
         const drawLayer = layer || 'game';
         const draw = tool === 'draw' && !streamer && (drawLayer === 'game' || gm && drawLayer === 'gm');
+        board.drawingOverlay?.(draw);
         if (draw && !drawing)
             drawing = Drawing(hosts.drawing, { ...common, props: { ...base(), gm, document: state.drawings, audience: drawLayer === 'gm' ? 'gm' : 'campaign' }, emit(type) { if (type === 'refresh')
                     void api.read(); if (type === 'close') {
@@ -111,7 +111,6 @@ export function createTools(surface, board, map, gm, api, stateAPI) {
         if (library) {
             library.destroy();
             library = undefined;
-            vMovableResizable.unmounted(libraryHost);
             libraryHost.remove();
             return;
         }
@@ -130,7 +129,6 @@ export function createTools(surface, board, map, gm, api, stateAPI) {
             library=index===1?window.gravewrightTableMedia.mountDecks(body):Library(body,{...common,props:{containerId:map.containerId,gm,revision:0},emit(){}});
             tabs.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===index)));
         });
-        vMovableResizable.mounted(libraryHost);
     }
     function editSelection({detail:{object,event}}){
         if(gm&&object.kind==='zone'&&object.data.region){
@@ -173,8 +171,7 @@ export function createTools(surface, board, map, gm, api, stateAPI) {
     window.addEventListener('click', click);
     window.addEventListener('gravewright:map-viewport', sync);
     sync();
-    return { update, setMap(next) { Object.assign(map, next); sync(); }, destroy() { closed = true; sharedMeasurements.destroy();measureError.remove();regionEditor?.close(true); window.removeEventListener('gravewright:selection-edit',editSelection); levers.destroy(); selection?.destroy(); drawing?.destroy(); images?.destroy(); effects?.destroy(); measurement.destroy(); library?.destroy(); if (libraryHost) {
-            vMovableResizable.unmounted(libraryHost);
+    return { update, setMap(next) { Object.assign(map, next); sync(); }, destroy() { closed = true; sharedMeasurements.destroy();measureError.remove();regionEditor?.close(true); window.removeEventListener('gravewright:selection-edit',editSelection); levers.destroy(); selection?.destroy(); drawing?.destroy(); board.drawingOverlay?.(false); images?.destroy(); effects?.destroy(); measurement.destroy(); library?.destroy(); if (libraryHost) {
             libraryHost.remove();
         } for (const host of Object.values(hosts))
             host.remove(); window.removeEventListener('click', click); window.removeEventListener('gravewright:map-viewport', sync); } };

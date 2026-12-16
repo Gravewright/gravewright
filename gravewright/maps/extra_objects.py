@@ -113,6 +113,22 @@ def drawing(raw):
     if not isinstance(value, str) or len(value) > 1000:
         raise MapError("Invalid drawing text.")
     result["text"] = value
+    for key, default, options in (
+        ("fontFamily", "sans-serif", {"sans-serif", "serif", "monospace"}),
+        ("fontWeight", "normal", {"normal", "bold"}),
+        ("fontStyle", "normal", {"normal", "italic"}),
+        ("textAlign", "left", {"left", "center", "right"}),
+    ):
+        result[key] = choice(raw.get(key, default), options)
+    for key, default, low, high in (
+        ("textWidth", 0, 0, 4000),
+        ("textOutlineWidth", 0, 0, 12),
+        ("textBackgroundOpacity", 0.7, 0, 1),
+    ):
+        result[key] = number(raw.get(key, default), low, high)
+    for key in ("textOutline", "textBackground"):
+        value = raw.get(key, "none")
+        result[key] = "none" if value == "none" else color(value)
     points = raw.get("points")
     if not isinstance(points, list) or not 1 <= len(points) <= 4096:
         raise MapError("Invalid drawing points.")

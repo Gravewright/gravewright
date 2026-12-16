@@ -1,5 +1,42 @@
 import { formatNumber, text as gwText } from "../../../shared/config/i18n/text.js";
 export const unitsPerPixel = (cell, value) => (Number.isFinite(value) && value > 0 ? value : 1) / (Number.isFinite(cell) && cell > 0 ? cell : 70);
+export function measureHandles(m) {
+    const end = m.points?.at(-1) ?? { x: m.length, y: m.kind === 'rect' ? m.width : 0 };
+    const handles = [{ id: 'end', ...end }];
+    if (m.kind === 'wide-cone') handles.push({ id: 'width', x: m.length - m.width / 2, y: m.width / 2 });
+    if (m.kind === 'cone') handles.push({ id: 'spread', x: m.length, y: m.length * Math.tan(m.angle * Math.PI / 360) });
+    return handles;
+}
+
+// Handles are rendered in the measurement's rotated local coordinate space.
+export function resizeMeasure(m, end, handle = 'end', constrain = false) {
+    const radians = m.direction * Math.PI / 180;
+    const dx = end.x - m.origin.x, dy = end.y - m.origin.y;
+    let x = dx * Math.cos(radians) + dy * Math.sin(radians);
+    let y = dy * Math.cos(radians) - dx * Math.sin(radians);
+    if (handle === 'width') return { ...m, width: Math.min(m.length * .98, Math.max(1, Math.abs(y) * 2)) };
+    if (handle === 'spread') return { ...m, angle: Math.max(5, Math.min(170, Math.atan2(Math.abs(y), m.length) * 360 / Math.PI)) };
+    if (m.points) {
+        const anchor = m.points.at(-2) ?? { x: 0, y: 0 };
+        if (constrain) {
+            const angle = Math.round(Math.atan2(y - anchor.y, x - anchor.x) / (Math.PI / 4)) * Math.PI / 4;
+            const length = Math.hypot(x - anchor.x, y - anchor.y);
+            x = anchor.x + Math.cos(angle) * length; y = anchor.y + Math.sin(angle) * length;
+        }
+        const points = [...m.points.slice(0, -1), { x, y }];
+        const length = points.slice(1).reduce((total, p, i) => total + Math.hypot(p.x - points[i].x, p.y - points[i].y), 0);
+        return { ...m, points, length };
+    }
+    if (m.kind === 'rect') {
+        const length = Math.max(1, x), width = Math.max(1, y);
+        return { ...m, length: constrain ? Math.max(length, width) : length, width: constrain ? Math.max(length, width) : width };
+    }
+    const length = Math.max(1, Math.hypot(dx, dy));
+    let direction = Math.atan2(dy, dx) * 180 / Math.PI;
+    if (constrain) direction = Math.round(direction / 45) * 45;
+    return { ...m, length, direction, width: m.kind === 'wide-cone' ? m.width * length / m.length : m.width };
+}
+
 export function dragMeasure(seed, end, constrain = false) {
     if (seed.kind === 'line' && seed.points) {
         const anchor = seed.points.at(-1);

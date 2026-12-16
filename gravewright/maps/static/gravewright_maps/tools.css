@@ -1,3 +1,4 @@
+@import url("./drawing-text.css");
 
 .directory-context-menu { z-index: 1500; }
 .image-workspace__resize{pointer-events:all;touch-action:none;cursor:nwse-resize;fill:#e9c46a;stroke:#171d23}.image-workspace__resize:focus-visible{outline:var(--size-2) solid var(--accent)}
@@ -145,3 +146,81 @@
 .measurement-title__input{box-sizing:border-box;width:100%;height:100%;min-width:0;min-height:0;padding:var(--space-1);border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface,#171d23);color:var(--text);font:inherit;pointer-events:auto}
 .measurement-title__input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .measurement-title__text{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:white;text-shadow:0 1px 3px #111820,0 -1px 3px #111820}
+
+/* Tool palettes share the window frame and expose contextual settings. */
+.drawing-paint, .measure-panel {
+  border-radius: var(--radius-sm);
+  font-size: var(--text-md);
+  line-height: 1.4;
+}
+.drawing-paint { width: min(400px, calc(100vw - 26px)); }
+.measure-panel { width: min(430px, calc(100vw - 26px)); }
+.drawing-paint__header strong, .measure-panel__header strong { min-width: 0; gap: var(--space-2); }
+.drawing-paint__header small, .measure-panel__header small { font-size: var(--text-sm); }
+.drawing-paint__body, .measure-panel__body { padding: var(--space-3); gap: var(--space-2); }
+.drawing-paint button, .measure-panel button { min-height: var(--size-32); }
+.drawing-paint svg, .measure-panel svg { width: var(--size-20); height: var(--size-20); flex-shrink: 0; }
+.drawing-paint__tools button { min-width: 0; height: var(--size-36); padding: var(--space-1); }
+.measure-panel__tools button { min-width: 0; gap: var(--space-1); padding: var(--space-2) var(--space-1); }
+.measure-panel__tools button span { display: flex; align-items: center; min-height: var(--size-32); }
+.drawing-paint__palette { flex-wrap: wrap; gap: var(--space-1); }
+.drawing-paint__palette button { width: var(--size-22); min-width: var(--size-22); height: var(--size-22); min-height: var(--size-22); padding: var(--space-0); }
+.drawing-paint__palette > label { display: flex; align-items: center; }
+.drawing-paint input[type=color], .measure-panel input[type=color] { width: var(--size-28); height: var(--size-28); box-sizing: border-box; }
+.drawing-paint__palette button[aria-pressed=true] { outline: 2px solid var(--accent); outline-offset: 1px; }
+.drawing-paint__settings { gap: var(--space-2); }
+.drawing-paint__settings label { grid-template-columns: 76px minmax(0, 1fr) 44px; gap: var(--space-2); min-height: var(--size-24); }
+.drawing-paint input[type=range] { min-width: 0; margin: var(--space-0); }
+.drawing-paint__fill label, .measure-panel__options label { display: flex; align-items: center; gap: var(--space-1); }
+.drawing-paint__fill input[type=checkbox], .measure-panel input[type=checkbox] { margin: var(--space-0); }
+.drawing-paint__actions { flex-wrap: wrap; align-items: center; padding-top: var(--space-2); }
+.drawing-paint__actions .drawing-paint__delete { margin-left: auto; padding-inline: var(--space-1); }
+.drawing-paint__footer { display: flex; align-items: center; gap: var(--space-2); border-top: 1px solid var(--border); padding-top: var(--space-2); }
+.drawing-paint__footer > span { color: var(--muted); font-size: var(--text-sm); }
+.drawing-paint__footer .drawing-paint__clear { padding-inline: var(--space-2); }
+.drawing-paint__edit-text { border-color: var(--border) !important; }
+.drawing-paint__hint { padding: var(--space-0) var(--space-3) var(--space-3); line-height: 1.5; }
+.measure-panel__options, .measure-panel__actions { flex-wrap: wrap; }
+.measure-panel__actions { padding-top: var(--space-2); justify-content: flex-end; }
+.measure-panel__form label { min-width: 0; }
+.measure-panel__form input { min-height: var(--size-32); font: inherit; }
+.measure-panel__angle input { min-width: 0; flex: 1; }
+.tool-palette-details { border-top: 1px solid var(--border); padding-top: var(--space-2); min-width: 0; }
+.tool-palette-details > summary { cursor: pointer; color: var(--muted); font-size: var(--text-md); }
+.tool-palette-details[open] > summary { margin-bottom: var(--space-2); color: var(--text); }
+.tool-palette-details__body { display: grid; gap: var(--space-2); }
+.measurement-workspace__resize { fill: var(--surface, #171d23); pointer-events: all; cursor: crosshair; touch-action: none; }
+.measurement-workspace__resize:focus-visible { outline: none; fill: var(--accent); }
+.drawing-workspace--select { cursor: default; }
+.drawing-workspace--text { cursor: text; }
+.drawing-clear-dialog { width: min(420px, calc(100vw - 26px)); max-height: calc(100dvh - 52px); overflow: auto; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 13px; }
+.drawing-clear-dialog > header, .drawing-clear-dialog > footer, .drawing-clear-dialog .table-modal-body { padding: var(--space-3); }
+.drawing-clear-dialog > header { border-bottom: 1px solid var(--border); }
+.drawing-clear-dialog p { margin: var(--space-0); }
+.drawing-clear-dialog > footer { display: flex; justify-content: flex-end; gap: var(--space-2); }
+.drawing-clear-dialog button { padding: var(--space-1) var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
+.drawing-clear-dialog__confirm { border-color: var(--accent) !important; }
+@media (max-width: 420px) {
+  .drawing-paint__tools { gap: var(--space-0); }
+  .drawing-paint__tools button { min-height: 34px; }
+}
+
+/* Source selectors use the same titlebar and window lifecycle as editors. */
+:is(.wall-picker, .light-picker, .effect-picker).gw-frame {
+  display: flex;
+  flex-direction: column;
+  left: 13px;
+  bottom: 89px;
+  max-height: calc(100dvh - 86px);
+  padding: var(--space-0);
+  overflow: hidden;
+}
+.wall-picker__body, .light-picker__body, .effect-picker__body {
+  min-height: 0;
+  overflow: auto;
+}
+:is(.wall-picker, .light-picker, .effect-picker) .gw-frame__header strong {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}

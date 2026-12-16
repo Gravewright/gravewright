@@ -1,5 +1,5 @@
 import { transformedPoint } from '../../../features/selection/model/objects.js';
-import { arrowHead } from '../../../features/drawing/model/drawing.js';
+import { arrowHead, textFontFamily, textLayout } from '../../../features/drawing/model/drawing.js';
 import { Container, Graphics, Sprite, Texture, Text } from "pixi.js";
 import { effectQuality } from "../../../shared/rendering/effect-quality.js";
 import { renderingPreferences } from "../../../shared/rendering/render-profile.js";
@@ -61,6 +61,7 @@ export class SceneLayers {
     #dotTexture;
     #doorLayer;
     #drawingLayer;
+    #drawingOverlay = false;
     #cardLayer;
     #lightLayer;
     #shaderLayer;
@@ -429,6 +430,7 @@ export class SceneLayers {
         this.#gmImageLayer.sortableChildren = true;
         this.#doorLayer = this.layer('door-art', 170);
         this.#drawingLayer = this.layer("drawings", 185);
+        this.#drawingLayer.visible = !this.#drawingOverlay;
         this.#cardLayer = this.layer("cards", 210);
         this.#lightLayer = this.layer("lights", 240);
         this.#shaderLayer = this.layer("shaders", 245);
@@ -493,6 +495,12 @@ export class SceneLayers {
             }).catch(() => { });
         }
     }
+    /** The active SVG workspace owns previews, including erasing and translucent strokes. */
+    setDrawingOverlay(active) {
+        this.#drawingOverlay = Boolean(active);
+        if (this.#drawingLayer) this.#drawingLayer.visible = !this.#drawingOverlay;
+        this.board.invalidate?.();
+    }
     /** Rebuild only the drawings whose rows changed; collaborative strokes add one node each. */
     syncDrawings(drawings, gm) {
         const layer = this.#drawingLayer, previous = this.#drawingEntries, next = new Map();
@@ -510,18 +518,33 @@ export class SceneLayers {
             entry.node.zIndex = index;
             next.set(id, entry);
         }
-        for (const { node } of previous.values()) node.destroy();
+        for (const { node } of previous.values()) node.destroy({ children: true });
         this.#drawingEntries = next;
         this.#dropSelection('drawing:', new Set([...next.keys()].map(id => `drawing:${String(id).replace(/#\d+$/, '')}`)));
     }
     drawing(row, gm) {
         const a = row.points[0], b = row.points.at(-1);
         if (row.kind === 'text') {
-            const text = new Text({ text: row.text, style: { fontFamily: 'sans-serif', fontSize: row.fontSize, fill: row.color } });
-            text.position.set(a.x, a.y);
-            text.angle = row.rotation ?? 0;
-            text.alpha = row.opacity * (gm && row.audience === 'gm' ? .55 : 1);
-            return text;
+            const layout = textLayout(row), node = new Container();
+            if (row.textBackground && row.textBackground !== 'none') {
+                node.addChild(new Graphics().rect(0, 0, layout.width, layout.height).fill({ color: row.textBackground, alpha: row.textBackgroundOpacity ?? .7 }));
+            }
+            const text = new Text({ text: layout.lines.join('\n'), style: {
+                fontFamily: textFontFamily(row), fontSize: row.fontSize, fill: row.color,
+                fontWeight: row.fontWeight ?? 'normal', fontStyle: row.fontStyle ?? 'normal',
+                align: row.textAlign ?? 'left', lineHeight: layout.lineHeight,
+                whiteSpace: 'pre',
+                ...(row.textOutline && row.textOutline !== 'none' && row.textOutlineWidth > 0 ? { stroke: { color: row.textOutline, width: row.textOutlineWidth, join: 'round' } } : {}),
+            } });
+            const available = layout.width - Math.max(0, ...layout.lineWidths);
+            const halfStroke = row.textOutline && row.textOutline !== 'none' ? (row.textOutlineWidth ?? 0) / 2 : 0;
+            text.x = (row.textAlign === 'right' ? available : row.textAlign === 'center' ? available / 2 : 0) - halfStroke;
+            text.y = -halfStroke;
+            node.addChild(text);
+            node.position.set(a.x, a.y);
+            node.angle = row.rotation ?? 0;
+            node.alpha = row.opacity * (gm && row.audience === 'gm' ? .55 : 1);
+            return node;
         }
         const g = new Graphics();
         if (row.kind === 'rect')

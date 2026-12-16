@@ -3,7 +3,7 @@
     {
       "id": "game",
       "label": "Game",
-      "icon": "DiceFive"
+      "icon": "RpgDice"
     },
     {
       "id": "gm",
@@ -59,7 +59,7 @@
       {
         "id": "cards",
         "label": "Your hand",
-        "icon": "CardsThree",
+        "icon": "RpgCards",
         "key": "H",
         "panel": "cards"
       },
@@ -242,7 +242,7 @@
     {
       "id": "scenes",
       "label": "Scenes",
-      "icon": "MapTrifold",
+      "icon": "RpgMap",
       "key": "M"
     },
     {
@@ -254,19 +254,19 @@
     {
       "id": "journals",
       "label": "Journals",
-      "icon": "Scroll",
+      "icon": "RpgJournal",
       "key": "J"
     },
     {
       "id": "combat",
       "label": "Combat",
-      "icon": "Sword",
+      "icon": "RpgCombat",
       "key": "O"
     },
     {
       "id": "items",
       "label": "Items",
-      "icon": "Backpack",
+      "icon": "RpgInventory",
       "key": "U"
     },
     {

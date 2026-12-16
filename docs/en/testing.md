@@ -113,6 +113,13 @@ the disposable Map Builder fixture and accepts `--output` and
 `dock-preferences-model.test.mjs` also checks malformed preferences, unavailable
 entries, new controls and profile/campaign storage keys.
 
+`tests/e2e/drawing_text.py` exercises Mini Paint direct map typing, double-click
+editing, multiline text, formatting, cancellation, drawing tools, selection,
+copy/paste, undo/redo and clear confirmation. It checks persistence across reload,
+both interface modes, and the text toolbar at 390px in English, Portuguese and
+Spanish using disposable campaign data. Pass `--output` with a fresh, short path
+and optionally `--browser-executable`.
+
 `tests/e2e/shared_drawings.py` connects a GM, four players and a streamer to the
 same Map Builder fixture. It checks that a player's area measurement and drawings
 reach every other client, GM-layer measurements and drawings stay out of player

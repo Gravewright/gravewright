@@ -8,13 +8,14 @@ const frames = new WeakMap();
 const actions = ['reset', 'detach', 'minimize', 'close'];
 const labels = ['Reset window layout', 'Detach window', 'Minimize', 'Close'];
 const glyphs = ['↺', '⤢', '−', '×'];
-export const windowSurfaces = '[data-movable],[role=dialog],[role=alertdialog]';
+export const windowSurfaces = '[data-movable],[data-tool-palette],[role=dialog],[role=alertdialog]';
 
 export function mountWindowFrame(element) {
     if (frames.has(element)) return;
     const doc = element.ownerDocument;
     let header = element.querySelector('header');
-    if (!header || header.closest(windowSurfaces) !== element) {
+    const generatedHeader = !header || header.closest(windowSurfaces) !== element;
+    if (generatedHeader) {
         header = doc.createElement('header');
         const title = element.querySelector(':scope > h1,:scope > h2,:scope > h3') || doc.createElement('strong');
         const labelled = element.getAttribute('aria-labelledby');
@@ -53,6 +54,42 @@ export function mountWindowFrame(element) {
         });
     }
     const stopLanguage = translator.onChange(translate); translate();
+    // Native widgets reconcile their markup while the shared frame owns the
+    // chrome. Shape the next header before reconciliation, keeping live native
+    // handlers and the same four buttons instead of rebuilding the frame.
+    header._gravewrightFrameTemplate = fresh => {
+        if (header.querySelector(':scope > .gw-frame__heading') && fresh.querySelector(':scope > p')) {
+            const heading = doc.createElement('div'); heading.className = 'gw-frame__heading';
+            [...fresh.children].filter(node => node.matches('p,h1,h2,h3')).forEach(node => heading.append(node));
+            fresh.prepend(heading);
+        }
+        const nextHost = host.cloneNode(false);
+        actions.forEach((action, index) => {
+            const candidate = originals[index] && [...fresh.querySelectorAll('button')].find(button =>
+                [...button.attributes].some(attr => attr.name.startsWith('data-') && attr.value === action)
+                || action === 'close' && (button.matches('[data-close],.gw-table-modal__close,.directory-dialog__close,.house-menu__close')
+                    || /^(close|fechar|cerrar)\b/i.test(button.getAttribute('aria-label') || '')));
+            const next = candidate || buttons[index].cloneNode(true);
+            next.textContent = buttons[index].textContent;
+            next.dataset.frameAction = action;
+            next.title = buttons[index].title;
+            next.setAttribute('aria-label', buttons[index].getAttribute('aria-label'));
+            nextHost.append(next);
+        });
+        fresh.querySelector(':scope > .gw-frame__controls,:scope > .gw-window__controls')?.remove();
+        fresh.append(nextHost);
+    };
+    if (generatedHeader) element._gravewrightFrameTemplate = fresh => {
+        const title = fresh.querySelector(':scope > h1,:scope > h2,:scope > h3');
+        if (title) {
+            const current = header.querySelector('h1,h2,h3,strong');
+            if (current) current.textContent = title.textContent;
+            title.remove();
+        }
+        const nextHeader = header.cloneNode(true);
+        nextHeader._gravewrightFrameStatic = true;
+        fresh.prepend(nextHeader);
+    };
     let wasMinimized = isMinimized();
     const observer = new MutationObserver(() => {
         const current = isMinimized();
@@ -65,6 +102,10 @@ export function mountWindowFrame(element) {
         const action = button.dataset.frameAction;
         if (action === 'minimize' && (!originals[2] || typeof element.suspend === 'function')) {
             event.preventDefault(); event.stopImmediatePropagation();
+            if (!isMinimized() && element.ownerDocument.defaultView.getComputedStyle(element).position === 'fixed') {
+                const box = element.getBoundingClientRect();
+                Object.assign(element.style, {left:`${box.left}px`,top:`${box.top}px`,right:'auto',bottom:'auto',transform:'none',width:`${box.width}px`});
+            }
             const minimized = element.classList.toggle('gw-frame--minimized');
             element.toggleAttribute('data-window-minimized', minimized);
             backdrop?.classList.toggle('gw-frame-overlay--minimized', minimized);
@@ -80,7 +121,7 @@ export function mountWindowFrame(element) {
         }
     };
     host.addEventListener('click', click, true);
-    const dispose = () => { element.removeEventListener('gravewright:window-dispose', dispose); observer.disconnect(); stopLanguage(); host.removeEventListener('click', click, true); generated.forEach(button => button.remove()); originals.filter(Boolean).forEach(button => button.removeAttribute('data-frame-action')); frames.delete(element); };
+    const dispose = () => { element.removeEventListener('gravewright:window-dispose', dispose); observer.disconnect(); stopLanguage(); host.removeEventListener('click', click, true); delete header._gravewrightFrameTemplate; if (generatedHeader) delete element._gravewrightFrameTemplate; generated.forEach(button => button.remove()); originals.filter(Boolean).forEach(button => button.removeAttribute('data-frame-action')); frames.delete(element); };
     frames.set(element, dispose); element.addEventListener('gravewright:window-dispose', dispose);
 }
 

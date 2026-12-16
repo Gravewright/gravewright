@@ -211,6 +211,7 @@ function createBoard(element, options, emit) {
       sceneLayers ??= new SceneLayers(board);
       sceneLayers.render({ ...props.state, ...props.tokenPresentation }, props.grid?.cellSize ?? 70, props.manifest.width, props.manifest.height, !!props.gm);
       sceneLayers.setEditingLayer(props.editingLayer || "game");
+      sceneLayers.setDrawingOverlay(!!props.drawingOverlay);
     }
   }
   function assetDragOver(event) {
@@ -503,7 +504,10 @@ function createBoard(element, options, emit) {
         applySceneLayers();
     }
   }
-  return { viewport, worldAt, editingLayer(layer) {
+  return { viewport, worldAt, drawingOverlay(active) {
+    props.drawingOverlay = active;
+    sceneLayers?.setDrawingOverlay(active);
+  }, editingLayer(layer) {
     props.editingLayer = layer;
     sceneLayers?.setEditingLayer(layer);
   }, previewSelection(value) {

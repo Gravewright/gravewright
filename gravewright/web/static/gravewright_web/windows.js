@@ -19,9 +19,10 @@ function mount(element) {
     windows.add(entry);
     const initial = initialStyles.get(element) || Object.fromEntries(['position','width','height','left','top','right','bottom','transform'].map(name => [name, element.style[name]]));
     initialStyles.set(element, initial);
+    const contentHeight = element.dataset.windowSizing === 'content';
     let seen = restoredWindows.has(element), wasVisible = false, wasMinimized = minimized(element), resizing = false, saveTimer = 0;
     function raise() {
-        if (!visible(element)) return;
+        if (!visible(element) || element.hasAttribute('data-classic-docked')) return;
         windows.delete(entry); windows.add(entry);
         const peers = [...windows].filter(row => row.element.ownerDocument === doc && row.base === entry.base && visible(row.element));
         for (const [index, peer] of peers.entries()) {
@@ -36,6 +37,7 @@ function mount(element) {
         return Math.min(top, Math.max(8, view.innerHeight - 55));
     }
     function automaticHeight() {
+        if (contentHeight) return true;
         if (element.style.height) return false;
         const style = view.getComputedStyle(element);
         // Removing bottom positioning while dragging must not collapse a panel
@@ -44,25 +46,27 @@ function mount(element) {
     }
     function place(value) {
         if (!value || !['x','y','width','height'].every(name => Number.isFinite(value[name])) || value.width < 80 || value.height < 30) return;
-        const autoHeight = value.autoHeight === true && automaticHeight();
+        const autoHeight = contentHeight || value.autoHeight === true && automaticHeight();
         if (autoHeight) {
-            element.style.height = initial.height;
+            element.style.height = contentHeight ? '' : initial.height;
+            if (contentHeight) element.style.width = `${Math.min(value.width, view.innerWidth - 16)}px`;
             value = {...value, height:element.getBoundingClientRect().height};
         }
         const top = topBoundary();
         const width = Math.min(value.width, view.innerWidth - 16), height = Math.min(value.height, view.innerHeight - top - 8);
-        Object.assign(element.style, {position:'fixed',width:`${width}px`,height:autoHeight && value.height <= height ? initial.height : `${height}px`,
+        Object.assign(element.style, {position:'fixed',width:`${width}px`,height:contentHeight ? '' : autoHeight && value.height <= height ? initial.height : `${height}px`,
             left:`${Math.max(8, Math.min(value.x, view.innerWidth - width - 8))}px`,
             top:`${Math.max(top, Math.min(value.y, view.innerHeight - height - 8))}px`,right:'auto',bottom:'auto',transform:'none'});
     }
     function save() {
-        if (!scope || !key || element.ownerDocument !== document || !visible(element) || minimized(element)) return;
+        if (element.hasAttribute('data-classic-docked') || !scope || !key || element.ownerDocument !== document || !visible(element) || minimized(element)) return;
         const box = element.getBoundingClientRect();
         layouts.delete(key); layouts.set(key, {x:box.left,y:box.top,width:box.width,height:box.height,autoHeight:automaticHeight(),sizingVersion:2});
         while (layouts.size > 100) layouts.delete(layouts.keys().next().value);
         try { localStorage.setItem(scope, JSON.stringify([...layouts])); } catch { }
     }
     function restore() {
+        if (element.hasAttribute('data-classic-docked')) return;
         const isMinimized = minimized(element);
         if (wasMinimized && !isMinimized) save();
         wasMinimized = isMinimized;
@@ -93,7 +97,7 @@ function mount(element) {
     handle.classList.add('gw-move-handle');
     let stopDrag = () => {};
     const pointerDown = event => {
-        if (event.button !== 0 || event.target.closest('button,input,select,textarea,a,[data-no-move]')) return;
+        if (element.hasAttribute('data-classic-docked') || event.button !== 0 || event.target.closest('button,input,select,textarea,a,[data-no-move]')) return;
         stopDrag();
         const bounds = element.getBoundingClientRect(), offsetX = event.clientX - bounds.left, offsetY = event.clientY - bounds.top;
         if (minimized(element)) Object.assign(element.style, {position:'fixed',left:`${bounds.left}px`,top:`${bounds.top}px`,right:'auto',bottom:'auto',transform:'none'});
@@ -112,10 +116,14 @@ function mount(element) {
         doc.addEventListener('pointermove', move); doc.addEventListener('pointerup', up); doc.addEventListener('pointercancel', up); view.addEventListener('blur', up);
         stopDrag = up; event.preventDefault();
     };
-    const resize = () => { if (visible(element) && !minimized(element)) { const box = element.getBoundingClientRect(); place({x:box.x,y:box.y,width:box.width,height:box.height,autoHeight:automaticHeight()}); } };
+    const resize = () => { if (!element.hasAttribute('data-classic-docked') && visible(element) && !minimized(element)) { const box = element.getBoundingClientRect(); place({x:box.x,y:box.y,width:box.width,height:box.height,autoHeight:automaticHeight()}); } };
     const beginResize = event => { const box = element.getBoundingClientRect(); resizing = event.button === 0 && event.clientX >= box.right - 20 && event.clientY >= box.bottom - 20; };
     const endResize = () => { if (resizing) { resizing = false; clearTimeout(saveTimer); saveTimer = setTimeout(save, 0); } };
-    const observer = new ResizeObserver(() => { if (resizing) { clearTimeout(saveTimer); saveTimer = setTimeout(save, 150); } restore(); });
+    const observer = new ResizeObserver(() => {
+        if (resizing) { clearTimeout(saveTimer); saveTimer = setTimeout(save, 150); }
+        restore();
+        if (contentHeight && element.getBoundingClientRect().bottom > view.innerHeight - 8) resize();
+    });
     observer.observe(element);
     const visibility = new MutationObserver(restore);
     visibility.observe(element, {attributes:true,attributeFilter:['hidden','style','class','data-window-minimized']});

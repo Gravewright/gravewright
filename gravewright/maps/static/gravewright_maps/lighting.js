@@ -667,11 +667,6 @@ export function lightingWorkspace(surface, board, map, gm, api) {
     }
   }
   function outside(e) {
-    if (
-      !e.target.closest(".light-picker,[data-effect-tool]") &&
-      controller.view.picker
-    )
-      controller.call("closePicker");
     if (!e.target.closest(".directory-context-menu") && controller.view.context)
       controller.call("closeMenu");
   }

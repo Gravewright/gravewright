@@ -211,6 +211,7 @@ export function createBoard(element, options, emit) {
             sceneLayers ??= new SceneLayers(board);
             sceneLayers.render({ ...props.state, ...props.tokenPresentation }, props.grid?.cellSize ?? 70, props.manifest.width, props.manifest.height, !!props.gm);
             sceneLayers.setEditingLayer(props.editingLayer || 'game');
+            sceneLayers.setDrawingOverlay(!!props.drawingOverlay);
         }
     }
     function assetDragOver(event) {
@@ -502,7 +503,7 @@ export function createBoard(element, options, emit) {
                 applySceneLayers();
         }
     }
-    return { viewport, worldAt, editingLayer(layer){props.editingLayer=layer;sceneLayers?.setEditingLayer(layer);}, previewSelection(value){sceneLayers?.previewSelection(value);}, previewImage(value){sceneLayers?.previewImage(value);}, previewCard(value){sceneLayers?.previewCard(value);}, warm, hint(value) { warm(value.region, value.expires_at_ms, observed(value)); }, streamingStats: prefetchSnapshot, prioritize, ping, ready: readyPromise, update, destroy({preservePrefetch = false} = {}) {
+    return { viewport, worldAt, drawingOverlay(active){props.drawingOverlay=active;sceneLayers?.setDrawingOverlay(active);}, editingLayer(layer){props.editingLayer=layer;sceneLayers?.setEditingLayer(layer);}, previewSelection(value){sceneLayers?.previewSelection(value);}, previewImage(value){sceneLayers?.previewImage(value);}, previewCard(value){sceneLayers?.previewCard(value);}, warm, hint(value) { warm(value.region, value.expires_at_ms, observed(value)); }, streamingStats: prefetchSnapshot, prioritize, ping, ready: readyPromise, update, destroy({preservePrefetch = false} = {}) {
             if (!preservePrefetch) tileBlobCache.clear();
             for (const [name, listener] of Object.entries(listeners))
                 element.removeEventListener(name, listener);

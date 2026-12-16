@@ -39,6 +39,7 @@ function fixture({ storage = new Map(), profile = 'member-a', campaign = 'campai
       getItem: key => storage.get(key) ?? null, setItem: (key, value) => { writes.push([key, value]); storage.set(key, value); },
     } });
   document.defaultView = view;
+  document.querySelector = () => undefined;
   const root = new Element(document, {}, { top: 66, height: 0 });
   const make = (id, x = 20) => {
     const card = new Element(document, { [`${kind}Id`]: id }, { left: x });
@@ -238,4 +239,22 @@ test('a completed drag suppresses its accidental double-click but later title ac
   Object.defineProperty(later, 'timeStamp', { value: up.timeStamp + 351 });
   f.root.dispatchEvent(later); assert.equal(later.defaultPrevented, false);
   assert.equal(f.writes.length, 1); f.layout.destroy();
+});
+
+test('Classic keeps saved indicators clear of both the tool rail and sidebar without rewriting positions', () => {
+  const f = fixture();
+  let right = 480;
+  const table = {dataset:{interfaceMode:'classic'}, querySelector:()=>({getBoundingClientRect:()=>({left:47,right})})};
+  f.document.querySelector = selector => selector === '#table-workspace' ? table : undefined;
+  f.storage.set('gravewright.progress-hud.v1.member-a.campaign-a.clock.one','{"x":740,"y":90}');
+  f.layout.refresh();
+  assert.deepEqual(f.point(f.first), {x:364,y:90});
+  assert.deepEqual(f.point(f.second), {x:140,y:66});
+  right=800;
+  f.view.dispatchEvent(new Event('gravewright:dock-resize')); f.view.frame();
+  assert.deepEqual(f.point(f.first), {x:684,y:90});
+  f.first.card.box.left=0; f.storage.delete('gravewright.progress-hud.v1.member-a.campaign-a.clock.one');
+  assert.equal(f.writes.length,0);
+  assert.deepEqual(clampProgressPosition({x:0,y:90},{width:108,height:180},{width:480,height:600,left:55,top:66}),{x:55,y:90});
+  f.layout.destroy();
 });

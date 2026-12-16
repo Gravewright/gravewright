@@ -50,6 +50,11 @@
 <select id="table-language" name="locale" translate="no" {{ 'disabled' if not language_enabled else '' }}>{% for option in language.options %}<option value="{{ option.id }}" {{ 'selected' if option.id==language.id else '' }}>{{ option.name }}</option>{% endfor %}</select>
 <p role="alert" hidden>{{ tr('Could not change the language. Please try again.') }}</p>
 </form>
+<section class="house-menu__preference-group" data-interface-mode-settings>
+<label for="table-interface-mode">{{ tr('Interface mode') }}</label>
+<select id="table-interface-mode" data-interface-mode-choice><option value="gravewright">{{ tr('Gravewright Mode') }}</option><option value="classic">{{ tr('Classic Mode') }}</option></select>
+<p role="alert" data-interface-mode-error hidden>{{ tr('Could not load or save interface preferences on this device.') }}</p>
+</section>
 <section class="house-menu__preference-group dock-preferences" data-dock-settings>
 <header><strong>{{ tr('Customize the dock') }}</strong><p>{{ tr('Choose which tools and panels appear, and their order. Saved for your profile and this table on this device.') }}</p></header>
 <p>{{ tr('Hidden controls keep their keyboard shortcuts. Settings always remain available from the table logo.') }}</p>

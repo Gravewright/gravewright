@@ -512,11 +512,6 @@ export function createLayers(surface, board, map, gm, initial) {
     sync();
   }
   function outside(e) {
-    if (
-      !e.target.closest(".wall-picker,[data-wall-tool]") &&
-      controller.view.picker
-    )
-      controller.call("closePicker");
     if (!e.target.closest(".directory-context-menu") && controller.view.context)
       controller.call("closeMenu");
   }

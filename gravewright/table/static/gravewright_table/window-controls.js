@@ -51,6 +51,8 @@ export function detachWindow(element, id, title, {width = 420, height = 754} = {
   const backdrop = element.closest('.house-menu-scrim,.gw-table-modal,.module-catalog__browser');
   backdrop?.classList.add('gw-frame-overlay--detached');
   const marker = source.createComment('detached-window');
+  // Native widgets keep updating this same window through its portal slot.
+  marker._gravewrightDetachedWindow = element;
   restoreWindow(element);
   const detachedClass = element.classList.contains('journal-window') ? 'journal-window--detached' : element.classList.contains('gw-window') ? 'gw-window--detached' : element.classList.contains('dice-tray') ? 'dice-tray--detached' : 'game-panel--detached';
   element.classList.add(detachedClass, 'gw-frame--detached');

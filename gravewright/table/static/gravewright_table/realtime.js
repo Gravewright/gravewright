@@ -1,3 +1,5 @@
+import { openChatModeration } from './chat-moderation.js';
+import { createTranslator } from '/static/gravewright_modules/i18n.js';
 import { openDetachedWindow } from './window-controls.js';
 import {createCommandRecovery, createFrameAssembler, createProjectionState, createResourceCache} from './realtime-state.js';
 import {indexedResourceStorage} from '/static/gravewright_web/resource-cache.js';
@@ -10,6 +12,8 @@ import {contentStates, initialContent, contentReady, afterContentReady, clearCon
 
 const root = document.getElementById('table-workspace');
 const tableId = root.dataset.tableId;
+const { t } = createTranslator();
+let moderationModal;
 const detached = root.dataset.detachedChat === 'true';
 const log = document.getElementById('chat-log');
 const roster = document.getElementById('table-roster');
@@ -130,7 +134,7 @@ function renderMessages(entries) {
         if (root.dataset.role === 'gm') {
           const remove = document.createElement('button');
           remove.type = 'button'; remove.className = 'chat-message-delete';
-          remove.setAttribute('aria-label', 'Delete message'); remove.title = 'Delete message';
+          remove.setAttribute('aria-label', t('Delete message')); remove.title = t('Delete message');
           remove.textContent = '×';
           remove.addEventListener('click', () => moderate('chat.delete', {messageId: entry.id}));
           element.append(remove);
@@ -442,6 +446,7 @@ document.addEventListener('click', event => {
 });
 window.addEventListener('pagehide', () => {
   stopping = true;
+  moderationModal?.close(true);
   recovery.clear();
   projections.clear();
   frames.clear();
@@ -456,8 +461,16 @@ connect();
 
 function moderate(type, payload = {}) {
   if (root.dataset.role !== 'gm') return;
-  if (!confirm(type === 'chat.clear' ? 'Delete all messages from this campaign, including other scenes? This cannot be undone.' : 'Delete this message for everyone?')) return;
-  if (!send(type, payload)) mergePatch({_chatError: 'Connect to the table before deleting messages.'});
+  if (moderationModal) { moderationModal.focus(); return; }
+  moderationModal = openChatModeration({
+    all: type === 'chat.clear',
+    confirm() {
+      if (root.dataset.role !== 'gm' || !send(type, payload)) {
+        throw new Error(t('Connect to the table before deleting messages.'));
+      }
+    },
+    onClose() { moderationModal = undefined; },
+  });
 }
 root.querySelector('[data-chat-clear]')?.addEventListener('click', () => moderate('chat.clear'));
 const composer = document.querySelector('#chat-form textarea');

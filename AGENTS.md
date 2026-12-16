@@ -28,6 +28,11 @@ while preserving campaigns, compatibility and existing work.
   system-package task unless the owner explicitly requests that host upgrade.
 - **Use the existing modals.** Do not introduce the HTML `<dialog>` element,
   browser alerts or native confirmations as substitutes for application modals.
+- **All modals and floating tool windows use the shared window layout.** Use the
+  common frame, header, typography, borders and controls in this order: reset
+  layout, detach, minimize, close. Measurement and Mini Paint are not exceptions.
+  Preserve each tool's content and behavior; visual polish does not authorize
+  rearranging or hiding controls.
 - **Preserve data and earlier changes.** Do not overwrite pending work or publish
   private files alongside application code.
 - **Distribute only authorized content.** Permission to implement sheet and item

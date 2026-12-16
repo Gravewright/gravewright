@@ -135,6 +135,69 @@ class DrawingTests(TestCase):
         env = SceneState.objects.filter(scene=self.scene).first()
         self.assertFalse(env and env.drawings)
 
+    def test_legacy_text_keeps_its_content_and_gets_neutral_formatting_defaults(self):
+        text = '<b>Authored</b>\nSecond line\n'
+        row = cleaned(self.drawing(kind='text', text=text))
+        self.assertEqual(row['text'], text)
+        self.assertEqual({key: row[key] for key in (
+            'fontFamily', 'fontWeight', 'fontStyle', 'textAlign', 'textWidth',
+            'textOutline', 'textOutlineWidth', 'textBackground', 'textBackgroundOpacity',
+        )}, {
+            'fontFamily': 'sans-serif', 'fontWeight': 'normal', 'fontStyle': 'normal',
+            'textAlign': 'left', 'textWidth': 0, 'textOutline': 'none',
+            'textOutlineWidth': 0, 'textBackground': 'none', 'textBackgroundOpacity': 0.7,
+        })
+
+    def test_text_formatting_round_trip_preserves_authorship_and_private_layers(self):
+        formatting = {
+            'fontFamily': 'serif', 'fontWeight': 'bold', 'fontStyle': 'italic',
+            'textAlign': 'center', 'textWidth': 300, 'textOutline': '#123456',
+            'textOutlineWidth': 2, 'textBackground': '#654321',
+            'textBackgroundOpacity': 0.25, 'rotation': 45,
+        }
+        row = self.drawing(kind='text', text='First line\nSecond line', **formatting)
+        self.command(self.player, [row])
+        public, = self.state(self.other)['rows']
+        self.assertEqual({key: public[key] for key in formatting}, formatting)
+        self.assertEqual(public['owner'], str(self.player.pk))
+        self.assertFalse(public['canEdit'])
+        with self.assertRaises(services.MapError) as caught:
+            self.command(self.other, [{**row, 'fontFamily': 'monospace', 'expected_version': 1}])
+        self.assertEqual(caught.exception.code, 'forbidden')
+        self.command(self.player, [{**row, 'fontFamily': 'monospace', 'expected_version': 1}])
+        public, = self.state(self.player)['rows']
+        self.assertEqual((public['fontFamily'], public['version']), ('monospace', 2))
+        private = self.drawing(kind='text', audience='gm', **formatting)
+        self.command(self.gm, [private])
+        self.assertEqual([r['id'] for r in self.state(self.player)['rows']], [row['id']])
+        self.assertEqual(len(self.state(self.gm)['rows']), 2)
+
+    def test_invalid_text_formatting_is_rejected_atomically(self):
+        invalid = {
+            'fontFamily': ('url(https://example.test/font)', [], None),
+            'fontWeight': ('900', True, {}),
+            'fontStyle': ('oblique', None),
+            'textAlign': ('justify', []),
+            'textWidth': (-1, 4001, float('nan'), True, '300'),
+            'textOutlineWidth': (-1, 13, float('inf'), None),
+            'textBackgroundOpacity': (-0.1, 1.1, float('nan'), False),
+            'textOutline': ('red', 'url(#paint)', {}, None),
+            'textBackground': ('transparent', 'url(https://example.test/image)', [], None),
+        }
+        for key, values in invalid.items():
+            for value in values:
+                with self.subTest(key=key, value=value), self.assertRaises(services.MapError):
+                    self.command(self.player, [self.drawing(), self.drawing(kind='text', **{key: value})])
+        env = SceneState.objects.filter(scene=self.scene).first()
+        self.assertFalse(env and env.drawings)
+
+    def test_text_formatting_accepts_boundary_values(self):
+        for width, outline, opacity in ((0, 0, 0), (4000, 12, 1)):
+            row = cleaned(self.drawing(kind='text', textWidth=width,
+                                       textOutlineWidth=outline, textBackgroundOpacity=opacity))
+            self.assertEqual((row['textWidth'], row['textOutlineWidth'], row['textBackgroundOpacity']),
+                             (width, outline, opacity))
+
     def test_gm_replace_preserves_authors_revisions_and_player_replace_is_forbidden(self):
         # Rows saved before authorship was recorded have no owner or revision.
         mine, legacy = self.drawing(), cleaned(self.drawing())

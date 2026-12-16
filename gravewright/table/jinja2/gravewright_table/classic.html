@@ -1,0 +1,11 @@
+<aside class="classic-sidebar" data-classic-sidebar aria-label="{{ tr('Sidebar panels') }}" hidden>
+  <div class="classic-sidebar__bar">
+    <nav class="classic-sidebar__tabs" data-classic-tabs role="tablist" aria-label="{{ tr('Panels') }}"></nav>
+    <button type="button" data-classic-more title="{{ tr('Panels') }}" aria-label="{{ tr('Panels') }}" aria-haspopup="menu" aria-expanded="false">{{ icon('GridFour') }}</button>
+    <button type="button" class="classic-tools-toggle" data-classic-minimize title="{{ tr('Minimize') }}" aria-label="{{ tr('Minimize') }}">{{ icon('CaretRight') }}</button>
+  </div>
+  <p class="classic-sidebar__empty" data-classic-empty>{{ tr('Choose a panel') }}</p>
+  <div class="classic-sidebar__resize" data-classic-resize role="separator" tabindex="0" aria-orientation="vertical" aria-label="{{ tr('Width') }}" aria-valuemin="280" aria-valuemax="520" aria-valuenow="320"></div>
+</aside>
+<button type="button" class="classic-restore" data-classic-restore title="{{ tr('Sidebar panels') }}" aria-label="{{ tr('Sidebar panels') }}" hidden>{{ icon('CaretLeft') }}</button>
+<button type="button" class="classic-tools-toggle" data-classic-tools-toggle title="{{ tr('Collapse tools') }}" aria-label="{{ tr('Collapse tools') }}" aria-expanded="true" hidden>{{ icon('CaretLeft') }}</button>

@@ -3,13 +3,25 @@ from pathlib import Path
 from markupsafe import Markup, escape
 
 
+RPG_ICONS = {
+    'scenes': 'game-icons/lorc/treasure-map.svg',
+    'actors': 'comigo/Human.svg',
+    'journals': 'game-icons/delapouite/spell-book.svg',
+    'items': 'game-icons/lorc/locked-chest.svg',
+    'combat': 'game-icons/lorc/crossed-swords.svg',
+    'cards': 'game-icons/lorc/poker-hand.svg',
+    'dice': 'game-icons/delapouite/dice-twenty-faces-twenty.svg',
+}
+RPG_GLYPHS = {
+    'RpgMap': 'scenes', 'RpgJournal': 'journals', 'RpgInventory': 'items',
+    'RpgCombat': 'combat', 'RpgCards': 'cards', 'RpgDice': 'dice',
+}
+
+
 def rpg_icon(name):
     """Template-owned RPG symbols; general interface controls keep their icons."""
     from gravewright.web.assets import static
-    paths = {'scenes': 'comigo/Map.svg', 'actors': 'comigo/Human.svg',
-             'journals': 'comigo/Book_Open.svg', 'items': 'comigo/Backpack.svg',
-             'combat': 'game-icons/lorc/crossed-swords.svg'}
-    path = static('gravewright_web/vendor/rpg-icons/' + paths[name])
+    path = static('gravewright_web/vendor/rpg-icons/' + RPG_ICONS[name])
     return Markup('<span class="rpg-icon" aria-hidden="true" style="--rpg-icon:url(\'{}\')"></span>').format(escape(path))
 
 
@@ -20,5 +32,13 @@ def icon(name, weight='regular', css='', scope=''):
         raise ValueError('Unknown icon')
     if scope not in {'', 'data-v-gwcondition', 'data-v-gwaudio', 'data-v-gwdice', 'data-v-gwpreset', 'data-v-gwtoolbar', 'data-v-gwentry'}:
         raise ValueError('Unknown scope')
-    svg = (Path(__file__).with_name('icons') / f'{name}-{weight}.svg').read_text(encoding='utf-8')
-    return Markup(svg.replace('<svg ', f'<svg {scope} aria-hidden="true" class="{escape(css)}" ', 1))
+    if name in RPG_GLYPHS:
+        path = RPG_ICONS[RPG_GLYPHS[name]]
+        svg = (Path(__file__).parent / 'static/gravewright_web/vendor/rpg-icons' / path).read_text(encoding='utf-8')
+        # Render bundled monochrome originals in the control's current color.
+        # Keep SVG roots for native widgets and scoped component styles.
+        svg = svg.replace('fill="#fff"', 'fill="currentColor"')
+        svg = svg.replace('<svg ', f'<svg width="1em" height="1em" data-rpg-icon="{RPG_GLYPHS[name]}" ', 1)
+    else:
+        svg = (Path(__file__).with_name('icons') / f'{name}-{weight}.svg').read_text(encoding='utf-8')
+    return Markup(svg.replace('<svg ', f'<svg {scope} aria-hidden="true" data-ui-icon="{name}" class="{escape(css)}" ', 1))

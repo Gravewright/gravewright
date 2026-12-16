@@ -106,7 +106,7 @@ def check_browser(base, seed, output, executable, db_snapshot):
                             'milliseconds': (time.perf_counter() - started) * 1000})
             for page, owner in ((a, True), (b, False), (gm, True), (streamer, False)):
                 assert state(page)['markers'][0]['canEdit'] is owner
-            a.locator('.measure-panel').get_by_role('button', name='Close measurement', exact=True).click()
+            a.locator('.measure-panel').locator('[data-frame-action=close]').click()
 
             # 2. GM measurements reach everyone on the table layer and stay private on the GM layer.
             gm.locator('[data-menubar-shortcut=layer-gm]').click()
@@ -114,12 +114,12 @@ def check_browser(base, seed, output, executable, db_snapshot):
             drag(gm, (1000, 350), (1120, 430))
             private_measure = next(m for m in wait_state(gm, lambda s: len(s['markers']) == 2, 'GM private measurement')['markers']
                                    if m['audience'] == 'gm')
-            gm.locator('.measure-panel').get_by_role('button', name='Close measurement', exact=True).click()
+            gm.locator('.measure-panel').locator('[data-frame-action=close]').click()
             gm.locator('[data-menubar-shortcut=layer-game]').click()
             tool(gm, 'measure')
             drag(gm, (1000, 150), (1120, 230))
             wait_state(gm, lambda s: len(s['markers']) == 3, 'GM public measurement')
-            gm.locator('.measure-panel').get_by_role('button', name='Close measurement', exact=True).click()
+            gm.locator('.measure-panel').locator('[data-frame-action=close]').click()
             for page in (a, b, c, d, streamer):
                 expect(page.locator('.measurement-workspace text')).to_have_count(2)
                 assert len(state(page)['markers']) == 2
@@ -176,9 +176,17 @@ def check_browser(base, seed, output, executable, db_snapshot):
 
             # 7. Players clear only their own drawings.
             clear = c.locator('.drawing-paint__clear')
-            expect(clear).to_have_text('Clear my drawings')
+            expect(clear).to_have_text('Clear drawings')
             c.screenshot(path=str(output / 'player-mini-paint.png'))
-            clear.click(); expect(clear).to_have_text('Confirm clearing'); clear.click()
+            clear.click()
+            confirmation = c.get_by_role('dialog', name='Clear drawings', exact=True)
+            expect(confirmation).to_contain_text('Remove your 1 drawings from this layer?')
+            confirmation.get_by_role('button', name='Cancel', exact=True).click()
+            expect(confirmation).to_have_count(0)
+            assert len(state(gm)['drawings']['rows']) == 5
+            clear.click()
+            confirmation.get_by_role('button', name='Clear drawings', exact=True).click()
+            expect(confirmation).to_have_count(0)
             cleared = wait_state(gm, lambda s: len(s['drawings']['rows']) == 4, 'player clear')['drawings']['rows']
             c_rows = [row for row in rows if row['id'] not in {r['id'] for r in cleared}]
             assert len(c_rows) == 1, c_rows
@@ -193,7 +201,7 @@ def check_browser(base, seed, output, executable, db_snapshot):
             gm.locator('.drawing-paint').get_by_role('button', name='Close drawing').click()
             gm.locator('[data-menubar-shortcut=layer-game]').click()
             tool(gm, 'draw')
-            expect(gm.locator('.drawing-paint__clear')).to_have_text('Clear layer')
+            expect(gm.locator('.drawing-paint__clear')).to_have_text('Clear drawings')
             gm.locator('.drawing-paint').get_by_role('button', name='Stroke eraser', exact=True).click()
             drag(gm, (400, 430), (400, 540), steps=40)
             for page in everyone:

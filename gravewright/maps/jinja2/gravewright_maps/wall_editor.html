@@ -1,6 +1,6 @@
 <template id="map-wall-editor">
-  <section class="wall-editor gw-window" data-movable role="dialog" aria-label="Configure wall">
-    <header class="wall-editor__header" data-move-handle><strong>Configure wall</strong><button type="button" aria-label="Close editor">{{ icon('X') }}</button></header>
+  <section class="wall-editor gw-window" data-movable data-window-key="wall-editor" data-window-top-boundary=".game-menubar" role="dialog" aria-modal="false" aria-label="Configure wall">
+    <header class="wall-editor__header" data-move-handle><strong>Configure wall</strong><button type="button" data-window-action="close" aria-label="Close editor">{{ icon('X') }}</button></header>
     <form class="wall-editor__body"><fieldset>
       <label>Type<select name="preset" aria-label="Type"></select></label>
       <div class="wall-editor__channels">{% for key, label in [('movement', 'Movement'), ('vision', 'Vision'), ('light', 'Light'), ('sound', 'Sound')] %}<label>{{ label }}<select name="{{ key }}" aria-label="{{ label }}"><option value="block">Block</option><option value="pass">Allow</option>{% if key == 'sound' %}<option value="attenuate">Attenuate</option>{% endif %}</select></label>{% endfor %}</div>

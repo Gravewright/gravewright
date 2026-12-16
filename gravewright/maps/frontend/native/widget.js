@@ -38,17 +38,21 @@ function setAttr(el, key, value) {
     else
         el.setAttribute(key, String(value));
 }
-function dispose(el) { el._instance?.destroy(); el._cleanup?.(); for (const child of el.childNodes)
+function dispose(el) {
+    if (el._gravewrightDetachedWindow) { dispose(el._gravewrightDetachedWindow); el._gravewrightDetachedWindow.remove(); }
+    el._instance?.destroy(); el._cleanup?.(); for (const child of el.childNodes)
     dispose(child); }
 function patch(parent, fresh) {
     const nodes = [...fresh.childNodes];
     for (let i = 0; i < nodes.length; i++) {
         const next = nodes[i];
-        let old = parent.childNodes[i];
+        const slot = parent.childNodes[i];
+        let old = slot?._gravewrightDetachedWindow || slot;
         if (!old || old.nodeName !== next.nodeName || old._key !== next._key) {
             if (old) {
                 dispose(old);
-                old.replaceWith(next);
+                if (slot !== old) old.remove();
+                slot.replaceWith(next);
             }
             else
                 parent.append(next);
@@ -61,14 +65,18 @@ function patch(parent, fresh) {
         }
         if (next.nodeType !== 1)
             continue;
+        if (next._gravewrightFrameStatic && old !== next) continue;
         if (old !== next) {
+            old._gravewrightFrameTemplate?.(next);
             // The movable directive owns these classes, independently of template state.
-            for (const name of ['gw-movable-resizable', 'gw-window--focused', 'gw-move-handle', 'gw-move-handle--active'])
+            for (const name of ['gw-movable-resizable', 'gw-window--focused', 'gw-move-handle', 'gw-move-handle--active',
+                'gw-frame', 'gw-frame__header', 'gw-frame__header-path', 'gw-frame--minimized', 'gw-frame--detached', 'game-panel--detached'])
                 if (old.classList.contains(name)) next.classList.add(name);
             for (const attr of [...old.attributes])
                 // Canvas backing dimensions belong to the renderer. Removing either
                 // attribute resets its pixels/context even when its CSS size is unchanged.
                 if (!next.hasAttribute(attr.name) && attr.name !== 'style'
+                    && !(old.classList.contains('gw-frame') && ['data-movable', 'data-window-minimized'].includes(attr.name))
                     // Uncontrolled disclosure state belongs to the browser/user.
                     && !(old.nodeName === 'DETAILS' && attr.name === 'open')
                     && !(old.nodeName === 'CANVAS' && ['width', 'height'].includes(attr.name)))

@@ -22,6 +22,7 @@ const context = () => new Proxy({}, { get(target, name) {
     if (name === 'createImageData') return (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) });
     if (name === 'getImageData') return (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) });
     if (name === 'createRadialGradient') return () => ({ addColorStop() {} });
+    if (name === 'measureText') return text => ({ width: Array.from(text).length * 12, actualBoundingBoxAscent: 16, actualBoundingBoxDescent: 4 });
     return () => {};
 } });
 // One class for the whole file: light falloff canvases are cached across scenes.
@@ -113,5 +114,48 @@ test('a different scene, role or size remounts every layer', () => {
         assert.equal(f.created.length, layerCount * 2);
         f.layers.render({ ...base, sceneId: 'other' }, 50, 2000, 1200, false);
         assert.equal(f.created.length, layerCount * 3);
+    } finally { f.restore(); }
+});
+
+test('the active drawing overlay suppresses duplicate paint across scene remounts', () => {
+    const f = fixture();
+    try {
+        f.layers.setDrawingOverlay(true);
+        f.render(base);
+        assert.equal(f.layer('drawings').visible, false);
+        assert.equal(f.layer('drawings').children.length, 1, 'persisted rows stay synchronized while SVG owns previews');
+        f.render({ ...base, sceneId: 'other' });
+        assert.equal(f.layer('drawings').visible, false, 'remounting keeps the active overlay authoritative');
+        f.layers.setDrawingOverlay(false);
+        assert.equal(f.layer('drawings').visible, true, 'closing Mini Paint restores persisted rendering');
+    } finally { f.restore(); }
+});
+
+test('styled map text retains alignment, background, privacy opacity and disposes all children', () => {
+    const f = fixture();
+    const text = { ...stroke('text', 20), kind: 'text', points: [{ x: 20, y: 30 }], text: 'Hello\nworld',
+        fontSize: 20, fontFamily: 'serif', fontWeight: 'bold', fontStyle: 'italic', textAlign: 'right',
+        textWidth: 140, textOutline: '#000000', textOutlineWidth: 4,
+        textBackground: '#112233', textBackgroundOpacity: .3, opacity: .7, audience: 'gm', rotation: 35 };
+    try {
+        f.render({ ...base, drawings: { rows: [text] } });
+        const node = f.layer('drawings').children[0], children = [...node.children], rendered = children[1];
+        assert.equal(children.length, 2, 'the text and its background belong to one selectable object');
+        assert.equal(rendered.text, 'Hello\nworld');
+        assert.equal(rendered.style.fontFamily, 'serif');
+        assert.equal(rendered.style.fontWeight, 'bold');
+        assert.equal(rendered.style.fontStyle, 'italic');
+        assert.equal(rendered.style.align, 'right');
+        assert.equal(rendered.style.stroke.width, 4);
+        assert.equal(rendered.style.lineHeight, 26);
+        assert.equal(rendered.x, 78, 'fixed-width alignment includes outline compensation');
+        assert.equal(rendered.y, -2);
+        assert.equal(node.x, 20);
+        assert.equal(node.y, 30);
+        assert.ok(Math.abs(node.angle - 35) < 1e-9);
+        assert.ok(Math.abs(node.alpha - .385) < 1e-9, 'private drawings retain the GM visibility treatment');
+        f.render({ ...base, drawings: { rows: [] } });
+        assert.equal(node.destroyed, true);
+        assert.ok(children.every(child => child.destroyed), 'removing a text releases its background and text resources');
     } finally { f.restore(); }
 });

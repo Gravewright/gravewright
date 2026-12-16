@@ -1458,6 +1458,26 @@ vertical. Cada componente mantém suas dimensões normais, com rolagem limitada
 pela tela. O formulário da bandeja ocupa a altura escolhida e mantém os botões
 de ação no rodapé.
 
+Isso inclui Medição e Mini Paint: as paletas usam a mesma moldura compartilhada.
+Os cabeçalhos têm altura, tipografia, dimensões dos controles, fundo e bordas
+padronizados. Os widgets nativos atualizam seu conteúdo preservando os controles
+da moldura, seus eventos e o estado minimizado. Widgets destacados mantêm a
+identidade de seu portal, para que as atualizações cheguem à mesma janela no
+documento atual. Escape cancela a edição de texto ou o gesto ativo antes de
+fechar a ferramenta. `tests/e2e/tool_window_frames.py` exercita as ferramentas
+reais nos dois modos, incluindo atualizações, restauração, minimização,
+destaque/retorno, fechamento e telas estreitas traduzidas;
+`tests/e2e/drawing_text.py` cobre edição e cancelamento de texto.
+
+Seletores e editores de paredes, luzes, partículas e shaders também usam essa
+moldura, incluindo os editores do construtor de mapas e a biblioteca da mesa.
+Os cabeçalhos dos seletores vêm antes das prévias e das opções com rolagem.
+A movimentação pertence ao controlador compartilhado; atualizar uma prévia não
+pode sobrescrever a posição da janela. Editores incorporados fornecem seu
+cabeçalho à modal que os contém, sem criar outra moldura.
+`tests/e2e/source_window_frames.py` verifica essas janelas, seus controles e
+seu ciclo de abertura e fechamento nos dois modos de interface.
+
 Chat, Personagens, Combate e os demais diretórios da mesa mantêm a altura normal
 dos painéis e redimensionamento nos dois eixos. As dimensões encolhidas salvas
 pela implementação anterior de altura automática recuperam a altura original
@@ -1470,3 +1490,147 @@ minimizado. `tests/e2e/window_frames.py` verifica dimensões, ordem dos
 controles, painéis nativos, proteção de salvamentos, retorno da janela destacada e
 Preferências reativas com dados isolados. No Linux, use um diretório novo e curto,
 como `--output data/f1`.
+
+### Modos de interface da mesa
+
+**Logo → Interface → Modo de interface** permite escolher **Gravewright Mode**
+(o padrão), preservando as preferências existentes, ou **Classic Mode**. A escolha
+e a largura da lateral Classic são preferências pessoais do navegador, separadas
+por perfil e campanha. Trocar o layout mantém o tabuleiro e os componentes nativos.
+
+Classic mantém o menu superior e os botões originais das ferramentas de cada
+camada à esquerda, centralizados verticalmente sobre o mapa, sem faixa de fundo.
+Os botões também ficam transparentes, sem sombras nem traços inferiores. A
+ferramenta ativa usa a cor da camada; o foco pelo teclado clareia e amplia o ícone.
+A seta abaixo das ferramentas recolhe ou expande a barra; essa escolha é salva
+nas preferências pessoais de layout. A lateral direita recebe os diretórios reais de Chat,
+Personagens, Cenas, Diários, Itens, Combate e Compêndios. Mapas mentais, Pistas e
+Relógios de progresso mantêm suas modais originais, tanto por botões fixados quanto
+pelo menu Painéis. A disponibilidade continua respeitando recursos do sistema,
+permissões e dados. A barra tem uma única linha e respeita a posição e a ordem
+escolhidas pelo usuário na dock. O padrão do GM é Chat, Cenas, Personagens, Diários
+e Combate; jogadores mantêm Chat, Personagens e Combate. Personalizações salvas
+têm prioridade sobre esses padrões. Entradas fixadas que não couberem vão para
+Painéis e voltam à barra quando houver espaço. Abas e controles dividem toda a
+largura da barra em espaços iguais. Painéis vem logo após a última aba visível
+e reúne o excedente e as entradas configuradas para o menu. Uma seta para a direita
+na extremidade recolhe a lateral, usando o mesmo estilo do controle das ferramentas
+à esquerda. Restaurar, destacar e
+fechar janela não aparecem nesse menu. O botão original de limpar histórico do GM
+fica ao lado de Enviar no Classic e retorna ao cabeçalho no Gravewright.
+Entradas ocultas continuam ocultas. Pesquisa, assistente e configurações
+mantêm suas ações originais na posição escolhida. Ocultar uma entrada preserva
+seu atalho. A logo abre a mesma modal nos dois modos, com Sistema somente leitura.
+
+Muda apenas a posição dos diretórios. Mini Paint, medição, visibilidade, cartas,
+áudio, imagens, dados, fichas, configuração de cena e editores de mapa mental
+mantêm suas implementações e janelas. Editores internos preservam foco modal e
+proteções de salvamento. Relógios e pistas fixados continuam no mapa. A lateral
+não tem cabeçalho de janela; minimizar e restaurar preservam painel e rascunho.
+Arraste a divisória ou use as setas com ela focada para redimensionar. As dimensões
+Classic não sobrescrevem as posições salvas das janelas flutuantes, que reaparecem
+ao voltar ao Gravewright.
+
+`tests/e2e/classic_mode.py` verifica esses fluxos com campanha e sistema sintéticos
+isolados, incluindo desenhos salvos, conteúdo privado para jogadores, troca de
+modo, preservação de rascunhos e telas pequenas traduzidas. Use um `--output` novo
+dentro da instalação e `--browser-executable`, conforme a documentação de testes.
+O estudo independente em `exemplo/` não é importado pela aplicação.
+
+### Menu superior compartilhado da mesa
+
+Os dois modos de interface usam o mesmo menu superior de 36px (`menubar.html`,
+`menubar.css` e `menubar.js`). As camadas usam rótulos sem caixa alta forçada e
+um indicador discreto na cor existente de cada camada; Editar cena é uma ação separada. O menu de
+excedentes mantém uma única linha, os controles originais e seus atalhos
+configurados, sempre preservando a camada ativa visível. O nome da campanha
+é truncado no desktop e cede espaço em telas estreitas. Biblioteca, áudio
+individual, configurações, participantes e Sair continuam disponíveis; as ações
+excedentes acionam seus manipuladores originais com as mesmas permissões.
+
+O popover de áudio hospeda o componente nativo existente, incluindo a persistência
+de mudo, volume e mixer de canais. A logo e Configurações abrem a mesma modal
+House. A geometria do Classic deriva o deslocamento superior de
+`--game-menubar-height`. `tests/e2e/menubar.py` exercita os dois modos, permissões
+de GM/jogador, ações reais, nomes longos de campanha e rótulos traduzidos em
+diferentes larguras, usando uma campanha descartável.
+
+As paletas de Medição e Mini Paint podem ser arrastadas pelos cabeçalhos compartilhados
+nos dois modos de interface. Suas posições usam as preferências compartilhadas de
+janelas por perfil e campanha e persistem ao fechar ou recarregar. Os controles
+mantêm seu comportamento original; os cabeçalhos ficam abaixo do menu superior.
+
+As superfícies e os controles da mesa usam o raio de 4px das abas do Gravewright
+nos dois modos, incluindo ferramentas flutuantes, menus e janelas destacadas.
+O CSS compartilhado da mesa mapeia os raios retangulares para `--radius-sm`;
+indicadores e controles circulares mantêm sua geometria circular.
+
+As paletas mantêm a tipografia, os ícones, os espaçamentos e os controles de
+janela compartilhados. A medição usa manipulação direta: arraste no mapa para
+criar, mova a origem para reposicionar, arraste a extremidade para redimensionar
+e use a alça lateral para ajustar a abertura ou largura do cone. A roda do mouse
+sobre uma alça gira em passos de 5° (Shift: 15°); fora dela, continua controlando
+o zoom. As setas ajustam uma alça de tamanho focada em um pixel da tela
+(Shift: dez); Escape cancela o arrasto. Shift restringe criação/redimensionamento,
+Alt ignora o ajuste à grade e Ctrl adiciona pontos durante o desenho de uma linha.
+**Dimensões exatas** começa recolhida e preserva a edição numérica. Os ângulos
+exibidos são arredondados para uma casa decimal; mudar somente a cor preserva a
+geometria original. O Mini Paint mantém ferramenta, cor e espessura visíveis,
+com opacidade e preenchimento de formas em **Aparência**. As configurações
+acompanham a ferramenta/seleção; os textos são editados no mapa.
+`tests/e2e/tool_gestures.py` cobre gestos, cancelamento, persistência, ajustes
+opcionais e layouts compactos em inglês, português e espanhol.
+
+
+A Medição tem uma única ação de remoção na paleta, **Limpar**, exibida somente
+quando existem medições editáveis. Delete/Backspace remove a medição selecionada
+no mapa. A paleta não tem botão Nova, aviso de instrução nem contador.
+Medição e Mini Paint declaram `data-window-sizing="content"`: a altura acompanha
+o conteúdo, inclusive ao recolher ajustes opcionais. Posição e largura salvas
+são restauradas, mas alturas fixas antigas são ignoradas. O redimensionamento
+manual altera apenas a largura; as outras janelas mantêm seu dimensionamento.
+
+### Mini Paint e texto no mapa
+
+O Mini Paint mantém sua paleta móvel nos dois modos de interface e mostra as
+configurações da ferramenta ou seleção ativa. Pincel, linha, seta, retângulo,
+elipse, seleção e borracha de traços mantêm suas ações de desenho. Os controles
+de traço e preenchimento atualizam diretamente os desenhos selecionados.
+**Excluir seleção** aparece somente quando existe uma seleção; Delete remove
+esses desenhos. A borracha remove traços editáveis individualmente sob o cursor.
+
+Escolha Texto e clique no mapa para escrever diretamente nessa posição. Dê
+duplo clique em um texto editável para reabri-lo. Enter insere uma nova linha;
+Ctrl+Enter, **Aplicar texto** ou um clique fora confirmam a edição, e Escape a
+cancela. Os controles contextuais oferecem família de fonte, tamanho, cor,
+negrito, itálico, alinhamento, largura de quebra de linha, rotação, contorno e
+fundo com opacidade. As alças movem o texto, ajustam sua largura e o giram.
+As fontes usam as famílias sem serifa, com serifa e monoespaçada disponíveis no
+sistema, sem acesso à rede; sua aparência exata pode variar entre dispositivos.
+
+**Limpar desenhos** abre a modal de confirmação da aplicação com a quantidade
+de desenhos editáveis na camada atual. Confirmar remove o conjunto registrado
+ao abrir a modal, preservando desenhos adicionados enquanto ela estava aberta.
+Jogadores limpam somente seus próprios desenhos; o GM pode limpar todos os
+desenhos da camada selecionada. Cancelar os preserva, e Desfazer ou Ctrl+Z
+restaura uma limpeza confirmada. A limpeza afeta desenhos e textos, nunca
+mapas, tokens, paredes ou outros objetos da cena. Permissões e revisões
+continuam sendo validadas pelo servidor a cada alteração.
+
+### Seleção de ícones da mesa
+
+A dock compartilhada, as abas Classic e os painéis correspondentes usam os
+ícones Game-icons.net incluídos: Poker Hand para cartas, Dice Twenty Faces
+Twenty para ações de dados, Treasure Map para cenas, Spell Book para diários,
+Crossed Swords para combate e Locked Chest para inventário. Os controles gerais
+de edição e janelas mantêm seus símbolos; os atalhos de dados individuais
+preservam os formatos de cada dado. Os ícones semânticos `Rpg*` dos templates
+renderizam a geometria SVG original com `currentColor`, preservando estilos
+escopados e a clonagem dos componentes nativos. Os ícones RPG em JavaScript
+usam a mesma seleção pelo helper de máscaras existente. Os arquivos permanecem
+locais, com seus créditos e licenças já incluídos. A navegação da mesa usa caixas
+de ícones de 22px, e a dock/barra de ferramentas usa 24px. `table-icons.css`
+compensa o espaço vazio medido em cada desenho; cartas e diários recebem um
+ajuste óptico adicional. As cores preservam o estado de camada/seleção, e o
+destaque pelo teclado se combina com essa escala. Os controles SVG nas demais
+áreas mantêm o tamanho mínimo de 20px.

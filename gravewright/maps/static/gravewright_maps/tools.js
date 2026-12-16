@@ -10,7 +10,6 @@ import { imageInWorkspace } from "./runtime/features/images/model/image-layer.js
 import { openRegionEditor } from "./runtime/features/regions/ui/region-editor.js";
 import Sources from "./runtime/features/scene-layers/ui/SceneSourcesWorkspace.native.js";
 import Library from "./runtime/features/table-library/ui/AssetUploadLibrary.native.js";
-import { vMovableResizable } from "./runtime/shared/lib/dom/movable-resizable.js";
 var HttpClient = class {
   signal;
   constructor(_base, signal = () => void 0) {
@@ -93,6 +92,7 @@ function createTools(surface, board, map, gm, api, stateAPI) {
     measurement.update({ ...base(), active: tool === "measure" && !streamer, audience: layer === "gm" ? "gm" : "campaign", maxRows: state.capabilities?.maxMarkers, measureValue: map.measureValue, measureUnit: map.measureUnit });
     const drawLayer = layer || "game";
     const draw = tool === "draw" && !streamer && (drawLayer === "game" || gm && drawLayer === "gm");
+    board.drawingOverlay?.(draw);
     if (draw && !drawing)
       drawing = Drawing(hosts.drawing, { ...common, props: { ...base(), gm, document: state.drawings, audience: drawLayer === "gm" ? "gm" : "campaign" }, emit(type) {
         if (type === "refresh")
@@ -148,7 +148,6 @@ function createTools(surface, board, map, gm, api, stateAPI) {
     if (library) {
       library.destroy();
       library = void 0;
-      vMovableResizable.unmounted(libraryHost);
       libraryHost.remove();
       return;
     }
@@ -173,7 +172,6 @@ function createTools(surface, board, map, gm, api, stateAPI) {
       } });
       tabs.forEach((button, i) => button.setAttribute("aria-pressed", String(i === index)));
     });
-    vMovableResizable.mounted(libraryHost);
   }
   function editSelection({ detail: { object, event } }) {
     if (gm && object.kind === "zone" && object.data.region) {
@@ -239,12 +237,12 @@ function createTools(surface, board, map, gm, api, stateAPI) {
     levers.destroy();
     selection?.destroy();
     drawing?.destroy();
+    board.drawingOverlay?.(false);
     images?.destroy();
     effects?.destroy();
     measurement.destroy();
     library?.destroy();
     if (libraryHost) {
-      vMovableResizable.unmounted(libraryHost);
       libraryHost.remove();
     }
     for (const host of Object.values(hosts))

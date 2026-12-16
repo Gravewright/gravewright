@@ -11,6 +11,7 @@ function openBuilderNativeEditor({ kind, item, onSave, onPreview, onClose, t = g
   const wrapper = document.createElement("section");
   wrapper.className = "table-modal-window map-builder-native-editor";
   wrapper.dataset.builderNativeEditor = kind;
+  wrapper.dataset.windowKey = `builder-${kind}-editor`;
   wrapper.setAttribute("aria-label", t({ lights: "Light source", particles: "Particles", shaders: "Scene shader" }[kind]));
   const host = document.createElement("div");
   host.className = "map-builder-native-editor__host";

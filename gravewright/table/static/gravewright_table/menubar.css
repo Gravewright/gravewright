@@ -1,0 +1,51 @@
+:root { --game-menubar-height:36px; }
+/* One shared strip in both interface modes. Overflow keeps its native actions. */
+.game-menubar { position:fixed; z-index:9; inset:0 0 auto; display:flex; align-items:center; height:var(--game-menubar-height); gap:var(--space-2); padding:var(--space-0) var(--space-2); border-bottom:1px solid rgba(var(--layer-accent-rgb),.26); background:color-mix(in srgb,#0a0d10 96%,transparent); color:var(--text); }
+.game-menubar button { display:inline-flex; align-items:center; justify-content:center; gap:var(--space-1); flex-shrink:0; height:30px; min-height:30px; padding:var(--space-0) var(--space-2); border:0; border-radius:var(--radius-sm); background:transparent; color:var(--text-muted); font:inherit; font-size:12px; font-weight:400; letter-spacing:normal; text-transform:none; white-space:nowrap; cursor:pointer; }
+.game-menubar button:hover { background:rgb(255 255 255 / 6%); color:var(--text); }
+.game-menubar button:focus-visible { outline:2px solid var(--focus-ring); outline-offset:-2px; }
+.game-menubar button:disabled { cursor:wait; opacity:.55; }
+.game-menubar button svg { width:16px; height:16px; flex-shrink:0; }
+.game-menubar [hidden],.game-menubar [data-menubar-overflowed] { display:none!important; }
+.game-menubar .game-menubar__logo { width:30px; padding:var(--space-0); }
+.game-menubar__logo .gw-mark { width:20px; height:20px; }
+.game-menubar__logo--on { background:var(--accent-glow)!important; }
+.game-menubar__brand { display:flex; align-items:center; gap:var(--space-2); flex:0 0 auto; min-width:0; max-width:200px; margin-right:var(--space-2); }
+.game-menubar__brand strong { overflow:hidden; max-width:180px; color:var(--text); font-size:13px; font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
+.game-menubar__presence { width:5px; height:5px; flex-shrink:0; border-radius:var(--radius-circle); background:var(--text-faint); }
+.game-menubar__presence[data-presence=seated] { background:var(--success); }
+.game-menubar__presence[data-presence=connecting] { background:var(--accent); }
+.game-menubar__presence[data-presence=offline] { background:var(--danger); }
+.game-menubar__layers { display:flex; flex:0 0 auto; align-items:center; gap:var(--space-half); min-width:0; }
+.game-menubar .game-menubar__layer--on,.game-menubar .game-menubar__layer--on:hover { color:rgb(var(--layer-accent-rgb)); background:rgba(var(--layer-accent-rgb),.16); box-shadow:inset 0 -2px currentColor; }
+.game-menubar .game-menubar__builder { border-left:1px solid var(--border); border-radius:0; padding-left:var(--space-3); }
+.game-menubar__actions { display:flex; flex:0 0 auto; align-items:center; gap:var(--space-half); margin-left:auto; }
+.game-menubar__actions > button,.game-menubar__audio > button { min-width:30px; }
+.game-menubar__roster { position:relative; display:flex; }
+.game-menubar__roster > button { min-width:40px; gap:var(--space-1); }
+.game-menubar__roster b { position:static; color:var(--text-muted); font-size:12px; font-weight:400; line-height:1; }
+.game-menubar [aria-expanded=true] { color:var(--accent); }
+.game-menubar .game-menubar__leave { border-left:1px solid var(--border); border-radius:0; margin-left:var(--space-1); padding-left:var(--space-3); }
+.game-menubar__menu,.game-menubar__audio-popover,.game-roster { position:fixed; z-index:11; top:calc(var(--game-menubar-height) + var(--space-1)); padding:var(--space-2); border:1px solid var(--border); border-radius:var(--radius-md); background:var(--surface,#181d23); box-shadow:var(--shadow-window); }
+.game-menubar__menu { display:grid; width:230px; max-width:calc(100vw - 16px); max-height:calc(100dvh - var(--game-menubar-height) - 16px); overflow:auto; }
+.game-menubar__menu button { justify-content:flex-start; height:34px; width:100%; gap:var(--space-2); }
+.game-menubar__menu button[aria-checked=true] { color:rgb(var(--layer-accent-rgb)); background:rgba(var(--layer-accent-rgb),.16); }
+.game-menubar__menu kbd { margin-left:auto; color:var(--text-faint); font:inherit; font-size:12px; }
+.game-menubar__audio-popover { right:var(--space-2); width:280px; max-width:calc(100vw - 16px); max-height:calc(100dvh - var(--game-menubar-height) - 16px); overflow:auto; padding:var(--space-3); }
+.game-menubar__audio-popover > p { margin:var(--space-0) var(--space-0) var(--space-2); color:var(--text-muted); font-size:12px; }
+.game-menubar__audio-popover .individual-audio { display:flex; flex-wrap:wrap; gap:var(--space-2); align-items:center; }
+.game-menubar__audio-popover .individual-audio__volume { display:block; flex:1; width:120px; min-width:0; margin:var(--space-0); accent-color:var(--accent); }
+.game-menubar__audio-popover .individual-audio__mixer { position:static; display:grid; flex:0 0 100%; width:100%; gap:var(--space-2); margin-top:var(--space-2); padding:var(--space-2) var(--space-0) var(--space-0); border:0; border-top:1px solid var(--border); border-radius:0; box-shadow:none; background:transparent; font-size:12px; }
+.game-menubar__audio-popover .individual-audio__mixer > strong { display:none; }
+.game-menubar__audio-popover .individual-audio__mixer label { display:flex; align-items:center; justify-content:space-between; gap:var(--space-2); }
+.game-menubar__audio-popover .individual-audio__mixer input { width:110px; accent-color:var(--accent); }
+.game-menubar__audio-popover .individual-audio__mixer small { font-size:12px; color:var(--text-muted); }
+.game-roster { right:var(--space-2); display:grid; width:233px; max-width:calc(100vw - 16px); gap:var(--space-half); }
+.game-roster p { margin:var(--space-0) var(--space-0) var(--space-2); color:var(--text-muted); font-size:12px; }
+.game-roster__empty { color:var(--text-muted); font-size:12px; }
+.game-roster__member { display:flex; align-items:center; gap:var(--space-2); min-height:26px; font-size:12px; }
+.game-roster__member i { width:5px; height:5px; flex-shrink:0; border-radius:var(--radius-circle); background:var(--success); }
+.game-roster__member strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:500; }
+.game-roster__member small { margin-left:auto; font-size:12px; color:var(--text-muted); }
+@media(max-width:1180px) { .game-menubar__brand { max-width:150px; } .game-menubar__library > span { display:none; } }
+@media(max-width:760px) { .game-menubar { gap:var(--space-1); padding-inline:var(--space-1); } .game-menubar__brand { display:none; } .game-menubar__more > span { display:none; } .game-menubar__layer span { max-width:100px; overflow:hidden; text-overflow:ellipsis; } }

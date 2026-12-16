@@ -1,13 +1,13 @@
-/* Native game windows keep their own controls and movable window behavior. */
-.map-builder-native-editor.table-modal-window { width: min(377px, calc(100vw - 32px)); max-width: calc(100vw - 32px); padding: var(--space-0); border: 0; background: transparent; box-shadow: none; color-scheme: dark; color: var(--text); font: 14px/1.4 var(--font); }
+/* Embedded editors share the outer application window and its controls. */
+.map-builder-native-editor.table-modal-window { width: min(377px, calc(100vw - 32px)); max-width: calc(100vw - 32px); padding: var(--space-0); color-scheme: dark; color: var(--text); font: 13px/1.4 var(--font); }
 .map-builder-native-editor[data-builder-native-editor=shaders] { width: min(760px, calc(100vw - 32px)); }
 .map-builder-native-editor__host { width: 100%; min-width: 0; }
-.map-builder-native-editor :is(.light-editor, .effect-editor) { position: relative; top: auto; left: auto; width: 100%; min-width: 0; max-width: calc(100vw - 32px); max-height: calc(100dvh - 32px); box-sizing: border-box; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-md); }
+.map-builder-native-editor :is(.light-editor, .effect-editor) { position: relative; top: auto; left: auto; width: 100%; min-width: 0; max-width: calc(100vw - 32px); max-height: calc(100dvh - 32px); box-sizing: border-box; background: transparent; border: 0; border-radius: 0; box-shadow: none; resize: none; }
 .map-builder-native-editor [hidden], .map-builder-native-wall-editor [hidden] { display: none !important; }
 .map-builder-native-editor :is(input, select, textarea, button), .map-builder-native-wall-editor :is(input, select, button) { font: inherit; }
 .map-builder-native-editor :is(.light-editor, .effect-editor) footer { justify-content: flex-end; }
 .map-builder-native-editor :is(.light-editor, .effect-editor) footer button:last-child, .map-builder-native-wall-editor [data-native-editor-save] { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast, #11171d); }
-.map-builder-native-wall-editor.wall-editor { position: relative; top: auto; left: auto; width: min(377px, calc(100vw - 32px)); max-width: calc(100vw - 32px); max-height: calc(100dvh - 32px); font: 14px/1.4 var(--font); color-scheme: dark; }
+.map-builder-native-wall-editor.wall-editor { position: relative; top: auto; left: auto; width: min(377px, calc(100vw - 32px)); max-width: calc(100vw - 32px); max-height: calc(100dvh - 32px); font: 13px/1.4 var(--font); color-scheme: dark; }
 .map-builder-native-wall-editor footer { gap: var(--space-2); }
 .map-builder .map-builder__inspector [data-builder-properties] .map-builder__torch-lit { display: flex; align-items: center; gap: var(--space-2); }
 .map-builder__region-filters { min-width: 0; border-top: 1px solid var(--border); padding-top: var(--space-3); font-size: 12px; }

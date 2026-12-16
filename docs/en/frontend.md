@@ -1363,6 +1363,24 @@ content-sized heights or disable vertical resizing. Each component keeps its
 normal dimensions, with scrollable content constrained by the viewport. The dice
 tray's form fills its chosen height and keeps its action footer at the bottom.
 
+This includes Measurement and Mini Paint: tool palettes do not bypass the common
+frame. Headers share their height, typography, control sizing, background and
+border treatment. Native widgets reconcile their content around frame-owned
+controls, preserving live handlers and minimized state. Detached widgets retain
+their portal identity so updates reach the same window in its current document.
+Escape cancels text edits or active tool gestures before closing the tool.
+`tests/e2e/tool_window_frames.py` exercises actual tools in both layouts,
+including redraws, reset, minimize, detach/return, close and translated narrow
+viewports; `tests/e2e/drawing_text.py` covers text editing and cancellation.
+
+Wall, light, particle and shader selectors and editors also use this frame,
+including editors embedded in Map Builder and the table asset library. Selector
+headers precede their previews and scrollable choices. Window movement belongs
+to the shared controller; preview updates must not overwrite window placement.
+Embedded editors contribute their header to the enclosing modal instead of
+creating a second frame. `tests/e2e/source_window_frames.py` checks these surfaces,
+their controls and their lifecycle in both interface modes.
+
 Chat, Actors, Combat and the other table directories retain their normal panel
 height and resizing on both axes. Collapsed panel dimensions saved by the earlier
 automatic-height implementation recover their native height once, retaining width
@@ -1374,3 +1392,142 @@ Modal focus and background interaction follow the current document and minimized
 state. `tests/e2e/window_frames.py` checks dimensions, control order, native
 panels, form guards, popup return and reactive preferences with isolated data.
 Use a fresh short output path such as `--output data/f1` on Linux.
+
+### Table interface modes
+
+**Logo → Interface → Interface mode** selects **Gravewright Mode** (the default)
+without changing existing preferences, or **Classic Mode**. The choice and Classic
+sidebar width are personal browser preferences scoped to profile and campaign.
+Changing the layout keeps the board and native component instances alive.
+
+Classic retains the top menubar and the original layer-specific tool buttons on
+the left, centered vertically over the map without a background strip. Tool
+buttons also stay transparent, without shadows or underline markers. The active
+tool uses the layer color; keyboard focus brightens and enlarges the icon. The arrow
+below the tools collapses or expands them; that choice is saved with the personal
+layout preferences. Its right sidebar hosts the real Chat, Actors, Scenes,
+Journals, Items, Combat and Compendiums directories. Mind maps, Clues and Progress
+clocks retain their original modals, whether opened from a pinned button or Panels.
+Availability still follows native system capabilities, permissions and data. The single-row
+bar respects the user's dock placement and ordering. Pinned entries that do not
+fit move into Panels and return to the bar when space is available. The GM's
+default order is Chat, Scenes, Actors, Journals and Combat; players retain Chat,
+Actors and Combat. Saved customizations take precedence over these defaults.
+Tabs and controls share the full bar width in equal slots. Panels follows the
+last visible tab and contains overflow and entries assigned to the menu. A
+right-pointing chevron at the far right collapses the sidebar, matching the
+left tool rail's collapse control.
+Window reset, detach and close actions are not included. The GM's original clear-chat
+button sits beside Send in Classic and returns to the header in Gravewright.
+Hidden entries remain hidden. Search, assistant and settings retain their native
+actions wherever the user places them.
+Hiding a dock entry retains its keyboard shortcut. The logo opens the same settings modal
+in either mode, with System read-only.
+
+Only directory placement changes. Mini Paint, measurement, visibility, cards,
+audio, images, dice, sheets, scene configuration and mind-map editors retain their
+existing implementations and windows. Nested editors preserve modal focus and
+save guards. Pinned clocks and clues remain on the map. The sidebar has no window
+heading; minimize and restore retain its current panel and draft. Resize uses the
+divider or its keyboard arrows. Classic dimensions do not overwrite floating-window
+layout preferences, and returning to Gravewright restores floating presentation.
+
+`tests/e2e/classic_mode.py` exercises these paths using an isolated synthetic
+campaign and system, including persisted drawing commands, private player content,
+mode changes, draft preservation and localized mobile layouts. Run it with a fresh
+installation-local `--output` and `--browser-executable` as described in testing.
+The standalone `exemplo/` study is not imported by the application.
+
+### Shared table menubar
+
+Both interface modes use the same 36px menubar (`menubar.html`, `menubar.css`
+and `menubar.js`). Layer controls use normal-case labels and a subtle active
+indicator in the existing color of each layer; Edit Scene is a separate action. A single-row overflow menu retains
+the original controls and their configured shortcuts, always keeping the active
+layer visible. The campaign name truncates on desktop and yields on narrow
+screens. Library, personal audio, settings, participants and Leave remain
+available; overflow actions invoke their original permission-aware handlers.
+
+The audio popover hosts the existing native individual-audio widget, including
+its mute, volume and channel mixer persistence. The logo and Settings open the
+same House modal. Classic geometry derives its top offset from
+`--game-menubar-height`. `tests/e2e/menubar.py` exercises both layouts, GM/player
+permissions, real actions, long campaign names and responsive translated labels
+in a disposable campaign.
+
+Measurement and Mini Paint palettes can be dragged by their shared headers in
+both interface modes. Their positions use the shared per-profile, per-campaign
+window preferences and survive closing or reloading. Tool controls keep their
+native behavior; palette headings remain below the top menubar.
+
+Tool palettes keep the shared typography, icon sizing, spacing and window
+controls. Measurement uses direct manipulation: drag on the map to create,
+move the origin to reposition, drag the endpoint to resize, and use the side
+handle to change cone spread or width. The mouse wheel over a handle rotates
+by 5° (Shift: 15°); the wheel elsewhere still zooms. Arrow keys adjust a focused
+resize handle by one screen pixel (Shift: ten); Escape cancels a drag.
+Shift constrains creation/resizing, Alt bypasses grid snapping, and Ctrl adds
+waypoints while drawing a line. **Exact dimensions** is collapsed by default
+and retains numeric editing. Displayed angles are rounded to one decimal;
+changing color alone preserves the original geometry. Mini Paint keeps tool,
+color and stroke width visible, with opacity and shape fill under **Appearance**.
+These settings follow the current tool/selection; text is edited on the map.
+`tests/e2e/tool_gestures.py` covers gestures, cancellation, persistence, optional
+settings and compact layouts in English, Portuguese and Spanish.
+
+Table surfaces and controls share the Gravewright tabs’ 4px corner radius in
+both layouts, including floating tool palettes, menus and detached windows.
+The shared table stylesheet maps rectangular radius tokens to `--radius-sm`;
+circular indicators and handles retain their circle geometry.
+
+
+Measurement has one palette removal action, **Clear**, shown only when there
+are editable measurements. Delete/Backspace removes the selected measurement
+on the map. The palette has no New button, instruction banner or counter.
+Measurement and Mini Paint declare `data-window-sizing="content"`: their height
+follows the content, including when optional settings close. Saved positions and
+widths are restored, while legacy fixed heights are ignored. Only horizontal
+manual resizing is offered; other application windows retain their own sizing.
+
+### Mini Paint and text on the map
+
+Mini Paint keeps its movable palette in both interface modes and shows settings
+for the active tool or selection. Brush, line, arrow, rectangle, ellipse,
+selection and stroke eraser retain their drawing actions. Stroke and fill
+controls update selected drawings directly. **Delete selection** appears only
+when there is a selection; Delete removes those drawings. The stroke eraser
+removes individual editable strokes under the pointer.
+
+Choose Text and click the map to type directly at that position. Double-click
+existing editable text to reopen it. Enter inserts a new line; Ctrl+Enter,
+**Apply text** or clicking outside confirms the edit, and Escape cancels it.
+The contextual controls provide font family, size, color, bold, italic,
+alignment, wrapping width, rotation, outline and background with opacity.
+Handles move the text, resize its wrapping width and rotate it. Font choices
+use the system's available sans-serif, serif and monospace families, without
+network requests; their exact appearance can differ between devices.
+
+**Clear drawings** opens the application's confirmation modal with the number
+of editable drawings in the current layer. Confirming removes the snapshot
+listed when the modal opened, preserving drawings added meanwhile. Players
+clear only their own drawings; the GM can clear all drawings in the selected
+layer. Cancel leaves them intact, and Undo or Ctrl+Z restores a confirmed clear.
+Clearing affects drawings and text, never maps, tokens, walls or other scene
+objects. Server permissions and revisions still validate every change.
+
+### Tabletop icon selection
+
+The shared dock, Classic tabs and corresponding panels use the bundled
+Game-icons.net artwork: Poker Hand for cards, Dice Twenty Faces Twenty for dice
+actions, Treasure Map for scenes, Spell Book for journals, Crossed Swords for
+combat and Locked Chest for inventory. Generic editing and window controls keep
+their existing symbols; individual dice shortcuts retain their face-specific
+shapes. The semantic `Rpg*` template glyphs render the original SVG geometry
+with `currentColor`, preserving scoped styles and native widget cloning.
+JavaScript RPG icons use the same selections through the existing mask helper.
+Tabletop navigation uses shared 22px icon boxes and 24px dock/tool boxes.
+`table-icons.css` compensates for the measured empty space in each glyph;
+cards and journals receive additional optical compensation. Icon colors retain
+the layer/selection state, and keyboard emphasis composes with this scaling.
+The SVG controls elsewhere have a minimum size of 20px. Assets stay local,
+with their existing author credits and licenses.

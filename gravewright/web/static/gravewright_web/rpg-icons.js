@@ -1,12 +1,14 @@
 // Local SVG masks preserve the original assets and follow the interface color.
 const root = '/static/gravewright_web/vendor/rpg-icons/';
 export const rpgIcons = Object.freeze({
-  journal: 'comigo/Book_Open.svg',
+  journal: 'game-icons/delapouite/spell-book.svg',
   quest: 'comigo/Scroll_Open.svg',
-  map: 'comigo/Map.svg',
+  map: 'game-icons/lorc/treasure-map.svg',
   marker: 'comigo/Pin.svg',
   actors: 'comigo/Human.svg',
-  items: 'comigo/Backpack.svg',
+  items: 'game-icons/lorc/locked-chest.svg',
+  cards: 'game-icons/lorc/poker-hand.svg',
+  dice: 'game-icons/delapouite/dice-twenty-faces-twenty.svg',
   combat: 'game-icons/lorc/crossed-swords.svg',
   objective: 'game-icons/delapouite/check-mark.svg',
   assignees: 'game-icons/lorc/rally-the-troops.svg',

@@ -111,6 +111,7 @@ export function mountShortcuts(table) {
         const available = button => {
             if (button.hidden || button.closest('[inert]')) return false;
             if (visible(button)) return true;
+            if (button.hasAttribute('data-menubar-overflowed')) return visible(table.querySelector('[data-menubar-more]'));
             const layer = button.closest('[data-shortcut-layer]');
             // Personal visibility affects presentation only; inactive layers and
             // native permission/capability flags still restrict their shortcuts.

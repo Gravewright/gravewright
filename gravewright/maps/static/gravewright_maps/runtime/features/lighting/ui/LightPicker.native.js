@@ -8,7 +8,7 @@ var PhFlame = "PhFlame";
 var PhWaveform = "PhWaveform";
 var PhLightbulb = "PhLightbulb";
 var PhX = "PhX";
-var LightPicker_native_default = widget([{ "tag": "section", "attrs": { "ref": "panel", "class": "light-picker", "role": "dialog" }, "bind": { "style": "(position)", "aria-label": "(gwText('Light types'))" }, "events": [{ "event": "keydown", "code": "emit('close');", "mods": ["esc", "stop"] }], "children": [{ "tag": "div", "attrs": { "class": "light-picker__preview", "role": "img" }, "bind": { "aria-label": "(gwText('Preview: {0}', current.name))" }, "events": [], "children": [{ "tag": "canvas", "attrs": { "ref": "canvas", "width": "430", "height": "123" }, "bind": {}, "events": [], "children": [] }, { "tag": "span", "attrs": {}, "bind": {}, "events": [], "children": [{ "value": "(current.name)" }] }] }, { "tag": "header", "attrs": { "class": "light-picker__header" }, "bind": {}, "events": [], "children": [{ "tag": "PhLightbulb", "attrs": {}, "bind": {}, "events": [], "children": [] }, { "tag": "strong", "attrs": {}, "bind": {}, "events": [], "children": [{ "value": "(gwText('Lighting'))" }] }, { "tag": "button", "attrs": {}, "bind": { "aria-label": "(gwText('Close picker'))" }, "events": [{ "event": "click", "code": "emit('close');", "mods": [] }], "children": [{ "tag": "PhX", "attrs": {}, "bind": {}, "events": [], "children": [] }] }] }, { "tag": "div", "attrs": { "class": "light-picker__options" }, "bind": {}, "events": [{ "event": "mouseleave", "code": "hovered = undefined;", "mods": [] }], "children": [{ "tag": "button", "attrs": {}, "bind": { "key": "(p.id)", "aria-pressed": "(selected === p.id)" }, "events": [{ "event": "mouseenter", "code": "hovered = p.id;", "mods": [] }, { "event": "focus", "code": "hovered = p.id;", "mods": [] }, { "event": "click", "code": "emit('choose', p.id);", "mods": [] }], "children": [{ "tag": "component", "attrs": {}, "bind": { "is": "(icons[p.id])" }, "events": [], "children": [] }, { "value": "(p.name)" }], "each": { "names": ["p"], "value": "(lightPresets)" } }] }] }], (options, { ref, computed, watch, onMounted, onBeforeUnmount, nextTick, defineExpose }) => {
+var LightPicker_native_default = widget([{ "tag": "section", "attrs": { "ref": "panel", "class": "light-picker", "role": "dialog", "data-window-top-boundary": ".game-menubar", "data-window-key": "light-picker", "data-window-sizing": "content" }, "bind": { "aria-label": "(gwText('Light types'))", "aria-modal": "('false')" }, "events": [{ "event": "keydown", "code": "emit('close');", "mods": ["esc", "stop"] }], "children": [{ "tag": "header", "attrs": { "class": "light-picker__header", "data-move-handle": "" }, "bind": {}, "events": [], "children": [{ "tag": "strong", "attrs": {}, "bind": {}, "events": [], "children": [{ "tag": "PhLightbulb", "attrs": {}, "bind": {}, "events": [], "children": [] }, { "value": "(gwText('Lighting'))" }] }, { "tag": "button", "attrs": { "data-window-action": "close" }, "bind": { "aria-label": "(gwText('Close picker'))" }, "events": [{ "event": "click", "code": "emit('close');", "mods": [] }], "children": [{ "tag": "PhX", "attrs": {}, "bind": {}, "events": [], "children": [] }] }] }, { "tag": "div", "attrs": { "class": "light-picker__body" }, "bind": {}, "events": [], "children": [{ "tag": "div", "attrs": { "class": "light-picker__preview", "role": "img" }, "bind": { "aria-label": "(gwText('Preview: {0}', current.name))" }, "events": [], "children": [{ "tag": "canvas", "attrs": { "ref": "canvas", "width": "430", "height": "123" }, "bind": {}, "events": [], "children": [] }, { "tag": "span", "attrs": {}, "bind": {}, "events": [], "children": [{ "value": "(current.name)" }] }] }, { "tag": "div", "attrs": { "class": "light-picker__options" }, "bind": {}, "events": [{ "event": "mouseleave", "code": "hovered = undefined;", "mods": [] }], "children": [{ "tag": "button", "attrs": {}, "bind": { "key": "(p.id)", "aria-pressed": "(selected === p.id)" }, "events": [{ "event": "mouseenter", "code": "hovered = p.id;", "mods": [] }, { "event": "focus", "code": "hovered = p.id;", "mods": [] }, { "event": "click", "code": "emit('choose', p.id);", "mods": [] }], "children": [{ "tag": "component", "attrs": {}, "bind": { "is": "(icons[p.id])" }, "events": [], "children": [] }, { "value": "(p.name)" }], "each": { "names": ["p"], "value": "(lightPresets)" } }] }] }] }], (options, { ref, computed, watch, onMounted, onBeforeUnmount, nextTick, defineExpose }) => {
   const HttpClient = options.HttpClient;
   const BlockStateApi = class {
     command(_c, _b, a, b, p) {
@@ -23,7 +23,6 @@ var LightPicker_native_default = widget([{ "tag": "section", "attrs": { "ref": "
   const hovered = ref();
   const current = computed(() => lightPresets.find((p) => p.id === (hovered.value ?? props.selected)) ?? lightPresets[0]);
   const panel = ref(), canvas = ref();
-  const position = ref({ left: "13px", bottom: "89px" });
   let frame = 0;
   let restart = () => {
   };
@@ -32,16 +31,10 @@ var LightPicker_native_default = widget([{ "tag": "section", "attrs": { "ref": "
   function place() {
     const r = document.querySelector('[data-effect-tool="light"]')?.getBoundingClientRect();
     if (r)
-      position.value = { left: `${Math.max(8, Math.min(innerWidth - 438, r.left))}px`, bottom: `${innerHeight - r.top + 8}px` };
-  }
-  function outside(e) {
-    if (e.target instanceof Element && !panel.value?.contains(e.target) && !e.target.closest("[data-effect-tool]"))
-      emit("close");
+      Object.assign(panel.value.style, { left: `${Math.max(8, Math.min(innerWidth - 438, r.left))}px`, bottom: `${innerHeight - r.top + 8}px` });
   }
   onMounted(() => {
     place();
-    window.addEventListener("resize", place);
-    document.addEventListener("pointerdown", outside);
     const ctx = canvas.value.getContext("2d");
     let last = 0;
     const tick = (time) => {
@@ -65,10 +58,8 @@ var LightPicker_native_default = widget([{ "tag": "section", "attrs": { "ref": "
   onBeforeUnmount(() => {
     stopProfile?.();
     cancelAnimationFrame(frame);
-    window.removeEventListener("resize", place);
-    document.removeEventListener("pointerdown", outside);
   });
-  return { gwText, PhFlame, PhWaveform, PhLightbulb, PhX, renderingPreferences, effectQuality, lightPresets, paintAnimatedLight, hovered, current, panel, canvas, position, frame, restart, stopProfile, icons, place, outside, emit: options.emit };
+  return { gwText, PhFlame, PhWaveform, PhLightbulb, PhX, renderingPreferences, effectQuality, lightPresets, paintAnimatedLight, hovered, current, panel, canvas, frame, restart, stopProfile, icons, place, emit: options.emit };
 });
 export {
   LightPicker_native_default as default

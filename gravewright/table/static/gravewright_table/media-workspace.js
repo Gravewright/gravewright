@@ -131,6 +131,10 @@ function setAttr(el, key, value) {
     el.setAttribute(key, String(value));
 }
 function dispose(el) {
+  if (el._gravewrightDetachedWindow) {
+    dispose(el._gravewrightDetachedWindow);
+    el._gravewrightDetachedWindow.remove();
+  }
   el._instance?.destroy();
   el._cleanup?.();
   for (const child of el.childNodes)
@@ -140,11 +144,13 @@ function patch(parent, fresh2) {
   const nodes2 = [...fresh2.childNodes];
   for (let i = 0; i < nodes2.length; i++) {
     const next = nodes2[i];
-    let old = parent.childNodes[i];
+    const slot = parent.childNodes[i];
+    let old = slot?._gravewrightDetachedWindow || slot;
     if (!old || old.nodeName !== next.nodeName || old._key !== next._key) {
       if (old) {
         dispose(old);
-        old.replaceWith(next);
+        if (slot !== old) old.remove();
+        slot.replaceWith(next);
       } else
         parent.append(next);
       old = next;
@@ -155,11 +161,24 @@ function patch(parent, fresh2) {
     }
     if (next.nodeType !== 1)
       continue;
+    if (next._gravewrightFrameStatic && old !== next) continue;
     if (old !== next) {
-      for (const name of ["gw-movable-resizable", "gw-window--focused", "gw-move-handle", "gw-move-handle--active"])
+      old._gravewrightFrameTemplate?.(next);
+      for (const name of [
+        "gw-movable-resizable",
+        "gw-window--focused",
+        "gw-move-handle",
+        "gw-move-handle--active",
+        "gw-frame",
+        "gw-frame__header",
+        "gw-frame__header-path",
+        "gw-frame--minimized",
+        "gw-frame--detached",
+        "game-panel--detached"
+      ])
         if (old.classList.contains(name)) next.classList.add(name);
       for (const attr of [...old.attributes])
-        if (!next.hasAttribute(attr.name) && attr.name !== "style" && !(old.nodeName === "DETAILS" && attr.name === "open") && !(old.nodeName === "CANVAS" && ["width", "height"].includes(attr.name)))
+        if (!next.hasAttribute(attr.name) && attr.name !== "style" && !(old.classList.contains("gw-frame") && ["data-movable", "data-window-minimized"].includes(attr.name)) && !(old.nodeName === "DETAILS" && attr.name === "open") && !(old.nodeName === "CANVAS" && ["width", "height"].includes(attr.name)))
           old.removeAttribute(attr.name);
       for (const attr of next.attributes)
         if (old.getAttribute(attr.name) !== attr.value)

@@ -16,54 +16,6 @@
 .game-table__empty-actions button:hover { border-color: var(--accent); color: var(--accent); }
 .game-table__empty-actions svg { width: var(--size-20); height: var(--size-20); }
 .game-table__scene-notice { margin: var(--space-3) var(--space-0) var(--space-0); font-size: var(--text-md); }
-/* The menu bar: one thin strip the scene runs under, holding what identifies the table and what
-   leaves it. Glass rather than a slab, so the board stays visible through it. */
-.game-menubar { position: fixed; z-index: 9; top: 0; right: 0; left: 0; display: flex; height: var(--size-34); align-items: center; gap: var(--space-5); padding: var(--space-0) var(--space-3); border-bottom: var(--size-1) solid color-mix(in srgb, var(--accent) 26%, transparent); background: color-mix(in srgb, #0a0d10 92%, transparent); color: var(--text); backdrop-filter: blur(var(--size-21)) saturate(140%); }
-/* The house menu, where a Mac keeps the apple: the mark itself is the button that opens settings. */
-.game-menubar__logo { display: grid; width: var(--size-34); height: var(--size-34); place-items: center; margin-left: calc(var(--space-1) * -1); padding: var(--space-0); border: 0; border-radius: var(--radius-md); background: transparent; transition: background var(--transition-fast); }
-.game-menubar__logo .gw-mark { width: var(--size-21); height: var(--size-21); }
-.game-menubar__logo:hover { background: rgb(255 255 255 / 10%); }
-.game-menubar__logo--on { background: rgba(var(--layer-accent-rgb), .18); }
-.game-menubar__brand { display: flex; align-items: center; gap: var(--space-2); color: var(--text); }
-.game-menubar__brand strong { overflow: hidden; max-width: 34ch; color: var(--text-bright); font-size: var(--text-lg); font-weight: var(--weight-bold); letter-spacing: .01em; text-overflow: ellipsis; white-space: nowrap; }
-/* Presence is a state, not an alert: a small dot that only earns attention when it stops being green. */
-.game-menubar__presence { width: var(--size-5); height: var(--size-5); flex: 0 0 auto; border-radius: var(--radius-circle); background: var(--text-faint); transition: background var(--transition-normal); }
-.game-menubar__presence[data-presence="seated"] { background: var(--success); box-shadow: 0 0 var(--size-8) color-mix(in srgb, var(--success) 70%, transparent); }
-.game-menubar__presence[data-presence="connecting"] { background: var(--accent); animation: game-presence 1.2s var(--ease) infinite; }
-.game-menubar__presence[data-presence="offline"] { background: var(--danger); }
-@keyframes game-presence { 50% { opacity: .3; } }
-@media (prefers-reduced-motion: reduce) { .game-menubar__presence { animation: none; } }
-
-.game-menubar__layers { display: flex; align-items: center; gap: var(--space-half); padding: var(--space-0); border-radius: 0; background: transparent; }
-/* The mode is a critical state, so the chosen side is filled, not merely tinted: the GM must never
-   have to look twice to know which one is live. */
-.game-menubar__layer { display: flex; height: var(--size-26); min-height: var(--size-26); align-items: center; gap: var(--space-1); padding: var(--space-0) var(--space-2); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-muted); font-size: var(--text-xs); font-weight: var(--weight-bold); letter-spacing: var(--tracking-wide); text-transform: uppercase; transition: background var(--transition-fast), color var(--transition-fast); }
-.game-menubar__layer svg { width: var(--size-13); height: var(--size-13); }
-.game-menubar__layer:hover { background: rgb(255 255 255 / 8%); color: var(--text); }
-.game-menubar__layers .game-menubar__layer--on, .game-menubar__layers .game-menubar__layer--on:hover { background: rgba(var(--layer-accent-rgb), .16); color: rgb(var(--layer-accent-rgb)); box-shadow: inset 0 calc(-1 * var(--size-2)) currentColor; }
-.game-menubar__layer:focus-visible { outline: var(--size-1) solid var(--focus-ring); outline-offset: calc(-1 * var(--size-1)); }
-.game-menubar__builder { font-family: inherit; font-size: var(--text-xs); letter-spacing: normal; text-transform: none; white-space: nowrap; }
-.game-menubar__builder:disabled { cursor: wait; opacity: .55; }
-.game-menubar__actions { display: flex; margin-left: auto; align-items: center; gap: var(--space-half); }
-/* Small glyph, generous hitbox: the target is the full bar height even though the icon is not. */
-.game-menubar__actions button { display: grid; width: var(--size-34); height: var(--size-34); place-items: center; padding: var(--space-0); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text); transition: background var(--transition-fast), color var(--transition-fast); }
-.game-menubar__actions button svg { width: var(--size-13); height: var(--size-13); }
-.game-menubar__actions button:hover { background: rgb(255 255 255 / 8%); color: var(--text-bright); }
-.game-menubar__actions button:active { background: rgb(255 255 255 / 12%); }
-
-/* Attendance, one click away: a count on the glyph, and the names only when asked for. */
-.game-menubar__roster { position: relative; display: flex; }
-.game-menubar__roster > button { position: relative; }
-.game-menubar__roster > button b { position: absolute; right: var(--size-2); bottom: var(--size-2); min-width: var(--size-13); padding: var(--space-0) var(--space-half); border-radius: var(--radius-pill); background: var(--success); color: #0c100f; font-size: var(--text-3xs); font-weight: var(--weight-heavy); line-height: var(--size-13); }
-.game-menubar__roster .game-menubar__roster-open { background: rgb(255 255 255 / 12%); color: var(--text-bright); }
-.game-roster { position: absolute; top: calc(100% + var(--size-5)); right: 0; z-index: 11; display: grid; width: var(--size-233); gap: var(--space-half); padding: var(--space-2); border: var(--size-1) solid color-mix(in srgb, var(--accent) 28%, transparent); border-radius: var(--radius-lg); background: color-mix(in srgb, #14181d 97%, transparent); box-shadow: var(--shadow-lg); }
-.game-roster p { margin: var(--space-0) var(--space-0) var(--space-half); padding: var(--space-0) var(--space-1); color: var(--text-faint); font-size: var(--text-2xs); font-weight: var(--weight-bold); letter-spacing: var(--tracking-wide); text-transform: uppercase; }
-.game-roster__empty { padding: var(--space-1); color: var(--text-muted); font-size: var(--text-sm); }
-.game-roster__member { display: flex; align-items: center; gap: var(--space-2); min-height: var(--size-21); padding: var(--space-0) var(--space-1); }
-.game-roster__member i { width: var(--size-5); height: var(--size-5); flex: 0 0 auto; border-radius: var(--radius-circle); background: var(--success); }
-.game-roster__member strong { overflow: hidden; color: var(--text); font-size: var(--text-sm); font-weight: var(--weight-bold); text-overflow: ellipsis; white-space: nowrap; }
-.game-roster__member small { margin-left: auto; color: var(--text-faint); font-size: var(--text-2xs); }
-
 /* GM mode marks the chrome itself, not just the switch: the bar and the dock take the mode's hue. */
 [data-table-layer="gm"] .game-menubar { border-bottom-color: rgba(var(--layer-accent-rgb), .42); box-shadow: 0 var(--size-13) var(--size-34) calc(var(--size-34) * -1) rgba(var(--layer-accent-rgb), .55); }
 [data-table-layer="gm"] .game-dock { border-color: rgba(var(--layer-accent-rgb), .38); }
@@ -247,22 +199,6 @@
   .game-table { --game-dock-height: calc(var(--size-89) + var(--size-8)); }
 }
 
-.game-menubar__actions .game-menubar__library { display: flex; width: auto; gap: var(--space-1); padding-inline: var(--space-2); white-space: nowrap; }
-.game-menubar__layers { min-width: 0; overflow-x: auto; flex-shrink: 1; }
-.game-menubar__layer { flex-shrink: 0; }
-@media (max-width: 960px) {
-  .game-menubar { gap: var(--space-2); }
-  .game-panel--visibility:not(.game-panel--detached) { top: calc(var(--size-34) * 2 + var(--space-2)); }
-  .game-menubar__brand { min-width: 0; flex: 1; }
-  .game-menubar__brand strong { max-width: 100%; }
-  .game-menubar:has(.game-menubar__layers) { display: grid; height: auto; grid-template-columns: var(--size-34) minmax(0, 1fr) auto; row-gap: var(--space-0); }
-  .game-menubar__layers { grid-column: 1 / -1; grid-row: 2; width: 100%; min-height: var(--size-34); }
-  .game-menubar__actions { grid-column: 3; grid-row: 1; }
-}
-@media (max-width: 610px) {
-  .game-menubar .individual-audio__volume, .game-menubar__library > span { display: none; }
-}
-
 .game-panel--visibility:not(.game-panel--minimized):not(.game-panel--detached) {bottom:auto;height:auto;width:min(var(--size-420),calc(100vw - var(--size-26)));max-height:calc(100vh - var(--size-144));}
 
 .game-panel--hand:not(.game-panel--detached){width:min(var(--size-610),calc(100vw - var(--size-26)));height:auto;bottom:auto;max-height:calc(100dvh - var(--size-144))}
@@ -281,6 +217,9 @@
 }
 
 #chat-form { position:relative; }
+.chat-compose-actions { display:flex; justify-content:flex-end; align-items:center; gap:var(--space-2); }
+.chat-compose-actions [data-chat-clear] { display:grid; place-items:center; width:34px; padding:var(--space-0); }
+.chat-compose-actions [data-chat-clear] svg { width:17px; height:17px; }
 .chat-command-menu { position:absolute; bottom:100%; left:var(--size-8); right:var(--size-8); z-index:3; padding:var(--space-1); border:var(--size-1) solid var(--border-accent-strong); border-radius:var(--radius-md); background:#171d23; box-shadow:0 var(--size-8) var(--size-24) #0006; }
 .chat-command-menu[hidden] { display:none; }
 #chat-form .chat-command-menu button { display:flex; width:100%; min-height:var(--size-36); align-items:center; gap:var(--space-3); padding:var(--space-2); border:0; border-radius:var(--radius-sm); text-align:left; background:transparent; color:var(--text); }

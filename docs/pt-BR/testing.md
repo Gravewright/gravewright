@@ -115,6 +115,13 @@ de saída novo. O teste `dock-preferences-model.test.mjs`, junto ao código,
 também cobre preferências malformadas, entradas indisponíveis, controles novos
 e chaves de armazenamento por perfil/campanha.
 
+`tests/e2e/drawing_text.py` exercita o Mini Paint: escrita direta no mapa,
+edição com clique duplo, múltiplas linhas, formatação, cancelamento, ferramentas,
+seleção, copiar/colar, desfazer/refazer e confirmação de limpeza. Verifica a
+persistência após recarregar, os dois modos de interface e a barra de texto em
+390px, em inglês, português e espanhol, usando dados descartáveis. Informe
+`--output` com um caminho curto e novo e, opcionalmente, `--browser-executable`.
+
 `tests/e2e/shared_drawings.py` conecta um GM, quatro jogadores e um streamer à
 mesma fixture do Map Builder. Verifica que a medição de área e os desenhos de um
 jogador chegam a todos os outros clientes, que medições e desenhos da aba GM ficam

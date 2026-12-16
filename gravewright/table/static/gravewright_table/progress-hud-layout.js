@@ -9,7 +9,8 @@ export function clampProgressPosition(point, size, viewport) {
   const maxX = Math.max(margin, width - Math.min(size.width, width - 2 * margin) - margin);
   const maxY = Math.max(margin, height - Math.min(size.height, height - 2 * margin) - margin);
   const top = Math.min(maxY, Math.max(margin, viewport.top || margin));
-  return { x: Math.max(margin, Math.min(point.x, maxX)), y: Math.max(top, Math.min(point.y, maxY)) };
+  const left = Math.min(maxX, Math.max(margin, viewport.left || margin));
+  return { x: Math.max(left, Math.min(point.x, maxX)), y: Math.max(top, Math.min(point.y, maxY)) };
 }
 
 export function mountProgressHudLayout(root, { profileId, campaignId, kind, t = key => key,
@@ -22,8 +23,12 @@ export function mountProgressHudLayout(root, { profileId, campaignId, kind, t = 
   const desired = new Map(), originals = new WeakMap();
   let entries = new Map(), gesture, frame = 0, storage, lastDrag;
   try { storage = suppliedStorage === undefined ? view.localStorage : suppliedStorage; } catch { /* Browser storage may be disabled. */ }
-  const viewport = () => ({ width: view.innerWidth, height: view.innerHeight,
-    top: root.getBoundingClientRect().top });
+  const viewport = () => {
+    const table = document.querySelector('#table-workspace');
+    const stage = table?.dataset.interfaceMode === 'classic' && table.querySelector('.game-table__stage')?.getBoundingClientRect();
+    return { width: stage ? stage.right : view.innerWidth, height: view.innerHeight,
+      left: stage ? stage.left + 8 : 8, top: root.getBoundingClientRect().top };
+  };
   const preferenceId = id => view.innerWidth <= 480 ? `${id}.compact` : id;
   function remember(id, point) {
     desired.delete(id); desired.set(id, point);
@@ -72,8 +77,9 @@ export function mountProgressHudLayout(root, { profileId, campaignId, kind, t = 
     }
     const bounds = viewport(), next = new Map();
     let compactBottom = bounds.height - 80;
-    if (kind === 'clock' && bounds.width <= 480) {
-      const dock = document.querySelector?.('.game-dock')?.getBoundingClientRect();
+    if (kind === 'clock' && view.innerWidth <= 480) {
+      const dock = document.querySelector('#table-workspace')?.dataset.interfaceMode !== 'classic'
+        && document.querySelector('.game-dock')?.getBoundingClientRect();
       if (dock?.width && dock?.height && Number.isFinite(dock.top) && dock.top > bounds.top) {
         compactBottom = Math.min(compactBottom, dock.top - 8);
       }
@@ -102,7 +108,7 @@ export function mountProgressHudLayout(root, { profileId, campaignId, kind, t = 
         if (!handle.title?.includes(moving)) handle.title = [handle.title, moving].filter(Boolean).join(' ');
       }
       const initial = { x: box.left, y: box.top };
-      if (kind === 'clock' && bounds.width <= 480) {
+      if (kind === 'clock' && view.innerWidth <= 480) {
         initial.y = Math.max(box.top, compactBottom - size.height);
         compactBottom = initial.y - 8;
       }
