@@ -2,17 +2,17 @@
 
 [Documentação](../README.pt-BR.md) · [English](../en/getting-started.md)
 
-Para jogar localmente, baixe o **ZIP completo da sua plataforma na 0.4.1** pela
-[página da release](https://github.com/Gravewright/gravewright/releases/tag/v0.4.1)
+Para jogar localmente, baixe o **ZIP completo da sua plataforma na 0.4.2** pela
+[página da release](https://github.com/Gravewright/gravewright/releases/tag/v0.4.2)
 e confira o arquivo `.sha256` correspondente. Extraia em uma pasta gravável,
 mantenha os arquivos do projeto juntos e abra o [launcher gráfico](launcher.md):
 
 | Plataforma | Pacote | Abrir |
 | --- | --- | --- |
-| Windows x64 | `Gravewright-0.4.1-windows-x64.zip` | `Gravewright.exe` |
-| Linux x86_64 | `Gravewright-0.4.1-linux-x86_64.zip` | `Gravewright.AppImage` |
-| macOS Apple Silicon | `Gravewright-0.4.1-macos-arm64.zip` | `Gravewright.app` |
-| macOS Intel | `Gravewright-0.4.1-macos-x86_64.zip` | `Gravewright.app` |
+| Windows x64 | `Gravewright-0.4.2-windows-x64.zip` | `Gravewright.exe` |
+| Linux x86_64 | `Gravewright-0.4.2-linux-x86_64.zip` | `Gravewright.AppImage` |
+| macOS Apple Silicon | `Gravewright-0.4.2-macos-arm64.zip` | `Gravewright.app` |
+| macOS Intel | `Gravewright-0.4.2-macos-x86_64.zip` | `Gravewright.app` |
 
 Clique em **Preparar e iniciar**. As ferramentas e dependências ausentes são
 baixadas; depois o VTT abre em `http://127.0.0.1:3000` por padrão. As próximas
@@ -32,9 +32,8 @@ notarização. Consulte [Linux](linux-runner.md), [macOS](macos-runner.md) ou
 o atualizador antigo depende dos instaladores removidos.
 
 Para uma instalação existente, siga [atualização](upgrading.md) antes de
-substituir arquivos. As [notas da 0.4.1](../releases/0.4.1.md) cobrem desenho de salas,
-spray de objetos, mapas procedurais, assets com créditos, a biblioteca e a
-migração de metadados de imagens.
+substituir arquivos. As [notas da 0.4.2](../releases/0.4.2.md) cobrem Classic Mode, ajustes de entrada,
+rolagens por cena, texto no mapa, visão das portas e alcance ajustável de luz e som.
 
 ## Primeiro acesso
 

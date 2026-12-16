@@ -13,8 +13,8 @@ verify and repair Gravewright. No terminal is required.
   Prepared installations reuse verified downloads; new dependencies still need
   a connection.
 
-Download the **macOS Intel / Apple Silicon** package (`Gravewright-0.4.1-macos-arm64.zip` / `Gravewright-0.4.1-macos-x86_64.zip`) and its SHA-256 checksum from the
-[0.4.1 release](https://github.com/Gravewright/gravewright/releases/tag/v0.4.1).
+Download the **macOS Intel / Apple Silicon** package (`Gravewright-0.4.2-macos-arm64.zip` / `Gravewright-0.4.2-macos-x86_64.zip`) and its SHA-256 checksum from the
+[0.4.2 release](https://github.com/Gravewright/gravewright/releases/tag/v0.4.2).
 Extract the complete folder with your file manager. Keep the application beside
 `manage.py`, `pyproject.toml` and the other included files. Python and Node are
 prepared automatically inside the installation.

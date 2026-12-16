@@ -77,14 +77,14 @@ remains `1.0.0`; optional APIs still need capability checks. Historical release
 notes retain their original identifiers.
 
 An installation reporting the earlier incorrectly numbered **3.0.1** considers
-0.4.1 a lower version and will not receive it through automatic discovery.
+0.4.2 a lower version and will not receive it through automatic discovery.
 Back up its matching source, database and media, then use the manual installation
-procedure with the complete 0.4.1 archive and matching checksum. This corrects
+procedure with the complete 0.4.2 archive and matching checksum. This corrects
 the release numbering; do not try to downgrade the database by swapping older
 code over it. If recovery is needed, restore matching source, database and media
 together.
 
-A host already reporting **0.4.1** will not receive a reissued 0.4.1 through
+A host already reporting **0.4.2** will not receive a reissued 0.4.2 through
 version discovery. Use the manual upgrade procedure with the replacement ZIP
 and its own checksum. Do not downgrade a database by swapping older source over
 it; recovery requires matching source, database and media.

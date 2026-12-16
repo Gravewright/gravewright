@@ -78,14 +78,14 @@ permanece `1.0.0`; APIs opcionais exigem verificação de capacidade. Notas
 históricas preservam seus identificadores.
 
 Uma instalação que informa a versão anterior numerada incorretamente como
-**3.0.1** considera a 0.4.1 uma versão inferior e não a recebe pela descoberta
+**3.0.1** considera a 0.4.2 uma versão inferior e não a recebe pela descoberta
 automática. Faça backup do código, banco e mídias correspondentes, depois siga
-a instalação manual com o pacote completo da 0.4.1 e seu checksum. Isso corrige
+a instalação manual com o pacote completo da 0.4.2 e seu checksum. Isso corrige
 a numeração da release; não tente fazer downgrade do banco apenas sobrepondo
 código antigo. Se precisar recuperar a instalação, restaure juntos código,
 banco e mídias correspondentes.
 
-Um host que já informa **0.4.2** não recebe uma reedição da 0.4.1 pela descoberta
+Um host que já informa **0.4.2** não recebe uma reedição da 0.4.2 pela descoberta
 de versões. Siga a atualização manual com o ZIP substituto e seu próprio
 checksum. Não faça downgrade de um banco apenas sobrepondo código antigo;
 recuperação exige código, banco e mídias correspondentes.

@@ -11,7 +11,7 @@ Inglês é o idioma principal da documentação. Cada guia tem uma versão corre
 | [Aplicativo Linux](pt-BR/linux-runner.md) | Preparo pelo AppImage, requisitos, configurações e diagnósticos |
 | [Aplicativo macOS](pt-BR/macos-runner.md) | Aplicativo Intel/Apple Silicon, preparo, configurações e diagnósticos |
 | [Primeiros passos](pt-BR/getting-started.md) | Preparo do aplicativo nativo, configurações pela interface e primeiro acesso |
-| [Atualização e recuperação](pt-BR/upgrading.md) | Atualização para a 0.4.1, migrações necessárias, atualização de dependências e recuperação por backup |
+| [Atualização e recuperação](pt-BR/upgrading.md) | Atualização para a 0.4.2, migrações necessárias, atualização de dependências e recuperação por backup |
 | [Guia de uso](pt-BR/user-guide.md) | Campanhas, cenas, fichas, diários e fluxos da mesa |
 | [Diários e referências](pt-BR/journals.md) | Inserir vínculos no texto, abrir ferramentas nativas e preservar destinos privados ao editar ou copiar campanhas |
 | [Endpoint MCP do mestre](pt-BR/mcp.md) | Configurar o assistente do mestre, editar mapas e Objetos Inteligentes, publicar cenas e gerar assets com ComfyUI opcional |
@@ -42,6 +42,6 @@ Para a implementação de dados, consulte os documentos existentes de [arquitetu
 
 Os contratos de módulos processáveis por máquina ficam em [contracts/](../gravewright/modules/contracts/), acompanhados da [nota de transporte](../gravewright/modules/contracts/transport.pt-BR.md).
 
-Versão atual do projeto: [Gravewright 0.4.1 — Alpha](releases/0.4.1.md). Ferramenta Sala, spray de objetos, painéis recolhíveis, geração procedural orgânica, favoritos e coleções, e pacotes top-down opcionais com créditos. Veja [atualização e recuperação](pt-BR/upgrading.md) antes de atualizar.
+Versão atual do projeto: [Gravewright 0.4.2 — Alpha](releases/0.4.2.md). Interface Classic, ajustes de entrada, ferramentas de desenho, rolagens por cena, alcance das portas e feedback sonoro. Veja [atualização e recuperação](pt-BR/upgrading.md) antes de atualizar.
 
 As notas históricas permanecem: [0.4.0](releases/0.4.0.md) cobre o launcher gráfico, assistente e migração das configurações; [0.3.9](releases/0.3.9.md) cobre módulos de compêndio, compêndios de diários e atualizações independentes das camadas da cena; [0.3.8](releases/0.3.8.md) cobre iniciativa em lote, dock pessoal e medições compartilhadas; [0.3.7](releases/0.3.7.md) cobre desempenho em tempo real e leituras limitadas de projeções; [0.3.2](releases/0.3.2.md) cobre preparação de campanha, histórico/lixeira de diários, relógios, pistas, mapas mentais e mapeamento PDF; [0.3.1](releases/0.3.1.md) cobre formulários, modelos de objetos e sincronização de cenas; [0.3.0](releases/0.3.0.md) cobre o Map Builder original e o suporte a Universal VTT; [0.2.3](releases/0.2.3.md) preserva o histórico anterior. A numeração e as informações de migração históricas descrevem aquelas releases, não a versão atual.

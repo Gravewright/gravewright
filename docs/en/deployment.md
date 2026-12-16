@@ -6,7 +6,7 @@ This is a technical reference for developers and server administrators: proxies,
 storage, diagnostics and internal recovery. Installation, configuration and
 operation for playing use the [native application](launcher.md). See
 [Windows](windows-runner.md), [Linux](linux-runner.md) or [macOS](macos-runner.md)
-and read [upgrading and recovery](upgrading.md) before the transition to 0.4.1.
+and read [upgrading and recovery](upgrading.md) before updating to 0.4.2.
 
 ## Network, HTTPS and WebSockets
 
