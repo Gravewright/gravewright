@@ -201,7 +201,12 @@ class RunnerEnvironmentTests(SimpleTestCase):
                       'logging.getLogger("gravewright.realtime.metrics").warning("Slow realtime handler kind=probe"); '
                       'logging.getLogger("django.request").warning("Not Found: /probe"); '
                       'logging.getLogger("django.request").error("Internal Server Error: /probe"); '
-                      'logging.getLogger("gravewright").info("quiet")')
+                      'logging.getLogger("gravewright").info("quiet"); '
+                      'from django.conf import settings; '
+                      'from gravewright.realtime import metrics; '
+                      'settings.GRAVEWRIGHT_ACTION_LOG_ENABLED = True; '
+                      'probe = metrics.handler("command", name="dice.roll"); probe.__enter__(); '
+                      'probe.__exit__(None, None, None)')
             log = Path(os.environ['GRAVEWRIGHT_RUNNER_DATA']) / 'logs' / 'server.log'
             subprocess.run([sys.executable, '-X', 'utf8', '-c', script], env=supervisor.env,
                            capture_output=True, text=True, check=True)
@@ -213,7 +218,8 @@ class RunnerEnvironmentTests(SimpleTestCase):
             self.assertRegex(lines[0], r'^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d{3} WARNING '
                                        r'gravewright\.realtime\.metrics: Slow realtime handler kind=probe$')
             self.assertRegex(lines[1], r' ERROR django\.request: Internal Server Error: /probe$')
-            self.assertEqual(len(lines), 2, 'client errors and info messages stay out')
+            self.assertRegex(lines[2], r' INFO gravewright\.actions: Action .*"name":"dice.roll"')
+            self.assertEqual(len(lines), 3, 'client errors and unrelated info messages stay out')
             self.assertIn('Slow realtime handler kind=probe', result.stderr)
             self.assertTrue(log.is_relative_to(state))
 

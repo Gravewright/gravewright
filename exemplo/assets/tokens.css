@@ -1,0 +1,369 @@
+/* Gravewright design tokens — single source of truth for the whole interface.
+ *
+ * Fixed dimensions use plain pixel values. Reuse existing tokens; add a token
+ * when a value is shared across components. One-off component dimensions may
+ * use literal pixels. Spacing uses --space-*; corners use --radius-*.
+ * Host interface text is at least 12px.
+ * Fluid dimensions, colours, shadows and motion keep their own expressions.
+ * Media-query breakpoints cannot read custom properties.
+ */
+
+:root {
+    /* ===== Spacing ======================================================== */
+
+    --space-0: 0;
+    --space-px: 1px;
+    --space-half: 2px;
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 24px;
+    --space-7: 28px;
+    --space-8: 32px;
+    --space-10: 40px;
+    --space-12: 48px;
+    --space-14: 56px;
+    --space-16: 64px;
+
+    /* The page gutter. Fluid between one small and one large step. */
+    --gutter: clamp(var(--space-5), 4vw, var(--space-12));
+
+    /* ===== Shared component dimensions ==================================== */
+
+    --size-1: 1px;
+    --size-2: 2px;
+    --size-3: 3px;
+    --size-4: 4px;
+    --size-5: 5px;
+    --size-8: 8px;
+    --size-9: 9px;
+    --size-12: 12px;
+    --size-13: 13px;
+    --size-14: 14px;
+    --size-15: 15px;
+    --size-16: 16px;
+    --size-18: 18px;
+    --size-20: 20px;
+    --size-21: 21px;
+    --size-22: 22px;
+    --size-24: 24px;
+    --size-26: 26px;
+    --size-28: 28px;
+    --size-29: 29px;
+    --size-30: 30px;
+    --size-32: 32px;
+    --size-34: 34px;
+    --size-36: 36px;
+    --size-38: 38px;
+    --size-39: 39px;
+    --size-40: 40px;
+    --size-42: 42px;
+    --size-44: 44px;
+    --size-45: 45px;
+    --size-48: 48px;
+    --size-55: 55px;
+    --size-62: 62px;
+    --size-64: 64px;
+    --size-70: 70px;
+    --size-80: 80px;
+    --size-89: 89px;
+    --size-90: 90px;
+    --size-100: 100px;
+    --size-110: 110px;
+    --size-123: 123px;
+    --size-140: 140px;
+    --size-144: 144px;
+    --size-160: 160px;
+    --size-180: 180px;
+    --size-188: 188px;
+    --size-220: 220px;
+    --size-233: 233px;
+    --size-240: 240px;
+    --size-252: 252px;
+    --size-280: 280px;
+    --size-300: 300px;
+    --size-320: 320px;
+    --size-340: 340px;
+    --size-377: 377px;
+    --size-418: 418px;
+    --size-420: 420px;
+    --size-430: 430px;
+    --size-520: 520px;
+    --size-560: 560px;
+    --size-610: 610px;
+    --size-620: 620px;
+    --size-754: 754px;
+    --size-760: 760px;
+    --size-987: 987px;
+
+    /* Control heights, by role. */
+    --control-height-xs: 28px;
+    --control-height-sm: 34px;
+    --control-height-md: 42px;
+    --control-height-lg: 55px;
+    --control-height-xl: 68px;
+
+    /* Fixed chrome geometry. */
+    --nav-width: 300px;
+    --panel-width: 320px;
+    --panel-min-width: 260px;
+    --panel-min-height: 240px;
+    --content-max-width: 1440px;
+    /* The narrowest a card may be before the shelf drops a column. */
+    /* Below this the nav stops being a rail and becomes a footer. */
+    --breakpoint-rail: 980px;
+
+    --card-min-width: 300px;
+
+    /* A settings form is read left to right; past this it becomes a banner. */
+    --form-max-width: 1120px;
+
+    --tool-dock-width: 47px;
+    --tool-dock-button: 36px;
+    --dock-button: 38px;
+
+    /* ===== Typography =====================================================
+     * The interface is set in Inter; the *name of a thing* is set in the
+     * display serif. Text sizes are fixed pixel values.
+     */
+
+    --font:
+        Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+        "Segoe UI", sans-serif;
+    --font-display: Georgia, "Times New Roman", serif;
+    --font-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+
+    --text-3xs: 12px;
+    --text-2xs: 12px;
+    --text-xs: 12px;
+    --text-sm: 12px;
+    --text-md: 13px;
+    --text-base: 14px;
+    --text-lead: 15px;
+    --text-lg: 16px;
+    --text-xl: 18px;
+    --text-2xl: 22px;
+    --text-3xl: 30px;
+    --text-stage: 40px;
+
+    /* Display sizes for headings and campaign titles. */
+    --text-heading: 21px;
+    --text-display: 26px;
+    --text-hero: 34px;
+    --text-hero-lg: 55px;
+
+    --weight-regular: 400;
+    --weight-book: 500;
+    --weight-medium: 600;
+    --weight-bold: 700;
+    --weight-heavy: 800;
+    --weight-black: 850;
+    /* The two display weights the reference interface uses. */
+    --weight-display: 760;
+
+    --leading-flat: 1;
+    /* A display title is set solid: its own size carries the rhythm. */
+    --leading-display: 1.1;
+    --leading-tight: 1.2;
+    --leading-snug: 1.25;
+    --leading-normal: 1.5;
+    --leading-relaxed: 1.7;
+
+    --tracking-tight: -0.02em;
+    --tracking-snug: -0.01em;
+    --tracking-none: 0;
+    --tracking-wide: 0.06em;
+    --tracking-wider: 0.08em;
+    --tracking-widest: 0.1em;
+    --tracking-caps: 0.12em;
+    --tracking-eyebrow: 0.14em;
+    --tracking-mega: 0.18em;
+
+    /* ===== Radius ========================================================= */
+
+    --radius-sm: 4px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --radius-xl: 16px;
+    --radius-pill: 999px;
+    --radius-circle: 50%;
+
+    /* ===== Palette ========================================================
+     * Carried over unchanged from the reference interface.
+     */
+
+    --bg: #11151a;
+    --surface: #181d23;
+    --surface-raised: #20262d;
+    --surface-raised-2: #252c34;
+    --surface-field: #151a20;
+    --surface-sunken: rgba(0, 0, 0, 0.3);
+    --surface-base: var(--surface);
+
+    --border: #303842;
+    --border-strong: #46505c;
+    --border-control: #637183;
+    --border-soft: var(--border);
+    --hairline: rgba(70, 80, 92, 0.5);
+
+    --layer-accent-rgb: 192, 154, 90;
+    --border-accent: rgba(var(--layer-accent-rgb), 0.36);
+    --border-accent-strong: rgba(var(--layer-accent-rgb), 0.6);
+
+    --text-bright: #f0ebdd;
+    --text: #d8d2c3;
+    --text-muted: #a9a193;
+    --text-faint: #7f8994;
+    --text-main: var(--text);
+    --text-on-accent: #1a1206;
+
+    --accent: #c09a5a;
+    --accent-hover: #d2ac6b;
+    --accent-bright: #e2bd7c;
+    --accent-dark: #8b6a3c;
+    --accent-glow: rgba(192, 154, 90, 0.1);
+
+    --danger: #d2796b;
+    --danger-hover: #e08b7e;
+    --danger-text: #f0b8ae;
+    --danger-soft: rgba(182, 97, 80, 0.1);
+    --danger-border: rgba(182, 97, 80, 0.42);
+
+    --success: #6db386;
+    --success-text: #70c98d;
+    --success-soft: #183325;
+    --warning: #e0b36a;
+    --warning-text: #eac869;
+    --warning-soft: #3a321d;
+    --danger-bg: #3b2020;
+    --offline: #d06f6f;
+
+    --focus-ring: #d2ac6b;
+
+    /* The campaign cover plate. Overridden per card to cycle the shelf. */
+    --plate-a: #3b3122;
+    --plate-b: #191d23;
+
+    /* Composed from the motion scale so reduced-motion still flattens them. */
+    --transition-fast: var(--motion-fast) var(--ease);
+    --transition-normal: var(--motion-normal) var(--ease);
+    --transition-slow: var(--motion-slower) var(--ease);
+
+    --hairline-width: 1px;
+    --hairline-width-strong: 2px;
+    --border-hairline: var(--hairline-width) solid var(--border);
+    --border-accent-line: var(--hairline-width-strong) solid var(--accent);
+
+    /* Stacking below the board chrome: panel furniture, menus, overlays. */
+    --z-base: 0;
+    --z-panel: 10;
+    --z-dropdown: 100;
+    --z-overlay: 500;
+    --z-tooltip: 2000;
+
+    /* ===== Table chrome ===================================================
+     *
+     * The board's own measurements: the parchment grid it rules, the corner
+     * plates, and the rails the gate and the campaign shelf stand on. */
+
+    --grid-major: 198px;
+    --grid-minor: 40px;
+    --corner-size: 13px;
+
+    --rail-width: 233px;
+    --rail-compact: 55px;
+    --topbar-height: 55px;
+    --content-width: 1180px;
+
+    --gate-width: 468px;
+    --gate-min-height: 504px;
+    --gate-content-min-height: 300px;
+    --gate-tab-height: 55px;
+
+    /* ===== Elevation ====================================================== */
+
+    --icon-xl: 42px;
+    --shadow-raised: var(--shadow-md);
+    --shadow-gate: 0 24px 80px rgb(0 0 0 / 46%), 0 0 0 1px rgb(255 255 255 / 2%);
+    --shadow-hairline: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-sm: 0 2px 8px rgb(0 0 0 / 20%);
+    --shadow-md: 0 5px 21px rgb(0 0 0 / 28%);
+    --shadow-lg: 0 13px 34px rgb(0 0 0 / 36%);
+    --shadow-xl:
+        0 26px 70px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(255, 255, 255, 0.04);
+    --shadow-dock: 0 0 0 1px rgba(192, 154, 90, 0.08), 0 18px 48px rgba(0, 0, 0, 0.58);
+    --shadow-window:
+        0 0 0 1px rgba(192, 154, 90, 0.08), 0 0 34px rgba(192, 154, 90, 0.08),
+        0 28px 90px rgba(0, 0, 0, 0.68);
+    --shadow-tool-dock:
+        0 0 0 1px rgba(255, 255, 255, 0.04), 0 8px 32px rgba(0, 0, 0, 0.55);
+
+    --ring-accent: 0 0 0 2px var(--accent-glow);
+    --ring-accent-hairline: inset 0 0 0 1px rgba(192, 154, 90, 0.22);
+    --ring-top-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    --ring-inset-accent: inset 0 0 0 1px rgba(192, 154, 90, 0.22);
+    --ring-field: inset 0 1px 2px rgba(0, 0, 0, 0.3);
+
+    /* ===== Motion ========================================================= */
+
+    --motion-fast: 120ms;
+    --motion-base: 160ms;
+    --motion-normal: 200ms;
+    --motion-slower: 320ms;
+    --motion-slow: 240ms;
+    --ease: cubic-bezier(0.4, 0, 0.2, 1);
+
+    /* ===== Layering ======================================================= */
+
+    --z-board-overlay: 100;
+    --z-chrome: 200;
+    --z-chrome-pop: 300;
+    --z-modal: 1000;
+    --z-modal-dock: 1100;
+    --z-editor-pop: 4000;
+    --z-popover: 10000;
+    --z-toast: 11000;
+}
+
+/* ===========================================================================
+   THE ACTIVE LAYER PAINTS THE TABLE'S DETAIL LINE
+
+   The dock, the panels and the windows say, through their border, which plane
+   the table is being edited on. Only the base colour changes: the thicknesses
+   and opacities stay as calibrated.
+   =========================================================================== */
+
+[data-table-layer] {
+    --border-accent: rgba(var(--layer-accent-rgb), 0.36);
+    --border-accent-strong: rgba(var(--layer-accent-rgb), 0.6);
+    --layer-accent: rgb(var(--layer-accent-rgb));
+}
+
+[data-table-layer="game"] { --layer-accent-rgb: 192, 154, 90; }
+[data-table-layer="gm"] { --layer-accent-rgb: 220, 105, 105; }
+[data-table-layer="composition"] { --layer-accent-rgb: 117, 158, 232; }
+[data-table-layer="audio"] { --layer-accent-rgb: 115, 190, 133; }
+[data-table-layer="effects"] { --layer-accent-rgb: 175, 137, 215; }
+[data-table-layer="walls"] { --layer-accent-rgb: 224, 145, 96; }
+[data-table-layer="lighting"] { --layer-accent-rgb: 103, 205, 212; }
+
+@media (prefers-reduced-motion: reduce) {
+    :root {
+        --motion-fast: 0ms;
+        --motion-base: 0ms;
+        --motion-normal: 0ms;
+        --motion-slower: 0ms;
+        --motion-slow: 0ms;
+    }
+
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}

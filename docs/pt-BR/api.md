@@ -26,6 +26,13 @@ Substitua o UUID por uma campanha da qual o usuário autenticado participe. Rola
 
 `forTable(tableId, {sceneId})` fixa a cena. Um `sceneId`/`mapId` conflitante em payload posterior gera `stale_context`. Na página de jogo, a API sem cena fixa pode usar o mapa selecionado; integrações que precisam de identidade estável devem fixá-la. Adaptadores globais de conta/campanha/administração/módulos funcionam sem mesa selecionada; operações da mesa exigem contexto.
 
+### Apresentação dos resultados de dados
+
+Use a superfície de UI `dice.result` para substituir ou complementar cartões sem
+alterar o cálculo dos dados nem as permissões do chat. O [guia de módulos](modules.md#personalizar-o-visual-dos-resultados-de-dados)
+contém o exemplo completo, os campos de contexto e as regras de limpeza.
+Descubra a superfície em `api.capabilities().surfaces`.
+
 ### Métodos e payloads
 
 O mapeamento de métodos para comandos está em [`contracts/frontend.json`](../../gravewright/modules/contracts/frontend.json); [`domain-api.js`](../../gravewright/modules/static/gravewright_modules/domain-api.js) acrescenta atalhos. Validação e projeção de permissões pertencem aos serviços nativos. O contrato é um registro de métodos, não um schema completo de payloads. Exemplos estão nos [testes de API frontend](../../gravewright/table/tests/test_frontend_api.py), [testes dos domínios](../../gravewright/table/tests/test_modules.py) e testes de cada app.

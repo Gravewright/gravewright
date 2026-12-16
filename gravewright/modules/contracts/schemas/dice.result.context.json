@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "json": {
+      "anyOf": [
+        {
+          "type": [
+            "null",
+            "boolean",
+            "number",
+            "string"
+          ]
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/json"
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/json"
+          }
+        }
+      ]
+    }
+  },
+  "type": "object",
+  "properties": {
+    "mountId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tableId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "moduleSetRevision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "role": {
+      "enum": [
+        "gm",
+        "player",
+        "streamer"
+      ]
+    },
+    "messageId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sceneId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "author": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "visibility": {
+      "enum": [
+        "public",
+        "gm",
+        "whisper"
+      ]
+    },
+    "createdAt": {
+      "type": "integer"
+    },
+    "label": {
+      "type": "string"
+    },
+    "displayLabel": {
+      "type": "string"
+    },
+    "roll": {
+      "type": "object",
+      "properties": {
+        "expression": {
+          "type": "string"
+        },
+        "result": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/json"
+          }
+        },
+        "batch": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/$defs/json"
+            }
+          }
+        }
+      },
+      "required": [
+        "expression",
+        "result"
+      ],
+      "additionalProperties": {
+        "$ref": "#/$defs/json"
+      }
+    }
+  },
+  "required": [
+    "mountId",
+    "tableId",
+    "moduleSetRevision",
+    "messageId",
+    "sceneId",
+    "author",
+    "visibility",
+    "createdAt",
+    "label",
+    "displayLabel",
+    "roll"
+  ],
+  "additionalProperties": false
+}

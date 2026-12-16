@@ -1415,6 +1415,29 @@ confirmação do servidor. O estado aberto usa a preferência existente do diret
 no navegador, mantendo a nova pasta visível após recarregar. Uma criação que falha
 não altera o estado aberto ou fechado da pasta-mãe.
 
+### Ajustes de entrada da mesa
+
+GMs e jogadores veem **Ajustes de entrada** ao entrar na mesa: modo de interface,
+estilo de condições e qualidade de renderização, usando os controles existentes.
+**Não mostrar novamente ao entrar na mesa** fica salvo no servidor para o vínculo
+daquele participante com a campanha, independentemente da ocultação dos primeiros passos do GM. Começa desmarcado; apenas abrir ou cancelar a
+modal não impede sua exibição nas próximas entradas. **Aplicar** salva as escolhas
+e o checkbox. Interface/condições/qualidade mantêm seus escopos atuais de
+armazenamento no dispositivo. O participante pode reabrir a modal em **Interface →
+Ajustes de entrada** (jogadores também podem usar **Primeiros passos**) e desmarcar a opção para voltar a
+exibi-la ao entrar. Streamers e janelas de chat destacadas não recebem a modal.
+
+Selecionar um modo de interface muda a mesa imediatamente, sem recarregar a
+página nem salvar a prévia. **Aplicar** confirma a escolha; Cancelar, Escape ou
+fechar a modal restaura o modo anterior.
+
+A modal usa o formulário e o cabeçalho compartilhados e o Translator. Falhas de
+leitura ou gravação exibem um erro; falhas ao salvar mantêm a modal aberta. Sair
+da página ou perder acesso cancela o trabalho pendente.
+`tests/e2e/entry_preferences.py` cobre novas entradas, ocultação em outro contexto
+de navegador, reabertura, fechamento pelo teclado, falhas de armazenamento/rede
+e en/pt-BR/es em desktop, 390px e 320px.
+
 ### Preferências e composição da bandeja de dados
 
 Em **Bandeja de dados** da mesa, o mestre seleciona os atalhos de
@@ -1513,7 +1536,9 @@ Relógios de progresso mantêm suas modais originais, tanto por botões fixados 
 pelo menu Painéis. A disponibilidade continua respeitando recursos do sistema,
 permissões e dados. A barra tem uma única linha e respeita a posição e a ordem
 escolhidas pelo usuário na dock. O padrão do GM é Chat, Cenas, Personagens, Diários
-e Combate; jogadores mantêm Chat, Personagens e Combate. Personalizações salvas
+e Combate. No Classic, jogadores começam com Chat, Personagens, Combate, Diários,
+Itens e Busca; no Gravewright, mantêm Chat, Personagens e Combate. Itens e Busca
+seguem a disponibilidade nativa. Personalizações salvas
 têm prioridade sobre esses padrões. Entradas fixadas que não couberem vão para
 Painéis e voltam à barra quando houver espaço. Abas e controles dividem toda a
 largura da barra em espaços iguais. Painéis vem logo após a última aba visível
@@ -1638,3 +1663,79 @@ compensa o espaço vazio medido em cada desenho; cartas e diários recebem um
 ajuste óptico adicional. As cores preservam o estado de camada/seleção, e o
 destaque pelo teclado se combina com essa escala. Os controles SVG nas demais
 áreas mantêm o tamanho mínimo de 20px.
+
+### Sons de dados e portas
+
+Os dois modos de interface usam os mesmos efeitos locais, com menos de dois
+segundos, em `table/static/gravewright_table/sounds/`. Cada entrada na mesa começa
+com o áudio ligado, inclusive após recarregar ou sair com o som silenciado. Volume
+geral positivo e níveis dos canais são preservados; volume geral zerado começa em
+100%. O controle de alto-falante permite silenciar durante a visita, e o canal
+Efeitos do mixer controla esses sons. Restrições de reprodução automática do
+navegador continuam valendo até uma interação. A reprodução não acessa serviços externos.
+
+Mensagens de rolagens ao vivo tocam uma vez por mensagem; rolagens privadas tocam
+somente para os destinatários autorizados pelo servidor. Histórico, transmissões
+e confirmações duplicadas e confirmações antigas de retentativas ficam em silêncio.
+Abrir e fechar portas acompanha as transições confirmadas de portas já visíveis
+na cena atual. Carregamento de cena, portas recém-reveladas e a primeira projeção
+após reconectar ficam em silêncio. Trancar e destrancar não tocam abertura ou
+fechamento; uma tentativa bloqueada de abrir porta trancada toca somente no
+dispositivo de quem tentou. Permissões e interações configuradas continuam valendo.
+
+`sound-effects.js` limita efeitos simultâneos, descarta reprodução bloqueada pelo
+navegador sem repeti-la depois e libera áudio e temporizadores ao terminar,
+silenciar, sair da página ou perder acesso. Os avisos dos sons preservam créditos
+e licenças das fontes.
+
+### Alcance das portas e retorno de porta trancada
+
+Uma interação direta do jogador com uma porta exige pelo menos um token visível
+que ele controle na mesma cena, a até uma célula de distância do segmento da
+porta. O alcance usa o ponto mais próximo da área do token, considerando tamanho
+da cópia, escala e deslocamentos da grade; também funciona com a grade oculta.
+Tokens fora dos limites verticais da porta não concedem alcance. O servidor lê
+posições salvas e permissões do personagem dentro da transação do comando.
+Seleção e coordenadas enviadas pelo cliente não concedem permissão. O GM continua
+sem limite de distância; streamers continuam somente leitura.
+
+A mesma validação precede a interação configurada da porta para jogadores,
+independentemente do estado solicitado. Automações que operam outra porta
+indiretamente mantêm seu comportamento. Comandos já confirmados preservam as
+regras de repetição por recibo. Tentativas fora do alcance exibem um aviso curto
+traduzido junto ao mapa.
+
+Tentar abrir uma porta trancada produz som local e um tremor de apenas 2px no
+ícone, usando o token de movimento de 160ms. A área de clique e a posição no mapa
+não se movem, cliques repetidos não acumulam animações e movimento reduzido usa
+somente opacidade. Fechar a cena cancela animações e temporizadores desse retorno.
+
+### Cartões de rolagem no chat
+
+`/roll 2d6+1` (ou `/r 2d6+1`) publica uma rolagem para toda a campanha,
+independentemente do mapa que cada participante está vendo. `/rs 2d6+1` publica
+no mapa atual de quem enviou e exige um mapa selecionado e autorizado. Rolagens
+de cena acompanham o histórico daquele mapa; as da campanha permanecem ao trocar
+de mapa. O servidor aplica esses escopos no envio ao vivo e no histórico.
+`/gmroll`, a bandeja de dados e as chamadas existentes da API mantêm seu
+comportamento anterior de destinatários e cena. As sugestões dos comandos
+descrevem os dois escopos pelo Translator.
+
+`tests/e2e/chat_roll_scope.py` verifica os comandos em dois clientes em mapas
+diferentes, navegação, recarga, os dois modos de interface e descrições em
+inglês/português/espanhol com dados isolados. `gravewright.dice.tests.test_scope`
+cobre filtragem no socket, destinos padrão, validação e repetição de requisições.
+
+Mensagens de dados usam uma única superfície no chat, com autor discreto, nome
+opcional escrito pelo usuário, expressão e total em destaque. O template
+compartilhado mantém os dados individuais em detalhes expansíveis pelo teclado;
+dados descartados ou rerrolados preservam suas marcações. Resultados múltiplos
+se organizam em colunas conforme o espaço. Os dois modos de interface compartilham
+a apresentação, incluindo indicação de rolagem privada e detalhes traduzidos.
+
+Os ícones seguem o plano confirmado da rolagem: dados poliédricos comuns usam o
+ícone correspondente do pacote existente, termos repetidos do mesmo tipo usam
+esse mesmo ícone, e conjuntos mistos ou personalizados usam um grupo neutro de
+dados. Um título que seja uma fórmula válida mostra a expressão realmente usada;
+nomes personalizados são preservados. Isso também vale para o histórico, sem
+alterar mensagens salvas nem rolar os dados novamente.

@@ -296,6 +296,7 @@ The [registry and context schemas](../../gravewright/modules/contracts/registry.
 | `scene.controls` | Controls for the current scene |
 | `scene.overlay` | Overlay clipped to the current scene viewport |
 | `chat.log` | Chat area |
+| `dice.result` | One authorized roll body; confirmed result and message metadata |
 | `combat.tracker` | Combat for the current scene |
 | `preferences` | Table preferences |
 | `table.interface` | Table workspace |
@@ -305,6 +306,101 @@ The [registry and context schemas](../../gravewright/modules/contracts/registry.
 Coordinates are logical scene pixels, origin at top left, positive x right and y down. Token coordinates refer to the center. `viewport.sceneToViewport({x,y})` and `viewport.viewportToScene({x,y})` convert to/from CSS viewport pixels independently of device pixel ratio. Use the mounted scene identity rather than a globally selected map.
 
 The global `gravewright.ui` also exposes `app.shell` and `inside.content`; these are host-page surfaces, not accepted domains in the signed module runtime. See [frontend architecture](frontend.md).
+
+### Custom dice result designs
+
+Register the `dice.result` surface to replace or augment **one complete roll
+body**, including its optional label, formula, total, details and batch entries.
+The author and GM message-deletion control stay outside this surface. Both table
+layouts and loaded chat history use the same contract. Discover support with
+`api.capabilities().surfaces?.includes('dice.result')`; the additive surface does
+not change the existing `api.dice.roll` method or SDK version.
+
+```javascript
+// main.js in an installed browser/system package
+export default {
+  start({ styles }) { styles.use('rolls.css'); },
+  register({ register }) {
+    register('dice.result', {
+      mode: 'replace', // 'augment' adds content after the native result
+      mount({ root, context, api }) {
+        root.classList.add('example-roll');
+        if (context.displayLabel) {
+          const title = document.createElement('strong');
+          title.textContent = context.displayLabel;
+          root.append(title);
+        }
+        if (context.visibility !== 'public') {
+          const badge = document.createElement('small');
+          badge.textContent = api.i18n.t('GM roll');
+          root.append(badge);
+        }
+        const rows = context.roll.batch ?? [context.roll];
+        for (const row of rows) {
+          const line = document.createElement('div');
+          const formula = document.createElement('code');
+          const total = document.createElement('strong');
+          formula.textContent = row.expression ?? context.roll.expression;
+          const value = row.result.value.value;
+          total.textContent = typeof value === 'boolean'
+            ? api.i18n.t(value ? 'Yes' : 'No') : String(value);
+          line.append(formula, total);
+          root.append(line);
+        }
+      },
+    });
+  },
+  stop() {},
+};
+```
+
+```css
+/* rolls.css: package selectors stay inside their owned root. */
+.example-roll { display:grid; gap:var(--space-1); font-size:var(--text-base); }
+.example-roll > div { display:flex; align-items:center; gap:var(--space-2); }
+.example-roll code { flex:1; min-width:0; overflow-wrap:anywhere; }
+.example-roll > div > strong { color:var(--accent-bright); font-size:var(--text-2xl); }
+.example-roll small { color:var(--text-muted); font-size:var(--text-sm); }
+```
+
+The frozen context contains the standard table/mount identity and these fields:
+
+| Field | Value |
+| --- | --- |
+| `messageId` | Chat message ID as a string |
+| `sceneId` | Message scene ID, or `null` for campaign-wide messages |
+| `author` | `{id: string \| null, name: string}` |
+| `visibility` | `public`, `gm` or `whisper`, as delivered by the server |
+| `createdAt` | Unix timestamp in milliseconds |
+| `label` | Original authored message/roll label |
+| `displayLabel` | Native display title, with formula titles aligned to the actual expression |
+| `roll` | A cloned, deeply frozen confirmed roll: `expression`, `result`, optional `batch` and existing metadata |
+
+`roll.result.value.value` is the evaluated total or boolean. `result.rolls`
+contains each term's `sourceSpan`, `plan`, `facts` and `selection`; use them to
+build custom details without parsing the displayed text or rolling again. Each
+batch entry has its own `result` and may supply an `expression`. Original data is
+unchanged. The context omits transport HTML and recipient lists. Only messages
+already authorized and delivered to that client can create this surface; no new
+subscription, historical-data endpoint or write permission is granted.
+
+Existing replacement selection applies: one candidate is automatic; a GM can
+choose among competing candidates through the existing `replacements` mapping
+using the `dice.result` key. The renderer receives the usual `signal` and
+`onDispose`; release listeners, observers and timers there. Removing a message,
+reloading history, leaving/revoking access or changing the active package disposes
+its mounts. Rejected/throwing mounts restore the native body. As with other SDK
+surfaces, mounted packages are trusted page JavaScript, not sandboxed code; use
+`textContent` for authored values and the supplied Translator for interface text.
+
+Host-page integrations can use
+`const unregister = gravewright.ui.register('dice.result', declaration)` and call
+`unregister()` to remove their renderer. When host-page and installed-package
+replacements coexist, the native body returns after the last replacement leaves.
+Installed packages use the synchronous
+`register` phase above so activation owns disposal. Registering after messages
+have arrived also mounts those existing cards. Presentation changes do not replay
+roll sounds, alter stored results, send rolls or change moderation permissions.
 
 ## Assets, persistence, and events
 

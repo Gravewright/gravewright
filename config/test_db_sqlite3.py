@@ -1,5 +1,6 @@
 """Write-lock diagnostics of the SQLite backend (config.db_sqlite3)."""
 
+import json
 import threading
 import time
 from contextlib import contextmanager
@@ -71,8 +72,10 @@ class WriteLockDiagnosticsTests(TransactionTestCase):
             with connection.cursor() as cursor:
                 cursor.execute('SELECT COUNT(*) FROM lock_probe')
 
+    @override_settings(GRAVEWRIGHT_ACTION_LOG_ENABLED=True)
     def test_a_waiting_statement_and_the_transaction_holding_the_lock_are_both_named(self):
-        with self.assertLogs('gravewright.database', 'WARNING') as logs:
+        with self.assertLogs('gravewright.database', 'WARNING') as logs, \
+                self.assertLogs(metrics.action_logger, 'INFO') as actions:
             with self.holder():
                 # A presence renewal is a single UPDATE outside a transaction.
                 with metrics.handler('presence'), connection.cursor() as cursor:
@@ -92,6 +95,11 @@ class WriteLockDiagnosticsTests(TransactionTestCase):
         for message in logs.output:
             self.assertNotIn('holder-value', message)
             self.assertNotIn('waiter-value', message)
+        traces = {json.loads(record.getMessage().removeprefix('Action '))['trace_id']
+                  for record in actions.records}
+        self.assertEqual(len(traces), 2)
+        for message in (waits[0], held[0]):
+            self.assertIn(message.split('trace_id=')[1], traces)
 
     def test_a_transaction_that_waited_for_the_lock_reports_its_wait(self):
         with self.assertLogs('gravewright.database', 'WARNING') as logs:

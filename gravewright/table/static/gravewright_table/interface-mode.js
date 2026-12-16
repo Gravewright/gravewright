@@ -4,7 +4,7 @@ import { restoreWindow } from './window-controls.js';
 
 // Presentation only: native controls, components and their permission checks own all actions.
 export function mountInterfaceMode(table) {
-    if (!table.querySelector('.game-dock') || table.dataset.detachedChat === 'true') return () => {};
+    if (!table.querySelector('.game-dock') || table.dataset.detachedChat === 'true') return {dispose() {}};
     const scope = new AbortController(), { signal } = scope, translator = createTranslator(), t = translator.t;
     const key = `gravewright.interface.v1.${encodeURIComponent(table.dataset.profileId)}.${encodeURIComponent(table.dataset.tableId)}`;
     const choice = table.querySelector('[data-interface-mode-choice]');
@@ -135,8 +135,20 @@ export function mountInterfaceMode(table) {
     function read() { try { error.hidden = true; apply(JSON.parse(localStorage.getItem(key))); } catch { error.hidden = false; apply(null); } }
     function save(next) {
         next = {toolsCollapsed, ...next};
-        try { localStorage.setItem(key,JSON.stringify(next)); error.hidden = true; apply(next); }
-        catch { error.hidden = false; choice.value = mode; }
+        try { localStorage.setItem(key,JSON.stringify(next)); error.hidden = true; apply(next); return true; }
+        catch { error.hidden = false; choice.value = mode; return false; }
+    }
+    function beginPreview() {
+        const original = {mode, width, toolsCollapsed};
+        let persisted = false;
+        return {
+            setMode(value) { apply({mode: value, width, toolsCollapsed}); },
+            save() { const success = save({mode, width, toolsCollapsed}); persisted ||= success; return success; },
+            rollback() {
+                if (persisted) save(original);
+                apply(original);
+            },
+        };
     }
     choice.addEventListener('change',()=>save({mode:choice.value,width}),{signal});
     function updateTools() {
@@ -222,5 +234,5 @@ export function mountInterfaceMode(table) {
     window.addEventListener('gravewright:connected',ready,{signal});
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready,{once:true,signal});else queueMicrotask(ready);
     const offLocale=translator.onChange(()=>{updateTools();schedule();});
-    return ()=>{scope.abort();observer.disconnect();barResize.disconnect();offLocale();menu.remove();};
+    return {beginPreview, dispose() {scope.abort();observer.disconnect();barResize.disconnect();offLocale();menu.remove();}};
 }

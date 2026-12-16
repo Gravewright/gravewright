@@ -90,6 +90,18 @@ de imagens, reutilização de recursos, isolamento de mesas e limpeza após falh
 
 ## Cenários no navegador
 
+`tests/e2e/action_logging.py` usa dados descartáveis de campanha e a configuração
+de log do servidor de produção para verificar a opção de Diagnóstico, o padrão
+desligado, ativação/desativação na mesma conexão WebSocket, uma rolagem privada de
+`99d100` resumida sem resultados, registros de endpoints HTTP e rótulos do
+Translator em 1280px e 320px, em inglês, português e espanhol. Passe `--output`
+com uma pasta nova e, opcionalmente, `--browser-executable`. No Linux, use um
+caminho curto dentro da instalação, como `data/al-check`, para respeitar o limite
+do caminho de socket Unix do Chromium. As suítes Python focadas são
+`gravewright.realtime.tests.test_metrics`, `gravewright.realtime.tests.test_instrumentation`,
+`config.test_action_log`, `config.test_db_sqlite3` e
+`gravewright.administration.test_configuration`.
+
 `tests/e2e/map_builder_library_polish.py` verifica favoritos, uso recente,
 preferências persistentes de coleção e miniaturas, ampliação pelo mouse e teclado,
 tamanho inicial por asset, filtro de coleção procedural, painéis independentes e

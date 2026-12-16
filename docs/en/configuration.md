@@ -85,6 +85,7 @@ or written, the screen reports its path.
 | Security | Sign-in attempts per address / attempt window | 30 / 300 s | 3–1000 / 10–86400 s |
 | Assistant | Time per assistant request | 600 s | 10–3600 s |
 | Diagnostics | Table renderer diagnostics | off | |
+| Diagnostics | Detailed action logging | off | Applies without restarting; use temporarily for diagnosis |
 | Diagnostics | Log slow realtime handlers / slow database writes | 500 / 250 ms | 0–60000 ms; 0 turns the warning off |
 
 Byte sizes use 1 MB = 1024 × 1024 bytes. The Map Builder work budgets (floor
@@ -97,6 +98,37 @@ and run time with SQL, frame and byte counts, never payloads. The slow-database
 warning (`gravewright.database`) names the realtime operation and the project
 code that opened the transaction, with lock, commit and SQL times; a statement
 appears only as its verb and table. SQLite lock errors are always logged.
+
+Enable **Settings → Diagnostics → Detailed action logging** to record fast and
+slow server operations while reproducing a problem. Saving takes effect on open
+connections too; disabling stops detailed output. The underlying setting is
+`GRAVEWRIGHT_ACTION_LOG_ENABLED`, off by default and independent of the slow-warning
+thresholds. In the native application, `data/logs/server.log` contains timestamped
+`INFO gravewright.actions: Action` lines with one JSON object per completed
+operation; console output also appears in the launcher log. The server log retains
+its 5 MiB rotation and three backups. Direct source hosting writes these entries
+to the server console.
+
+Entries include a unique diagnostic `trace_id`, start time, operation type,
+available table/user/connection/request/scene UUIDs, queue and processing time,
+SQL counts/time, outgoing frame sizes and outcome. HTTP entries identify the
+resolved endpoint and status; resource synchronization identifies the built-in
+resource; change deliveries identify the projections refreshed. Common native
+command actions are allowlisted; other action values are recorded as `unknown`.
+Slow database warnings carry the same trace ID when a diagnostic action is active.
+`completed` means the handler returned, not proof that the browser rendered it.
+Normal disconnects, rejected replies, failures and cancellation are distinguished.
+HTTP diagnostics preserve native synchronous and ASGI execution. Client
+disconnection propagates cancellation without converting it into a server error;
+SQL counts are collected on the database connection that executes each query.
+
+Dice entries summarize initial dice by number of sides, total generated dice,
+repeat count and whether the result was replayed. For `99d100`, `dice` is
+`{"100":99}`. Claim, evaluation and persistence timings separate engine work
+from database waits. Expressions, labels, die faces, totals, chat text, request
+bodies, URL parameters and credentials are excluded. This is server diagnosis,
+not a gameplay transcript or a measurement of browser animation/FPS. HTTP timing
+ends when the response is created, before any streaming body finishes sending.
 
 ## Server environment variables
 

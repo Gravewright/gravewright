@@ -230,7 +230,9 @@
     "administration.updates": ["check", "notification", "channel", "apply"],
     "modules": ["list", "catalog", "catalogLatest", "status", "install", "state", "configure", "activation", "update", "removalPreview", "remove", "defaultMarketplace", "configureDefaultMarketplace", "acknowledge", "localInstallationInfo", "installLocal"]
   },
+  "surfaces": ["actor.directory", "actor.sheet", "token.sheet", "item.directory", "item.sheet", "scene.directory", "scene.controls", "scene.overlay", "chat.log", "combat.tracker", "journal.sheet", "preferences", "table.interface", "dice.result"],
   "local": {
+    "ui": ["register", "openModal"],
     "i18n": [
       "locale",
       "t",

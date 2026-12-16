@@ -1,4 +1,6 @@
+import { bindRollResult } from '/static/gravewright_modules/roll-results.js';
 import { openChatModeration } from './chat-moderation.js';
+import { createRollSoundTracker, playTableSound } from './sound-effects.js';
 import { createTranslator } from '/static/gravewright_modules/i18n.js';
 import { openDetachedWindow } from './window-controls.js';
 import {createCommandRecovery, createFrameAssembler, createProjectionState, createResourceCache} from './realtime-state.js';
@@ -19,6 +21,7 @@ const log = document.getElementById('chat-log');
 const roster = document.getElementById('table-roster');
 const emptyRoster = roster?.innerHTML || '';
 const messages = new Map();
+const rollSound = createRollSoundTracker();
 const rolls = new Map();
 const journalCommands = new Map();
 const mapCommands = new Map();
@@ -113,11 +116,14 @@ function syncResource(module) {
   });
   return true;
 }
-function renderMessages(entries) {
+function renderMessages(entries, live = false) {
   const pinned = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
   for (const message of entries) {
     if (message.deleted && message.tableId === tableId) { messages.delete(message.id); continue; }
-    if ((!message.sceneId || !chatMapId || message.sceneId === chatMapId) && message.tableId === tableId && /^\d+$/.test(message.id) && typeof message.html === 'string') messages.set(message.id, message);
+    if ((!message.sceneId || !chatMapId || message.sceneId === chatMapId) && message.tableId === tableId && /^\d+$/.test(message.id) && typeof message.html === 'string') {
+      messages.set(message.id, message);
+      if (rollSound(message, live)) playTableSound('dice-roll');
+    }
   }
   const ordered = [...messages.values()].sort((a,b) => Number(a.id)-Number(b.id)).slice(-100);
   const retained = new Set(ordered.map(m => m.id));
@@ -130,6 +136,10 @@ function renderMessages(entries) {
       template.innerHTML = entry.html;
       const element = template.content.firstElementChild;
       if (element?.dataset.messageId === entry.id) {
+        // Chat fragments are shared across recipients; localize only marked interface text.
+        for (const node of element.querySelectorAll('[data-roll-text]')) node.textContent = t(node.dataset.rollText);
+        for (const node of element.querySelectorAll('[data-roll-title]')) node.title = t(node.dataset.rollTitle);
+        if (entry.roll) bindRollResult(element.querySelector('[data-roll-result]'), entry);
         const next = [...log.children].find(n => Number(n.dataset.messageId) > Number(entry.id));
         if (root.dataset.role === 'gm') {
           const remove = document.createElement('button');
@@ -212,7 +222,7 @@ function receive(event) {
   } else if (type === 'chat.history') {
     messages.clear(); log.replaceChildren(); renderMessages(payload.messages || []);
   } else if (type === 'chat.message') {
-    renderMessages([payload]);
+    renderMessages([payload], true);
   } else if (type === 'chat.ack') {
     renderMessages([payload.message]);
     if (pending?.requestId === payload.requestId) {
@@ -265,7 +275,7 @@ function receive(event) {
       else command.reject(Object.assign(new Error(payload.message), {code:payload.code}));
     }
   } else if (type === 'dice.ack') {
-    renderMessages([payload.message]);
+    renderMessages([payload.message], true);
     const roll = rolls.get(payload.requestId);
     if (roll) { rolls.delete(payload.requestId); roll.resolve(payload.message); }
   } else if (type === 'dice.error') {
@@ -405,10 +415,13 @@ window.gravewrightRealtime = {
   },
   say(text) {
     if (pending || getPath('_chatPending') || getPath('_presence') !== 'seated' || typeof text !== 'string' || !text.trim()) return;
-    const command = text.trim().match(/^\/(roll|r|gmroll)\s+([\s\S]+)$/i);
+    const command = text.trim().match(/^\/(roll|r|rs|gmroll)\s+([\s\S]+)$/i);
     if (command) {
+      const kind = command[1].toLowerCase(), sceneRoll = kind === 'rs', gmRoll = kind === 'gmroll';
       mergePatch({_chatPending: true, _chatError: ''});
-      this.roll({expression: command[2], visibility: command[1].toLowerCase()==='gmroll'?'gm':'public'})
+      this.roll({expression: command[2], visibility: gmRoll ? 'gm' : 'public',
+        ...(!gmRoll ? {scope: sceneRoll ? 'scene' : 'campaign'} : {})},
+        {mapId: sceneRoll || gmRoll ? chatMapId : null})
         .then(() => { if (getPath('_chatDraft')===text) mergePatch({_chatDraft:''}); })
         .catch(error => mergePatch({_chatError: error.message}))
         .finally(() => mergePatch({_chatPending:false}));
@@ -478,12 +491,13 @@ if (composer && root.dataset.role !== 'streamer') {
   const menu = document.createElement('div');
   menu.className = 'chat-command-menu'; menu.hidden = true;
   menu.setAttribute('role', 'listbox'); menu.id = 'chat-command-menu';
-  menu.setAttribute('aria-label', 'Chat commands');
+  menu.setAttribute('aria-label', t('Chat commands'));
   composer.setAttribute('aria-controls', menu.id);
   composer.setAttribute('aria-autocomplete', 'list');
   composer.before(menu);
   const commands = [
-    ['/roll', 'Roll dice · /roll 2d6+1'], ['/gmroll', 'Roll to GM · /gmroll 2d6'],
+    ['/roll', 'Roll for the campaign · /roll 2d6+1'],
+    ['/rs', 'Roll for the current scene · /rs 2d6+1'], ['/gmroll', 'Roll to GM · /gmroll 2d6'],
     ['/w', 'Whisper · /w Name message'], ['/me', 'Describe an action'],
     ['/gm', 'Send a message to the GM'],
   ];
@@ -507,7 +521,7 @@ if (composer && root.dataset.role !== 'streamer') {
       const button = document.createElement('button'); button.type = 'button';
       button.id = `chat-command-${index}`; button.setAttribute('role', 'option');
       const title = document.createElement('strong'), detail = document.createElement('span');
-      title.textContent = token; detail.textContent = description; button.append(title, detail);
+      title.textContent = token; detail.textContent = t(description); button.append(title, detail);
       button.addEventListener('mousedown', event => event.preventDefault());
       button.addEventListener('click', () => choose(index)); menu.append(button);
     });

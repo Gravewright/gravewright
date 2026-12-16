@@ -90,6 +90,8 @@ OPTIONS = (
            'A longer request is stopped; its finished changes are kept.', 10, 3600, unit='s'),
     # Diagnostics.
     Option('APP_DEBUG', 'diagnostics', 'bool', 'Table renderer diagnostics'),
+    Option('GRAVEWRIGHT_ACTION_LOG_ENABLED', 'diagnostics', 'bool', 'Detailed action logging',
+           'Records server actions and timings, including dice counts, without chat text or roll results. Enable only while diagnosing a problem.'),
     Option('GRAVEWRIGHT_REALTIME_SLOW_MS', 'diagnostics', 'int', 'Log slow realtime handlers',
            '0 turns the warning off.', 0, 60_000, unit='ms'),
     Option('GRAVEWRIGHT_DATABASE_SLOW_MS', 'diagnostics', 'int', 'Log slow database writes',

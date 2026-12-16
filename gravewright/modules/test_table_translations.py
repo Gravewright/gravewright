@@ -8,6 +8,11 @@ from .localization import reviewed_portuguese, reviewed_spanish
 
 
 FEATURE_KEYS = (
+    'Entry settings', 'Condition style', 'On tokens (Classic)', 'Grouped (Gravewright)', 'Balanced', 'Performance',
+    'Quality', 'Do not show again when entering this table',
+    'Could not load entry settings. Please try again.', 'Could not save entry settings. Please try again.',
+    'Roll for the campaign · /roll 2d6+1', 'Roll for the current scene · /rs 2d6+1',
+    'Move a token you control within one cell of the door.',
     'Measurement title', 'Empty map', 'Activate after creation',
     'Activate for selected players', 'Select one or more players.',
     'Select one or more players. Other players stay on their current scene.',

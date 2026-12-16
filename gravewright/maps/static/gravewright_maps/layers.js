@@ -6,6 +6,8 @@ import { wallPresets, wallPreset } from "./walls/model/walls.js";
 import { createWallEditor } from './wall-editor.js';
 import { canInteractWithBlueprintDoor } from './builder/blueprint-model.js';
 import { createTranslator } from '/static/gravewright_modules/i18n.js';
+import { createDoorSoundTracker, playTableSound } from '/static/gravewright_table/sound-effects.js';
+import { createDoorFeedback } from './door-feedback.js';
 import {
   getPath,
   mergePatch,
@@ -68,6 +70,9 @@ export function patchSVG(root, next) {
 }
 export function createLayers(surface, board, map, gm, initial) {
   const translator = createTranslator();
+  const doorSounds = createDoorSoundTracker(initial.walls);
+  const resetDoorSounds = () => doorSounds.reset();
+  window.addEventListener('gravewright:connected', resetDoorSounds);
   let state = initial,
     controller,
     closed = false,
@@ -80,6 +85,11 @@ export function createLayers(surface, board, map, gm, initial) {
   const walls = node("svg", { class: "wall-workspace" }),
     doors = node("svg", { class: "door-controls" });
   surface.append(doors, walls);
+  const doorFeedback = createDoorFeedback(surface, doors, message => translator.t(message));
+  function lockedDoor(id) {
+    playTableSound('door-locked');
+    doorFeedback.locked(id);
+  }
   const command = (area, action, data) =>
     window.gravewrightRealtime.mapCommand("objects", {
       mapId: map.id,
@@ -97,6 +107,7 @@ export function createLayers(surface, board, map, gm, initial) {
   function update(next) {
     if (closed || next.sceneId !== map.id || next.version < state.version)
       return;
+    for (const sound of doorSounds.update(next.walls)) playTableSound(sound);
     state = next;
     if (!lighting) void board.update({ state });
     controller?.update({ state });
@@ -422,6 +433,7 @@ export function createLayers(surface, board, map, gm, initial) {
           }),
           node("path", {
             d: appearance.path,
+            'data-door-glyph': '',
             fill: "none",
             stroke: appearance.color,
             "stroke-width": 1.6,
@@ -440,7 +452,11 @@ export function createLayers(surface, board, map, gm, initial) {
         const operate = (e, lock = false) => {
           e.preventDefault();
           e.stopPropagation();
-          if (view.busy || !canInteractWithBlueprintDoor(w, gm) || !gm && lock) return;
+          if (view.busy || !gm && lock) return;
+          if (!canInteractWithBlueprintDoor(w, gm)) {
+            if (w.door_state === 'locked' && w.interactionEnabled !== false) lockedDoor(w.id);
+            return;
+          }
           controller.call("operate", w, lock);
         };
         g.onclick = operate;
@@ -479,6 +495,7 @@ export function createLayers(surface, board, map, gm, initial) {
   }
   controller = wallController(walls, {
     props: {
+      gm,
       state,
       viewport: board.viewport(),
       tool: "managed",
@@ -491,6 +508,9 @@ export function createLayers(surface, board, map, gm, initial) {
     read,
     repaint: paint,
     emit(type, next) {
+      if (type === 'door-locked') lockedDoor(next);
+      if (type === 'door-error') doorFeedback.error(next);
+      if (type === 'door-operated') doorFeedback.clear();
       if (type === "changed") update(next);
       if (type === "tool") {
         mergePatch({ _tool: next });
@@ -551,6 +571,8 @@ export function createLayers(surface, board, map, gm, initial) {
     },
     destroy() {
       closed = true;
+      window.removeEventListener('gravewright:connected', resetDoorSounds);
+      doorFeedback.destroy();
       window.removeEventListener('gravewright:selection-edit',editSelection);
       extra?.destroy();
       pins?.destroy();

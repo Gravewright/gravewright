@@ -85,6 +85,21 @@ class ModuleTests(TestCase):
         self.host.install(record, raw)
         return self.host.configure(self.campaign.pk, {"example.test": "1.0.0"}, {}, "0")
 
+    def test_dice_result_surface_selection_and_context(self):
+        state = self.activate()
+        selected = self.host.configure(self.campaign.pk, {'example.test': '1.0.0'},
+                                       {'dice.result': 'example.test'}, state['moduleSetRevision'])
+        self.assertEqual(selected['replacements'], {'dice.result': 'example.test'})
+        from gravewright.dice.engine import evaluate
+        context = {'mountId': 'mount', 'tableId': str(self.campaign.pk),
+                   'moduleSetRevision': selected['moduleSetRevision'], 'role': 'player',
+                   'messageId': '1', 'sceneId': None, 'author': {'id': str(self.user.pk), 'name': 'Owner'},
+                   'visibility': 'public', 'createdAt': 1, 'label': 'Attack', 'displayLabel': 'Attack',
+                   'roll': {'expression': '4d6dl1', 'result': evaluate('4d6dl1')}}
+        self.host.contracts.validate('schemas/dice.result.context.json', context)
+        with self.assertRaises(ModuleFailure):
+            self.host.contracts.validate('schemas/dice.result.context.json', {**context, 'roll': {'expression': '1d4'}})
+
     def test_signature_digest_and_zip_traversal(self):
         record, raw = self.package()
         with self.assertRaises(ModuleFailure):

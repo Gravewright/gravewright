@@ -103,6 +103,7 @@ class ReferenceChainTests(TestCase):
     def setUp(self):
         fixtures.BuilderBlueprintTests.setUp(self)
         self.generated()
+        fixtures.place_door_operator(self.scene, self.player, self.door_object.data)
         self.first = self.door_object
         created = services.command(self.campaign.pk, self.gm.pk, "objects",
             {"mapId": str(self.scene.pk), "area": "walls", "action": "create",

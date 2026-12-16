@@ -437,6 +437,8 @@ def apply(scene, who, area, action, p):
         target = choice(p.get("door_state"), {"open", "closed", "locked"})
         if obj.data["kind"] != "door":
             raise MapError("Choose a door.")
+        from .door_reach import require_door_reach
+        require_door_reach(scene, who, obj.data)
         # A GM must unlock explicitly before using the ordinary door gesture.
         if who.role == "gm" and obj.data["door_state"] == "locked":
             raise MapError("This door cannot be operated.")

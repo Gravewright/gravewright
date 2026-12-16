@@ -42,6 +42,8 @@ modules.save(update_fields=['modules'])
 
 
 def check_browser(base, seed, output, executable, db_snapshot):
+    from scripts.runtime_storage import configure_runtime_storage
+    configure_runtime_storage(harness.ROOT, output / 't')
     from playwright.sync_api import expect, sync_playwright
 
     errors, cases, contexts = [], [], []
@@ -403,7 +405,20 @@ def check_browser(base, seed, output, executable, db_snapshot):
 
             player = client('player')
             mode(player, 'classic')
-            assert visible_tabs(player) == ['chat', 'actors', 'combat'], visible_tabs(player)
+            expect(player.locator('[data-classic-tab=search]')).to_be_visible()
+            assert visible_tabs(player) == ['chat', 'actors', 'combat', 'journals', 'items', 'search'], visible_tabs(player)
+            single_row(player)
+            for name in ('journals', 'items'):
+                directory(player, name)
+            player.locator('[data-classic-tab=search]').click()
+            expect(player.locator('[data-command-palette]')).to_be_visible()
+            player.keyboard.press('Escape')
+            player.screenshot(path=str(output / 'classic-player-tabs.png'))
+            mode(player, 'gravewright')
+            assert player.locator('[data-dock-primary] [data-dock-entry]').evaluate_all(
+                'nodes=>nodes.map(node=>node.dataset.dockEntry)') == ['panel:chat', 'panel:actors', 'panel:combat']
+            mode(player, 'classic')
+            expect(player.locator('[data-classic-tab=search]')).to_be_visible()
             for name in ('mindmaps', 'clues', 'clocks', 'content'):
                 expect(player.locator(f'[data-classic-tab="{name}"]')).to_be_hidden()
                 expect(panels_menu(player).locator(f'[data-classic-menu-entry="panel:{name}"]')).to_have_count(0)

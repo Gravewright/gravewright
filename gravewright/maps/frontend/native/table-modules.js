@@ -9,10 +9,11 @@ import {getPath,mergePatch} from '/static/gravewright_web/vendor/datastar-1.0.3.
 import {gravewright} from '/static/gravewright_modules/frontend-api.js';
 import {executeNative} from '/static/gravewright_modules/domain-api.js';
 import {mountModal} from '/static/gravewright_table/modal.js';
+import {configureTableSounds} from '/static/gravewright_table/sound-effects.js';
 import {text as gwText,onTextChange} from '../shared/config/i18n/text.js';
 const root=document.querySelector('#table-workspace'), campaign=root?.dataset.tableId;
 const mediaScope=new AbortController();
-const states={},widgets={},nodes={},media=new Map();let scene=null,revision=0,muted=false,master=.7,unlocked=false,placement,clockOffset=0,handModal,handDragFrame;
+const states={},widgets={},nodes={},media=new Map();let scene=null,revision=0,muted=false,master=1,unlocked=root?.dataset.management!=='true',placement,clockOffset=0,handModal,handDragFrame;
 let channels={music:1,ambience:1,sfx:1,cinematic:1};
 const map=()=>window.gravewrightMaps?.current;
 const rt=()=>window.gravewrightRealtime;
@@ -131,6 +132,7 @@ function showAudio(){if(!scene)return;if(widgets.audio){close('audio');return;}w
  if(event==='unlock'){unlocked=true;syncAudio();}else if(event==='tool'&&value==='select')close('audio');else if(event==='refresh')void fresh('audio').then(refresh);
 }));}
 function syncAudio(){
+ configureTableSounds({enabled:unlocked&&!muted&&!mediaScope.signal.aborted,volume:master,sfx:channels.sfx});
  if(mediaScope.signal.aborted||root?.dataset.management==='true'&&!unlocked)return;
  const state=states.audio;if(!state)return;const now=Date.now()/1000+clockOffset,desired=new Map(),tracks=new Map((state.tracks||[]).map(t=>[t.id,t]));
  for(const p of state.playback?.ambient||[])if(p.status!=='stopped')desired.set('ambient-'+p.trackId+'-'+(p.playId||'initial'),{trackId:p.trackId,playing:p.status==='playing',offset:p.position+(p.status==='playing'?now-p.startedAt:0),gain:p.volume,loop:p.loop});
@@ -155,6 +157,7 @@ const playbackTimer=setInterval(()=>{if(scene&&unlocked)void fresh('audio').then
 function disposeMedia(){
  if(mediaScope.signal.aborted)return;
  mediaScope.abort();unlocked=false;clearInterval(playbackTimer);clearInterval(fadeTimer);cancelAnimationFrame(handDragFrame);
+ configureTableSounds({enabled:false,volume:master,sfx:channels.sfx});
  for(const row of media.values()){row.audio.pause();row.audio.removeAttribute('src');row.audio.load();}media.clear();
  for(const name of Object.keys(widgets))close(name);
 }
@@ -164,9 +167,10 @@ window.addEventListener('gravewright:access-revoked',disposeMedia,{once:true});
 const muteButton=document.querySelector('[data-audio-control="mute"]');
 const volume=document.querySelector('[data-audio-control="volume"]');
 const mixer=document.querySelector('[data-audio-control="mixer"]');
-try {master=Number(localStorage.getItem('gravewright.audio.volume')||1);muted=localStorage.getItem('gravewright.audio.muted')==='true';channels={...channels,...JSON.parse(localStorage.getItem('gravewright.audio.channels')||'{}')};}catch{}
+// Each table visit starts audible; only positive volume and channel preferences persist.
+try {const saved=Number(localStorage.getItem('gravewright.audio.volume'));master=Number.isFinite(saved)&&saved>0?Math.min(1,saved):1;channels={...channels,...JSON.parse(localStorage.getItem('gravewright.audio.channels')||'{}')};}catch{}
 if(volume){volume.value=String(master*100);volume.oninput=()=>{master=Number(volume.value)/100;volume.setAttribute('aria-valuetext',Math.round(master*100)+'%');try{localStorage.setItem('gravewright.audio.volume',String(master));}catch{}syncAudio();};}
-if(muteButton)muteButton.onclick=()=>{if(!unlocked){unlocked=true;muted=false;}else muted=!muted;muteButton.setAttribute('aria-pressed',String(!muted));muteButton.setAttribute('aria-label',muted?'Enable audio':'Mute audio');try{localStorage.setItem('gravewright.audio.muted',String(muted));}catch{}syncAudio();};
+if(muteButton)muteButton.onclick=()=>{if(!unlocked){unlocked=true;muted=false;}else muted=!muted;muteButton.setAttribute('aria-pressed',String(!muted));muteButton.setAttribute('aria-label',muted?'Enable audio':'Mute audio');syncAudio();};
 const individual=mixer?.closest('.individual-audio');
 if(individual){
  const mount=document.createElement('div');mount.style.display='contents';individual.replaceWith(mount);nodes.individual=mount;
@@ -174,7 +178,7 @@ if(individual){
   if(event==='toggle'){if(!unlocked){unlocked=true;muted=false;}else muted=!muted;}
   if(event==='volume')master=value;
   if(event==='channels')channels=value;
-  try{localStorage.setItem('gravewright.audio.volume',String(master));localStorage.setItem('gravewright.audio.channels',JSON.stringify(channels));localStorage.setItem('gravewright.audio.muted',String(muted));}catch{}
+  try{localStorage.setItem('gravewright.audio.volume',String(master));localStorage.setItem('gravewright.audio.channels',JSON.stringify(channels));}catch{}
   widgets.individual?.update({enabled:unlocked&&!muted,volume:master,channels});syncAudio();
  }));
 }

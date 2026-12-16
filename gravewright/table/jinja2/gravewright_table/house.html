@@ -54,6 +54,7 @@
 <label for="table-interface-mode">{{ tr('Interface mode') }}</label>
 <select id="table-interface-mode" data-interface-mode-choice><option value="gravewright">{{ tr('Gravewright Mode') }}</option><option value="classic">{{ tr('Classic Mode') }}</option></select>
 <p role="alert" data-interface-mode-error hidden>{{ tr('Could not load or save interface preferences on this device.') }}</p>
+{% if member_role in ('gm', 'player') %}<button type="button" data-entry-preferences-open>{{ tr('Entry settings') }}</button>{% endif %}
 </section>
 <section class="house-menu__preference-group dock-preferences" data-dock-settings>
 <header><strong>{{ tr('Customize the dock') }}</strong><p>{{ tr('Choose which tools and panels appear, and their order. Saved for your profile and this table on this device.') }}</p></header>

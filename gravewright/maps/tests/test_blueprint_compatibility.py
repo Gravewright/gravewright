@@ -73,6 +73,8 @@ class BlueprintCompatibilityTests(TransactionTestCase):
         native = builder_services.native_objects(self.doc, self.scene)
         SceneObject.objects.bulk_create(native)
         self.native_door = self.scene.elements.get(kind="walls", data__kind="door")
+        from .test_builder_blueprints import place_door_operator
+        place_door_operator(self.scene, self.player, self.native_door.data)
         self.native_light = self.scene.elements.get(kind="lights")
         SceneState.objects.create(scene=self.scene)
         Broadcast.objects.create(campaign=self.campaign, scene=self.scene)

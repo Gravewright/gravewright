@@ -87,6 +87,7 @@ arquivo não puder ser lido ou gravado, a tela informa o caminho dele.
 | Segurança | Tentativas de entrada por endereço / janela | 30 / 300 s | 3–1000 / 10–86400 s |
 | Assistente | Tempo por pedido ao assistente | 600 s | 10–3600 s |
 | Diagnóstico | Diagnóstico do renderizador da mesa | desligado | |
+| Diagnóstico | Registro detalhado de ações | desligado | Aplica sem reiniciar; use temporariamente para diagnóstico |
 | Diagnóstico | Registrar tratadores lentos de tempo real / gravações lentas no banco | 500 / 250 ms | 0–60000 ms; 0 desliga o aviso |
 
 Tamanhos em bytes usam 1 MB = 1024 × 1024 bytes. Os orçamentos de trabalho do
@@ -101,6 +102,39 @@ O aviso de banco lento (`gravewright.database`) nomeia a operação de tempo rea
 e o código do projeto que abriu a transação, com tempos de lock, commit e SQL;
 um comando aparece só como verbo e tabela. Erros de lock do SQLite são sempre
 registrados.
+
+Ative **Configurações → Diagnóstico → Registro detalhado de ações** para registrar
+operações rápidas e lentas do servidor enquanto reproduz um problema. Salvar aplica
+a mudança também às conexões abertas; desativar interrompe a saída detalhada.
+A configuração `GRAVEWRIGHT_ACTION_LOG_ENABLED` começa desligada e é independente
+dos limites dos avisos de lentidão. No aplicativo nativo, `data/logs/server.log`
+recebe linhas com horário e `INFO gravewright.actions: Action`, com um objeto JSON
+por operação concluída; a saída do console também aparece no log do launcher.
+O log do servidor mantém a rotação de 5 MiB e três cópias anteriores. Na execução
+direta do código-fonte, os registros vão para o console do servidor.
+
+Cada registro inclui um `trace_id` exclusivo do diagnóstico, horário inicial,
+tipo da operação, UUIDs disponíveis de mesa/usuário/conexão/requisição/cena, espera
+na fila, tempo de processamento, contagem e tempo de SQL, tamanho dos quadros
+enviados e desfecho. Requisições HTTP identificam endpoint e status; sincronizações
+identificam o recurso nativo; entregas de alterações identificam as projeções
+atualizadas. Ações nativas comuns usam uma lista permitida; outros valores aparecem
+como `unknown`. Avisos de banco lento recebem o mesmo identificador quando há uma
+ação de diagnóstico ativa. `completed` significa que o tratador retornou, sem
+garantir que o navegador renderizou a resposta. Desconexões normais, respostas
+recusadas, falhas e cancelamentos são diferenciados. O diagnóstico HTTP preserva
+a execução síncrona e ASGI nativa. A desconexão do cliente propaga o cancelamento
+sem convertê-lo em erro do servidor; a contagem de SQL ocorre na conexão de banco
+que executa cada consulta.
+
+Rolagens resumem os dados iniciais por número de faces, total de dados gerados,
+repetições e reutilização de resultado anterior. Para `99d100`, `dice` contém
+`{"100":99}`. Tempos de reserva, avaliação e persistência separam o trabalho do
+motor das esperas pelo banco. Expressões, rótulos, faces sorteadas, totais, textos
+do chat, corpos de requisição, parâmetros de URL e credenciais ficam de fora.
+Este diagnóstico é do servidor: não é uma transcrição da partida nem uma medição
+de animações/FPS do navegador. O tempo HTTP termina na criação da resposta, antes
+do término do envio de um corpo transmitido por streaming.
 
 ## Variáveis de ambiente do servidor
 

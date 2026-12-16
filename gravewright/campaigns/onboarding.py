@@ -1,4 +1,4 @@
-"""Persist initial GM progress and the player's atomic first-visit claim."""
+"""Persist GM progress, legacy first-visit claims and participant entry preferences."""
 from django.db import transaction
 from django.utils import timezone
 from gravewright.accounts.services import AuthError
@@ -42,3 +42,19 @@ def claim(user,campaign_id):
     # Conditional write also makes the claim safe across concurrent sessions.
     show=Onboarding.objects.filter(pk=row.pk,player_shown_at=None).update(player_shown_at=timezone.now())==1
     return {'show':show}
+
+
+@transaction.atomic
+def entry_preferences(user, campaign_id, data=None):
+    """Each participant controls entry settings independently of GM onboarding."""
+    get_campaign(user, campaign_id)
+    who = Membership.objects.select_for_update().get(campaign_id=campaign_id, user=user)
+    if who.role not in ('gm', 'player'):
+        raise AuthError('forbidden', 403)
+    if data is not None:
+        if not isinstance(data, dict) or type(data.get('dismissed')) is not bool:
+            raise AuthError('invalid_input')
+        row, _ = Onboarding.objects.update_or_create(membership=who, defaults={'entry_settings_dismissed': data['dismissed']})
+    else:
+        row = Onboarding.objects.filter(membership=who).first()
+    return {'dismissed': row.entry_settings_dismissed if row else False}

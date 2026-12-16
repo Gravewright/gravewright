@@ -53,6 +53,19 @@ def authored_node(blueprint, identifier):
     return next(row for row in blueprint["graphs"]["interact"]["nodes"] if row["id"] == identifier)
 
 
+def place_door_operator(scene, player, wall):
+    """Give graph scenarios a real player token at their interaction origin."""
+    from gravewright.actors.models import Actor
+    from gravewright.tokens.models import Token
+    from gravewright.tokens.services import geometry
+    actor = Actor.objects.create(campaign=scene.campaign, name='Door operator',
+                                 permissions={str(player.pk): 'owner'})
+    cell, ox, oy, _, _ = geometry(scene)
+    return Token.objects.create(scene=scene, actor=actor,
+        grid_x=max(0, ((wall['x1'] + wall['x2']) / 2 - ox) / cell - .5),
+        grid_y=max(0, ((wall['y1'] + wall['y2']) / 2 - oy) / cell - .5))
+
+
 @override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"],
                    ALLOWED_HOSTS=["testserver"], GRAVEWRIGHT_MAP_TILER="pillow",
                    DYNAMIC_LIGHTING_ENABLED=True)
@@ -110,6 +123,9 @@ class BuilderBlueprintTests(TestCase):
         return self.scene
 
     def command(self, target="open", user=None, request_id=None, action="door", **extra):
+        if user == self.player and action == 'door' and not hasattr(self, '_interaction_token'):
+            # Graph scenarios require a real nearby player before their first gesture.
+            self._interaction_token = place_door_operator(self.scene, self.player, self.door_object.data)
         return services.command(self.campaign.pk, (user or self.gm).pk, "objects",
             {"mapId": str(self.scene.pk), "area": "walls", "action": action,
              "data": {"wall_id": str(self.door_object.pk), "door_state": target, **extra}},

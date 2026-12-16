@@ -16,6 +16,7 @@ urlpatterns = [
     path('api/containers/<uuid:campaign_id>/streamer-link/revoke', views.revoke_streamer),
     path('api/containers/<uuid:campaign_id>/onboarding', views.onboarding),
     path('api/containers/<uuid:campaign_id>/onboarding/claim', views.player_onboarding),
+    path('api/containers/<uuid:campaign_id>/entry-preferences', views.entry_preferences),
     path('api/containers/<uuid:campaign_id>/members/ban', views.ban_member),
     path('api/containers', views.containers),
     path('api/containers/join', views.join),

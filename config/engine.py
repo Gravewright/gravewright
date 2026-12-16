@@ -34,6 +34,7 @@ def configure():
     """
     values = {name: env_bool(name, True) for name in ('CAMPAIGN_JOIN_CODE_ENABLED', 'CAMPAIGN_SNAPSHOTS_ENABLED')}
     values['APP_DEBUG'] = env_bool('APP_DEBUG', False)
+    values['GRAVEWRIGHT_ACTION_LOG_ENABLED'] = env_bool('GRAVEWRIGHT_ACTION_LOG_ENABLED', False)
     values['GRAVEWRIGHT_REALTIME_SLOW_MS'] = nonnegative_int('GRAVEWRIGHT_REALTIME_SLOW_MS', 500)
     values['GRAVEWRIGHT_DATABASE_SLOW_MS'] = nonnegative_int('GRAVEWRIGHT_DATABASE_SLOW_MS', 250)
     editable = {

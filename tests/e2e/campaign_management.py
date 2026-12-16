@@ -448,7 +448,7 @@ def check_browser(base, seed, output, executable, read_snapshot, revoke_gm):
                   window.__managementAudio=[]; const NativeAudio=window.Audio;
                   window.Audio=function(...args){const audio=new NativeAudio(...args);__managementAudio.push(audio);return audio};
                 }''')
-                page.get_by_role('button', name='Enable audio', exact=True).click()
+                page.locator('[data-menubar-audio-toggle]').click()
 
             def playback(action):
                 gm.evaluate('''async ({campaign,scene,track,action})=>{

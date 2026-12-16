@@ -2,6 +2,7 @@ import { activationMessage, tablePackages } from "./table-packages.js";
 import { HttpClient } from "./http-client.js";
 import { BrowserBridge } from "./browser-bridge.js";
 import { ModuleRuntime } from "./module-runtime.js";
+import { rollResultContext, setRollResultVisible } from "./roll-results.js";
 import { attachSurface } from "./frontend-api.js";
 import { contentReady, afterContentReady } from '/static/gravewright_table/content-state.js';
 import { createTranslator } from "./i18n.js";
@@ -97,6 +98,7 @@ if (table) {
     const native = [...element.children].filter((e) => e !== root);
     let hidden, suppressed = false;
     const release = runtime.attach({ domain, root, viewport, context: { tableId, mountId: "", moduleSetRevision: "0", ...context }, defaultVisible: async (visible) => {
+      if (domain === 'dice.result' && setRollResultVisible(element, root, visible)) return;
       if (element.setDefaultVisible) await element.setDefaultVisible(visible);
       else if (!visible && !suppressed) {
         hidden = native.map(el => el.hidden);
@@ -112,6 +114,7 @@ if (table) {
       releasePublic();
       release();
       root.remove();
+      if (domain === 'dice.result') setRollResultVisible(element, root, true);
       if (suppressed) native.forEach((el, i) => el.hidden = hidden[i]);
     });
   }, scan = function() {
@@ -126,6 +129,11 @@ if (table) {
     for (const [element, release] of surfaces) if (!element.isConnected || element.dataset.sceneId && element.dataset.sceneId !== window.gravewrightMaps?.current?.id) {
       release();
       surfaces.delete(element);
+    }
+    for (const element of document.querySelectorAll('#chat-log [data-roll-result]')) {
+      if (surfaces.has(element)) continue;
+      const context = rollResultContext(element);
+      if (context) attach(element, 'dice.result', context);
     }
     for (const [selector, domain] of [["#items-panel .game-directory", "item.directory"], ["#actors-panel .game-directory", "actor.directory"], ["#maps-panel .game-directory", "scene.directory"], ["#chat-panel", "chat.log"], ["[data-table-preferences]", "preferences"], ["#table-workspace", "table.interface"]]) {
       // Campaign preparation mounts document providers, without mounting a live table interface.
@@ -262,6 +270,11 @@ if (table) {
   }, { signal: scope.signal });
   window.addEventListener("gravewright:connected", () => refresh(), { signal: scope.signal });
   window.addEventListener("gravewright:access-revoked", () => {
+    scope.abort();
+    clearTimeout(timer);
+    observer.disconnect();
+    for (const release of surfaces.values()) release();
+    surfaces.clear();
     runtime.invalidate();
     void runtime.close();
   }, { signal: scope.signal });

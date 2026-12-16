@@ -252,3 +252,13 @@ for the interpreter used by that build. The standalone AppImage also includes
 these notices under `usr/share/licenses/`. PyInstaller itself is a build tool;
 its bootloader and Python/Tcl/Tk runtimes accompany the executable. Native core
 installers retain their existing tool and dependency notices.
+
+## Table sound effects
+
+The bundled dice and door recordings are credited in
+[the sound notices](gravewright/table/static/gravewright_table/sounds/NOTICE.md).
+The dice recording is **dice_01.wav by dermotte**, licensed under **CC BY 4.0**;
+the door recordings by **Anthousai**, **soundmary** and **BenjaminNelan** use
+**CC0 1.0**. The unmodified Freesound high-quality MP3 previews are bundled for
+installation-local playback. Source URLs, hashes, durations and complete license
+texts accompany the assets. Their licenses remain separate from the core license.

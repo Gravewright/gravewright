@@ -79,6 +79,7 @@ class ConfigurationServiceTests(IsolatedConfiguration, SimpleTestCase):
 
     def test_invalid_changes_are_refused_without_writing(self):
         for changes, field in (
+                ({'GRAVEWRIGHT_ACTION_LOG_ENABLED': 'true'}, 'GRAVEWRIGHT_ACTION_LOG_ENABLED'),
                 ({'CAMPAIGN_JOIN_CODE_ENABLED': 'false'}, 'CAMPAIGN_JOIN_CODE_ENABLED'),
                 ({'BUILDER_MAX_CELLS': 49}, 'BUILDER_MAX_CELLS'),
                 ({'BUILDER_MAX_CELLS': 300.0}, 'BUILDER_MAX_CELLS'),
@@ -186,6 +187,7 @@ class SettingsScreenTests(IsolatedConfiguration, TestCase):
         page = self.client.get('/inside?section=settings')
         self.assertContains(page, 'data-installation-settings')
         self.assertContains(page, 'data-option="BUILDER_MAX_CELLS"')
+        self.assertContains(page, 'name="GRAVEWRIGHT_ACTION_LOG_ENABLED" data-initial="false"')
         self.assertNotContains(page, 'name="email" type="email"')
         self.assertContains(self.client.get('/inside?section=profile'), 'name="email" type="email"')
 

@@ -26,6 +26,13 @@ Replace the UUID with a campaign the authenticated user belongs to. Dice rolls p
 
 `forTable(tableId, {sceneId})` fixes a scene. A conflicting `sceneId`/`mapId` in later payloads fails with `stale_context`. An unbound scene on the current game page can default to the selected map; integrations requiring stable scene identity should bind it explicitly. Global account/campaign/admin/module adapters work without selecting a table, while table operations require a table context.
 
+### Dice result presentation
+
+Use the `dice.result` UI surface to replace or augment result cards without
+changing dice evaluation or chat permissions. The [module guide](modules.md#custom-dice-result-designs)
+contains the complete registration example, context fields and disposal rules.
+Discover the surface through `api.capabilities().surfaces`.
+
 ### Methods and payloads
 
 The authoritative method-to-command mapping is [`contracts/frontend.json`](../../gravewright/modules/contracts/frontend.json); [`domain-api.js`](../../gravewright/modules/static/gravewright_modules/domain-api.js) supplies convenience methods. Payload validation and permission projection belong to the native service for each domain. This contract is a method registry, not a full payload schema. Representative payloads and result assertions live in [frontend API tests](../../gravewright/table/tests/test_frontend_api.py), [table domain tests](../../gravewright/table/tests/test_modules.py), and each app's tests.

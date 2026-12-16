@@ -133,6 +133,14 @@ def player_onboarding(request,campaign_id):
     return JsonResponse(claim(request.user,campaign_id))
 
 
+@require_http_methods(['GET', 'POST'])
+@authenticated
+def entry_preferences(request, campaign_id):
+    from .onboarding import entry_preferences as preference
+    return JsonResponse(preference(request.user, campaign_id,
+                                   read_json(request) if request.method == 'POST' else None))
+
+
 @require_POST
 @authenticated
 def streamer_link(request,campaign_id):

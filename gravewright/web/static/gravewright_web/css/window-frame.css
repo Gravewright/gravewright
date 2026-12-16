@@ -27,7 +27,7 @@
 .gw-frame .gw-frame__controls > [data-frame-action=close] { order:3; }
 .gw-frame .gw-frame__controls > button:hover { background:var(--accent-glow); color:var(--accent); border-color:var(--border-accent); }
 .gw-frame .gw-frame__controls > button:focus-visible { outline:2px solid var(--focus-ring,var(--accent)); outline-offset:2px; }
-.gw-frame .gw-frame__controls > [data-frame-action=close]:hover { background:#dc68681a; color:#ef9999; }
+.gw-frame .gw-frame__controls > [data-frame-action=close]:hover { background:transparent; border-color:transparent; color:var(--accent-bright); box-shadow:none; }
 .gw-frame .gw-frame__controls > button svg { width:15px; height:15px; }
 .gw-frame--minimized.gw-frame { height:auto!important; min-height:0!important; bottom:auto!important; resize:none; }
 .gw-frame--minimized > :not(.gw-frame__header-path),

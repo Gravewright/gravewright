@@ -5,7 +5,7 @@
 .game-panel__title{display:flex;align-items:center;gap:var(--space-2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.game-panel__title>svg{width:var(--size-18);height:var(--size-18);flex-shrink:0;color:var(--accent)}
 :is(.game-panel,.journal-window,.upload-library,.directory-dialog) header button[aria-label]{min-width:var(--size-29);min-height:var(--size-29);border-radius:var(--radius-sm)}
 :is(.game-panel,.journal-window,.upload-library,.directory-dialog) header button[aria-label]:hover{background:#ffffff0a}
-:is(.game-panel,.journal-window,.upload-library,.directory-dialog) header button:is([data-action="close"],[data-close],[data-visibility-action="close"],[data-library-close],.directory-dialog__close):hover{background:#dc68681a;color:#ef9999}
+:is(.game-panel,.journal-window,.upload-library,.directory-dialog) header button:is([data-action="close"],[data-close],[data-visibility-action="close"],[data-library-close],.directory-dialog__close):hover{background:transparent;border-color:transparent;color:var(--accent-bright);box-shadow:none}
 :is(.game-panel,.journal-window,.upload-library,.directory-dialog,.card-modal,.token-editor,.light-editor,.wall-editor) :is(button,input,select,textarea,summary):focus-visible{outline:var(--size-2) solid var(--focus-ring, var(--accent));outline-offset:var(--size-2)}
 :is(.game-panel,.journal-window,.upload-library,.directory-dialog) :is(input,select,textarea){accent-color:var(--accent)}
 :is(.game-panel,.journal-window,.upload-library,.directory-dialog) :is(button,summary){-webkit-tap-highlight-color:transparent}
@@ -93,6 +93,9 @@
 .table-form-modal :is([type=checkbox],[type=radio]){width:18px;height:18px;min-height:0;justify-self:start;margin:var(--space-0);padding:var(--space-0);accent-color:var(--accent)}
 .table-form-modal input[type=range]{width:100%;min-width:0;min-height:0;padding:var(--space-0);border:0;background:transparent;accent-color:var(--accent)}
 .table-form-modal input[type=color]{width:100%;height:36px;padding:var(--space-half);border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface-field);cursor:pointer}
+.ownership-modal-overlay>.entry-preferences-modal{width:min(420px,calc(100vw - var(--space-8)));min-height:0}
+.entry-preferences-modal label.entry-preferences-modal__remember{display:flex;align-items:center;gap:var(--space-2)}
+.entry-preferences-modal__remember input{flex-shrink:0}
 .table-form-modal [role=alert],.table-modal-window [role=alert]{margin:var(--space-0);color:var(--danger, #ef9999);font-size:var(--text-md)}
 :is(.table-form-modal form,.table-modal-window)>footer{display:flex;justify-content:flex-end;gap:var(--space-2);flex-shrink:0;margin:var(--space-0);padding:var(--space-3) var(--space-4);border-top:var(--size-1) solid var(--border, #40464e)}
 :is(.table-form-modal,.table-modal-window) :is(footer button,[data-current-view]){min-height:var(--size-36);padding:var(--space-2) var(--space-3);border:var(--size-1) solid var(--border, #40464e);border-radius:var(--radius-sm);background:transparent;color:inherit;cursor:pointer}
@@ -230,7 +233,7 @@
 /* Chat keeps its actions separate from the shared reset/minimize/close controls. */
 #chat-panel .chat-panel__controls, #chat-panel .chat-panel__controls > span { display: flex; align-items: center; flex-shrink: 0; gap: var(--space-1); }
 #chat-panel .chat-panel__actions { padding-right: var(--space-1); border-right: 1px solid var(--border); }
-#chat-panel [data-chat-action=close]:hover { background: #dc68681a; color: #ef9999; }
+#chat-panel [data-chat-action=close]:hover { background:transparent; border-color:transparent; color:var(--accent-bright); box-shadow:none; }
 #chat-panel.game-panel--detached > header button:first-child { display: grid; }
 #chat-panel.game-panel--detached > header button:is([data-chat-action=detach],[data-chat-action=minimize],[data-window-action=reset]) { display: none; }
 #chat-panel.game-panel--detached .chat-panel__actions:not(:has([data-chat-clear])) { display: none; }

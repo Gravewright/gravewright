@@ -17,6 +17,8 @@ export function mountDockPreferences(table) {
             defaultPlacement: layer || button.parentElement === primary ? 'dock' : 'menu' };
     });
     const byId = new Map(entries.map(entry => [entry.id, entry])), groups = new Map(), rows = new Map();
+    const defaultPlacements = new Map(entries.map(entry => [entry.id, entry.defaultPlacement]));
+    const playerClassicPanels = new Set(['panel:journals', 'panel:items', 'panel:search']);
     const available = entry => !entry.button.hidden && !entry.button.disabled && entry.button.getAttribute('aria-disabled') !== 'true';
     const node = (tag, text, attrs = {}) => {
         const element = document.createElement(tag);
@@ -91,6 +93,10 @@ export function mountDockPreferences(table) {
     list.translate = false;
     function read() {
         error.hidden = true;
+        const playerClassic = table.dataset.role === 'player' && table.dataset.interfaceMode === 'classic';
+        for (const entry of entries) {
+            entry.defaultPlacement = playerClassic && playerClassicPanels.has(entry.id) ? 'dock' : defaultPlacements.get(entry.id);
+        }
         try { preferences = normalizeDockPreferences(JSON.parse(localStorage.getItem(storageKey)), entries); }
         catch { preferences = normalizeDockPreferences(null, entries); error.hidden = false; }
         render();
@@ -99,8 +105,10 @@ export function mountDockPreferences(table) {
     window.addEventListener('storage', event => { if (event.key === storageKey || event.key === null) read(); }, { signal });
     const observer = new MutationObserver(render);
     for (const entry of entries) observer.observe(entry.button, { attributes: true, attributeFilter: ['hidden', 'disabled', 'aria-disabled'] });
+    const modeObserver = new MutationObserver(read);
+    modeObserver.observe(table, {attributes: true, attributeFilter: ['data-interface-mode']});
     const resize = new ResizeObserver(() => table.style.setProperty('--game-dock-height', `${Math.ceil(dock.getBoundingClientRect().height)}px`));
     resize.observe(dock);
     read();
-    return () => { abort.abort(); observer.disconnect(); resize.disconnect(); };
+    return () => { abort.abort(); observer.disconnect(); modeObserver.disconnect(); resize.disconnect(); };
 }

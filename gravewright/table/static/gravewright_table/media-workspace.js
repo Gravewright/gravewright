@@ -1604,6 +1604,7 @@ import { getPath, mergePatch } from "/static/gravewright_web/vendor/datastar-1.0
 import { gravewright } from "/static/gravewright_modules/frontend-api.js";
 import { executeNative } from "/static/gravewright_modules/domain-api.js";
 import { mountModal } from "/static/gravewright_table/modal.js";
+import { configureTableSounds } from "/static/gravewright_table/sound-effects.js";
 var root = document.querySelector("#table-workspace");
 var campaign = root?.dataset.tableId;
 var mediaScope = new AbortController();
@@ -1614,8 +1615,8 @@ var media = /* @__PURE__ */ new Map();
 var scene = null;
 var revision = 0;
 var muted = false;
-var master = 0.7;
-var unlocked = false;
+var master = 1;
+var unlocked = root?.dataset.management !== "true";
 var placement;
 var clockOffset = 0;
 var handModal;
@@ -1874,6 +1875,7 @@ function showAudio() {
   }));
 }
 function syncAudio() {
+  configureTableSounds({ enabled: unlocked && !muted && !mediaScope.signal.aborted, volume: master, sfx: channels.sfx });
   if (mediaScope.signal.aborted || root?.dataset.management === "true" && !unlocked) return;
   const state = states.audio;
   if (!state) return;
@@ -2007,6 +2009,7 @@ function disposeMedia() {
   clearInterval(playbackTimer);
   clearInterval(fadeTimer);
   cancelAnimationFrame(handDragFrame);
+  configureTableSounds({ enabled: false, volume: master, sfx: channels.sfx });
   for (const row of media.values()) {
     row.audio.pause();
     row.audio.removeAttribute("src");
@@ -2021,8 +2024,8 @@ var muteButton = document.querySelector('[data-audio-control="mute"]');
 var volume = document.querySelector('[data-audio-control="volume"]');
 var mixer = document.querySelector('[data-audio-control="mixer"]');
 try {
-  master = Number(localStorage.getItem("gravewright.audio.volume") || 1);
-  muted = localStorage.getItem("gravewright.audio.muted") === "true";
+  const saved = Number(localStorage.getItem("gravewright.audio.volume"));
+  master = Number.isFinite(saved) && saved > 0 ? Math.min(1, saved) : 1;
   channels = { ...channels, ...JSON.parse(localStorage.getItem("gravewright.audio.channels") || "{}") };
 } catch {
 }
@@ -2045,10 +2048,6 @@ if (muteButton) muteButton.onclick = () => {
   } else muted = !muted;
   muteButton.setAttribute("aria-pressed", String(!muted));
   muteButton.setAttribute("aria-label", muted ? "Enable audio" : "Mute audio");
-  try {
-    localStorage.setItem("gravewright.audio.muted", String(muted));
-  } catch {
-  }
   syncAudio();
 };
 var individual = mixer?.closest(".individual-audio");
@@ -2069,7 +2068,6 @@ if (individual) {
     try {
       localStorage.setItem("gravewright.audio.volume", String(master));
       localStorage.setItem("gravewright.audio.channels", JSON.stringify(channels));
-      localStorage.setItem("gravewright.audio.muted", String(muted));
     } catch {
     }
     widgets.individual?.update({ enabled: unlocked && !muted, volume: master, channels });

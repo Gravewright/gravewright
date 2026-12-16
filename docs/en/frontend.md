@@ -1323,6 +1323,28 @@ the server confirms creation. The expanded state uses the directory's existing
 browser preference so the new folder remains visible after a reload. Failed
 creation does not change the parent's expanded state.
 
+### Table entry settings
+
+GMs and players see **Entry settings** when entering the table: interface mode,
+condition style and rendering quality, using the existing preference controls.
+**Do not show again when entering this table** is stored on the server for that
+participant's campaign membership, independently of the GM onboarding dismissal. It defaults to off; merely viewing or cancelling
+the modal does not suppress future visits. **Apply** saves the selected settings
+and the checkbox. Interface/conditions/quality retain their existing device
+storage scopes. The participant can reopen the modal from **Interface → Entry
+settings** (players can also use **Getting started**), and uncheck the option to show it on entry
+again. Streamers and detached chat windows do not receive the prompt.
+
+Selecting an interface mode previews the actual table immediately without reloading
+or saving the preview. **Apply** confirms it; Cancel, Escape or closing the modal
+restores the previous mode.
+
+The modal uses the shared form/window frame and Translator. Failed reads or
+writes show an error; failed saves keep the modal open. Page exit or access
+revocation cancels pending work. `tests/e2e/entry_preferences.py` covers repeat
+visits, opting out across browser contexts, reopening, keyboard dismissal,
+storage/network failure and en/pt-BR/es at desktop, 390px and 320px.
+
 ### Dice tray preferences and composition
 
 In the table's **Dice tray** settings tab, a GM selects which dice shortcuts
@@ -1414,8 +1436,10 @@ clocks retain their original modals, whether opened from a pinned button or Pane
 Availability still follows native system capabilities, permissions and data. The single-row
 bar respects the user's dock placement and ordering. Pinned entries that do not
 fit move into Panels and return to the bar when space is available. The GM's
-default order is Chat, Scenes, Actors, Journals and Combat; players retain Chat,
-Actors and Combat. Saved customizations take precedence over these defaults.
+default order is Chat, Scenes, Actors, Journals and Combat. In Classic, players
+start with Chat, Actors, Combat, Journals, Items and Search; Gravewright retains
+Chat, Actors and Combat. Items and Search follow their native availability.
+Saved customizations take precedence over these defaults.
 Tabs and controls share the full bar width in equal slots. Panels follows the
 last visible tab and contains overflow and entries assigned to the menu. A
 right-pointing chevron at the far right collapses the sidebar, matching the
@@ -1534,3 +1558,73 @@ cards and journals receive additional optical compensation. Icon colors retain
 the layer/selection state, and keyboard emphasis composes with this scaling.
 The SVG controls elsewhere have a minimum size of 20px. Assets stay local,
 with their existing author credits and licenses.
+
+### Dice and door feedback sounds
+
+Both interface modes use the same bundled, sub-two-second effects in
+`table/static/gravewright_table/sounds/`. Each table visit starts with audio enabled,
+including after a reload or a previously muted visit. Positive master volume and
+channel levels are preserved; a zero master volume starts at 100%. The existing
+speaker control can mute the current visit, and the Effects mixer controls these
+sounds. Browser autoplay restrictions still apply until interaction. Playback
+does not contact an external audio service.
+
+Live roll messages play once per message, including private rolls only for their
+server-authorized recipients. History, duplicate broadcasts/acknowledgements and
+stale retry acknowledgements are silent. Door opening/closing follows confirmed
+state transitions of already visible doors in the current scene. Scene loads,
+newly revealed doors and the first projection after reconnect stay silent. Lock
+and unlock alone have no opening/closing sound; a blocked locked-door gesture
+plays only on the device attempting it. Existing permissions and authored door
+interactions remain authoritative.
+
+`sound-effects.js` bounds simultaneous effects, drops blocked autoplay without
+replaying it later, and releases media/timers on completion, mute, page exit or
+access revocation. The sound notices preserve upstream attribution and licenses.
+
+### Player door reach and locked feedback
+
+A direct player door gesture requires at least one visible token they control in
+that scene, within one grid cell of the door segment. Reach uses the nearest
+point of the token footprint, including snapshot size, grid scale and offsets;
+it also works with the grid hidden. Tokens outside the door's vertical bounds
+cannot supply reach. The server reads saved positions and actor ownership inside
+the command transaction. Selection and client-supplied coordinates grant no
+permission. GMs retain unrestricted distance; streamers remain read-only.
+
+The same gate applies before a player's authored door interaction, regardless of
+its requested state. Authored automation that operates a target door indirectly
+keeps its own behavior. Duplicate committed requests retain normal receipt rules.
+Out-of-reach attempts show a short translated status beside the board.
+
+A locked-door attempt gives local sound and a small 2px glyph shake using the
+shared 160ms motion token. The hit target and map placement do not move, repeated
+clicks do not stack animations, and reduced motion uses opacity only. Closing the
+scene cancels feedback animations and timers.
+
+### Chat roll cards
+
+`/roll 2d6+1` (or `/r 2d6+1`) publishes a campaign-wide roll, visible regardless
+of the map each participant is viewing. `/rs 2d6+1` publishes to the sender's
+current map and requires a selected, authorized map. Scene rolls follow that
+map's chat history; campaign rolls remain when navigating between maps. Both
+live delivery and history apply these scopes on the server. `/gmroll`, dice tray
+and existing API submissions keep their previous audience and scene behavior.
+Slash suggestions describe the two scopes through Translator.
+
+`tests/e2e/chat_roll_scope.py` exercises commands in two clients on different maps,
+navigation, reload, both interface modes and English/Portuguese/Spanish command
+descriptions with isolated data. `gravewright.dice.tests.test_scope` covers raw
+socket filtering, default destinations, scope validation and request retries.
+
+Dice messages use a single chat surface with a muted author, optional authored
+label, expression and prominent total. The shared result template keeps individual
+dice behind a keyboard-accessible disclosure; discarded and rerolled dice retain
+their markings. Batch results wrap into columns as space permits. Both interface
+modes share the presentation, including private-roll badges and translated details.
+
+Roll glyphs follow the confirmed dice plan: standard polyhedral dice use their
+matching bundled icon, repeated terms of the same size share that icon, and mixed
+or custom pools use a neutral dice group. A title that is itself a valid dice
+formula displays the actual expression; authored names remain intact. This also
+applies when rendering history, without editing saved messages or rerolling dice.

@@ -43,6 +43,7 @@ test('GM clicks leave a locked door untouched until the right-click unlock finis
     f.controller.call('operate', f.wall);
     await settle();
     assert.deepEqual(f.calls, []);
+    assert.deepEqual(f.changes, [['door-locked', 'door']]);
     f.controller.call('operate', f.wall, true);
     f.controller.call('operate', f.wall);
     await settle();

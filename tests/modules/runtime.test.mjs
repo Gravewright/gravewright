@@ -376,3 +376,24 @@ test("compendium modules without browser code stay selected but load nothing", a
   assert.deepEqual(f.runtime.state.modules.map(module => module.id), ['plain', 'book']);
   await f.runtime.close();
 });
+
+test('signed dice.result replacement receives frozen roll data and restores native cards after deactivation', async () => {
+  const mounted=[],disposed=[];
+  const f=fixture({dice:{start(){},stop(){},register({register}){
+    register('dice.result',{mode:'replace',mount(block){
+      mounted.push(block);
+      block.onDispose(()=>disposed.push(block.context.messageId));
+      assert.throws(()=>{block.context.roll.result.value.value=999},TypeError);
+    }});
+  }}});
+  const card=surface();card.surface.domain='dice.result';
+  Object.assign(card.surface.context,{messageId:'roll-1',roll:{expression:'1d4',result:{value:{value:3}}}});
+  const detach=f.runtime.attach(card.surface);
+  await f.runtime.reconcile(f.state(['dice']));
+  assert.equal(mounted.length,1);assert.equal(mounted[0].context.roll.result.value.value,3);
+  assert.equal(card.visibility.at(-1),false);
+  await f.runtime.reconcile(f.state([],'2'));
+  assert.equal(card.visibility.at(-1),true);assert.deepEqual(disposed,['roll-1']);
+  assert.equal(mounted[0].signal.aborted,true);assert.deepEqual(f.errors,[]);
+  detach();await f.runtime.close();
+});

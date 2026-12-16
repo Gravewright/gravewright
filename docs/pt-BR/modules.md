@@ -299,6 +299,7 @@ O [registro e os schemas de contexto](../../gravewright/modules/contracts/regist
 | `scene.controls` | Controles da cena atual |
 | `scene.overlay` | Sobreposição limitada à área visível da cena |
 | `chat.log` | Área de chat |
+| `dice.result` | Corpo de uma rolagem autorizada; resultado confirmado e metadados da mensagem |
 | `combat.tracker` | Combate da cena atual |
 | `preferences` | Preferências da mesa |
 | `table.interface` | Área da mesa |
@@ -308,6 +309,105 @@ O [registro e os schemas de contexto](../../gravewright/modules/contracts/regist
 Coordenadas usam pixels lógicos da cena: origem superior esquerda, x para direita, y para baixo e âncora dos tokens no centro. `viewport.sceneToViewport({x,y})` e `viewport.viewportToScene({x,y})` convertem pixels CSS da área visível, independentemente da densidade de pixels. Use a identidade da cena montada, não a seleção global de mapas.
 
 A API global `gravewright.ui` também oferece `app.shell` e `inside.content`; são superfícies da página do host, não domínios aceitos pelo runtime de pacotes assinados. Veja a [arquitetura do frontend](frontend.md).
+
+### Personalizar o visual dos resultados de dados
+
+Registre a superfície `dice.result` para substituir ou complementar **o corpo
+completo de uma rolagem**, incluindo nome opcional, fórmula, total, detalhes e
+resultados múltiplos. O autor e o botão de exclusão do GM permanecem fora dessa
+superfície. Os dois modos de interface e o histórico carregado usam o mesmo
+contrato. Detecte suporte com
+`api.capabilities().surfaces?.includes('dice.result')`; essa adição não altera
+`api.dice.roll` nem a versão do SDK.
+
+```javascript
+// main.js de um pacote de navegador ou sistema instalado
+export default {
+  start({ styles }) { styles.use('rolls.css'); },
+  register({ register }) {
+    register('dice.result', {
+      mode: 'replace', // 'augment' adiciona conteúdo após o resultado nativo
+      mount({ root, context, api }) {
+        root.classList.add('example-roll');
+        if (context.displayLabel) {
+          const title = document.createElement('strong');
+          title.textContent = context.displayLabel;
+          root.append(title);
+        }
+        if (context.visibility !== 'public') {
+          const badge = document.createElement('small');
+          badge.textContent = api.i18n.t('GM roll');
+          root.append(badge);
+        }
+        const rows = context.roll.batch ?? [context.roll];
+        for (const row of rows) {
+          const line = document.createElement('div');
+          const formula = document.createElement('code');
+          const total = document.createElement('strong');
+          formula.textContent = row.expression ?? context.roll.expression;
+          const value = row.result.value.value;
+          total.textContent = typeof value === 'boolean'
+            ? api.i18n.t(value ? 'Yes' : 'No') : String(value);
+          line.append(formula, total);
+          root.append(line);
+        }
+      },
+    });
+  },
+  stop() {},
+};
+```
+
+```css
+/* rolls.css: os seletores do pacote ficam dentro da raiz que ele controla. */
+.example-roll { display:grid; gap:var(--space-1); font-size:var(--text-base); }
+.example-roll > div { display:flex; align-items:center; gap:var(--space-2); }
+.example-roll code { flex:1; min-width:0; overflow-wrap:anywhere; }
+.example-roll > div > strong { color:var(--accent-bright); font-size:var(--text-2xl); }
+.example-roll small { color:var(--text-muted); font-size:var(--text-sm); }
+```
+
+O contexto imutável contém a identidade padrão da mesa/montagem e estes campos:
+
+| Campo | Valor |
+| --- | --- |
+| `messageId` | ID da mensagem de chat como string |
+| `sceneId` | ID da cena da mensagem, ou `null` para mensagens da campanha |
+| `author` | `{id: string \| null, name: string}` |
+| `visibility` | `public`, `gm` ou `whisper`, conforme enviado pelo servidor |
+| `createdAt` | Timestamp Unix em milissegundos |
+| `label` | Nome original da mensagem/rolagem escrito pelo usuário |
+| `displayLabel` | Título exibido pelo host, com títulos de fórmula alinhados à expressão real |
+| `roll` | Cópia imutável em profundidade da rolagem confirmada: `expression`, `result`, `batch` opcional e metadados existentes |
+
+`roll.result.value.value` é o total calculado ou booleano. `result.rolls` contém
+`sourceSpan`, `plan`, `facts` e `selection` de cada termo; use esses dados para
+montar detalhes próprios, sem interpretar o texto exibido nem rolar novamente.
+Cada entrada de `batch` tem seu próprio `result` e pode fornecer uma `expression`.
+Os dados originais permanecem intactos. O contexto não inclui HTML do transporte
+nem listas de destinatários. Somente mensagens já autorizadas e entregues ao
+cliente geram essa superfície; ela não concede assinatura adicional, acesso novo
+a histórico nem permissão de escrita.
+
+Valem as regras existentes de substituição: um candidato é escolhido
+automaticamente; o GM pode escolher entre candidatos concorrentes pelo campo
+`replacements`, usando a chave `dice.result`. O renderizador recebe `signal` e
+`onDispose`; libere listeners, observers e timers nesse ciclo. Remover uma
+mensagem, recarregar o histórico, sair/perder acesso ou alterar o pacote ativo
+descarta as montagens. Erros ou rejeições durante a montagem restauram o corpo
+nativo. Como nas demais superfícies do SDK, pacotes executam JavaScript confiável
+na página, sem sandbox; use `textContent` para valores escritos pelo usuário e o
+Translator fornecido para textos da interface.
+
+Integrações da página podem usar
+`const unregister = gravewright.ui.register('dice.result', declaration)` e chamar
+`unregister()` para remover seu renderizador. Se substituições da página e de
+pacotes instalados coexistirem, o corpo nativo volta após a saída da última.
+Pacotes instalados usam a fase
+síncrona `register` mostrada acima para vincular a limpeza à ativação. Registros
+feitos após a chegada das mensagens também montam os cartões existentes. Alterar
+a apresentação não repete sons, modifica resultados salvos, envia rolagens nem
+muda permissões de moderação.
 
 ## Arquivos, persistência e eventos
 

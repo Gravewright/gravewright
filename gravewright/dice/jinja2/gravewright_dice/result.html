@@ -1,3 +1,33 @@
 {% macro result(roll) -%}
-<div data-v-gwresult class="dice-result"><span data-v-gwresult class="dice-result__secret" {% if not roll.secret %}hidden{% endif %}>GM roll</span>{% if roll.batch %}<div data-v-gwresult class="dice-result__batch">{% for entry in roll.batch %}<div data-v-gwresult><strong data-v-gwresult>{{ entry.label }}</strong>{{ result({'expression':entry.expression|default(roll.expression),'secret':false,'result':entry.result}) }}</div>{% endfor %}</div>{% else %}<span data-v-gwresult class="dice-result__summary"><code data-v-gwresult>{{ roll.expression }}</code><strong data-v-gwresult>{{ ('Yes' if roll.result.value.value else 'No') if roll.result.value.value is boolean else roll.result.value.value }}</strong></span><details data-v-gwresult><summary data-v-gwresult>Roll details</summary>{% for term in roll.result.rolls %}<span data-v-gwresult class="dice-result__term"><code data-v-gwresult>{{ roll.expression[term.sourceSpan.start:term.sourceSpan.end] }}</code><span data-v-gwresult class="dice-result__facts">{% for fact in term.facts %}<span data-v-gwresult class="dice-result__die{{ ' dice-result__die--inactive' if term.selection[fact.id]!='active' else '' }}" title="{{ 'Dropped' if term.selection[fact.id]=='discarded' else 'Rerolled' if term.selection[fact.id]=='replaced' else 'Kept' }}{{ ' · '+fact.cause.kind if fact.cause.kind!='initial' else '' }}">{{ fact.face }}{% if fact.cause.kind!='initial' %}<small data-v-gwresult>{{ '!' if fact.cause.kind=='explode' else '↻' }}</small>{% endif %}</span>{% endfor %}</span></span>{% endfor %}</details>{% endif %}</div>
+<div data-v-gwresult class="dice-result">
+  {% if roll.secret %}<span data-v-gwresult class="dice-result__secret">{{ icon('ShieldCheck') }}<span data-roll-text="GM roll">{{ tr('GM roll') }}</span></span>{% endif %}
+  {% if roll.batch %}
+  <div data-v-gwresult class="dice-result__batch">
+    {% for entry in roll.batch %}
+    <div data-v-gwresult>
+      <strong data-v-gwresult>{{ roll_title(entry.label, entry.expression|default(roll.expression)) }}</strong>
+      {{ result({'expression':entry.expression|default(roll.expression),'secret':false,'result':entry.result}) }}
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div data-v-gwresult class="dice-result__summary">
+    <span data-v-gwresult class="dice-result__formula">{{ icon(roll_icon(roll.result)) }}<code data-v-gwresult translate="no">{{ roll.expression }}</code></span>
+    <strong data-v-gwresult {% if roll.result.value.value is boolean %}data-roll-text="{{ 'Yes' if roll.result.value.value else 'No' }}"{% endif %}>{{ tr('Yes' if roll.result.value.value else 'No') if roll.result.value.value is boolean else roll.result.value.value }}</strong>
+  </div>
+  <details data-v-gwresult>
+    <summary data-v-gwresult data-roll-text="Roll details">{{ tr('Roll details') }}</summary>
+    {% for term in roll.result.rolls %}
+    <div data-v-gwresult class="dice-result__term">
+      <code data-v-gwresult translate="no">{{ roll.expression[term.sourceSpan.start:term.sourceSpan.end] }}</code>
+      <span data-v-gwresult class="dice-result__facts">
+        {% for fact in term.facts %}
+        <span data-v-gwresult class="dice-result__die{{ ' dice-result__die--inactive' if term.selection[fact.id]!='active' else '' }}" data-roll-title="{{ 'Dropped' if term.selection[fact.id]=='discarded' else 'Rerolled' if term.selection[fact.id]=='replaced' else 'Kept' }}" title="{{ tr('Dropped' if term.selection[fact.id]=='discarded' else 'Rerolled' if term.selection[fact.id]=='replaced' else 'Kept') }}{{ ' · '+fact.cause.kind if fact.cause.kind!='initial' else '' }}">{{ fact.face }}{% if fact.cause.kind!='initial' %}<small data-v-gwresult>{{ '!' if fact.cause.kind=='explode' else '↻' }}</small>{% endif %}</span>
+        {% endfor %}
+      </span>
+    </div>
+    {% endfor %}
+  </details>
+  {% endif %}
+</div>
 {%- endmacro %}

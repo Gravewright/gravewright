@@ -336,7 +336,11 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
                 "websocket.disconnect": "disconnect"}.get(kind, "delivery")
         # Channel-layer event types are server-generated, so they are safe to log.
         with metrics.handler(lane, message.get("_gw_arrived"),
-                             kind if lane == "delivery" else None):
+                             kind if lane == "delivery" else None, owner=self):
+            if lane == 'delivery':
+                metrics.delivery_details(message)
+            elif lane == 'disconnect' and metrics.detailed() is not None:
+                metrics.detailed().details['close_code'] = message.get('code')
             try:
                 return await super().dispatch(message)
             except OperationalError as error:
@@ -523,10 +527,10 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
     async def run_sample(self, key, item):
         if key[0] == "own":
             text_data, admitted = item
-            with metrics.handler("ephemeral", admitted[1]):
+            with metrics.handler("ephemeral", admitted[1], owner=self):
                 await self.receive(text_data=text_data, admitted=admitted)
             return
-        with metrics.handler("ephemeral", None, item["type"]):
+        with metrics.handler("ephemeral", None, item["type"], owner=self):
             try:
                 await super().dispatch(item)
             except OperationalError as error:
@@ -555,7 +559,7 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
                     continue  # Fresh lease and authorization: a pong costs no query.
                 # A lease expires TTL after its renewal began, so the next renewal is due
                 # half a TTL after that moment, however long this one waits for SQLite.
-                with metrics.handler("presence"):
+                with metrics.handler("presence", owner=self):
                     epoch = access.epoch()
                     try:
                         member, valid_until, expired = await db(
@@ -645,6 +649,7 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
         self.joined_group = True
         arriving = monotonic()
         self.connection_id = await db(services.arrive)(self.member)
+        metrics.identity(table_id=self.campaign_id, user_id=self.user_id, connection_id=self.connection_id)
         # Leases are renewed during the second half of their lifetime only, counted from
         # when the lease was requested rather than from when SQLite granted it.
         self.lease_renew_after = arriving + settings.GRAVEWRIGHT_PRESENCE_TTL / 2
@@ -669,8 +674,11 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
 
         See MAX_FRAME_BYTES. A refused message is logged by type and size only.
         """
+        if kind == 'error' or kind.endswith(('.error', '.tool_error')):
+            metrics.outcome('rejected')
         text = json.dumps({"type": kind, "payload": payload})
         if len(text) > MAX_MESSAGE_BYTES:
+            metrics.outcome('too_large')
             logger.warning("Did not send %s to a socket of campaign %s: %d bytes exceed the %d byte limit",
                            kind, getattr(self, "campaign_id", None), len(text), MAX_MESSAGE_BYTES)
             return False
@@ -681,7 +689,7 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
         except TransportClosed:
             # Daphne refuses sends between the closing handshake and the disconnect
             # event that follows it. The socket is gone: drop the frame, not the lane.
-            pass
+            metrics.outcome('transport_closed')
         return True
 
     async def emit_projection(self, kind, key, payload):
@@ -761,6 +769,10 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
         if getattr(self, "closing", False):
             return
         self.closing = True
+        if (measurement := metrics.detailed()) is not None:
+            measurement.details['close_code'] = code
+            if code is not None and code >= 4000:
+                metrics.outcome('rejected')
         await super().close(code=code, reason=reason)
 
     def remember_authorization(self, member, valid_until, epoch):
@@ -809,6 +821,7 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
             return
         kind, payload = message.get("type"), message.get("payload", {})
         metrics.label(kind if kind in CLIENT_TYPES else "unknown")
+        metrics.command_details(payload)
         try:
             await self.route(kind, payload, text_data, now)
         except OperationalError as error:
@@ -1474,23 +1487,31 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
         request_id = payload.get("requestId")
         try:
             data = dice.validate(payload)
-            reservation, previous = await db(dice.claim)(self.member.pk, data)
+            with metrics.phase('claim'):
+                reservation, previous = await db(dice.claim)(self.member.pk, data)
             if previous:
                 entry, audience = previous
+                if metrics.detailed() is not None:
+                    roll = entry['roll']
+                    metrics.dice_summary([row['result'] for row in roll['batch']] if roll.get('batch') else roll['result'],
+                                         replay=True)
             else:
                 # Engine work is isolated from both the event loop and the DB executor.
-                result = await asyncio.to_thread(
-                    evaluate, data["expression"], data["repeat"]
-                )
-                try:
-                    entry, audience = await db(dice.complete)(
-                        reservation,
-                        data,
-                        result,
-                        self.session_key,
-                        self.campaign_id,
-                        self.user_id,
+                with metrics.phase('evaluate'):
+                    result = await asyncio.to_thread(
+                        evaluate, data["expression"], data["repeat"]
                     )
+                metrics.dice_summary(result)
+                try:
+                    with metrics.phase('persist'):
+                        entry, audience = await db(dice.complete)(
+                            reservation,
+                            data,
+                            result,
+                            self.session_key,
+                            self.campaign_id,
+                            self.user_id,
+                        )
                 except OperationalError as error:
                     if database_busy(error):
                         # The rolled-back result never left the server. Releasing the
@@ -1589,18 +1610,22 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
 
     async def room_message(self, event):
         if await self.authorized():
-            from gravewright.chat.context import readable
+            from gravewright.chat.context import scene_for
             entry = event['message']
             from gravewright.chat.models import Message
             if entry.get('deleted') or not await db(Message.objects.filter(pk=entry['id'], campaign_id=self.campaign_id, deleted=False).exists)():
                 return
-            if not await db(readable)(self.campaign_id, self.user_id, entry.get('sceneId')): return
             audience = event.get("audience", entry.get('audience'))
             if audience is not None and str(self.user_id) not in audience:
                 return
             async with self.projection("maps"):  # chat.sync changes the scope under it
-                selected = getattr(self, 'chat_map_id', None)
-                if selected and entry.get('sceneId') and selected != entry['sceneId']: return
+                if entry.get('sceneId'):
+                    try:
+                        selected = await db(scene_for)(self.member, getattr(self, 'chat_map_id', None))
+                    except AuthError:
+                        return
+                    if selected is None or str(selected.pk) != entry['sceneId']:
+                        return
                 await self.live_message("chat.message", event["message"])
 
     async def room_chat_refresh(self, event):
@@ -1639,7 +1664,7 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
             await self.close(code=1011)
 
     async def heartbeat_upkeep(self):
-        with metrics.handler("heartbeat"):
+        with metrics.handler("heartbeat", owner=self):
             try:
                 if not await self.authorized():
                     return False

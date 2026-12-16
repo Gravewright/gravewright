@@ -11,10 +11,18 @@ RPG_ICONS = {
     'combat': 'game-icons/lorc/crossed-swords.svg',
     'cards': 'game-icons/lorc/poker-hand.svg',
     'dice': 'game-icons/delapouite/dice-twenty-faces-twenty.svg',
+    'die-four': 'game-icons/skoll/d4.svg',
+    'die-six': 'game-icons/delapouite/dice-six-faces-six.svg',
+    'die-eight': 'game-icons/delapouite/dice-eight-faces-eight.svg',
+    'die-ten': 'game-icons/skoll/d10.svg',
+    'die-twelve': 'game-icons/skoll/d12.svg',
+    'dice-mixed': 'game-icons/delapouite/rolling-dices.svg',
 }
 RPG_GLYPHS = {
     'RpgMap': 'scenes', 'RpgJournal': 'journals', 'RpgInventory': 'items',
     'RpgCombat': 'combat', 'RpgCards': 'cards', 'RpgDice': 'dice',
+    'RpgDieFour': 'die-four', 'RpgDieSix': 'die-six', 'RpgDieEight': 'die-eight',
+    'RpgDieTen': 'die-ten', 'RpgDieTwelve': 'die-twelve', 'RpgDiceMixed': 'dice-mixed',
 }
 
 

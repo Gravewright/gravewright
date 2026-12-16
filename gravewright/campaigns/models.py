@@ -96,6 +96,7 @@ class JoinAttempt(models.Model):
 class Onboarding(models.Model):
     membership = models.OneToOneField(Membership, on_delete=models.CASCADE, primary_key=True)
     dismissed = models.BooleanField(default=False)
+    entry_settings_dismissed = models.BooleanField(default=False)
     player_shown_at = models.DateTimeField(null=True, blank=True)
 
 

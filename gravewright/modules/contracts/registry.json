@@ -738,6 +738,39 @@
         "actor.updated",
         "actor.deleted"
       ]
+    },
+    "dice.result": {
+      "context": "schemas/dice.result.context.json",
+      "modes": [
+        "augment",
+        "replace"
+      ],
+      "augment": "Dedicated root after the native roll body; author and message moderation stay outside the surface.",
+      "lifetime": "One authorized chat roll card, including history and batches. Disposed on message removal, history replacement, table exit, access revocation or module replacement.",
+      "operations": [
+        "actor.list",
+        "actor.read",
+        "actor.create",
+        "actor.update",
+        "actor.data.read",
+        "actor.data.update",
+        "actor.delete",
+        "token.read",
+        "token.move",
+        "token.data.read",
+        "token.data.update",
+        "asset.list",
+        "asset.upload",
+        "asset.download",
+        "actor.image.upload",
+        "card.asset.upload",
+        "locale.apply"
+      ],
+      "events": [
+        "actor.created",
+        "actor.updated",
+        "actor.deleted"
+      ]
     }
   },
   "protocol": {

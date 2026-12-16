@@ -563,6 +563,7 @@ class MapTests(TransactionTestCase):
         self.assertTrue(SceneObject.objects.filter(pk=light["id"]).exists())
 
     def test_wall_transactions_door_permissions_and_scene_state(self):
+        from .test_builder_blueprints import place_door_operator
         m = self.upload()
         door = self.object_command(
             m["id"],
@@ -570,6 +571,7 @@ class MapTests(TransactionTestCase):
             "create",
             {"kind": "door", "x1": 10, "y1": 10, "x2": 100, "y2": 10},
         )["wall"]
+        place_door_operator(Scene.objects.get(pk=m['id']), self.player, door)
         self.object_command(
             m["id"],
             "walls",
@@ -695,6 +697,14 @@ class MapTests(TransactionTestCase):
     async def test_websocket_wall_delivery_to_player(self):
         from gravewright.realtime.projections import apply
         m = await db(self.upload)()
+        @db
+        def place_player():
+            from gravewright.actors.models import Actor
+            from gravewright.tokens.models import Token
+            actor = Actor.objects.create(campaign=self.campaign, name='Nearby player',
+                                         permissions={str(self.player.pk): 'owner'})
+            Token.objects.create(scene_id=m['id'], actor=actor, grid_x=0, grid_y=0)
+        await place_player()
         gm, player = self.socket(self.gm), self.socket(self.player)
         layers = {}
 

@@ -81,7 +81,7 @@ def serve(fixture, port):
     sessions = {}
     for role, user in users.items():
         member = Membership.objects.create(campaign=campaign, user=user, role=role)
-        Onboarding.objects.create(membership=member, dismissed=True, player_shown_at=django_timezone.now())
+        Onboarding.objects.create(membership=member, dismissed=True, entry_settings_dismissed=True, player_shown_at=django_timezone.now())
         if role == 'streamer':
             StreamerLink.objects.create(
                 campaign=campaign, guest=user, digest='a' * 64,

@@ -24,11 +24,12 @@ class RollForm(forms.Form):
     visibility = forms.ChoiceField(choices=[('public', 'Public'), ('gm', 'GM')])
     repeat = forms.IntegerField(min_value=1, max_value=12)
     requestId = forms.UUIDField()
+    scope = forms.ChoiceField(choices=[('campaign', 'Campaign'), ('scene', 'Scene')], required=False)
 
 
 def validate(payload):
-    values = {'label': '', 'visibility': 'public', 'repeat': 1, **payload}
-    if any(not isinstance(values.get(key), str) for key in ['expression', 'label', 'visibility', 'requestId']) or type(values['repeat']) is not int:
+    values = {'label': '', 'visibility': 'public', 'repeat': 1, 'scope': '', **payload}
+    if any(not isinstance(values.get(key), str) for key in ['expression', 'label', 'visibility', 'requestId', 'scope']) or type(values['repeat']) is not int:
         raise RollError('Invalid roll request.')
     form = RollForm(values)
     if not form.is_valid():
@@ -62,7 +63,14 @@ def claim(member_id, data):
             if reservation.expires_at <= timezone.now():
                 raise RollError('The roll was interrupted. Submit a new roll.')
             raise AuthError('roll_in_progress')
-        resolved = scene_for(member, data.get('mapId'), data.get('block_id'))
+        if data.get('scope') == 'campaign':
+            if data.get('mapId') or data.get('block_id'):
+                raise AuthError('invalid_scene')
+            resolved = None
+        else:
+            if data.get('scope') == 'scene' and not (data.get('mapId') or data.get('block_id')):
+                raise AuthError('invalid_scene')
+            resolved = scene_for(member, data.get('mapId'), data.get('block_id'))
         data['resolved_scene_id'] = str(resolved.pk) if resolved else None
         consume_limit(member)
         reservation = Submission.objects.create(campaign_id=member.campaign_id, author_id=member.user_id,

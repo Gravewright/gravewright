@@ -353,7 +353,27 @@ export const FRONTEND_CONTRACT = {
       "installLocal"
     ]
   },
+  "surfaces": [
+    "actor.directory",
+    "actor.sheet",
+    "token.sheet",
+    "item.directory",
+    "item.sheet",
+    "scene.directory",
+    "scene.controls",
+    "scene.overlay",
+    "chat.log",
+    "combat.tracker",
+    "journal.sheet",
+    "preferences",
+    "table.interface",
+    "dice.result"
+  ],
   "local": {
+    "ui": [
+      "register",
+      "openModal"
+    ],
     "i18n": [
       "locale",
       "t",

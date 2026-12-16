@@ -1,0 +1,46 @@
+[
+  {
+    "file": "dice-roll.mp3",
+    "title": "dice_01.wav",
+    "author": "dermotte",
+    "source": "https://freesound.org/people/dermotte/sounds/220743/",
+    "download": "https://cdn.freesound.org/previews/220/220743_993600-hq.mp3",
+    "license": "CC-BY-4.0",
+    "durationSeconds": 0.948549,
+    "sha256": "3d31f65c501f0ad8c6edfb12fe84bd7369dd598125a7b3db019307e6c78c3dbd",
+    "changes": "Unmodified Freesound high-quality MP3 preview; renamed for local playback."
+  },
+  {
+    "file": "door-open.mp3",
+    "title": "door - open 01.wav",
+    "author": "Anthousai",
+    "source": "https://freesound.org/people/Anthousai/sounds/398750/",
+    "download": "https://cdn.freesound.org/previews/398/398750_5923045-hq.mp3",
+    "license": "CC0-1.0",
+    "durationSeconds": 1.243,
+    "sha256": "e65033f771917ca37a0d6c4859f1b209fed99649e91d82164d8a3f236cdae458",
+    "changes": "Unmodified Freesound high-quality MP3 preview; renamed for local playback."
+  },
+  {
+    "file": "door-close.mp3",
+    "title": "Door close.wav",
+    "author": "soundmary",
+    "source": "https://freesound.org/people/soundmary/sounds/117614/",
+    "download": "https://cdn.freesound.org/previews/117/117614_1160789-hq.mp3",
+    "license": "CC0-1.0",
+    "durationSeconds": 1.233016,
+    "sha256": "84ca4e657e840ad52d91c50d09f5bc196ccd7d56363155206004b29172985935",
+    "changes": "Unmodified Freesound high-quality MP3 preview; renamed for local playback."
+  },
+  {
+    "file": "door-locked.mp3",
+    "title": "Door Locked",
+    "author": "BenjaminNelan",
+    "source": "https://freesound.org/people/BenjaminNelan/sounds/321087/",
+    "download": "https://cdn.freesound.org/previews/321/321087_1196020-hq.mp3",
+    "license": "CC0-1.0",
+    "durationSeconds": 0.616281,
+    "sha256": "0cdbde0f1c0710b41d4eb75ca4b54e35ed53a303b7cabdf2f3ac65b6d4149573",
+    "changes": "Unmodified Freesound high-quality MP3 preview; renamed for local playback."
+  }
+]

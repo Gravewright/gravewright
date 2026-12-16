@@ -21,7 +21,7 @@ def check(gm, player, data, output):
           const NativeAudio=window.Audio;
           window.Audio=function(...args){const audio=new NativeAudio(...args);observedAudio.push(audio);return audio};
         }''')
-        page.get_by_role('button',name='Enable audio',exact=True).click()
+        page.locator('[data-menubar-audio-toggle]').click()
     def command(action):
         return gm.evaluate('''async ({action,scene,track,campaign})=>{
           const state=await (await fetch('/api/containers/'+campaign+'/modules-native/audio?sceneId='+scene)).json();

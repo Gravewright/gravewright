@@ -129,7 +129,7 @@ function wallController(element, options) {
     }
     return selected.value.includes(w.id) ? { ...w, x1: w.x1 + offset.value.x, y1: w.y1 + offset.value.y, x2: w.x2 + offset.value.x, y2: w.y2 + offset.value.y } : w;
   }));
-  async function run(area, action2, data, after, { refreshOnError = false } = {}) {
+  async function run(area, action2, data, after, { refreshOnError = false, onError } = {}) {
     queue = queue.then(async () => {
       if (closed)
         return;
@@ -147,6 +147,7 @@ function wallController(element, options) {
         }
       } catch (cause) {
         if (!closed) {
+          onError?.(cause);
           error.value = refreshOnError && cause?.message ? text(cause.message) : text("Could not save the wall. Check the data and try again.");
           if (refreshOnError) {
             try {
@@ -344,9 +345,21 @@ function wallController(element, options) {
       setDoorState(w, w.door_state === "locked" ? "closed" : "locked");
       return;
     }
-    if (props.gm && w.door_state === "locked") return;
+    if (props.gm && w.door_state === "locked") {
+      emit("door-locked", w.id);
+      return;
+    }
     context.value = void 0;
-    void run("walls", "door", { wall_id: w.id, door_state: w.door_state === "open" ? "closed" : "open" });
+    void run("walls", "door", { wall_id: w.id, door_state: w.door_state === "open" ? "closed" : "open" }, (result) => {
+      emit("door-operated", w.id);
+      if (w.door_state === "locked" && result?.wall?.door_state === "locked") emit("door-locked", w.id);
+    }, {
+      refreshOnError: true,
+      onError: (cause) => {
+        if (w.door_state === "locked" && cause?.message === "This door cannot be operated.") emit("door-locked", w.id);
+        else emit("door-error", cause?.message || "Could not save the wall. Check the data and try again.");
+      }
+    });
   }
   function double(e) {
     const p = point(e), w = hitWall(p, props.state.walls, 8 / props.viewport.scale);

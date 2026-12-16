@@ -7,7 +7,7 @@ def check(gm,player,data,output):
     field=gm.locator('#chat-form textarea')
     field.fill('/')
     expect(gm.locator('.chat-command-menu')).to_be_visible()
-    expect(gm.locator('.chat-command-menu [role=option]')).to_have_count(5)
+    expect(gm.locator('.chat-command-menu [role=option]')).to_have_count(6)
     field.press('Enter')
     expect(field).to_have_value('/roll ')
     field.fill('/roll 1d1')

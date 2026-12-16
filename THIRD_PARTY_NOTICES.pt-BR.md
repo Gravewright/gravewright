@@ -252,3 +252,14 @@ build. O AppImage separado também contém esses avisos em `usr/share/licenses/`
 O PyInstaller é ferramenta de compilação; seu bootloader e os runtimes
 Python/Tcl/Tk acompanham o executável. Os instaladores nativos mantêm seus avisos
 anteriores de ferramentas e dependências.
+
+## Efeitos sonoros da mesa
+
+Os créditos das gravações de dados e portas estão nos
+[avisos dos sons](gravewright/table/static/gravewright_table/sounds/NOTICE.md).
+O som de dados é **dice_01.wav de dermotte**, sob **CC BY 4.0**;
+os sons de portas de **Anthousai**, **soundmary** e **BenjaminNelan** usam
+**CC0 1.0**. As prévias MP3 de alta qualidade do Freesound são incluídas sem
+alterações para reprodução local na instalação. URLs de origem, hashes, durações
+e textos completos das licenças acompanham os arquivos. Suas licenças permanecem
+separadas da licença do núcleo.

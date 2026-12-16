@@ -1,5 +1,6 @@
 import { Lifetime, ModuleError } from './lifetime.js';
 import { DOMAIN_NAMES } from './generated.js';
+import { setRollResultVisible } from './roll-results.js';
 
 /** Host UI extensions. Module registrations remain owned by ModuleRuntime. */
 export class SurfaceRegistry {
@@ -52,16 +53,19 @@ export class SurfaceRegistry {
     surface.mounts.set(entry, life);
     const root = surface.element.ownerDocument.createElement('div');
     root.className = 'gw-api-surface';
-    const native = [...surface.element.children].filter(el => !el.classList.contains('gw-api-surface'));
+    const native = [...surface.element.children].filter(el => !el.classList.contains('gw-api-surface') && !el.classList.contains('gw-module-surface'));
     const hidden = native.map(el => el.hidden);
-    if (entry.mode === 'replace') native.forEach(el => { el.hidden = true; });
+    const coordinated = entry.mode === 'replace' && surface.domain === 'dice.result'
+      && setRollResultVisible(surface.element, life, false);
+    if (entry.mode === 'replace' && !coordinated) native.forEach(el => { el.hidden = true; });
     surface.element.append(root);
     life.onDispose(() => {
       root.remove();
-      if (entry.mode === 'replace') native.forEach((el, i) => { el.hidden = hidden[i]; });
+      if (coordinated) setRollResultVisible(surface.element, life, true);
+      else if (entry.mode === 'replace') native.forEach((el, i) => { el.hidden = hidden[i]; });
     });
     const api = this.createApi(surface.context, life);
-    void life.wait(() => entry.mount({ root, context: Object.freeze({ ...surface.context }), api,
+    void life.wait(() => entry.mount({ root, context: freezeContext(structuredClone(surface.context)), api,
       signal: life.signal, onDispose: life.onDispose })).catch(error => {
       void life.close();
       if (error.code !== 'stale_context') this.report(error);
@@ -73,4 +77,12 @@ export class SurfaceRegistry {
     this.surfaces.clear();
     this.registrations.clear();
   }
+}
+
+function freezeContext(value) {
+  if (value && typeof value === 'object') {
+    for (const child of Object.values(value)) freezeContext(child);
+    Object.freeze(value);
+  }
+  return value;
 }

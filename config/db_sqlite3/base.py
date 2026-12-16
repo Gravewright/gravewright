@@ -85,6 +85,11 @@ def operation():
     return current() or '-'
 
 
+def trace_suffix():
+    from gravewright.realtime.metrics import trace_suffix as current
+    return current()
+
+
 def statement(sql):
     """``VERB`` or ``VERB:table`` of one statement; never its text or parameters."""
     verb = _VERB.match(sql) if isinstance(sql, str) else None
@@ -101,11 +106,12 @@ def slow_ms():
 class Write:
     """One transaction from the moment it holds the write lock."""
 
-    __slots__ = ('started', 'wait_ms', 'operation', 'site', 'sql_count', 'sql_ms')
+    __slots__ = ('started', 'wait_ms', 'operation', 'site', 'sql_count', 'sql_ms', 'trace')
 
     def __init__(self, started, wait_ms, operation, site):
         self.started, self.wait_ms = started, wait_ms
         self.operation, self.site = operation, site
+        self.trace = trace_suffix()
         self.sql_count, self.sql_ms = 0, 0.0
 
 
@@ -148,24 +154,28 @@ class DatabaseWrapper(base.DatabaseWrapper):
             if threshold and (held_ms >= threshold or write.wait_ms >= threshold):
                 logger.warning(
                     'Slow database transaction held_ms=%.1f wait_ms=%.1f end_ms=%.1f '
-                    'sql_count=%d sql_ms=%.1f outcome=%s operation=%s site=%s',
+                    'sql_count=%d sql_ms=%.1f outcome=%s operation=%s site=%s%s',
                     held_ms, write.wait_ms, (finished - ending) * 1000, write.sql_count,
-                    write.sql_ms, outcome, write.operation, write.site)
+                    write.sql_ms, outcome, write.operation, write.site, write.trace)
 
     def observe_statement(self, execute, sql, params, many, context):
-        if self.beginning:
-            return execute(sql, params, many, context)
+        beginning = self.beginning
         started = monotonic()
         try:
             return execute(sql, params, many, context)
         finally:
             elapsed = (monotonic() - started) * 1000
-            write = self.write
-            if write is not None:
-                write.sql_count += 1
-                write.sql_ms += elapsed
-            else:
-                threshold = slow_ms()
-                if threshold and elapsed >= threshold:
-                    logger.warning('Slow database statement sql_ms=%.1f statement=%s operation=%s site=%s',
-                                   elapsed, statement(sql), operation(), site(3))
+            # HTTP context propagates into Django's worker thread; its connection
+            # owns query timing for both synchronous and asynchronous requests.
+            from gravewright.realtime.metrics import http_statement
+            http_statement(elapsed)
+            if not beginning:
+                write = self.write
+                if write is not None:
+                    write.sql_count += 1
+                    write.sql_ms += elapsed
+                else:
+                    threshold = slow_ms()
+                    if threshold and elapsed >= threshold:
+                        logger.warning('Slow database statement sql_ms=%.1f statement=%s operation=%s site=%s%s',
+                                       elapsed, statement(sql), operation(), site(3), trace_suffix())

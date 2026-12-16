@@ -90,6 +90,17 @@ asset reuse, table isolation and failed-upload cleanup.
 
 ## Browser scenarios
 
+`tests/e2e/action_logging.py` uses disposable campaign data and the production
+server-log configuration to check the Diagnostics checkbox, default-off behavior,
+live enable/disable on one open WebSocket, a private `99d100` roll summarized
+without results, HTTP endpoint records and Translator labels at 1280px and 320px
+in English, Portuguese and Spanish. Pass `--output` with a fresh directory and
+optionally `--browser-executable`. On Linux, use a short installation-local output
+path such as `data/al-check` to fit Chromium's Unix socket path limit.
+The focused Python suites are `gravewright.realtime.tests.test_metrics`,
+`gravewright.realtime.tests.test_instrumentation`, `config.test_action_log`,
+`config.test_db_sqlite3` and `gravewright.administration.test_configuration`.
+
 `tests/e2e/map_builder_library_polish.py` checks favorites, recent use, persistent
 collection and thumbnail preferences, hover and keyboard previews, per-asset
 initial size, procedural collection filtering, independent panels and map-only

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Gravewright · Classic Mode</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="assets/tokens.css">
+  <link rel="stylesheet" href="assets/house-menu.css">
+  <link rel="stylesheet" href="style.css">
+  <script src="assets/icons.js" defer></script>
+  <script src="assets/dock.js" defer></script>
+  <script src="assets/translator.js" defer></script>
+  <script src="assets/catalogs.js" defer></script>
+  <script src="assets/house-templates.js" defer></script>
+  <script src="house.js" defer></script>
+  <script src="scene.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="menubar" id="menubar"></header>
+  <main class="workspace">
+    <nav class="tool-rail" id="tools"></nav>
+    <section class="tabletop" id="tabletop">
+      <canvas id="map" tabindex="0"></canvas>
+      <div class="scene-label"><span class="scene-dot"></span><span id="scene-name">Cripta dos Ecos</span></div>
+      <div class="view-controls" id="view-controls"></div>
+      <button class="restore-panel icon-button" id="restore-panel" hidden></button>
+      <div class="tool-options" id="tool-options" hidden></div>
+    </section>
+    <div class="resize-handle" id="resize-handle" role="separator" tabindex="0" aria-orientation="vertical" aria-valuemin="280" aria-valuemax="520" aria-valuenow="320"></div>
+    <aside class="sidebar" id="sidebar">
+      <nav class="panel-tabs" id="tabs" role="tablist"></nav>
+      <section class="panel-body" id="panel-body" role="tabpanel" tabindex="0"></section>
+    </aside>
+  </main>
+  <div id="house-host" hidden></div>
+  <div id="popover" class="popover" hidden></div>
+  <div id="modal-backdrop" class="modal-backdrop" hidden>
+    <section id="modal" class="floating-window" role="dialog" aria-modal="true" tabindex="-1"></section>
+  </div>
+  <div id="announcement" class="sr-only" role="status" aria-live="polite"></div>
+</body>
+</html>

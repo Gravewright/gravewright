@@ -122,6 +122,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'config.action_log.ActionLogMiddleware',
     'gravewright.campaigns.streamer.StreamerMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
@@ -333,12 +334,15 @@ GRAVEWRIGHT_MARKETPLACE_KEYS_FILE = (
     if os.environ.get('GRAVEWRIGHT_MARKETPLACE_KEYS_FILE', '').strip() else ''
 )
 
+LOGGING = {
+    'version': 1, 'disable_existing_loggers': False,
+    'formatters': {'timestamped': {'format': '%(asctime)s %(levelname)s %(name)s: %(message)s'}},
+    'handlers': {'actions': {'class': 'logging.StreamHandler', 'formatter': 'timestamped'}},
+    'loggers': {'gravewright.actions': {'handlers': ['actions'], 'level': 'INFO', 'propagate': False}},
+}
 if DATABASE_ECHO:
-    LOGGING = {
-        'version': 1, 'disable_existing_loggers': False,
-        'handlers': {'sql_console': {'class': 'logging.StreamHandler'}},
-        'loggers': {'django.db.backends': {'handlers': ['sql_console'], 'level': 'DEBUG', 'propagate': False}},
-    }
+    LOGGING['handlers']['sql_console'] = {'class': 'logging.StreamHandler'}
+    LOGGING['loggers']['django.db.backends'] = {'handlers': ['sql_console'], 'level': 'DEBUG', 'propagate': False}
 
 # Django source releases; empty until this distribution publishes compatible artifacts.
 GRAVEWRIGHT_RELEASES_REPOSITORY = os.environ.get("GRAVEWRIGHT_RELEASES_REPOSITORY", "Gravewright/gravewright")

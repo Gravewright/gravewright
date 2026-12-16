@@ -227,8 +227,9 @@
 .chat-command-menu strong { min-width:65px; color:var(--accent); }
 .chat-command-menu span { font-size:var(--text-sm); color:var(--text-muted); }
 #chat-log article { position:relative; padding-right:var(--space-8); }
-.chat-message-delete { position:absolute; top:var(--size-3); right:var(--size-3); width:var(--size-26); height:var(--size-26); border:var(--size-1) solid transparent; border-radius:var(--radius-sm); background:transparent; color:var(--text-muted); font-size:20px; cursor:pointer; }
-.chat-message-delete:hover,.chat-message-delete:focus-visible { color:#ef9696; border-color:#ef969666; background:#ef969611; }
+.chat-message-delete { position:absolute; top:3px; right:3px; display:grid; place-items:center; box-sizing:border-box; width:26px; height:26px; min-width:26px; min-height:26px; padding:var(--space-0); border:1px solid transparent; border-radius:var(--radius-sm); background:transparent; color:var(--text-muted); font-size:20px; line-height:1; cursor:pointer; }
+.chat-message-delete:hover { color:var(--accent-bright); border-color:transparent; background:transparent; box-shadow:none; }
+.chat-message-delete:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 
 /* Keep play controls visible; secondary panels use a labeled disclosure. */
 .game-table { --game-dock-height: 64px; }
@@ -266,4 +267,31 @@
     .game-dock__primary .game-dock__item, .game-dock__menu-toggle { flex-direction: column; height: auto; min-height: 46px; }
     .game-dock__menu-toggle > svg:last-child { display: none; }
     .game-dock__primary { gap: var(--space-1); }
+}
+
+/* Roll cards share one surface; reserve the delete control only beside the author. */
+#chat-log article.chat-message--roll {
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--hairline);
+    border-left: 2px solid var(--border-accent-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+}
+#chat-log article.chat-message--scene-roll {
+    border-left-color: #a78bfa;
+}
+#chat-log article.chat-message--roll > b {
+    display: block;
+    padding-right: var(--space-6);
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}
+.chat-roll-label {
+    margin-top: var(--space-1);
+    color: var(--text-bright);
+    font-size: var(--text-base);
+    font-weight: 600;
+    overflow-wrap: anywhere;
 }
