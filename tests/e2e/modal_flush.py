@@ -1,6 +1,7 @@
 """Project modal lifecycle, including nested focus and async module saves."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import os
 from threading import Thread
 from playwright.sync_api import sync_playwright, expect
 
@@ -32,7 +33,7 @@ thread = Thread(target=server.serve_forever, daemon=True)
 thread.start()
 try:
     with sync_playwright() as p:
-        browser = p.chromium.launch()
+        browser = p.chromium.launch(**({'executable_path':os.environ['BROWSER_EXECUTABLE']} if os.environ.get('BROWSER_EXECUTABLE') else {}))
         page = browser.new_page()
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))

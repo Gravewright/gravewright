@@ -41,7 +41,10 @@ def table(request, campaign_id, detached_chat=False):
     from gravewright.campaigns.catalog import get_ruleset
     from gravewright.campaigns.systems import resolve_system_id, sheet_provider
     ruleset = get_ruleset(campaign.system, campaign_id=campaign.pk) or {}
+    from gravewright.dice.preferences import FACES, state as dice_preferences
     context = {
+        'dice_faces': FACES,
+        'dice_preferences': dice_preferences(campaign.pk, request.user.pk),
         "actor_sheet_provider": sheet_provider(campaign.system),
         "system_id": resolve_system_id(campaign.system),
         **TEXT,

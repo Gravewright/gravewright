@@ -1296,3 +1296,58 @@ Creating a subfolder in Scenes, Actors, Journals or Items expands its parent aft
 the server confirms creation. The expanded state uses the directory's existing
 browser preference so the new folder remains visible after a reload. Failed
 creation does not change the parent's expanded state.
+
+### Dice tray preferences and composition
+
+In the table's **Preferences → Dice tray**, a GM selects which dice shortcuts
+appear for every participant. All 18 types remain selected until the GM saves a
+choice; at least one must remain selected. This is campaign configuration stored
+on the server, with GM authorization, revision conflicts and request receipts.
+Connected clients refresh after commit and on reconnect. The palette does not
+restrict the dice grammar: **Other faces** and typed expressions remain available.
+Campaign exports that include settings carry this palette; restoring an older
+archive without it preserves the current selection. Merging content keeps the
+target campaign's palette.
+
+The tray preserves its draft when closed and reopened. **Keep open** is a personal
+browser preference scoped to profile and campaign. Quantity controls adjust each
+dice group directly, while selection/discard/explosion options expand for the
+selected group. Preset selection and edits update the final expression immediately;
+switching tabs alone preserves a manually edited expression. Invalid preset fields
+block submission until corrected or the final expression is edited explicitly.
+
+The window keeps its user-selected dimensions across tabs and uses two columns
+when its own width permits. A fixed action footer retains the explicit public and
+GM destinations. **More options** contains the roll name and independent repetitions,
+with a collapsed summary of active values. Favorites and recent expressions are
+available in either tab and retain their existing browser storage keys. New labels
+use Translator's host adapter and reviewed catalogs.
+
+`tests/e2e/dice_tray_ui.py` exercises the UI with disposable GM/player/streamer
+sessions, shared palette updates, denied writes, revision conflicts, preset/manual
+composition, favorites, public/private rolls, detached windows and English,
+Portuguese and Spanish at 1440, 390 and 320px. Use a short, fresh installation-local
+output path on Linux, for example `--output data/du-check`, together with
+`--browser-executable` pointing to an existing Chromium. Focused service and archive
+coverage lives in `gravewright.dice.tests.test_preferences`.
+
+### Shared window headers and dimensions
+
+Floating windows and application modals use the same header controls, ordered as
+**Reset window layout → Detach window → Minimize → Close**. Existing native close
+handlers and pending-save guards remain in effect. Shared chrome does not impose
+content-sized heights or disable vertical resizing. Each component keeps its
+normal dimensions, with scrollable content constrained by the viewport. The dice
+tray's form fills its chosen height and keeps its action footer at the bottom.
+
+Chat, Actors, Combat and the other table directories retain their normal panel
+height and resizing on both axes. Collapsed panel dimensions saved by the earlier
+automatic-height implementation recover their native height once, retaining width
+and keeping the position within the screen. Subsequent manual sizes, including
+smaller ones, remain valid across closing, minimizing and reopening.
+
+Detached reactive windows dispose their bindings before returning to the host.
+Modal focus and background interaction follow the current document and minimized
+state. `tests/e2e/window_frames.py` checks dimensions, control order, native
+panels, form guards, popup return and reactive preferences with isolated data.
+Use a fresh short output path such as `--output data/f1` on Linux.

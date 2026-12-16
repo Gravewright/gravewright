@@ -1,3 +1,5 @@
+import { createTranslator } from '/static/gravewright_modules/i18n.js';
+import { effect, filtered, mergePatch } from '/static/gravewright_web/vendor/datastar-1.0.3.js';
 import { bindEscape } from '/static/gravewright_web/escape.js';
 
 const detachedWindows = new WeakMap();
@@ -31,9 +33,7 @@ export function detachWindow(element, id, title, {width = 420, height = 754} = {
     const message = source.createElement('p');
     message.dataset.windowError = '';
     message.setAttribute('role', 'alert');
-    message.textContent = source.documentElement.lang.toLowerCase().startsWith('pt')
-      ? 'Não foi possível abrir a janela. Permita pop-ups para este site e tente novamente.'
-      : 'The window could not open. Allow pop-ups for this site and try again.';
+    message.textContent = createTranslator().t('The window could not open. Allow pop-ups for this site and try again.');
     element.append(message);
     return;
   }
@@ -46,32 +46,87 @@ export function detachWindow(element, id, title, {width = 420, height = 754} = {
   target.documentElement.dataset.renderProfile = source.documentElement.dataset.renderProfile || 'performance';
   for (const style of source.querySelectorAll('style,link[rel=stylesheet]'))
     target.head.append(style.cloneNode(true));
-  target.body.className = 'game-table game-detached';
+  target.body.className = source.body.className + ' game-table game-detached';
+  target.body.style.margin = '0';
+  const backdrop = element.closest('.house-menu-scrim,.gw-table-modal,.module-catalog__browser');
+  backdrop?.classList.add('gw-frame-overlay--detached');
   const marker = source.createComment('detached-window');
   restoreWindow(element);
   const detachedClass = element.classList.contains('journal-window') ? 'journal-window--detached' : element.classList.contains('gw-window') ? 'gw-window--detached' : element.classList.contains('dice-tray') ? 'dice-tray--detached' : 'game-panel--detached';
-  element.classList.add(detachedClass);
+  element.classList.add(detachedClass, 'gw-frame--detached');
+  element.classList.remove('gw-frame--minimized');
+  element.resume?.();
+  element.suspend?.();
   element.replaceWith(marker);
   target.body.append(element);
-  let returned = false;
+  element.dispatchEvent(new CustomEvent('gravewright:window-document'));
+  let returned = false, stopSignals = () => {};
+  // Datastar disposes bindings when nodes leave the source document. A popup
+  // gets its own runtime and shares the host's signals through a same-origin bridge.
+  const reactive = [...element.querySelectorAll('*'), element].some(node =>
+    [...node.attributes].some(attr => /^data-(on:|bind|show|text|signals|class|attr:)/.test(attr.name)));
+  if (reactive) {
+    child.gravewrightInside = source.defaultView.gravewrightInside;
+    child.gravewrightDetached = {
+      matchesHostType: (name, value) => value instanceof source.defaultView[name],
+      snapshot: () => filtered(),
+      change: value => mergePatch(value),
+      ready: update => {
+        let previous;
+        stopSignals = effect(() => {
+          const serialized = JSON.stringify(filtered());
+          if (serialized === previous) return;
+          previous = serialized;
+          queueMicrotask(() => { if (!returned && !child.closed) update(JSON.parse(serialized)); });
+        });
+      },
+    };
+    const runtime = target.createElement('script');
+    runtime.type = 'module'; runtime.src = '/static/gravewright_web/detached-runtime.js';
+    target.head.append(runtime);
+  }
+  const reset = () => { child.resizeTo(width, height); };
+  const closed = () => { void restore().then(() => child.close()); };
+  element.addEventListener('gravewright:window-reset', reset);
+  element.addEventListener('close', closed);
+  const returnToHost = event => {
+    if (!event.target.closest('[data-frame-action=detach]')) return;
+    event.preventDefault(); event.stopImmediatePropagation(); closed();
+  };
+  element.addEventListener('click', returnToHost, true);
   const close = event => {
     if (event.target.closest('[data-map-panel=close],[data-actor-panel=close],[data-journal-directory=close],[data-visibility-action=close]'))
-      source.defaultView.setTimeout(() => child.close(), 0);
+      source.defaultView.setTimeout(closed, 0);
   };
   element.addEventListener('click', close);
-  const restore = () => {
+  const restore = async () => {
     if (returned) return;
     returned = true;
-    clearInterval(timer);
+    clearInterval(timer); stopSignals();
+    source.defaultView.removeEventListener('pagehide', sourceClosed);
+    backdrop?.classList.remove('gw-frame-overlay--detached', 'gw-frame-overlay--minimized');
+    element.removeEventListener('gravewright:window-reset', reset);
+    element.removeEventListener('close', closed);
+    element.removeEventListener('click', returnToHost, true);
     detachedWindows.delete(element);
     element.removeEventListener('click', close);
-    element.classList.remove(detachedClass);
+    const retained = !!element.parentNode;
+    // Let the popup runtime dispose its bindings before the host binds the
+    // same nodes again. Two live data-text observers otherwise fight forever.
+    if (retained) element.remove();
+    await Promise.resolve();
+    element.classList.remove(detachedClass, 'gw-frame--detached');
     if (marker.isConnected) {
-      if (element.parentNode) marker.replaceWith(element);
+      if (retained) marker.replaceWith(element);
       else marker.remove();
     }
+    element.dispatchEvent(new CustomEvent('gravewright:window-document'));
+    element.resume?.();
+    if (!retained) element.dispatchEvent(new CustomEvent('gravewright:window-dispose'));
   };
-  const timer = setInterval(() => { if (child.closed) restore(); }, 300);
+  const timer = setInterval(() => { if (child.closed) restore(); else if (!element.isConnected || element.hidden || !marker.isConnected || (backdrop && source.defaultView.getComputedStyle(backdrop).display === 'none')) closed(); }, 300);
+  const sourceClosed = () => child.close();
+  source.defaultView.addEventListener('pagehide', sourceClosed, {once:true});
   child.addEventListener('pagehide', restore, {once: true});
   child.focus();
   return child;

@@ -3,10 +3,9 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const source = await readFile(new URL('../../gravewright/web/static/gravewright_web/windows.js', import.meta.url), 'utf8');
-const translatorUrl = new URL('../../gravewright/modules/static/gravewright_modules/i18n.js', import.meta.url).href;
-// Run the actual browser controller, adapting only its static URL and exposing
-// its startup promise. Placement, persistence and event handlers are unchanged.
-const executable = source.replace("'/static/gravewright_modules/i18n.js'", JSON.stringify(translatorUrl))
+// Geometry is tested independently from the browser-only chrome adapter.
+const executable = source.replace("const { mountWindowFrame, unmountWindowFrame, windowSurfaces } = await import('./window-frame.js');",
+  "const mountWindowFrame = () => {}, unmountWindowFrame = () => {}, windowSurfaces = '[data-movable]';")
   .replace('(async () => {', 'export default (async () => {');
 let sequence = 0;
 
@@ -61,9 +60,9 @@ const pointer = (type, target, values = {}) => {
   return event;
 };
 
-async function fixture({ bounded = true, saved, width = 1200, height = 900, menubar = 58, box } = {}) {
+async function fixture({ bounded = true, saved, width = 1200, height = 900, menubar = 58, box, bottom = 'auto' } = {}) {
   const doc = new Target(), view = new Target(), mutations = [], resizes = [], writes = [];
-  Object.assign(view, { innerWidth: width, innerHeight: height, getComputedStyle: () => ({ zIndex: '7' }), gravewrightLocale: { id: 'en', messages: {} } });
+  Object.assign(view, { innerWidth: width, innerHeight: height, getComputedStyle: () => ({ zIndex: '7', top:'47px', bottom }), gravewrightLocale: { id: 'en', messages: {} } });
   doc.defaultView = view;
   doc.documentElement = new Element(doc, 'html');
   const table = new Element(doc, 'main'); table.dataset = { profileId: 'member', tableId: 'campaign' };
@@ -78,7 +77,7 @@ async function fixture({ bounded = true, saved, width = 1200, height = 900, menu
   doc.getElementById = () => null;
   doc.querySelector = selector => selector === '#table-workspace' ? table : selector === '.game-menubar' ? bar : null;
   doc.querySelectorAll = selector => selector === '[data-movable]' ? panels.filter(value => value.isConnected && value.ownerDocument === doc) : [];
-  const storage = new Map(saved ? [['gravewright.windows.v1.member.campaign', JSON.stringify([['visibility', saved]])]] : []);
+  const storage = new Map(saved ? [['gravewright.windows.v1.member.campaign', JSON.stringify([['visibility', {autoHeight:false,sizingVersion:2,...saved}]])]] : []);
   Object.assign(globalThis, { document: doc, window: view, localStorage: {
     getItem: key => storage.get(key) ?? null,
     setItem: (key, value) => { storage.set(key, value); writes.push({ key, value: JSON.parse(value) }); },
@@ -131,7 +130,7 @@ test('viewport resize and reset use the current boundary instead of retaining an
   assert.equal(f.panel.getBoundingClientRect().top, 104);
   assert.equal(f.panel.getBoundingClientRect().height, 456);
   assert.equal(f.panel.getBoundingClientRect().width, 304);
-  f.panel.querySelector('[data-window-action=reset]').onclick();
+  f.panel.dispatchEvent(new Event('gravewright:window-reset'));
   assert.equal(f.panel.getBoundingClientRect().top, 104);
   assert.equal(f.panel.getBoundingClientRect().bottom, 560);
   assert.deepEqual(f.writes.at(-1).value, []);
@@ -173,4 +172,51 @@ test('windows without the opt-in retain their saved position and existing zero-t
   assert.equal(f.panel.getBoundingClientRect().top, 8);
   assert.equal(f.panel.getBoundingClientRect().height, 300);
   f.destroy();
+});
+
+test('automatic-height layouts keep their width and position while content grows after a move', async () => {
+  const f = await fixture({ saved: {x:100,y:100,width:360,height:700,autoHeight:true}, box:{height:139} });
+  assert.equal(f.panel.style.height, '');
+  assert.equal(f.panel.getBoundingClientRect().width, 360);
+  f.drag(200); f.stop();
+  assert.equal(f.panel.style.height, '');
+  assert.equal(f.writes.at(-1).value[0][1].autoHeight, true);
+  f.panel.box.height = 400;
+  assert.equal(f.panel.getBoundingClientRect().height, 400);
+  f.destroy();
+});
+
+test('moving an anchored panel retains its viewport height when bottom positioning is removed', async () => {
+  const f = await fixture({bottom:'80px', box:{height:650}});
+  f.drag(100); f.stop();
+  assert.equal(f.panel.style.bottom, 'auto');
+  assert.equal(f.panel.style.height, '650px');
+  assert.equal(f.writes.at(-1).value[0][1].autoHeight, false);
+  f.destroy();
+});
+
+test('legacy panel layouts retain their saved height without an autoHeight flag', async () => {
+  const f = await fixture({saved:{x:100,y:100,width:360,height:600,autoHeight:undefined}, box:{height:200}});
+  assert.equal(f.panel.getBoundingClientRect().height, 600);
+  f.destroy();
+});
+
+test('anchored panels recover saved dimensions even when an earlier version marked them as content-sized', async () => {
+  const f = await fixture({bottom:'80px', saved:{x:100,y:100,width:360,height:600,autoHeight:true}});
+  assert.equal(f.panel.style.height, '600px');
+  f.drag(150); f.stop();
+  assert.equal(f.panel.getBoundingClientRect().height, 600);
+  f.destroy();
+});
+
+test('collapsed panel records from automatic sizing recover the native viewport once', async () => {
+  const f = await fixture({bottom:'80px', box:{height:750}, saved:{x:100,y:100,width:360,height:200,autoHeight:false,sizingVersion:undefined}});
+  assert.equal(f.panel.getBoundingClientRect().height, 750);
+  assert.equal(f.panel.getBoundingClientRect().width, 360);
+  assert.equal(f.writes.at(-1).value[0][1].sizingVersion, 2);
+  f.destroy();
+  const manual = await fixture({bottom:'80px', box:{height:750}, saved:{x:100,y:100,width:360,height:200,autoHeight:false,sizingVersion:2}});
+  assert.equal(manual.panel.getBoundingClientRect().height, 200, 'New manual choices must not be expanded again');
+  assert.equal(manual.writes.length, 0);
+  manual.destroy();
 });

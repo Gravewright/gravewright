@@ -6,6 +6,17 @@
 <div data-shortcut-list></div>
 </section>
 <div class="house-menu__preferences" data-show="$_houseSection==='preferences'" style="display:none">
+{% if owner %}
+<section class="house-menu__preference-group" data-dice-settings>
+<header><strong>{{ tr('Dice tray') }}</strong><p>{{ tr('Choose the dice shown to everyone at this table. Other faces and typed formulas remain available.') }}</p></header>
+<form data-dice-settings-form>
+<fieldset class="dice-preferences__choices" disabled><legend>{{ tr('Visible dice') }}</legend>
+{% for face in dice_faces %}<label><input type="checkbox" name="faces" value="{{ face }}"><span translate="no">d{{ face }}</span></label>{% endfor %}
+</fieldset>
+<div class="dice-preferences__actions"><button type="button" data-dice-settings-reset>{{ tr('Select all dice') }}</button><button type="submit">{{ tr('Save dice selection') }}</button></div>
+<p role="status" data-dice-settings-status hidden></p><p role="alert" data-dice-settings-error hidden></p>
+</form></section>
+{% endif %}
 <section class="house-menu__preference-group dock-preferences" data-dock-settings>
 <header><strong>{{ tr('Customize the dock') }}</strong><p>{{ tr('Choose which tools and panels appear, and their order. Saved for your profile and this table on this device.') }}</p></header>
 <p>{{ tr('Hidden controls keep their keyboard shortcuts. Settings always remain available from the table logo.') }}</p>

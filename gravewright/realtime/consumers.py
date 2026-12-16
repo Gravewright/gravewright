@@ -1066,6 +1066,10 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
         if getattr(self, 'api_watching', False) and await self.authorized():
             await self.emit('api.changed', {'domain': domain})
 
+    async def room_dice_preferences(self, event):
+        if await self.authorized():
+            await self.emit('dice.preferences.changed', {})
+
     async def room_modules(self, event):
         if await self.authorized():
             await self.emit("modules.updated", event["state"])

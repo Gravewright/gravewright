@@ -29,28 +29,35 @@ export function mountModal(modal, {canClose = () => true, nested = false} = {}) 
   origins.set(modal, origin);
   const focusable = () => [...modal.querySelectorAll('button, input, select, textarea, a[href], [tabindex]')]
     .filter(element => !element.disabled && element.tabIndex >= 0 && element.getClientRects().length);
+  let keyboardDocument = document;
   const keydown = event => {
-    if (active !== modal || suspended) return;
+    if (active !== modal || (suspended && modal.ownerDocument === document)) return;
     if (event.key === 'Tab') {
       const elements = focusable(), first = elements[0] || modal, last = elements.at(-1) || modal;
-      if (event.shiftKey && (document.activeElement === first || !modal.contains(document.activeElement))) {
+      if (event.shiftKey && (keyboardDocument.activeElement === first || !modal.contains(keyboardDocument.activeElement))) {
         event.preventDefault(); last.focus();
-      } else if (!event.shiftKey && (document.activeElement === last || !modal.contains(document.activeElement))) {
+      } else if (!event.shiftKey && (keyboardDocument.activeElement === last || !modal.contains(keyboardDocument.activeElement))) {
         event.preventDefault(); first.focus();
       }
     }
   };
   let closed = false, suspended = false, closing;
-  modal.suspend = () => {
+  const documentChanged = () => {
+    keyboardDocument.removeEventListener('keydown', keydown, true);
+    keyboardDocument = modal.ownerDocument;
+    if (!closed && (!suspended || keyboardDocument !== document)) keyboardDocument.addEventListener('keydown', keydown, true);
+  };
+  modal.addEventListener('gravewright:window-document', documentChanged);
+  modal.suspend = ({hide = true} = {}) => {
     if (closed || suspended) return;
-    suspended = true; overlay.hidden = true;
+    suspended = true; overlay.hidden = hide; overlay.classList.toggle('gw-overlay--modeless', !hide);
     for (const [element, inert] of background) element.inert = inert;
     document.body.style.overflow = overflow;
-    document.removeEventListener('keydown', keydown, true);
+    keyboardDocument.removeEventListener('keydown', keydown, true);
   };
   modal.resume = () => {
     if (closed || !suspended) return;
-    suspended = false; overlay.hidden = false;
+    suspended = false; overlay.hidden = false; overlay.classList.remove('gw-overlay--modeless');
     for (const [element] of background) if (element.isConnected) element.inert = true;
     document.body.style.overflow = 'hidden';
     document.addEventListener('keydown', keydown, true);
@@ -59,9 +66,11 @@ export function mountModal(modal, {canClose = () => true, nested = false} = {}) 
   const finishClose = () => {
     if (closed) return;
     closed = true; origin.closed = true;
+    modal.removeEventListener('gravewright:window-document', documentChanged);
     unregisterEscape();
-    document.removeEventListener('keydown', keydown, true);
+    keyboardDocument.removeEventListener('keydown', keydown, true);
     overlay.remove();
+    if (modal.ownerDocument !== document) modal.remove();
     if (active === modal) {
       for (const [element, inert] of background) if (element.isConnected) element.inert = inert;
       document.body.style.overflow = overflow;
@@ -95,7 +104,7 @@ export function mountModal(modal, {canClose = () => true, nested = false} = {}) 
   active = modal;
   overlay.append(modal);
   document.body.append(overlay);
-  const unregisterEscape = registerEscapeClose(modal, () => { if (!suspended && canClose()) modal.close(); });
+  const unregisterEscape = registerEscapeClose(modal, () => { if (canClose()) return modal.close(); });
   for (const [element] of background) element.inert = true;
   document.body.style.overflow = 'hidden';
   document.addEventListener('keydown', keydown, true);

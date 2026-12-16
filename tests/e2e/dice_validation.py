@@ -20,12 +20,13 @@ def check(gm, player, data, output):
         expression = tray.locator('[name=expression]')
         repeat = tray.locator('[name=repeat]')
         # Applying a valid preset must work even if the roll draft is invalid.
+        tray.locator('.dice-tray__more').evaluate('node=>node.open=true')
         repeat.fill('0')
-        tray.get_by_role('button', name='Use preset', exact=True).click()
+        tray.locator('[data-preset=pool-sum]').click()
         expect(expression).to_have_value('3d6')
         expect(repeat).to_have_value('1')
         tray.locator('[data-preset-field=count]').fill('0')
-        expect(tray.get_by_role('button', name='Use preset', exact=True)).to_be_disabled()
+        expect(tray.locator('button[type=submit]')).to_be_disabled()
         expression.fill('1d1')
         repeat.fill('0')
 
@@ -50,7 +51,7 @@ def check(gm, player, data, output):
     tray.get_by_role('button', name='Formula presets', exact=True).click()
     tray.get_by_role('button', name='1d20', exact=True).click()
     tray.locator('[data-preset-field=bonus]').fill('')
-    expect(tray.get_by_role('button', name='Use preset', exact=True)).to_be_disabled()
+    expect(tray.locator('button[type=submit]')).to_be_disabled()
     print('Independent preset/roll validation passed: Roll, To GM, Enter, invalid repeat and empty modifier.', flush=True)
 
 

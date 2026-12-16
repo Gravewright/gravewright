@@ -113,14 +113,14 @@
 .dice-tray.dice-tray--detached{position:static!important;inset:auto!important;transform:none!important;width:100%!important;height:100dvh!important;max-height:100dvh!important;min-width:0!important;max-width:none!important;margin:var(--space-0);resize:none;border:0;border-radius:0}
 .dice-tray--detached [data-dice-action=detach],.dice-tray--detached [data-dice-action=minimize]{display:none}
 :is(.game-panel--detached,.journal-window--detached)>header :is([data-map-panel=detach],[data-map-panel=minimize],[data-actor-panel=detach],[data-actor-panel=minimize],[data-journal-directory=detach],[data-journal-directory=minimize],[data-visibility-action=detach],[data-visibility-action=minimize],[data-action=detach],[data-action=minimize]){display:none}
-[data-movable][data-window-minimized]>:not(header){display:none!important}
+[data-movable][data-window-minimized]>:not(header,.gw-frame__header-path){display:none!important}
 [data-window-action]{font-size:var(--text-lg);line-height:1}
 .game-panel>header>div:last-child{display:flex;align-items:center;gap:var(--space-1)}
 :is(.table-form-modal,.table-modal-window) header [data-close],.game-panel header :is([data-close],[data-map-panel=close],[data-actor-panel=close],[data-journal-directory=close]){order:2}
 .ownership-modal-overlay>.table-modal-window>footer{justify-content:flex-end}
 .ownership-modal-overlay>.table-modal-window>footer>button{order:0}
-/* Native Items follows the compact document directory used by Journals. */
-#items-panel:not([data-window-minimized]):not(.gw-window--minimized){width:min(400px,calc(100vw - 32px));min-width:min(280px,calc(100vw - 32px));max-width:calc(100vw - 32px);height:fit-content;min-height:0;max-height:calc(100dvh - 86px)}
+/* Native Items keeps the same viewport sizing as the other table directories. */
+#items-panel:not([data-window-minimized]):not(.gw-window--minimized){width:min(400px,calc(100vw - 32px));min-width:min(280px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:calc(100dvh - 86px)}
 #items-panel .game-directory{padding:var(--space-2);overflow:auto;min-height:0}
 #items-panel .directory-toolbar{display:grid;gap:var(--space-2);margin-bottom:var(--space-2)}
 #items-panel .directory-toolbar__actions{display:flex;gap:var(--space-2)}

@@ -18,13 +18,20 @@ export function registerEscapeClose(element, close) {
 
 function closeButton(element) {
   const buttons = [...element.querySelectorAll('button,[role="button"]')]
-    .filter(button => visible(button) && button.closest(surfaces) === element);
+    .filter(button => visible(button) && !button.hasAttribute('data-frame-generated-close') && button.closest(surfaces) === element);
   return buttons.find(button => {
     return button.hasAttribute('data-close') || button.hasAttribute('data-modal-close') || button.hasAttribute('data-escape-close')
       || [...button.attributes].some(attr => attr.name.startsWith('data-') && ['close', 'close-browser'].includes(attr.value))
       || button.matches('.directory-dialog__close,.gw-table-modal__close')
       || /^(close|fechar|cerrar)\b/i.test(button.getAttribute('aria-label') || '');
   }) || buttons.find(button => button.hasAttribute('data-cancel') || /^(cancel|cancelar)$/i.test(button.textContent.trim()));
+}
+
+export function requestSurfaceClose(element) {
+  const close = handlers.get(element);
+  if (close) return close();
+  const button = closeButton(element);
+  if (button && !button.hasAttribute('data-frame-action')) button.click();
 }
 
 function layer(element) {

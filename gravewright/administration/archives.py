@@ -217,6 +217,9 @@ def export_campaign(campaign, selected=None, *, include_files=True, snapshot=Fal
             },
             "records": rows,
         }
+        if resource is None and selected['settings']:
+            from gravewright.dice.preferences import export_palette
+            payload['diceTrayFaces'] = export_palette(campaign)
         if resource is None:
             payload['preparation'] = preparation_archives.export_metadata(campaign, selected)
         if resource is not None:payload['resource']={'model':resource[0],'id':resource[1]}
@@ -336,6 +339,9 @@ def read_archive(raw):
             raise ValueError()
         if sum(record['model'] == 'gravewright_table.progressclue' for record in payload['records']) > 128:
             raise ValueError()
+        if 'diceTrayFaces' in payload:
+            from gravewright.dice.preferences import validate_faces
+            validate_faces(payload['diceTrayFaces'])
         preparation_archives.validate_payload(payload)
         mindmap_archives.validate_limit(payload['records'])
         if set(payload["files"].values()) != set(blobs):
@@ -810,6 +816,9 @@ def _import_validated_campaign(payload, blobs, user, title="", *, target=None, m
                     progress = True
                 if not progress:
                     raise AuthError("invalid_archive")
+            if 'diceTrayFaces' in payload:
+                from gravewright.dice.preferences import import_palette
+                import_palette(campaign, payload['diceTrayFaces'], merge=merge)
             journal_archives.import_documents(payload, model_ids, inert_ids, paths, identifiers,
                 snapshot=bool(target and not merge))
             preparation_archives.import_dashboards(payload, campaign, user, model_ids, inert_ids,

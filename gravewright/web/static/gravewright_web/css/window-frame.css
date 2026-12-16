@@ -1,0 +1,41 @@
+/* Shared window chrome, including module and administration dialogs. */
+.gw-frame .gw-frame__header { display:flex; align-items:center; gap:var(--space-2); min-height:34px; flex-shrink:0; }
+.gw-frame__header > :first-child:not(.gw-frame__controls) { min-width:0; }
+.gw-frame .gw-frame__controls { display:flex; align-items:center; flex:0 0 auto; gap:var(--space-1); margin-left:auto; order:100; }
+.gw-frame .gw-frame__controls > [data-frame-action] {
+    position:static; display:inline-flex!important; align-items:center; justify-content:center; flex:0 0 26px;
+    box-sizing:border-box; width:26px; height:26px; min-width:26px; min-height:26px;
+    margin:var(--space-0); padding:var(--space-0); border:1px solid transparent;
+    border-radius:var(--radius-sm); background:transparent; color:var(--text-muted); font-family:inherit; font-size:16px; line-height:1; cursor:pointer;
+}
+.gw-frame .gw-frame__controls > [data-frame-action=reset] { order:0; }
+.gw-frame .gw-frame__controls > [data-frame-action=detach] { order:1; }
+.gw-frame .gw-frame__controls > [data-frame-action=minimize] { order:2; }
+.gw-frame .gw-frame__controls > [data-frame-action=close] { order:3; }
+.gw-frame .gw-frame__controls > button:hover { background:var(--accent-glow); color:var(--accent); border-color:var(--border-accent); }
+.gw-frame .gw-frame__controls > button:focus-visible { outline:2px solid var(--focus-ring,var(--accent)); outline-offset:2px; }
+.gw-frame .gw-frame__controls > [data-frame-action=close]:hover { background:#dc68681a; color:#ef9999; }
+.gw-frame .gw-frame__controls > button svg { width:15px; height:15px; }
+.gw-frame--minimized.gw-frame { height:auto!important; min-height:0!important; bottom:auto!important; resize:none; }
+.gw-frame--minimized > :not(.gw-frame__header-path),
+.gw-frame--minimized .gw-frame__header-path:not(header) > :not(.gw-frame__header-path) { display:none!important; }
+.gw-frame--minimized .gw-frame__header-path:not(header) { height:auto!important; min-height:0!important; overflow:visible; }
+.ownership-modal-overlay.gw-overlay--modeless { background:none; pointer-events:none; }
+.ownership-modal-overlay.gw-overlay--modeless > * { pointer-events:auto; }
+.gw-frame.gw-frame--detached { position:static!important; inset:auto!important; transform:none!important; width:100%!important; max-width:none!important; min-width:0!important; height:100dvh!important; max-height:100dvh!important; margin:var(--space-0); box-sizing:border-box; }
+.gw-frame--detached .gw-frame__controls > [data-frame-action=detach] { display:inline-flex!important; }
+@media (max-width:480px) {
+    .gw-frame .gw-frame__header { flex-wrap:wrap; }
+    .gw-frame .gw-frame__controls { gap:var(--space-0); }
+}
+.gw-frame:is(.game-panel--minimized,.journal-window--minimized,.gw-window--minimized) > :not(.gw-frame__header-path) { display:none!important; }
+.gw-frame__heading { flex:1; min-width:0; }
+.gw-frame.ownership-dialog { display:flex; flex-direction:column; }
+.gw-frame.ownership-dialog > form { flex:1; min-height:0; }
+.gw-frame-overlay--minimized { background:transparent!important; pointer-events:none!important; }
+.gw-frame-overlay--minimized .gw-frame { pointer-events:auto; }
+.gw-frame-overlay--detached { visibility:hidden!important; pointer-events:none!important; }
+
+/* Each component owns its dimensions; shared chrome must not collapse windows. */
+.house-menu.gw-frame { max-height:calc(100dvh - 32px); }
+.house-menu.gw-frame .house-menu__pane { min-height:0; }

@@ -1,0 +1,87 @@
+// Shared chrome preserves each window's native buttons and close lifecycle.
+import { createTranslator } from '/static/gravewright_modules/i18n.js';
+import { requestSurfaceClose } from './escape.js';
+import { detachWindow } from '/static/gravewright_table/window-controls.js';
+
+const translator = createTranslator();
+const frames = new WeakMap();
+const actions = ['reset', 'detach', 'minimize', 'close'];
+const labels = ['Reset window layout', 'Detach window', 'Minimize', 'Close'];
+const glyphs = ['↺', '⤢', '−', '×'];
+export const windowSurfaces = '[data-movable],[role=dialog],[role=alertdialog]';
+
+export function mountWindowFrame(element) {
+    if (frames.has(element)) return;
+    const doc = element.ownerDocument;
+    let header = element.querySelector('header');
+    if (!header || header.closest(windowSurfaces) !== element) {
+        header = doc.createElement('header');
+        const title = element.querySelector(':scope > h1,:scope > h2,:scope > h3') || doc.createElement('strong');
+        const labelled = element.getAttribute('aria-labelledby');
+        if (!title.textContent) title.textContent = (labelled && doc.getElementById(labelled)?.textContent) || element.getAttribute('aria-label') || element.querySelector('h1,h2,h3,strong')?.textContent || '';
+        header.append(title); element.prepend(header);
+    }
+    if (header.querySelector(':scope > p')) {
+        const heading = doc.createElement('div'); heading.className = 'gw-frame__heading';
+        [...header.children].filter(node => node.matches('p,h1,h2,h3')).forEach(node => heading.append(node));
+        header.prepend(heading);
+    }
+    header.classList.add('gw-frame__header');
+    element.classList.add('gw-frame');
+    element.setAttribute('data-movable', '');
+    for (let node = header; node && node !== element; node = node.parentElement) node.classList.add('gw-frame__header-path');
+    const native = action => [...element.querySelectorAll('button')].find(button =>
+        !button.hasAttribute('data-frame-action') && button.closest(windowSurfaces) === element &&
+        [...button.attributes].some(attr => attr.name.startsWith('data-') && attr.value === action))
+        || (action === 'close' ? element.querySelector('[data-close],.gw-table-modal__close,.directory-dialog__close,.house-menu__close') || [...element.querySelectorAll('header button')].find(button => /^(close|fechar|cerrar)\b/i.test(button.getAttribute('aria-label') || '')) : null);
+    const originals = actions.map(native);
+    const host = header.querySelector('.gw-window__controls') || doc.createElement('span');
+    host.classList.add('gw-frame__controls'); header.append(host);
+    const backdrop = element.closest('.house-menu-scrim,.gw-table-modal,.module-catalog__browser');
+    const generated = [];
+    const buttons = actions.map((action, index) => {
+        const button = originals[index] || doc.createElement('button');
+        if (!originals[index]) { generated.push(button); button.dataset.windowAction = action; button.type = 'button'; button.textContent = glyphs[index]; }
+        button.textContent = glyphs[index]; button.dataset.frameAction = action; if (action === 'close' && !originals[index]) button.dataset.frameGeneratedClose = ''; host.append(button);
+        return button;
+    });
+    const isMinimized = () => element.hasAttribute('data-window-minimized') || [...element.classList].some(name => name.endsWith('--minimized')) || (element.classList.contains('dice-tray') && element.querySelector('form')?.hidden);
+    function translate() {
+        buttons.forEach((button, index) => {
+            const label = index === 2 && isMinimized() ? 'Restore' : labels[index];
+            button.title = translator.t(label); button.setAttribute('aria-label', translator.t(label));
+        });
+    }
+    const stopLanguage = translator.onChange(translate); translate();
+    let wasMinimized = isMinimized();
+    const observer = new MutationObserver(() => {
+        const current = isMinimized();
+        if (current !== wasMinimized) { wasMinimized = current; buttons[2].textContent = current ? '□' : '−'; translate(); }
+    });
+    observer.observe(element, {attributes:true, subtree:true, attributeFilter:['class','hidden','data-window-minimized']});
+    const click = event => {
+        const button = event.target.closest('[data-frame-action]');
+        if (!button || !host.contains(button)) return;
+        const action = button.dataset.frameAction;
+        if (action === 'minimize' && (!originals[2] || typeof element.suspend === 'function')) {
+            event.preventDefault(); event.stopImmediatePropagation();
+            const minimized = element.classList.toggle('gw-frame--minimized');
+            element.toggleAttribute('data-window-minimized', minimized);
+            backdrop?.classList.toggle('gw-frame-overlay--minimized', minimized);
+            if (minimized) element.suspend?.({hide:false}); else element.resume?.();
+            button.textContent = minimized ? '□' : '−'; translate();
+        } else if (action === 'detach' && !originals[1]) {
+            detachWindow(element, element.id || 'modal', header.textContent.trim(), {width:Math.max(320,element.offsetWidth),height:Math.max(200,element.offsetHeight)});
+        } else if (action === 'close' && !originals[3]) requestSurfaceClose(element);
+        else if (action === 'reset') {
+            if (isMinimized()) buttons[2].click();
+            element.classList.remove('gw-frame--minimized'); element.removeAttribute('data-window-minimized'); backdrop?.classList.remove('gw-frame-overlay--minimized'); element.resume?.(); if (!originals[2]) buttons[2].textContent = '−'; translate();
+            element.dispatchEvent(new CustomEvent('gravewright:window-reset'));
+        }
+    };
+    host.addEventListener('click', click, true);
+    const dispose = () => { element.removeEventListener('gravewright:window-dispose', dispose); observer.disconnect(); stopLanguage(); host.removeEventListener('click', click, true); generated.forEach(button => button.remove()); originals.filter(Boolean).forEach(button => button.removeAttribute('data-frame-action')); frames.delete(element); };
+    frames.set(element, dispose); element.addEventListener('gravewright:window-dispose', dispose);
+}
+
+export function unmountWindowFrame(element) { frames.get(element)?.(); }

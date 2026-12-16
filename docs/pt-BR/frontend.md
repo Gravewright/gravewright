@@ -1384,3 +1384,63 @@ Criar uma subpasta em Cenas, Personagens, Diários ou Itens abre a pasta-mãe ap
 confirmação do servidor. O estado aberto usa a preferência existente do diretório
 no navegador, mantendo a nova pasta visível após recarregar. Uma criação que falha
 não altera o estado aberto ou fechado da pasta-mãe.
+
+### Preferências e composição da bandeja de dados
+
+Em **Preferências → Bandeja de dados** da mesa, o mestre seleciona os atalhos de
+dados exibidos para todos os participantes. Os 18 tipos ficam selecionados até o
+mestre salvar uma escolha; pelo menos um deve permanecer selecionado. Essa é uma
+configuração da campanha armazenada no servidor, com autorização de mestre,
+conflitos de revisão e recibos de operações. Clientes conectados atualizam após a
+confirmação da transação e ao reconectar. A seleção não restringe a gramática de
+dados: **Outras faces** e expressões digitadas continuam disponíveis. Exportações
+de campanha que incluem configurações levam essa seleção; restaurar um arquivo
+antigo sem ela preserva a seleção atual. Mesclar conteúdo mantém a seleção da
+campanha de destino.
+
+A bandeja preserva o rascunho ao fechar e reabrir. **Manter aberta** é uma preferência
+pessoal do navegador, separada por perfil e campanha. Os controles de quantidade
+ajustam diretamente cada grupo de dados; as opções de seleção, descarte e explosão
+se expandem para o grupo selecionado. Selecionar ou ajustar uma fórmula pronta
+atualiza imediatamente a expressão final; apenas trocar de aba preserva uma
+expressão editada manualmente. Campos inválidos de uma fórmula pronta impedem a
+rolagem até serem corrigidos ou a expressão final ser editada explicitamente.
+
+A janela mantém as dimensões escolhidas entre abas e usa duas colunas quando sua
+própria largura permite. O rodapé fixo mantém explícitos os destinos público e
+mestre. **Mais opções** contém o nome da rolagem e as repetições independentes,
+com um resumo dos valores ativos quando recolhido. Favoritos e expressões recentes
+ficam disponíveis nas duas abas e mantêm as chaves existentes de armazenamento no
+navegador. Os novos textos usam a integração do Translator e os catálogos revisados.
+
+`tests/e2e/dice_tray_ui.py` verifica a interface com sessões descartáveis de mestre,
+jogador e streamer, atualização compartilhada da seleção, escritas negadas,
+conflitos de revisão, composição manual e por fórmulas, favoritos, rolagens públicas
+e privadas, janelas destacadas e inglês, português e espanhol em 1440, 390 e 320px.
+No Linux, use um caminho de saída curto e novo dentro da instalação, por exemplo
+`--output data/du-check`, junto de `--browser-executable` apontando para um Chromium
+existente. A cobertura específica de serviços e arquivos de campanha fica em
+`gravewright.dice.tests.test_preferences`.
+
+### Cabeçalhos compartilhados e dimensões
+
+Janelas flutuantes e modais da aplicação usam os mesmos controles no cabeçalho,
+na ordem **Restaurar layout → Destacar janela → Minimizar → Fechar**. Os fluxos
+nativos de fechamento e as proteções durante salvamentos continuam ativos. A
+moldura compartilhada não força a altura pelo conteúdo nem desativa o ajuste
+vertical. Cada componente mantém suas dimensões normais, com rolagem limitada
+pela tela. O formulário da bandeja ocupa a altura escolhida e mantém os botões
+de ação no rodapé.
+
+Chat, Personagens, Combate e os demais diretórios da mesa mantêm a altura normal
+dos painéis e redimensionamento nos dois eixos. As dimensões encolhidas salvas
+pela implementação anterior de altura automática recuperam a altura original
+uma vez, preservando a largura e mantendo a posição dentro da tela. Os tamanhos
+escolhidos depois, inclusive menores, persistem ao fechar, minimizar e reabrir.
+
+Janelas reativas destacadas liberam seus vínculos antes de voltar à aplicação.
+O foco da modal e a interação com o fundo acompanham o documento atual e o estado
+minimizado. `tests/e2e/window_frames.py` verifica dimensões, ordem dos
+controles, painéis nativos, proteção de salvamentos, retorno da janela destacada e
+Preferências reativas com dados isolados. No Linux, use um diretório novo e curto,
+como `--output data/f1`.

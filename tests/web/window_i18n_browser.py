@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 from pathlib import Path
 from threading import Thread
 import unittest
@@ -23,6 +24,10 @@ CATALOGS = {
            'Minimize': 'Minimizar', 'Restore': 'Restaurar'},
 }
 ASSETS = {
+    '/static/gravewright_web/window-frame.js': ROOT / 'gravewright/web/static/gravewright_web/window-frame.js',
+    '/static/gravewright_web/escape.js': ROOT / 'gravewright/web/static/gravewright_web/escape.js',
+    '/static/gravewright_web/vendor/datastar-1.0.3.js': ROOT / 'gravewright/web/static/gravewright_web/vendor/datastar-1.0.3.js',
+    '/static/gravewright_table/window-controls.js': ROOT / 'gravewright/table/static/gravewright_table/window-controls.js',
     '/static/gravewright_web/windows.js': ROOT / 'gravewright/web/static/gravewright_web/windows.js',
     '/static/gravewright_modules/i18n.js': ROOT / 'gravewright/modules/static/gravewright_modules/i18n.js',
     '/static/gravewright_modules/lifetime.js': ROOT / 'gravewright/modules/static/gravewright_modules/lifetime.js',
@@ -75,7 +80,7 @@ class WindowTranslationBrowserTests(unittest.TestCase):
 
     def test_native_owned_controls_translate_inside_excluded_windows_and_dispose(self):
         with sync_playwright() as playwright:
-            browser = playwright.chromium.launch()
+            browser = playwright.chromium.launch(**({'executable_path': os.environ['BROWSER_EXECUTABLE']} if os.environ.get('BROWSER_EXECUTABLE') else {}))
             page = browser.new_page()
             errors = []
             page.on('pageerror', lambda error: errors.append(str(error)))

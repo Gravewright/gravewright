@@ -113,6 +113,8 @@ function modules(root) {
   const manager = root.closest('[data-package-manager]');
   const dialogs = [...manager.querySelectorAll('[data-package-detail], [data-local-install]')];
   const browser = manager.querySelector('[data-package-browser]');
+  const browserCloseButton = manager.querySelector('[data-action=close-browser]');
+  const localInstallButton = manager.querySelector('[data-action=install-local]');
   const localDialog = manager.querySelector('[data-local-install]');
   const detail = root.querySelector('[data-package-detail]');
   const native = root.querySelector('[data-native-system]');
@@ -149,7 +151,7 @@ function modules(root) {
       text(area, '[data-progress-label]', label);
       area.dataset.stage = event.stage;
     }
-    const close = manager.querySelector('[data-action=close-browser]');
+    const close = browserCloseButton;
     close.disabled = true;
     progress({stage:'catalog'});
     try {
@@ -400,22 +402,22 @@ function modules(root) {
       browser.querySelector('[data-module-catalog]').dispatchEvent(new Event('catalog-open'));
     };
     const closeBrowser = () => {
-      if (manager.querySelector('[data-action=close-browser]').disabled) return;
+      if (browserCloseButton.disabled) return;
       browser.hidden = true; root.inert = false;
       document.body.style.overflow = browser.dataset.restoreOverflow ?? '';
       root.querySelector('[data-action=browse]').focus();
     };
-    manager.querySelector('[data-action=close-browser]').onclick = closeBrowser;
+    browserCloseButton.onclick = closeBrowser;
     const closeLocal = () => {
       localDialog.close();
     };
     localDialog.addEventListener('close', () => {
       localDialog.querySelector('[data-local-form]').reset();
       show(localDialog, '[role=alert]', false);
-      manager.querySelector('[data-action=install-local]').focus();
+      localInstallButton.focus();
     }, {signal: events.signal});
     localDialog.querySelectorAll('[data-action=close-local]').forEach(button => button.onclick = closeLocal);
-    manager.querySelector('[data-action=install-local]').onclick = async () => {
+    localInstallButton.onclick = async () => {
       show(localDialog, '[role=alert]', false);
       try {
         const configuration = await http.get('/api/module-packages/install-local');
