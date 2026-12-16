@@ -162,7 +162,7 @@ def check(gm, player, data, output):
     player.mouse.move(20, 15)
     expect(peer(gm, player_id)).to_have_count(0)
     player.locator('.game-menubar__logo').click()
-    player.locator('.house-menu__section').nth(2).click()
+    player.locator('[data-house-section=interaction]').click()
     color = player.get_by_label('Identification color', exact=True)
     expect(color).to_be_enabled()
     with player.expect_response(lambda response: response.url.endswith('/api/player-preferences') and response.request.method == 'POST') as response:

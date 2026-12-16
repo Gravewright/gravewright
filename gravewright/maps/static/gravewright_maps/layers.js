@@ -5,10 +5,16 @@ import { wallController } from "./walls/ui/walls.js";
 import { wallPresets, wallPreset } from "./walls/model/walls.js";
 import { createWallEditor } from './wall-editor.js';
 import { canInteractWithBlueprintDoor } from './builder/blueprint-model.js';
+import { createTranslator } from '/static/gravewright_modules/i18n.js';
 import {
   getPath,
   mergePatch,
 } from "/static/gravewright_web/vendor/datastar-1.0.3.js";
+const DOOR_APPEARANCES = {
+  open: { label: 'Opened', color: '#80b99a', path: 'M-7 8V-7H2 M2 8V-8L-4 -9V7L2 8Z M-10 8H10 M6 8V-6H3 M-1 -1V1' },
+  closed: { label: 'Closed', color: '#dfb96f', path: 'M-6 8V-8H6V8 M-10 8H10 M2 -1H2.5' },
+  locked: { label: 'Locked', color: '#e58d83', path: 'M-6 -2H6Q8 -2 8 0V7Q8 9 6 9H-6Q-8 9 -8 7V0Q-8 -2 -6 -2Z M-4 -2V-5A4 4 0 0 1 4 -5V-2 M0 2V5' },
+};
 export const node = (tag, attrs = {}, text) => {
   const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
   for (const [k, v] of Object.entries(attrs))
@@ -61,6 +67,7 @@ export function patchSVG(root, next) {
   while (root.childNodes.length > fresh.length) root.lastChild.remove();
 }
 export function createLayers(surface, board, map, gm, initial) {
+  const translator = createTranslator();
   let state = initial,
     controller,
     closed = false,
@@ -391,11 +398,15 @@ export function createLayers(surface, board, map, gm, initial) {
 
       }
       for (const w of state.walls.filter((w) => w.kind === "door")) {
+        const appearance = DOOR_APPEARANCES[w.door_state] || DOOR_APPEARANCES.closed;
+        const label = `${translator.t('Door')}: ${translator.t(appearance.label)}`;
         const g = node("g", {
           transform: `translate(${v.x + ((w.x1 + w.x2) / 2) * v.scale} ${v.y + ((w.y1 + w.y2) / 2) * v.scale})`,
           role: "button",
           tabindex: 0,
-          "aria-label": `Porta ${w.door_state}`,
+          "aria-label": label,
+          "data-door-id": w.id,
+          "data-door-state": w.door_state,
           "aria-disabled": String(
             view.busy || !canInteractWithBlueprintDoor(w, gm),
           ),
@@ -408,23 +419,21 @@ export function createLayers(surface, board, map, gm, initial) {
             height: 26,
             rx: 5,
             fill: "#10151be6",
-            stroke: w.door_state === "locked" ? "#ef9393" : "#d6b578",
           }),
           node("path", {
-            d:
-              w.door_state === "open"
-                ? "M-5 8V-8L5 -5V8 M-8 8H8"
-                : "M-5 8V-8H5V8 M-8 8H8 M1 0H2",
+            d: appearance.path,
             fill: "none",
-            stroke: "#d6b578",
-            "stroke-width": 1.5,
+            stroke: appearance.color,
+            "stroke-width": 1.6,
+            "stroke-linecap": "round",
+            "stroke-linejoin": "round",
           }),
           node(
             "title",
             {},
-            gm
+            `${label}. ${translator.t(gm
               ? "Click to open/close; right-click to lock/unlock"
-              : "Click to open/close",
+              : "Click to open/close")}`,
           ),
         );
         g.onpointerdown = (e) => e.stopPropagation();

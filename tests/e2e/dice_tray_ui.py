@@ -29,7 +29,7 @@ def check_browser(base, seed, output, executable, db_snapshot):
 
         def settings(page=gm):
             page.locator('.game-menubar__logo').click()
-            page.locator('.house-menu__section').nth(2).click()
+            page.locator('[data-house-section=dice]').click()
             return page.locator('[data-dice-settings]')
 
         def post(page, payload):

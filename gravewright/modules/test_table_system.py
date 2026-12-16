@@ -1,4 +1,4 @@
-"""The table modules panel lists every installed system and switches the table's one."""
+"""The table menu exposes its system without allowing it to be replaced or disabled."""
 
 from unittest.mock import patch
 
@@ -37,15 +37,29 @@ class TableSystemTests(TestCase):
             {'id': 'gravewright-pdf-system', 'title': 'Gravewright PDF System', 'active': True},
             {'id': 'publisher.saga', 'title': 'Saga', 'active': False}])
 
-    def test_gm_switches_the_system(self):
+    def test_gm_cannot_switch_the_system_from_the_table(self):
         response = self.switch('publisher.saga')
-        self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual([s['id'] for s in response.json()['systems'] if s['active']], ['publisher.saga'])
+        self.assertEqual(response.status_code, 403, response.content)
         self.campaign.refresh_from_db()
-        self.assertEqual(self.campaign.system, 'publisher.saga')
+        self.assertEqual(self.campaign.system, 'gravewright-pdf-system')
+
+    def test_current_system_request_is_a_read_only_noop(self):
+        response = self.switch('gravewright-pdf-system')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual([s['id'] for s in response.json()['systems'] if s['active']], ['gravewright-pdf-system'])
+
+    def test_system_cannot_be_removed_or_replaced_through_module_selection(self):
+        from gravewright.modules.models import ModuleSet
+        ModuleSet.objects.create(campaign=self.campaign, modules={'gravewright-pdf-system':'1.0.0'})
+        for modules in ({}, {'gravewright-pdf-system':'2.0.0'}):
+            response=self.client.post(f'/api/tables/{self.campaign.pk}/modules', {
+                'modules':modules, 'replacements':{}, 'expectedRevision':'0',
+            }, content_type='application/json')
+            self.assertEqual(response.status_code, 403, response.content)
+        self.assertEqual(ModuleSet.objects.get(campaign=self.campaign).modules, {'gravewright-pdf-system':'1.0.0'})
 
     def test_players_and_unknown_systems_are_refused(self):
-        self.assertEqual(self.switch('nope.system').status_code, 400)
+        self.assertEqual(self.switch('nope.system').status_code, 403)
         self.client.force_login(self.player)
         self.assertEqual(self.switch('publisher.saga').status_code, 403)
         self.campaign.refresh_from_db()

@@ -104,7 +104,7 @@ def serve(fixture, port):
     source = BytesIO()
     with ZipFile(source, 'w') as archive:
         archive.writestr('manifest.json', json.dumps(manifest))
-        archive.writestr('main.js', 'export default {start(){},stop(){}};')
+        archive.writestr('main.js', 'export default {start(){},register(){},stop(){}};')
         common = {
             'pt-BR': {'Map Builder': 'Map Builder', 'Folder': 'Pasta', 'Width': 'Largura',
                       'Height': 'Altura', 'Background': 'Fundo'},

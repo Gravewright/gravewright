@@ -95,7 +95,7 @@ def check(gm, player, data, output):
     gm.screenshot(path=str(output / 'empty-map-grid-mobile.png'))
     for locale, title in (('pt-BR', 'Mapa Vazio'), ('es', 'Mapa vacío')):
         gm.locator('.game-menubar__logo').click()
-        gm.locator('.house-menu__section').nth(2).click()
+        gm.locator('[data-house-section=interface]').click()
         with gm.expect_navigation(wait_until='domcontentloaded'):
             gm.locator('[data-table-language] select').select_option(locale)
         gm.wait_for_function('!!gravewrightMaps.board?.viewport()')

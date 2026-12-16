@@ -138,9 +138,13 @@
     "title": "Gravewright",
     "sections": {
       "table": "Table",
+      "system": "System",
       "extensions": "Extensions",
       "preferences": "Preferences",
-      "shortcuts": "Shortcuts"
+      "shortcuts": "Shortcuts",
+      "interface": "Interface",
+      "interaction": "Interaction",
+      "dice": "Dice tray"
     },
     "rendering": {
       "title": "Visual quality",

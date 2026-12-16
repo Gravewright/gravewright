@@ -40,7 +40,7 @@ if (root?.dataset.role === 'gm' && template) {
         return node;
     }
     function locate(row) {
-        window.gravewrightMaps?.board?.ping({ x: row.point.x, y: row.point.y }, true);
+        window.gravewrightMaps?.board?.ping({ x: row.point.x, y: row.point.y }, true, undefined, 1.5);
     }
     function locateButton(row) {
         const where = element('button', { type: 'button', class: 'automation-log__locate', 'data-automation-locate': '', 'aria-label': t('Show element on the map'), title: t('Show element on the map') });

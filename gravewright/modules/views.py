@@ -480,15 +480,15 @@ def broadcast_modules(table_id, value):
 @require_POST
 @authenticated
 def table_system(request, table_id):
-    """Switch the table's system from the table modules panel."""
+    """Keep the table menu's system read-only, including requests from old clients."""
     data = read_json(request)
     if set(data) != {"system"} or not isinstance(data["system"], str):
         raise ModuleFailure("invalid_data")
-    from gravewright.campaigns.services import change_system
-    campaign = change_system(request.user, table_id, data["system"])
-    audit(request, "campaign.system", table=str(table_id), system=data["system"])
+    from gravewright.campaigns.systems import resolve_system_id
+    campaign = get_campaign(request.user, table_id, manage=True)
+    if data["system"] != resolve_system_id(campaign.system):
+        raise ModuleFailure("permission_denied")
     value = host().state(table_id)
-    broadcast_modules(table_id, value)
     value["systems"] = table_systems(campaign)
     value["role"] = Membership.objects.get(campaign_id=table_id, user=request.user).role
     return JsonResponse(value)
@@ -503,6 +503,12 @@ def state(request, table_id):
         data = read_json(request)
         if set(data) != {"modules", "replacements", "expectedRevision"}:
             raise ModuleFailure("invalid_data")
+        from gravewright.campaigns.systems import resolve_system_id
+        from .models import ModuleSet
+        selected = resolve_system_id(campaign.system)
+        current = ModuleSet.objects.filter(campaign=campaign).values_list('modules', flat=True).first() or {}
+        if isinstance(data['modules'], dict) and selected in current and data['modules'].get(selected) != current[selected]:
+            raise ModuleFailure('permission_denied')
         value = engine.configure(
             table_id, data["modules"], data["replacements"], data["expectedRevision"]
         )

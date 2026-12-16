@@ -1157,6 +1157,16 @@ participantes recebidos durante um gesto aparecem quando ele termina. O comando
 documento inteiro e preserva autores e revisões. Desenhos salvos antes da 0.3.8 não
 têm autor registrado e só GMs podem editá-los.
 
+Os controles de portas no mapa mostram uma porta aberta verde, uma porta fechada
+dourada ou um cadeado coral conforme o estado. Não há legenda abaixo dos ícones;
+tooltips e nomes acessíveis traduzidos identificam o estado. Clique/Enter continua
+operando a porta, e o clique direito do mestre tranca ou destranca.
+Localizar um elemento pela Automação centraliza-o suavemente e aproxima o zoom
+até pelo menos 150%. Um zoom maior escolhido pelo usuário é preservado; pings
+comuns de foco mantêm o zoom atual. O GM pode afastar até 10% para enxergar uma
+área maior do mapa; os demais perfis mantêm o mínimo de 35%. Todos mantêm o
+máximo de 320%.
+
 Ações da dock que alteram dados compartilhados usam as projeções existentes do
 servidor: desenhos, tokens, imagens, paredes e portas, iluminação, efeitos, cartas
 e áudio. O domínio responsável filtra conteúdo privado do GM. Selecionar ferramenta,
@@ -1369,9 +1379,25 @@ A barra inferior separa, por padrão, as ferramentas da camada atual dos botões
 
 O cabeçalho do chat separa as ações próprias dos controles padrão de Restaurar disposição, Minimizar/Restaurar e Fechar. O botão de minimizar participa do contrato compartilhado de janelas, evitando a duplicação do controle. Em telas estreitas, o cabeçalho fica abaixo da barra superior; o chat destacado mantém Limpar histórico para o GM e Fechar.
 
-O painel Extensões da mesa lista os módulos comuns instalados, mas apenas a
-versão ativa do sistema selecionado na campanha. Os demais sistemas instalados
-continuam disponíveis nos catálogos globais de Sistemas e Marketplace.
+O menu da mesa segue a ordem Mesa, Sistema, Extensões, Preferências, Interface,
+Interação, Bandeja de dados e Atalhos. A aba de configuração da Bandeja de dados
+é exclusiva do mestre.
+Sistema é somente leitura: mostra nome, identificador, versão e disponibilidade
+do sistema selecionado, sem controles para trocar, desativar ou personalizar.
+A antiga rota de troca de sistema pela mesa rejeita mudanças, e a rota de módulos
+preserva a versão selecionada do sistema. A edição da campanha fora desse menu
+mantém o comportamento existente. Outros sistemas continuam nos catálogos globais.
+
+Extensões lista os módulos comuns instalados, incluindo Translator, com controles
+de ativação para o mestre. A configuração do Marketplace também fica nessa aba.
+Preferências reúne qualidade visual, exibição de condições e ajustes fornecidos
+por módulos. Interface contém idioma e configuração da dock; Interação contém
+pings, ponteiros e foco da câmera; Bandeja de dados contém a seleção de dados
+compartilhada. Cada seção tem uma aba própria com acesso direto aos controles.
+As abas aceitam setas, Home e End e informam
+a seleção às tecnologias assistivas. `tests/e2e/house_menu.py` cobre mestre,
+jogador e streamer, nomes longos, en/pt-BR/es e telas desktop/mobile com dados
+descartáveis.
 
 O Inside inclui a seção Tema para proprietários e jogadores, com as paletas
 Clássico, Oceano, Floresta e Ametista. As cores compartilhadas da interface mudam
@@ -1387,7 +1413,7 @@ não altera o estado aberto ou fechado da pasta-mãe.
 
 ### Preferências e composição da bandeja de dados
 
-Em **Preferências → Bandeja de dados** da mesa, o mestre seleciona os atalhos de
+Em **Bandeja de dados** da mesa, o mestre seleciona os atalhos de
 dados exibidos para todos os participantes. Os 18 tipos ficam selecionados até o
 mestre salvar uma escolha; pelo menos um deve permanecer selecionado. Essa é uma
 configuração da campanha armazenada no servidor, com autorização de mestre,

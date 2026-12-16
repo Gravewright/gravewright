@@ -44,7 +44,7 @@ def check(gm, player, data, output):
 
     def preferences(page):
         page.locator('.game-menubar__logo').click()
-        page.locator('.house-menu__section').nth(2).click()
+        page.locator('[data-house-section=interaction]').click()
         group = page.locator('[data-table-pointers]')
         expect(group).to_be_visible()
         return group

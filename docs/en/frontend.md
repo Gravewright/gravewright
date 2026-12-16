@@ -1084,6 +1084,15 @@ during a gesture are shown when the gesture ends. The GM-only `drawings` `replac
 command remains for whole-document callers and preserves authors and revisions.
 Drawings saved before 0.3.8 have no recorded author and only GMs can edit them.
 
+Map door controls identify open doors with a green open-door icon, closed doors
+with a gold door icon, and locked doors with a coral padlock. No caption appears
+below the icons; translated tooltips and accessible names identify the state.
+Click/Enter still operates the door, and the GM's right-click locks or unlocks it.
+Locating an element from Automation smoothly centers it and brings zoom to at
+least 150%. A closer user-selected zoom is preserved; ordinary focus pings retain
+the current zoom. The GM can zoom out to 10% to see a wider map area; other roles
+retain the 35% minimum. All roles retain the 320% maximum.
+
 Dock actions that change shared scene data use the existing server projections:
 drawings, tokens, images, walls and doors, lighting, effects, cards and audio.
 Private GM content is filtered by the owning domain. Selecting a tool, panning,
@@ -1282,9 +1291,23 @@ The bottom dock separates current-layer tools from labeled Chat, Actors and Comb
 
 The chat titlebar groups chat-specific actions separately from the shared Reset layout, Minimize/Restore and Close controls. Its own minimize button participates in the shared window contract, preventing a duplicate control. The chat header stays below the menubar on narrow screens; detached chat retains Clear history for the GM and Close.
 
-The table's Extensions panel lists ordinary installed modules, but only the
-active version of the campaign's selected system. Other installed systems remain
-available in the global Systems and Marketplace catalogs.
+The table menu is ordered as Table, System, Extensions, Preferences, Interface,
+Interaction, Dice tray and Shortcuts. The Dice tray settings tab is GM-only.
+System is read-only: it shows the selected system's name, identifier, version and
+availability, without switching, deactivating or customization controls. The old
+table system-switch endpoint rejects changes, and the table module endpoint
+preserves the selected system release. Campaign editing outside this menu retains
+its existing behavior. Other installed systems remain in the global catalogs.
+
+Extensions lists ordinary installed modules, including Translator, with activation
+controls for the GM. Marketplace setup also belongs there. Preferences contains
+visual quality, token condition display and module-provided settings. Interface
+contains language and dock setup; Interaction contains pings, pointers and camera
+focus preferences; Dice tray contains the shared dice palette. Each has its own
+tab with directly accessible controls. Tab navigation supports arrow
+keys, Home and End, and the selected tab exposes its state to assistive technology.
+`tests/e2e/house_menu.py` covers the menu with GM, player and streamer sessions,
+long system names, en/pt-BR/es and desktop/mobile viewports using disposable data.
 
 Inside includes a Theme section for owners and players, with Classic, Ocean,
 Forest and Amethyst palettes. Shared interface colors apply immediately, including
@@ -1299,7 +1322,7 @@ creation does not change the parent's expanded state.
 
 ### Dice tray preferences and composition
 
-In the table's **Preferences → Dice tray**, a GM selects which dice shortcuts
+In the table's **Dice tray** settings tab, a GM selects which dice shortcuts
 appear for every participant. All 18 types remain selected until the GM saves a
 choice; at least one must remain selected. This is campaign configuration stored
 on the server, with GM authorization, revision conflicts and request receipts.

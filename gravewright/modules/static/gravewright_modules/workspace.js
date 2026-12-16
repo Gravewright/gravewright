@@ -9,19 +9,20 @@ import { createTranslator } from "./i18n.js";
 // registrations and signed-package mounts, each with its own lifetime ownership.
 const table = document.querySelector("#table-workspace");
 if (table) {
-  let render = function() {
+  const translator = createTranslator();
+  let render = function(moduleState = state) {
     if (!pane) return;
     pane.classList.add("module-marketplace");
     pane.replaceChildren();
     const header = document.createElement("header");
     header.className = "module-marketplace__header";
     const title = document.createElement("h3");
-    title.textContent = "Table modules";
+    title.textContent = translator.t("Installed extensions");
     header.append(title);
     if (manage) {
       const browse = document.createElement("a");
       browse.href = "/inside?section=marketplace";
-      browse.textContent = "Marketplace";
+      browse.textContent = translator.t("Marketplace");
       browse.target = "_blank";
       browse.rel = "noopener";
       header.append(browse);
@@ -38,8 +39,7 @@ if (table) {
       const customize = document.createElement("button");
       customize.type = "button";
       customize.dataset.moduleCustomize = id;
-      const language = document.documentElement.lang;
-      customize.textContent = language.startsWith("pt") || language.startsWith("es") ? "Personalizar" : "Customize";
+      customize.textContent = translator.t("Customize");
       customize.onclick = async () => {
         customize.disabled = true;
         try { await runtime.customize(id); } catch (error) { report(error); }
@@ -47,63 +47,10 @@ if (table) {
       };
       return customize;
     };
-    // A table uses exactly one system: choosing another switches it, after a confirming click.
-    const systems = (state?.systems || []).filter((system) => manage || system.active);
-    if (systems.length) {
-      const heading = document.createElement("h4");
-      heading.className = "module-marketplace__section";
-      heading.textContent = "Table system";
-      const systemList = document.createElement("ul");
-      systemList.className = "module-marketplace__list";
-      pane.append(heading, systemList);
-      for (const system of systems) {
-        const row = document.createElement("li");
-        row.className = "module-marketplace__item";
-        row.dataset.systemId = system.id;
-        const strong = document.createElement("strong"), actions = document.createElement("div");
-        actions.className = "module-marketplace__actions";
-        strong.textContent = system.title;
-        row.append(strong, actions);
-        if (system.active) {
-          if (runtime.canCustomize(system.id)) actions.append(customizeButton(system.id));
-          const current = document.createElement("span");
-          // Status text is not a control the page translator scans.
-          current.textContent = createTranslator().t("In use");
-          actions.append(current);
-        } else {
-          const b = document.createElement("button");
-          b.type = "button";
-          b.textContent = "Use in this table";
-          b.onclick = async () => {
-            if (b.dataset.confirm !== "true") {
-              b.dataset.confirm = "true";
-              b.textContent = "Confirm change";
-              return;
-            }
-            b.disabled = true;
-            activationError = "";
-            try {
-              await http.post(`/api/tables/${tableId}/modules/system`, { system: system.id });
-              // Sheets, item types and compendiums follow the system: reload with the new one.
-              location.reload();
-            } catch (error) {
-              activationError = error?.message || activationMessage(error, document.documentElement.lang);
-              render();
-            }
-          };
-          actions.append(b);
-        }
-        systemList.append(row);
-      }
-      const modulesHeading = document.createElement("h4");
-      modulesHeading.className = "module-marketplace__section";
-      modulesHeading.textContent = "Modules";
-      pane.append(modulesHeading);
-    }
-    const visiblePackages = tablePackages(packages, table.dataset.systemId, state?.modules);
+    const visiblePackages = tablePackages(packages, table.dataset.systemId, moduleState?.modules);
     if (!visiblePackages.length) {
       const p = document.createElement("p");
-      p.textContent = "No JavaScript modules installed.";
+      p.textContent = translator.t("No extensions installed.");
       pane.append(p);
     }
     const list = document.createElement('ul');
@@ -118,22 +65,22 @@ if (table) {
       actions.className = 'module-marketplace__actions';
       strong.textContent = pkg.name;
       row.append(strong, actions);
-      const active = state?.modules.some((m) => m.id === pkg.id && m.version === pkg.version);
+      const active = moduleState?.modules.some((m) => m.id === pkg.id && m.version === pkg.version);
       if (!pkg.revoked && active && runtime.canCustomize(pkg.id)) actions.append(customizeButton(pkg.id));
       if (pkg.revoked) {
         const span = document.createElement("span");
-        span.textContent = createTranslator().t("Revoked");
+        span.textContent = translator.t("Revoked");
         actions.append(span);
       } else if (manage) {
         const b = document.createElement("button");
         b.type = "button";
-        b.textContent = active ? "Deactivate" : "Activate";
+        b.textContent = translator.t(active ? "Deactivate" : "Activate");
         b.onclick = async () => {
           b.disabled = true;
-          const modules = Object.fromEntries(state.modules.map((m) => [m.id, m.version]));
+          const modules = Object.fromEntries(moduleState.modules.map((m) => [m.id, m.version]));
           if (active) delete modules[pkg.id];
           else modules[pkg.id] = pkg.version;
-          await configure(modules, Object.fromEntries(Object.entries(state.replacements).filter(([, id]) => modules[id])));
+          await configure(modules, Object.fromEntries(Object.entries(moduleState.replacements).filter(([, id]) => modules[id])), moduleState.moduleSetRevision);
           // The table's language is chosen when the page loads.
           if (pkg.locales && !activationError) location.reload();
         };
@@ -180,7 +127,7 @@ if (table) {
       release();
       surfaces.delete(element);
     }
-    for (const [selector, domain] of [["#items-panel .game-directory", "item.directory"], ["#actors-panel .game-directory", "actor.directory"], ["#maps-panel .game-directory", "scene.directory"], ["#chat-panel", "chat.log"], [".house-menu__preferences", "preferences"], ["#table-workspace", "table.interface"]]) {
+    for (const [selector, domain] of [["#items-panel .game-directory", "item.directory"], ["#actors-panel .game-directory", "actor.directory"], ["#maps-panel .game-directory", "scene.directory"], ["#chat-panel", "chat.log"], ["[data-table-preferences]", "preferences"], ["#table-workspace", "table.interface"]]) {
       // Campaign preparation mounts document providers, without mounting a live table interface.
       if (domain === 'table.interface' && table.dataset.management === 'true') continue;
       const el = document.querySelector(selector);
@@ -247,7 +194,7 @@ if (table) {
     }
     const p = pane?.querySelector("[role=alert]");
     if (p) {
-      p.textContent = "A module could not load correctly. Refresh to retry.";
+      p.textContent = translator.t("A module could not load correctly. Refresh to retry.");
       p.hidden = false;
     }
     console.error("Module recovery required", error);
@@ -264,11 +211,14 @@ if (table) {
     try {
       const next = await http.get(`/api/tables/${tableId}/modules`, { cache: "no-store" });
       if (scope.signal.aborted) return;
+      packages = await http.get("/api/module-packages");
+      if (scope.signal.aborted) return;
+      // Keep package controls available even when a package fails to start.
+      render(next);
       if (force || next.moduleSetRevision !== state?.moduleSetRevision) {
         await runtime.reconcile(next);
         state = next;
       }
-      packages = await http.get("/api/module-packages");
       render();
     } catch (error) {
       report(error);
@@ -279,10 +229,10 @@ if (table) {
       again = false;
     }
   }
-  async function configure(modules, replacements) {
+  async function configure(modules, replacements, expectedRevision) {
     activationError = "";
     try {
-      const next = await http.post(`/api/tables/${tableId}/modules`, { modules, replacements, expectedRevision: state.moduleSetRevision });
+      await http.post(`/api/tables/${tableId}/modules`, { modules, replacements, expectedRevision });
       await refresh();
     } catch (error) {
       if (error?.code === "authentication_required" || error?.status === 401) report(error);
@@ -324,7 +274,9 @@ if (table) {
     for (const id of actorIds) if (!next.has(id)) bridge.publish("actor.deleted", { tableId, id });
     actorIds = next;
   }, { signal: scope.signal });
+  const stopLanguage = translator.onChange(() => render());
   window.addEventListener("pagehide", () => {
+    stopLanguage();
     scope.abort();
     clearTimeout(timer);
     observer.disconnect();

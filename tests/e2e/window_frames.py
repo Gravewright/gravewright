@@ -191,7 +191,7 @@ def check_browser(base, seed, output, executable, db_snapshot):
                 house.locator('[data-frame-action=detach]').click()
             popup=popup_event.value
             popup.on('pageerror', lambda error: errors.append(str(error)))
-            popup.locator('.house-menu__section').nth(2).click(timeout=5000)
+            popup.locator('[data-house-section=dice]').click(timeout=5000)
             expect(popup.locator('[data-dice-settings]')).to_be_visible()
             popup_action(popup, '[data-frame-action=detach]')
             expect(house.locator('[data-dice-settings]')).to_be_visible()

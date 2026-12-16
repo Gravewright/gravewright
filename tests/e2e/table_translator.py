@@ -70,13 +70,13 @@ def check(gm, player, data, output):
             game(page)
             assert page.locator('html').get_attribute('lang') == locale
         gm.locator('.game-menubar__logo').click()
-        gm.locator('.house-menu__section').nth(2).click()
+        gm.locator('[data-house-section=interaction]').click()
         options = gm.locator('[data-table-pointers]')
         expect(options.get_by_label(text(gm, "Show participants' pointers"), exact=True)).to_be_checked()
         expect(options.get_by_label(text(gm, 'Share my pointer'), exact=True)).to_be_checked()
         if locale != 'en':
             assert text(gm, 'Mouse pointers') != 'Mouse pointers'
-        gm.locator('.house-menu__section').nth(3).click()
+        gm.locator('[data-house-section=shortcuts]').click()
         shortcuts = gm.locator('[data-shortcut-settings]')
         expect(shortcuts.locator('header strong')).to_have_text(text(gm, 'Keyboard shortcuts'))
         expect(shortcuts.locator('[data-shortcut-action="tool:game:draw"] label')).to_have_text(text(gm, 'Draw'))
@@ -177,7 +177,7 @@ def check(gm, player, data, output):
     gm.wait_for_function('!!gravewrightMaps.board?.viewport()')
     assert gm.locator('html').get_attribute('lang') == 'en'
     gm.locator('.game-menubar__logo').click()
-    gm.locator('.house-menu__section').nth(3).click()
+    gm.locator('[data-house-section=shortcuts]').click()
     expect(gm.locator('[data-shortcut-settings] header strong')).to_have_text('Keyboard shortcuts')
     gm.evaluate('''async args=>{
       const {HttpClient}=await import('/static/gravewright_modules/http-client.js');

@@ -23,7 +23,7 @@ def check_browser(base, seed, output, executable, db_snapshot):
 
         def settings(current=page):
             current.locator('.game-menubar__logo').click()
-            current.locator('.house-menu__section').nth(2).click()
+            current.locator('[data-house-section=interface]').click()
             result = current.locator('[data-dock-settings]')
             expect(result).to_be_visible()
             return result

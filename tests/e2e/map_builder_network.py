@@ -179,7 +179,7 @@ def check_browser(base, seed, output, executable):
             message.locator('[data-presentation-close]').click()
             records.append({'case': 'committed-message-presentation-is-plain-text-deduplicated-and-camera-is-off-by-default'})
 
-            page.locator('.game-menubar__logo').click(); page.locator('.house-menu__section').nth(2).click()
+            page.locator('.game-menubar__logo').click(); page.locator('[data-house-section=interaction]').click()
             preference = page.locator('[data-automation-camera-preference]'); expect(preference).not_to_be_checked(); preference.check()
             page.locator('.house-menu__close').click()
             command('closed'); command('open')

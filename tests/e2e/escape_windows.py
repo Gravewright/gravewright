@@ -103,7 +103,7 @@ with sync_playwright() as p:
         page.locator('.game-menubar__logo').click()
         house = page.locator('.house-menu')
         expect(house).to_be_visible()
-        house.locator('.house-menu__section').nth(['table', 'extensions', 'preferences'].index(section)).click()
+        house.locator(f'[data-house-section={section}]').click()
         page.keyboard.press('Escape')
         expect(house).to_be_hidden()
 

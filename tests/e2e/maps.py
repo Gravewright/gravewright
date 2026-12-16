@@ -698,7 +698,7 @@ def main():
                 expect(player.locator(".door-controls [role=button]")).to_have_count(1)
                 player.locator(".door-controls [role=button]").click()
                 expect(page.locator(".door-controls [role=button]")).to_have_attribute(
-                    "aria-label", "Porta open"
+                    "data-door-state", "open"
                 )
                 page.get_by_role("group", name="Layers", exact=True).get_by_role(
                     "button", name="Lighting", exact=True

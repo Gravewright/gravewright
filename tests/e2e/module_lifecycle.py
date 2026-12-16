@@ -70,7 +70,7 @@ with sync_playwright() as p:
  page.goto(base+'/game/'+seed['campaign'])
  page.wait_for_function('document.querySelector("#table-workspace").dataset.onboardingReady === "true"')
  page.locator('.game-menubar__logo').click()
- page.locator('.house-menu__section').nth(1).click()
+ page.locator('[data-house-section=extensions]').click()
  pane=page.locator('[data-table-modules]')
  tools=pane.locator('[data-package-id="review.tools"]')
  expect(tools).to_be_visible()

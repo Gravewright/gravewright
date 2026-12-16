@@ -251,7 +251,7 @@ def check_browser(base, seed, output, executable):
             message_modal.locator('[data-presentation-close]').click()
             player.locator('.journal-window [data-action=close]').evaluate_all('nodes=>nodes.forEach(node=>node.click())')
             expect(player.locator('.journal-window')).to_have_count(0)
-            player.locator('.game-menubar__logo').click(); player.locator('.house-menu__section').nth(2).click()
+            player.locator('.game-menubar__logo').click(); player.locator('[data-house-section=interaction]').click()
             player.locator('[data-automation-camera-preference]').check(); player.keyboard.press('Escape')
             player.reload(); game(player); expect(player.locator('[data-automation-camera-preference]')).to_be_checked()
             events(); pixel(5.5, 6.5, (40, 99, 168)); pixel(5.5, 4.08, (32, 80, 208))

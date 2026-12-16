@@ -298,7 +298,7 @@ def check_browser(base, seed, output, executable):
             records.append({'case': 'locked-door-generic-interaction-keeps-authorized-player-keyboard-control-without-exposing-private-graph'})
 
             gm_door_control = page.locator('.door-controls [role=button]')
-            expect(gm_door_control).to_have_attribute('aria-label', 'Porta open')
+            expect(gm_door_control).to_have_attribute('data-door-state', 'open')
             gm_door_control.click(button='right')
             deadline = time.monotonic() + 12
             while time.monotonic() < deadline:

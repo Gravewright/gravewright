@@ -47,6 +47,12 @@ def table(request, campaign_id, detached_chat=False):
         'dice_preferences': dice_preferences(campaign.pk, request.user.pk),
         "actor_sheet_provider": sheet_provider(campaign.system),
         "system_id": resolve_system_id(campaign.system),
+        "table_system": {
+            "id": resolve_system_id(campaign.system),
+            "title": ruleset.get("title") or campaign.system,
+            "version": ruleset.get("version", ""),
+            "available": bool(ruleset),
+        },
         **TEXT,
         't': lambda key: TOOL_TEXT.get(key, key),
         'renderer_debug': runtime.APP_DEBUG,
