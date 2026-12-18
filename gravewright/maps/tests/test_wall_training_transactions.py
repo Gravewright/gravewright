@@ -76,6 +76,7 @@ class WallTrainingTransactionTests(TransactionTestCase):
                 (lab.wall_pixels, 'segments', False), (wall_refinement, 'refine', True),
             ]:
                 stack.enter_context(patch.object(module, name, side_effect=guarded(name, getattr(module, name), probe)))
+            self.send('train')
             detection = self.payload('detect', architecture='straight')
             result = lab.command(self.scene.pk, self.gm.pk, detection)
             self.assertEqual(lab.command(self.scene.pk, self.gm.pk, detection), result)
@@ -83,7 +84,6 @@ class WallTrainingTransactionTests(TransactionTestCase):
             self.send('confirm', token=refined['preview']['token'])
             painted = self.send('paint', points=[[210, 210]], diameter=12, label=1)
             self.send('restore', edit=painted['edit'])
-            self.send('train')
         self.assertTrue({'fit', 'refine', 'mask_samples', 'segments', 'projection'} <= calls)
         lease.refresh_from_db()
         self.assertGreater(lease.expires_at, timezone.now())

@@ -1,5 +1,6 @@
 """Synthetic acceptance for direct painting, shared controls and reviewed walls."""
 from io import BytesIO
+from uuid import uuid4
 import time
 import re
 import map_builder as harness
@@ -312,9 +313,14 @@ def check_browser(base, seed, output, executable, db_snapshot):
         assert response.value.ok,response.value.text()
         expect(panel).to_have_count(0);expect(canvas).to_have_count(0)
         assert {tuple(w[k] for k in ('x1','y1','x2','y2')) for w in walls()}=={tuple(s) for s in preview['segments']}
+        assert saved()['samples']==[] and saved()['wallRegions']==0 and not saved()['trained']
         before=saved()['version'];page.keyboard.press('+');page.keyboard.press('g');page.keyboard.press('i');assert saved()['version']==before
         records.append('More samples returns to painting; Confirm commits exactly the reviewed geometry; shortcuts dispose')
         panel=open_tool()
+        expect(panel.locator('[data-training-sample-count]')).to_have_text('Wall samples: 0/15 (minimum)')
+        expect(panel.locator('[data-training-detect]')).to_be_disabled()
+        expect(panel.locator('[data-training-undo]')).to_be_disabled()
+        records.append('Confirmation discards samples and model; reopening starts empty with undo disabled')
         page.mouse.move(**screen(300,300))
         for _ in range(15):page.mouse.wheel(0,-200);page.wait_for_timeout(20)
         page.wait_for_function('window.gravewrightMaps.board.viewport().scale>3.2')
@@ -322,6 +328,15 @@ def check_browser(base, seed, output, executable, db_snapshot):
         # Escape closes the shared window and restores the prior tool.
         page.keyboard.press('Escape');expect(panel).to_have_count(0)
         records.append('GM zoom exceeds the previous ceiling; Escape closes the painting tool')
+        # A new pending training session supplies the subsequent locale checks.
+        annotations = [{'points':[[64,24+28*i]], 'label':2} for i in range(15)]
+        annotations.append({'points':[[300,20],[400,490]], 'label':1, 'shape':'rectangle'})
+        for annotation in annotations:
+            current=saved()
+            result=page.request.post(url,headers=headers,data={'request_id':str(uuid4()),
+                'version':current['version'],'source':current['source'],'action':'paint',
+                'partition':'train','diameter':3,**annotation})
+            assert result.ok,result.text()
         for locale,title in [('en','Detect walls'),('pt-BR','Detectar paredes'),('es','Detectar paredes')]:
             change_locale(page,locale,seed['campaign'])
             for width in (1440,390):

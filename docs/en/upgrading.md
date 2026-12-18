@@ -2,10 +2,10 @@
 
 [Documentation](../README.md) · [Português](../pt-BR/upgrading.md)
 
-This guide covers **Gravewright 0.4.3 — Alpha**. Users install and update through
+This guide covers **Gravewright 0.4.4 — Alpha**. Users install and update through
 the native application and complete Windows, Linux or macOS packages.
-`Gravewright-0.4.3-django.zip` is an internal payload for compatible managed
-updates, not a public installer. See the [release notes](../releases/0.4.3.md).
+`Gravewright-0.4.4-django.zip` is an internal payload for compatible managed
+updates, not a public installer. See the [release notes](../releases/0.4.4.md).
 
 ## Before upgrading
 
@@ -70,24 +70,33 @@ installation or operation workflow for playing.
 
 ### Numbering and same-version packages
 
-The release identifier is **0.4.3**, following **0.4.2**. The updater compares
+The release identifier is **0.4.4**, following **0.4.3**. The updater compares
 version numbers; the first transition from the old installer runtime requires
 the complete platform package described above. The project remains in Alpha and the browser SDK
 remains `1.0.0`; optional APIs still need capability checks. Historical release
 notes retain their original identifiers.
 
 An installation reporting the earlier incorrectly numbered **3.0.1** considers
-0.4.3 a lower version and will not receive it through automatic discovery.
+0.4.4 a lower version and will not receive it through automatic discovery.
 Back up its matching source, database and media, then use the manual installation
-procedure with the complete 0.4.3 archive and matching checksum. This corrects
+procedure with the complete 0.4.4 archive and matching checksum. This corrects
 the release numbering; do not try to downgrade the database by swapping older
 code over it. If recovery is needed, restore matching source, database and media
 together.
 
-A host already reporting **0.4.3** will not receive a reissued 0.4.3 through
+A host already reporting **0.4.4** will not receive a reissued 0.4.4 through
 version discovery. Use the manual upgrade procedure with the replacement ZIP
 and its own checksum. Do not downgrade a database by swapping older source over
 it; recovery requires matching source, database and media.
+
+## Updating from 0.4.3 to 0.4.4
+
+Back up the installation and apply the compatible update through the native
+application or Administration. There are no new migrations or dependencies.
+Wall training no longer has a sample quota, so a campaign that had reached the
+0.4.3 limit can continue from its saved annotations. Confirming a detection now
+discards that scene's temporary training data; back up the database first if you
+want to keep those samples. Reload table tabs after updating.
 
 ## Updating from 0.4.2 to 0.4.3
 
@@ -184,7 +193,7 @@ selection rules.
 
 ## Verification and recovery
 
-After startup, check that Administration reports **0.4.3**. Sign in as a GM and
+After startup, check that Administration reports **0.4.4**. Sign in as a GM and
 a player using a synthetic or copied campaign. Verify the campaign manager and
 table, a mapped PDF, map upload/Universal VTT import, a clock, and a clue whose
 content remains hidden until completion. Check private journal visibility,

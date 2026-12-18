@@ -21,7 +21,6 @@ from .services import MapError, manage, scene, identifier
 from .wall_classifier import ALGORITHM, fit, predict
 from . import wall_pixels
 
-MAX_SAMPLES = 2000
 MIN_WALL_REGIONS = 15
 PATCH_SIZES = (16, 32, 64)
 BRUSH_SIZES = range(1, 65)
@@ -129,7 +128,6 @@ def paint_samples(dataset, row, source, image, samples, payload):
 
 def mask_samples(dataset, row, source, image, samples, mask, partition):
     """Prepare compact numeric labels without holding a database write lock."""
-    local = [s for s in samples if s.scene_id == row.pk and s.source == source]
     generated = []
     for y in range(0, image.height, 32):
         for x in range(0, image.width, 32):
@@ -154,8 +152,6 @@ def mask_samples(dataset, row, source, image, samples, mask, partition):
                             features = [] if value == 3 else masked_descriptor(crop, selection)
                         generated.append(WallTrainingSample(dataset=dataset, scene=row, source=source,
                             label=None if value == 3 else value == 2, partition=partition, bounds=[x, y, 32], mask=runs, features=features))
-    if len(samples) - len(local) + len(generated) > MAX_SAMPLES:
-        raise MapError('The wall training sample limit has been reached.')
     return generated
 
 
@@ -386,8 +382,6 @@ def prepare(payload, row, dataset, samples, image, source, user_id, env, raster_
                 or bounds[2] not in PATCH_SIZES or not 0 <= bounds[0] < image.width or not 0 <= bounds[1] < image.height
                 or bounds[0] % bounds[2] or bounds[1] % bounds[2]):
             raise MapError('Invalid wall training sample.')
-        if len(samples) >= MAX_SAMPLES:
-            raise MapError('The wall training sample limit has been reached.')
         if any(s.source == source and s.partition != partition for s in samples):
             raise MapError('Use a different map image for evaluation.')
         x, y, size = bounds
@@ -461,6 +455,10 @@ def prepare(payload, row, dataset, samples, image, source, user_id, env, raster_
                 continue
             objects.append(SceneObject(scene=row, kind='walls', data=wall(dict(zip(('x1','y1','x2','y2'), values)))))
         extra['confirmed'] = len(objects)
+        # Pending annotations survive closing the tool, but confirmation retains
+        # only scene walls. Discard older raster samples for this scene as well.
+        samples = [s for s in samples if s.scene_id != row.pk]
+        dataset.classifier, dataset.evaluation = {}, {}
     else:
         raise MapError('Invalid command.')
     return samples, extra, edit, objects
@@ -525,6 +523,11 @@ def command(map_id, user_id, payload):
                 SceneObject.objects.bulk_create(objects)
                 current_env.version += 1
                 current_env.save(update_fields=['version'])
+                # Undo patches and preview receipts contain training data too.
+                # Keep confirmation receipts for idempotent delivery of walls.
+                Receipt.objects.filter(campaign_id=row.campaign_id,
+                                       result__wallTraining=str(row.pk)).exclude(
+                                           result__has_key='confirmed').delete()
                 transaction.on_commit(lambda: notify_walls(row.campaign_id))
             Receipt.objects.create(campaign_id=row.campaign_id, user_id=user_id, request_id=rid,
                                    result={'wallTraining': str(row.pk), **extra, **history})

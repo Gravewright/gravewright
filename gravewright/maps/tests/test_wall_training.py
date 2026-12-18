@@ -16,6 +16,18 @@ from gravewright.maps.services import MapError
 
 
 class MetricTests(SimpleTestCase):
+    def test_full_raster_accepts_all_classes_without_a_sample_quota(self):
+        import numpy as np
+        labels = np.tile(np.repeat([1, 2, 3], [12, 12, 8]), (1024, 32)).astype(np.uint8)
+        row = Scene(width=1024, height=1024)
+        dataset = WallTrainingSet()
+        with Image.new('RGB', (1024, 1024), (30, 60, 90)) as image, Image.fromarray(labels) as mask:
+            samples = lab.mask_samples(dataset, row, 'source', image, [], mask, 'train')
+        self.assertEqual(len(samples), 3072)
+        self.assertEqual(sum(sample.label is None for sample in samples), 1024)
+        with lab.annotation_mask((1024, 1024), samples) as restored:
+            np.testing.assert_array_equal(np.asarray(restored), labels)
+
     def test_ignored_records_never_change_training_or_evaluation(self):
         rows = [SimpleNamespace(partition='train', source='train', label=value, features=[int(value)])
                 for _ in range(4) for value in (False, True)]
@@ -1006,13 +1018,67 @@ class WallTrainingTests(TestCase):
         self.assertAlmostEqual(sample.features[0], 20 / 255)
         self.assertAlmostEqual(sample.features[3], 0)
 
-    def test_paint_sample_limit_failure_rolls_back_all_changes(self):
+    def test_other_maps_do_not_limit_painting_ignore_or_legacy_samples(self):
+        other = Scene.objects.create(campaign=self.campaign, name='Pending map', width=1024, height=1024)
+        dataset = WallTrainingSet.objects.create(campaign=self.campaign)
+        rows = [WallTrainingSample(dataset=dataset, scene=other, source='pending', label=False,
+                                   partition='train', bounds=[x, y, 16], features=[0]*12)
+                for y in range(0, 1024, 16) for x in range(0, 1024, 16)]
+        WallTrainingSample.objects.bulk_create(rows)
+        self.send('paint', shape='rectangle', points=[[0, 0], [31, 255]], diameter=1, label=3)
+        self.send(bounds=[64, 64, 32])
+        painted = self.send('paint', points=[[120, 120]], diameter=4, label=2)
+        undone = self.send('restore', edit=painted['edit'])
+        self.send('restore', edit=undone['edit'])
+        with self.painted() as mask:
+            self.assertEqual(mask.getpixel((16, 128)), 3)
+            self.assertEqual(mask.getpixel((64, 64)), 2)
+            self.assertEqual(mask.getpixel((120, 120)), 2)
+        self.assertEqual(WallTrainingSample.objects.filter(scene=other).count(), len(rows))
+
+    def test_confirmation_discards_training_and_history_only_for_its_scene(self):
+        from gravewright.maps.models import Receipt
+        other = self.make_scene(5)
+        other_edit = self.send('paint', row=other, points=[[16, 16]], diameter=4, label=3)['edit']
+        other_samples = self.state(other)['samples']
+        self.train_samples()
+        WallTrainingSample.objects.create(dataset=WallTrainingSet.objects.get(), scene=self.scene,
+                                          source='previous-image', partition='train', label=True,
+                                          bounds=[0, 0, 16], features=[0]*12)
+        edit = self.send('paint', points=[[200, 200]], diameter=8, label=3)['edit']
+        detected = self.send('detect', architecture='straight')
+        refined = self.send('refine', token=detected['preview']['token'])
+        payload = self.payload('confirm', token=refined['preview']['token'])
+        result = lab.command(self.scene.pk, self.gm.pk, payload)
+        self.assertFalse(WallTrainingSample.objects.filter(scene=self.scene).exists())
+        dataset = WallTrainingSet.objects.get()
+        self.assertEqual((dataset.classifier, dataset.evaluation), ({}, {}))
+        self.assertEqual(result['samples'], [])
+        self.assertEqual(result['wallRegions'], 0)
+        self.assertFalse(result['trained'])
+        self.assertEqual(list(Receipt.objects.filter(result__wallTraining=str(self.scene.pk))
+                              .values_list('result', flat=True)),
+                         [{'wallTraining': str(self.scene.pk), 'confirmed': result['confirmed']}])
+        self.assertEqual(lab.command(self.scene.pk, self.gm.pk, payload), result)
+        self.assertEqual(self.scene.elements.count(), result['confirmed'])
+        self.assertEqual(self.state(other)['samples'], other_samples)
+        self.assertTrue(Receipt.objects.filter(request_id=other_edit).exists())
+        with self.assertRaises(MapError):
+            self.send('restore', edit=edit)
+
+    def test_failed_confirmation_retains_pending_training_and_history(self):
         from unittest.mock import patch
-        self.send('paint', points=[[16, 16]], diameter=4, label=2)
+        from gravewright.maps.models import Receipt, SceneObject
+        self.train_samples()
+        preview = self.send('detect', architecture='straight')['preview']
         before = self.state()
-        with patch.object(lab, 'MAX_SAMPLES', 1), self.assertRaises(MapError):
-            self.send('paint', points=[[16, 16], [200, 16]], diameter=8, label=2)
+        receipts = list(Receipt.objects.order_by('pk').values())
+        with patch.object(SceneObject.objects, 'bulk_create', side_effect=RuntimeError('write failed')):
+            with self.assertRaisesMessage(RuntimeError, 'write failed'):
+                self.send('confirm', token=preview['token'])
         self.assertEqual(self.state(), before)
+        self.assertEqual(list(Receipt.objects.order_by('pk').values()), receipts)
+        self.assertEqual(self.scene.elements.count(), 0)
 
     def test_detection_uses_selected_model_and_confirmation_adds_exact_preview_once(self):
         from gravewright.maps.models import SceneState

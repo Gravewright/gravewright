@@ -32,6 +32,14 @@ A detecção exige pelo menos **15 regiões verdes separadas** nas amostras de t
 
 As amostras, a contagem mínima e o treino são isolados por cena e imagem atual. Abrir outro mapa carrega suas próprias marcações salvas (zero em um mapa não marcado); voltar restaura as marcações originais. Trocar de cena fecha a ferramenta e limpa a prévia e o histórico de Desfazer/Refazer. Amostras de treino de outros mapas nunca entram no classificador atual. Somente mapas explicitamente reservados para avaliação podem contribuir com métricas; eles não treinam o modelo nem liberam a detecção. O modelo em cache é vinculado à cena e à imagem; modelos antigos da campanha exigem novo treino, preservando as marcações salvas.
 
+Não há limite de quantidade de amostras. Fechar a ferramenta ou trocar de mapa
+mantém as marcações pendentes. Confirmar cria as paredes revisadas e descarta, na
+mesma transação, as amostras da cena (inclusive de imagens anteriores), o modelo,
+a avaliação e o histórico de treino/prévia do banco. O trabalho pendente de outros
+mapas é preservado. Reabrir após confirmar começa em 0/15. Uma falha na confirmação
+preserva o trabalho; repetir a mesma requisição não duplica paredes. Fechar a
+ferramenta também libera seus canvases e histórico da memória do navegador.
+
 1. Pinte exemplos de **Paredes** ou **Não parede**. A **Borracha** remove apenas
    as marcações tocadas; repintar muda a classe. Cada traço salva suas amostras.
 2. **Detectar paredes** treina o classificador selecionado e mostra uma prévia
@@ -39,7 +47,8 @@ As amostras, a contagem mínima e o treino são isolados por cena e imagem atual
 3. Opcionalmente, **Refinar** limpa a prévia atual uma vez, sem treinar novamente
    nem salvar paredes. Confira as linhas atualizadas no mapa.
 4. **Mais amostras** retorna à pintura. **Confirmar** adiciona exatamente os
-   segmentos da prévia como paredes comuns e editáveis. As paredes existentes
+   segmentos da prévia como paredes comuns e editáveis e descarta os dados temporários
+   do treino. As paredes existentes
    são mantidas e duplicatas exatas são ignoradas. Fechar descarta a prévia não
    confirmada.
 
@@ -227,9 +236,10 @@ mesma operação não duplica paredes. Somente a confirmação transmite altera�
 das camadas da cena, sem recarregar os blocos da imagem. Todas as operações são
 exclusivas do mestre.
 
-As marcações quadradas anteriores são preservadas. Backups do banco completo
-incluem os dados de treino; exportações portáteis e pontos de restauração da
-campanha ainda não os incluem.
+As marcações quadradas anteriores continuam utilizáveis até confirmar. Backups
+completos do banco incluem o treino pendente; exportações portáteis e pontos de
+restauração da campanha não o incluem. Backups anteriores não são reescritos ao
+descartar um treino.
 
 ## A meta de 70%
 

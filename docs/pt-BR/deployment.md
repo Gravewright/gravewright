@@ -6,7 +6,7 @@ Este guia reúne referências técnicas para desenvolvedores e administradores d
 servidores: proxy, armazenamento, diagnóstico e recuperação interna. A instalação,
 configuração e operação para jogar usam o [aplicativo nativo](launcher.md).
 Veja [Windows](windows-runner.md), [Linux](linux-runner.md) ou [macOS](macos-runner.md)
-e leia [atualização e recuperação](upgrading.md) antes de atualizar para a 0.4.2.
+e leia [atualização e recuperação](upgrading.md) antes de atualizar para a 0.4.4.
 
 ## Rede, HTTPS e WebSockets
 

@@ -39,6 +39,9 @@ if (root?.dataset.role === 'gm' && template) {
             if (signal.aborted) return;
             abort.abort(); cancelAnimationFrame(frame); resize.disconnect(); layerObserver.disconnect(); unescape(); stopTranslation();
             panel.remove(); canvas.remove(); brush.remove(); current = null;
+            state = preview = pending = stroke = cursor = null;
+            undo.length = redo.length = 0;
+            for (const layer of [canvas, mask, draft]) layer.width = layer.height = 0;
             if (getPath('_tool') === 'wall-training') mergePatch({ _tool: previousTool });
             button?.setAttribute('aria-pressed', 'false'); button?.focus({ preventScroll: true });
             button?.classList.remove('game-dock__item--on');

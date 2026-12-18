@@ -29,6 +29,14 @@ Detection requires at least **15 separate green regions** in the current map’s
 
 Samples, the minimum count and model fitting are isolated by scene and current image. Opening another map starts with its own saved labels (zero on an unmarked map); returning restores the original labels. Switching scenes closes the tool and clears its preview and Undo/Redo history. Training labels from other maps never enter the current classifier. Only maps explicitly reserved for evaluation can contribute held-out metrics; they do not fit the model or unlock detection. Cached models are bound to their scene and image; older campaign-wide models require retraining, preserving saved annotations.
 
+There is no sample-count quota. Closing the tool or switching maps retains the
+pending annotations. Confirming atomically creates the reviewed walls and discards
+that scene's samples (including older map images), classifier, evaluation and
+training/preview history from the database. Other maps' pending work is retained.
+Reopening after confirmation starts at 0/15. A failed confirmation retains the
+pending work; a repeated confirmation request cannot duplicate walls. Closing the
+tool also releases its browser canvases and in-memory history.
+
 1. Paint **Walls** or **Not wall** examples. **Eraser** removes only the touched
    labels; repainting changes their class. Samples save after each stroke.
 2. **Detect walls** trains the selected classifier and previews wall segments
@@ -36,7 +44,8 @@ Samples, the minimum count and model fitting are isolated by scene and current i
 3. Optionally, **Refine** cleans the current preview once, without retraining or
    saving walls. Review the updated lines on the map.
 4. **More samples** returns to painting. **Confirm** adds exactly the previewed
-   segments as ordinary, editable walls. Existing walls are retained and exact
+   segments as ordinary, editable walls and discards the temporary training data.
+   Existing walls are retained and exact
    duplicates are skipped. Closing the window discards an unconfirmed preview.
 
 Refinement runs in this order: remove short isolated open strokes; collapse tiny
@@ -205,8 +214,9 @@ A changed or expired preview requires detection again. Repeated delivery of the
 same operation cannot duplicate walls. Only confirmation broadcasts changed scene
 layers; it does not reload raster tiles. All operations remain GM-only.
 
-Legacy square annotations are retained. Whole-database backups include training
-data; portable campaign exports and campaign restore points do not include it yet.
+Legacy square annotations remain usable until confirmation. Whole-database backups
+include pending training data; portable campaign exports and campaign restore points
+do not include it. Earlier backups are not rewritten when a training session is discarded.
 
 ## The 70% target
 
