@@ -1,8 +1,9 @@
 // widgets/game-board/ui/board.js
+import { cameraArea, followViewport } from "../runtime/widgets/game-board/model/camera-follow.js";
 import { observed, prefetchSnapshot } from "../runtime/widgets/game-board/model/prefetch-metrics.js";
 import { tileBlobCache } from "../runtime/widgets/game-board/model/tile-blob-cache.js";
 import { pingShapes, PING_DURATION } from "../runtime/widgets/game-board/model/map-ping.js";
-import { GM_MIN_SCALE, LONG_PRESS_MS, MAX_SCALE, movedBeyondThreshold, zoomAround } from "../runtime/widgets/game-board/model/board-input.js";
+import { GM_MIN_SCALE, GM_MAX_SCALE, LONG_PRESS_MS, MAX_SCALE, movedBeyondThreshold, zoomAround } from "../runtime/widgets/game-board/model/board-input.js";
 import { PRIORITY, TileScheduler } from "../runtime/widgets/game-board/model/tile-scheduler.js";
 import { fitToSurface, planTiles, regionTileUrls, sameRegion, visibleRange, worldPoint } from "../runtime/widgets/game-board/model/board-view.js";
 import { StableRegionHeartbeat } from "../runtime/widgets/game-board/model/stable-region-heartbeat.js";
@@ -271,12 +272,13 @@ function createBoard(element, options, emit) {
     return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
   }
   function onWheel(event) {
+    pauseTokenFollow();
     cancelCameraFocus();
     const engine = board;
     if (!engine)
       return;
     const view = engine.viewport();
-    const next = zoomAround(surfacePoint(event), { x: view.x, y: view.y }, view.scale, event.deltaY, props.gm ? GM_MIN_SCALE : void 0);
+    const next = zoomAround(surfacePoint(event), { x: view.x, y: view.y }, view.scale, event.deltaY, props.gm ? GM_MIN_SCALE : void 0, props.gm ? GM_MAX_SCALE : void 0);
     engine.setViewport({ x: next.position.x, y: next.position.y, scale: next.scale });
     refreshTiles();
   }
@@ -286,12 +288,57 @@ function createBoard(element, options, emit) {
     clearTimeout(press.timer);
     press = void 0;
   }
+  let followFrame = 0, followPoint, followPausedUntil = 0, followTilesTimer;
+  function cancelTokenFollow() {
+    cancelAnimationFrame(followFrame);
+    followFrame = 0;
+    followPoint = void 0;
+  }
+  function clearFollowTiles() {
+    clearTimeout(followTilesTimer);
+    followTilesTimer = void 0;
+  }
+  function pauseTokenFollow() {
+    cancelTokenFollow();
+    clearFollowTiles();
+    followPausedUntil = performance.now() + 250;
+  }
+  function followToken(point) {
+    if (disposed || !board || panning || focusFrame || performance.now() < followPausedUntil) return;
+    followPoint = point;
+    if (followFrame) return;
+    followFrame = requestAnimationFrame(() => {
+      followFrame = 0;
+      if (disposed || !board || panning || focusFrame || !followPoint) return;
+      const bounds = element.getBoundingClientRect();
+      const obstacles = [...document.querySelectorAll(".game-menubar,.game-dock,.classic-sidebar")].filter((node) => node.getClientRects().length && getComputedStyle(node).visibility !== "hidden").map((node) => {
+        const rect = node.getBoundingClientRect();
+        return {
+          left: rect.left - bounds.left,
+          top: rect.top - bounds.top,
+          right: rect.right - bounds.left,
+          bottom: rect.bottom - bounds.top
+        };
+      });
+      const next = followViewport(board.viewport(), followPoint, cameraArea(board.surface, obstacles));
+      followPoint = void 0;
+      if (!next) return;
+      board.setViewport(next);
+      overlayView.value = { ...next };
+      followTilesTimer ??= setTimeout(() => {
+        followTilesTimer = void 0;
+        if (!disposed) refreshTiles();
+      }, 80);
+    });
+  }
   let focusFrame = 0;
   function cancelCameraFocus() {
     cancelAnimationFrame(focusFrame);
     focusFrame = 0;
   }
   function focusCamera(world, minimumScale = 0) {
+    cancelTokenFollow();
+    clearFollowTiles();
     const engine = board;
     if (!engine)
       return;
@@ -368,6 +415,7 @@ function createBoard(element, options, emit) {
     } else if (event.button === 0)
       beginPress(event);
     else if (event.button === 1 || event.button === 2) {
+      pauseTokenFollow();
       if (event.button === 1)
         event.preventDefault();
       cancelPress();
@@ -487,6 +535,8 @@ function createBoard(element, options, emit) {
     if ("label" in next)
       board?.setLabel(props.label);
     if (changed && !sameScene) {
+      cancelTokenFollow();
+      clearFollowTiles();
       cancelCameraFocus();
       await render();
     } else {
@@ -504,7 +554,7 @@ function createBoard(element, options, emit) {
         applySceneLayers();
     }
   }
-  return { viewport, worldAt, drawingOverlay(active) {
+  return { viewport, worldAt, followToken, cancelTokenFollow, drawingOverlay(active) {
     props.drawingOverlay = active;
     sceneLayers?.setDrawingOverlay(active);
   }, editingLayer(layer) {
@@ -525,6 +575,8 @@ function createBoard(element, options, emit) {
     window.removeEventListener("keydown", shiftPing);
     window.removeEventListener("keyup", shiftPing);
     stopRenderProfile();
+    cancelTokenFollow();
+    clearFollowTiles();
     cancelCameraFocus();
     for (const frame of pingFrames)
       cancelAnimationFrame(frame);

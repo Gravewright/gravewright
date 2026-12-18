@@ -1,0 +1,50 @@
+<link rel="stylesheet" href="{{ static('gravewright_maps/wall-training.css') }}">
+<template id="wall-training-toolbar">
+  <section class="gw-window wall-training" data-movable data-window-key="wall-training" data-window-sizing="content" role="dialog" aria-modal="false" aria-label="Detect walls">
+    <header data-move-handle><strong data-copy="Detect walls"></strong><button type="button" data-training-close data-window-action="close" data-aria="Close" aria-label="Close">{{ icon('X') }}</button></header>
+    <div class="gw-window__body wall-training__body">
+      <div data-training-paint-controls>
+        <div class="wall-training__controls" role="group" aria-label="Sample class">
+          <button type="button" data-training-label="wall" aria-pressed="true" aria-keyshortcuts="W" data-tip="Walls (W)"><span data-copy="Walls"></span><kbd>W</kbd></button>
+          <button type="button" data-training-label="other" aria-pressed="false" aria-keyshortcuts="G" data-tip="Not wall (G)"><span data-copy="Not wall"></span><kbd>G</kbd></button>
+          <button type="button" data-training-label="ignore" aria-pressed="false" aria-keyshortcuts="I" data-tip="Ignore (I)"><span data-copy="Ignore"></span><kbd>I</kbd></button>
+          <button type="button" data-training-label="remove" aria-pressed="false" aria-keyshortcuts="E" data-tip="Eraser (E)"><span data-copy="Eraser"></span><kbd>E</kbd></button>
+        </div>
+        <div class="wall-training__brush">
+          <label><span data-copy="Shape"></span><select data-training-shape>
+            <option value="brush" data-copy="Brush"></option><option value="rectangle" data-copy="Rectangle"></option>
+            <option value="polygon" data-copy="Polygon"></option><option value="line" data-copy="Line"></option>
+          </select></label>
+          <label data-training-thickness><span data-copy="Thickness"></span> <output data-training-size-value></output>
+            <input type="range" data-training-size min="1" max="64" step="1" value="16" aria-keyshortcuts="A D - +" data-tip="Thickness (A / −, D / +)">
+          </label>
+          <kbd data-training-size-keys>A / − · D / +</kbd>
+          <span data-training-polygon-hint data-copy="Double-click or Enter to finish" hidden></span>
+        </div>
+        <div class="wall-training__architecture-row">
+          <label><span data-copy="Architecture"></span><select data-training-architecture>
+            <option value="straight" data-copy="Straight"></option>
+            <option value="organic" data-copy="Organic"></option>
+            <option value="hybrid" data-copy="Hybrid" selected></option>
+          </select></label>
+          <button type="button" data-training-undo data-tip="Undo" data-aria="Undo" aria-label="Undo" disabled>{{ icon('ArrowCounterClockwise') }}</button>
+          <button type="button" data-training-redo data-tip="Redo" data-aria="Redo" aria-label="Redo" disabled>{{ icon('ArrowClockwise') }}</button>
+        </div>
+      </div>
+      <output data-training-sample-count aria-live="polite" data-tip="Mark at least 15 separate wall regions."></output>
+      <p class="wall-training__guide" data-training-guide data-copy="Mark at least 15 different walls and examples of non-wall areas so we can try to detect walls. Optionally, mark areas to ignore."></p>
+      <div class="wall-training__progress" data-training-progress hidden>
+        <span data-training-progress-label role="status"></span>
+        <progress></progress>
+      </div>
+      <button type="button" data-training-detect data-copy="Detect walls"></button>
+      <div class="wall-training__controls" data-training-review hidden>
+        <button type="button" data-training-more data-copy="More samples"></button>
+        <button type="button" data-training-refine data-copy="Refine"></button>
+        <button type="button" data-training-confirm data-copy="Confirm"></button>
+      </div>
+      <p data-training-error role="alert" hidden></p>
+    </div>
+  </section>
+</template>
+<script type="module" src="{{ static('gravewright_maps/wall-training.js') }}"></script>

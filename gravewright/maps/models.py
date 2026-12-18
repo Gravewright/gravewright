@@ -65,6 +65,27 @@ class Tile(models.Model):
         ]
 
 
+class WallTrainingSet(models.Model):
+    """Private, campaign-local image classifier and its evaluation snapshot."""
+    campaign = models.OneToOneField("gravewright_campaigns.Campaign", on_delete=models.CASCADE, primary_key=True)
+    version = models.PositiveIntegerField(default=1)
+    classifier = models.JSONField(default=dict)
+    evaluation = models.JSONField(default=dict)
+
+
+class WallTrainingSample(models.Model):
+    """A labelled raster crop; features are extracted by the server, never supplied by clients."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    dataset = models.ForeignKey(WallTrainingSet, related_name="samples", on_delete=models.CASCADE)
+    scene = models.ForeignKey(Scene, on_delete=models.CASCADE)
+    source = models.CharField(max_length=64)
+    label = models.BooleanField(null=True)  # None marks an excluded, non-training region.
+    partition = models.CharField(max_length=10)
+    bounds = models.JSONField()
+    features = models.JSONField()
+    mask = models.JSONField(null=True, default=None)
+
+
 class Broadcast(models.Model):
     """The single scene selected for a campaign's player and streamer audience."""
     campaign = models.OneToOneField(

@@ -31,3 +31,5 @@
 .light-picker button:hover,.light-picker button:focus-visible,.light-picker [aria-pressed=true] {border-color:var(--accent);color:var(--accent);background:#c09a5a18;}
 .light-picker__options {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-half);padding:var(--space-1);}
 
+
+.visibility-panel__check {display:flex;align-items:center;gap:var(--space-2);cursor:pointer;}.visibility-panel__check input {margin:var(--space-0);accent-color:var(--accent);flex-shrink:0;}

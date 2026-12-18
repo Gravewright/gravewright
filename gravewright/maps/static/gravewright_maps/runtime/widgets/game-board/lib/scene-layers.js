@@ -1,4 +1,5 @@
 // widgets/game-board/lib/scene-layers.js
+import { ExplorationMemory, explorationKey } from "../model/exploration-memory.js";
 import { transformedPoint } from "../../../features/selection/model/objects.js";
 import { arrowHead, textFontFamily, textLayout } from "../../../features/drawing/model/drawing.js";
 import { Container, Graphics, Sprite, Texture, Text } from "/static/gravewright_maps/vendor/pixi.js";
@@ -41,6 +42,9 @@ var SceneLayers = class {
   #fogCanvas;
   #fogSprite;
   #fogKey = "";
+  #exploration;
+  #explorationCanvas;
+  #explorationTexture;
   #visionLayer;
   #visionTexture;
   #visionCanvas;
@@ -397,6 +401,8 @@ var SceneLayers = class {
     this.#closed = true;
     this.#abort.abort();
     this.clear();
+    this.#exploration?.dispose();
+    this.#exploration = void 0;
   }
   /**
    * Each part of the scene has its own key. Only a different scene, role,
@@ -836,7 +842,32 @@ var SceneLayers = class {
     };
     tick();
   }
+  clearExplorationView() {
+    this.board.exploredTerrain?.(null);
+    this.#explorationTexture?.destroy(true);
+    this.#explorationTexture = void 0;
+    this.#explorationCanvas = void 0;
+    this.#exploration?.flush();
+  }
+  paintExploration(state, width, height, gm, polygons) {
+    if (!state.lighting.remember_exploration || gm && !state.previewTokenVision) {
+      this.clearExplorationView();
+      return;
+    }
+    const key = explorationKey(state, width, height, gm);
+    if (this.#exploration?.key !== key) {
+      this.#exploration?.dispose();
+      this.#exploration = new ExplorationMemory(key, width, height);
+    }
+    this.#exploration.reveal(polygons);
+    const canvas = this.#explorationCanvas ??= document.createElement("canvas");
+    this.#exploration.mask(canvas, polygons);
+    if (!this.#explorationTexture) this.#explorationTexture = Texture.from(canvas);
+    else this.#explorationTexture.source.update();
+    this.board.exploredTerrain?.(this.#explorationTexture, this.#exploration.scale, width, height);
+  }
   clearVision() {
+    this.clearExplorationView();
     cancelAnimationFrame(this.#visionFrame);
     this.#visionFrame = 0;
     this.#pendingVision = void 0;
@@ -954,12 +985,14 @@ var SceneLayers = class {
       ctx.fillRect(light.x - radius, light.y - radius, radius * 2, radius * 2);
       ctx.restore();
     }
+    const shared = this.#lightRows.filter(({ light, visionReady }) => visionReady && light.provides_vision === true && light.enabled && light.intensity > 0);
+    const visible = [...polygons, ...shared.map((row) => row.polygon)];
+    this.paintExploration(state, width, height, gm, visible);
     if (limited) {
       ctx.save();
       ctx.globalCompositeOperation = "destination-out";
       ctx.fillStyle = "#000";
-      const shared = this.#lightRows.filter(({ light, visionReady }) => visionReady && light.provides_vision === true && light.enabled && light.intensity > 0);
-      for (const polygon of [...polygons, ...shared.map((row) => row.polygon)]) {
+      for (const polygon of visible) {
         ctx.beginPath();
         for (let i = 0; i < polygon.length; i += 2)
           if (i === 0) ctx.moveTo(polygon[i], polygon[i + 1]);

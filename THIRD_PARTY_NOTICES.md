@@ -8,7 +8,7 @@ For 0.4.1, the notices for Django 6.1.4, Autobahn 26.11.2, Twisted 26.10.0, Mess
 
 ## Evidence and coverage
 
-- Python: all **44 third-party packages** in [uv.lock](uv.lock), including direct, optional, transitive, development and platform-conditional dependencies. Forty installed distributions matched the original locked versions exactly. Pillow's notice was subsequently refreshed from its **13.0.0 Windows CPython 3.14 wheel**, downloaded from the locked URL and verified by SHA-256. The `tzdata` and `u-msgpack-python` wheels were downloaded from the URLs in the lock and verified against its SHA-256 hashes; neither package had to be installed. The two optional `vips` packages were subsequently installed from the updated lock in an isolated Windows environment; native notices also come from the matching upstream libvips archives and versioned component sources.
+- Python: the original **44 third-party packages** in [uv.lock](uv.lock) (subsequent additions are listed below), including direct, optional, transitive, development and platform-conditional dependencies. Forty installed distributions matched the original locked versions exactly. Pillow's notice was subsequently refreshed from its **13.0.0 Windows CPython 3.14 wheel**, downloaded from the locked URL and verified by SHA-256. The `tzdata` and `u-msgpack-python` wheels were downloaded from the URLs in the lock and verified against its SHA-256 hashes; neither package had to be installed. The two optional `vips` packages were subsequently installed from the updated lock in an isolated Windows environment; native notices also come from the matching upstream libvips archives and versioned component sources.
 - Maps: all **39 npm dependencies** in [package-lock.json](gravewright/maps/frontend/package-lock.json), including 26 optional platform builds of esbuild. The [bundled package inventory](gravewright/maps/static/gravewright_maps/vendor/packages.json) identifies eight packages used by the map build.
 - Journals: all **38 packages** in the [editor bundle inventory](gravewright/journals/static/gravewright_journals/vendor/packages.json), plus PDF.js and the core-js code embedded in its files.
 - Other material: locally served Datastar, 247 Phosphor SVG icons, retained original-frontend notices and the built-in PDF template.
@@ -262,3 +262,17 @@ the door recordings by **Anthousai**, **soundmary** and **BenjaminNelan** use
 **CC0 1.0**. The unmodified Freesound high-quality MP3 previews are bundled for
 installation-local playback. Source URLs, hashes, durations and complete license
 texts accompany the assets. Their licenses remain separate from the core license.
+
+## Extra Trees runtime
+
+Wall detection uses scikit-learn, introducing the seven locked runtime distributions below. The copied notices include the installed NumPy and SciPy bundled component notices; original license texts are unchanged.
+
+| Package | Version | License | Notices |
+| --- | --- | --- | --- |
+| scikit-learn | 1.10.0 | `BSD-3-Clause` | [scikit-learn](LICENSES/third-party/python/scikit-learn/) |
+| numpy | 2.5.5 | `BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0` | [numpy](LICENSES/third-party/python/numpy/) |
+| scipy | 1.18.1 | `BSD-3-Clause and bundled component notices` | [scipy](LICENSES/third-party/python/scipy/) |
+| joblib | 1.6.0 | `BSD-3-Clause` | [joblib](LICENSES/third-party/python/joblib/) |
+| threadpoolctl | 3.8.0 | `BSD-3-Clause` | [threadpoolctl](LICENSES/third-party/python/threadpoolctl/) |
+| cloudpickle | 3.1.3 | `BSD-3-Clause` | [cloudpickle](LICENSES/third-party/python/cloudpickle/) |
+| narwhals | 2.31.0 | `MIT` | [narwhals](LICENSES/third-party/python/narwhals/) |

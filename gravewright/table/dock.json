@@ -191,11 +191,11 @@
         "key": "D"
       },
       {
-        "id": "automation",
-        "label": "Automation",
+        "id": "wall-training",
+        "label": "Wall training",
         "icon": "MagicWand",
         "key": "",
-        "panel": "automation"
+        "panel": "wall-training"
       },
       {
         "id": "clear-walls",

@@ -1,0 +1,39 @@
+.gw-window.wall-training { position: fixed; inset: 72px auto auto 16px; box-sizing: border-box; width: min(320px, calc(100vw - 32px)); min-width: min(280px, calc(100vw - 32px)); max-width: min(320px, calc(100vw - 32px)); max-height: calc(100dvh - 88px); display: flex; flex-direction: column; background: color-mix(in srgb, var(--surface) 96%, transparent); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-lg); z-index: 220; font-size: 12px; }
+.wall-training__body { padding: var(--space-3); display: grid; gap: var(--space-3); overflow: auto; }
+.wall-training [data-training-paint-controls] { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: var(--space-3); align-items: start; }
+.wall-training [data-training-paint-controls] .wall-training__controls { display: grid; }
+.wall-training__controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.wall-training [data-training-review] { display: grid; grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(0, 1fr)); align-items: stretch; }
+.wall-training__brush { display: grid; gap: var(--space-2); margin: var(--space-0); }
+.wall-training label { display: grid; gap: var(--space-1); min-width: 0; }
+.wall-training__architecture-row { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 24px 24px; gap: var(--space-1); align-items: end; }
+.wall-training__architecture-row select { width: 100%; min-width: 0; padding-inline: var(--space-1); }
+.wall-training .wall-training__architecture-row button { width: 24px; padding: var(--space-0); display: grid; place-items: center; }
+.wall-training__architecture-row button svg { width: 16px; height: 16px; }
+.wall-training__architecture-row button:disabled { opacity: .4; cursor: default; }
+.wall-training__architecture-row button:active:not(:disabled) { transform: scale(.97); }
+.wall-training__brush input[type=range] { width: 100%; min-width: 0; margin: var(--space-0); }
+.wall-training__brush output, .wall-training [data-training-polygon-hint] { color: var(--text-muted); font-size: 12px; }
+.wall-training :is(button, select) { min-height: 32px; max-width: 100%; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 12px; white-space: normal; }
+.wall-training button[aria-pressed=true] { border-color: var(--accent); box-shadow: inset 0 -2px var(--accent); }
+.wall-training [data-training-label=wall] { border-left: 3px solid #50e1a0; }
+.wall-training [data-training-label=other] { border-left: 3px solid #ff7785; }
+.wall-training [data-training-label=ignore] { border-left: 3px solid #ad8aff; }
+.wall-training kbd { margin-left: var(--space-1); color: var(--text-muted); font: inherit; font-size: 12px; }
+.wall-training [data-training-detect], .wall-training [data-training-confirm] { border-color: var(--accent); }
+.wall-training [data-training-review] > button { flex: 1; }
+.wall-training-overlay { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 10; touch-action: none; cursor: crosshair; }
+.wall-training-overlay[data-review] { cursor: default; }
+.wall-training-cursor { position: absolute; left: 0; top: 0; z-index: 11; pointer-events: none; box-sizing: border-box; border: 1px solid; border-radius: 50%; box-shadow: 0 0 0 1px #111, inset 0 0 0 1px #111; }
+.wall-training :focus-visible, .wall-training-overlay:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.wall-training [role=alert] { margin: var(--space-0); color: var(--danger, #e58d83); font-size: 12px; overflow-wrap: anywhere; }
+.wall-training [hidden] { display: none; }
+
+.wall-training__progress { display: grid; gap: var(--space-1); color: var(--text-muted); }
+.wall-training__progress progress { display: block; width: 100%; height: 6px; border: 0; border-radius: var(--radius-sm); overflow: hidden; appearance: none; background: linear-gradient(90deg, var(--surface-field) 0 30%, var(--accent) 50%, var(--surface-field) 70% 100%); background-size: 200% 100%; animation: wall-training-working 1.5s linear infinite; }
+.wall-training__progress progress::-webkit-progress-bar { background: transparent; }
+.wall-training__progress progress::-moz-progress-bar { background: transparent; }
+@keyframes wall-training-working { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .wall-training__progress progress { animation: none; } }
+
+.wall-training__guide { margin: var(--space-0); color: var(--text-muted); font-size: 12px; line-height: 1.5; }

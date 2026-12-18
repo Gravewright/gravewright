@@ -2,7 +2,9 @@ import { text as gwText, formatNumber, } from "../../../shared/config/i18n/text.
 import { suggestTokenRoute } from "../model/token-pathfinding.js";
 import { routeMeasurements, routeLengths, routePosition, ROUTE_CELLS_PER_SECOND, MAX_ROUTE_POINTS, } from "../model/token-route.js";
 import { interpolateTokens, tokenTeleported, TOKEN_SETTLE_MS } from "../model/token-motion.js";
+import { TokenArrows } from "../model/token-arrows.js";
 export { createTokenTeleports } from "../model/token-teleports.js";
+export { TokenCamera } from "../model/token-camera.js";
 export { createTokenSnapshots } from "../model/token-snapshots.js";
 import { renderingPreferences } from "../../../shared/rendering/render-profile.js";
 import { LONG_PRESS_MS } from "../../../widgets/game-board/model/board-input.js";
@@ -28,7 +30,8 @@ export function tokenController(element, options) {
     });
     const root = box(), selected = box([]), busy = box(false), error = box(""), context = box(), marquee = box(), sheet = box(), editor = box(), confirm = box(false), clipboard = box([]);
     const displayed = box(props.tokens), destinations = box([]);
-    let animation = 0, heldArrow = "", queuedArrow;
+    let animation = 0;
+    const arrows = new TokenArrows(moveArrows);
     function stopAnimation() {
         cancelAnimationFrame(animation);
         animation = 0;
@@ -278,7 +281,7 @@ export function tokenController(element, options) {
             error.value = "A rota foi cancelada porque um token mudou.";
             return;
         }
-        if (!props.gm &&
+        if ((!props.gm || props.restrictGmMovement) &&
             steps
                 .slice(1)
                 .some((step, i) => step.some((t, j) => movementBlocked(steps[i][j], t, props.walls, props.cell)))) {
@@ -401,11 +404,8 @@ export function tokenController(element, options) {
                         finishBroadcast(error.value ? "cancel" : "end");
                         await nextTick();
                         busy.value = false;
-                        if (queuedArrow && heldArrow === queuedArrow.key) {
-                            const event = queuedArrow;
-                            queuedArrow = undefined;
-                            keys(event);
-                        }
+                        if (recover) arrows.clear();
+                        else arrows.resume();
                     }
                 }
             }
@@ -432,6 +432,7 @@ export function tokenController(element, options) {
     function down(e) {
         if (!interactive.value)
             return;
+        arrows.clear();
         const p = point(e), token = hitToken(p, selectable(displayed.value), props.cell);
         if (e.button === 0 && e.ctrlKey && selected.value.length) {
             stop(e);
@@ -560,7 +561,7 @@ export function tokenController(element, options) {
             ...t,
             ...position(t, delta, props.cell, props.width, props.height, false),
         }));
-        if (!props.gm &&
+        if ((!props.gm || props.restrictGmMovement) &&
             next.some((t, i) => movementBlocked(drag.current[i], t, props.walls, props.cell))) {
             error.value = gwText("Movement blocked by a wall.");
             return;
@@ -585,7 +586,7 @@ export function tokenController(element, options) {
                     ...t,
                     ...position(t, { x: 0, y: 0 }, props.cell, props.width, props.height, true),
                 }))
-                    .filter((t, i) => props.gm ||
+                    .filter((t, i) => (props.gm && !props.restrictGmMovement) ||
                     !movementBlocked(next[i], t, props.walls, props.cell))
                 : [];
         present(merged(next));
@@ -608,7 +609,7 @@ export function tokenController(element, options) {
                     ...t,
                     ...position(t, { x: 0, y: 0 }, props.cell, props.width, props.height, props.grid && !e.altKey),
                 };
-                return !props.gm && movementBlocked(t, snapped, props.walls, props.cell)
+                return (!props.gm || props.restrictGmMovement) && movementBlocked(t, snapped, props.walls, props.cell)
                     ? t
                     : snapped;
             });
@@ -629,6 +630,7 @@ export function tokenController(element, options) {
         }
     }
     function cancel() {
+        arrows.clear();
         clearPress();
         stopAnimation();
         finishBroadcast("cancel");
@@ -772,20 +774,15 @@ export function tokenController(element, options) {
             selected.value = [];
             return;
         }
-        if (e.key.startsWith("Arrow"))
-            heldArrow = e.key;
-        if (busy.value || route.value.length) {
-            if (!walking.value &&
-                !route.value.length &&
-                e.key.startsWith("Arrow") &&
-                selected.value.length) {
-                stop(e);
-                queuedArrow = new KeyboardEvent("keydown", { key: e.key });
-            }
+        if (!route.value.length && !drag && selection.value.length &&
+            arrows.press(e.key)) {
+            stop(e);
             return;
         }
+        if (busy.value || route.value.length) return;
         if (mod && e.key.toLowerCase() === "a") {
             stop(e);
+            arrows.clear();
             selected.value = props.tokens
                 .filter((t) => onLayer(t) && (props.gm || t.canControl))
                 .map((t) => t.id);
@@ -813,20 +810,17 @@ export function tokenController(element, options) {
             confirm.value = true;
             return;
         }
-        const direction = {
-            ArrowUp: { x: 0, y: -props.cell },
-            ArrowDown: { x: 0, y: props.cell },
-            ArrowLeft: { x: -props.cell, y: 0 },
-            ArrowRight: { x: props.cell, y: 0 },
-        }[e.key];
-        if (!direction || !selection.value.length || drag)
-            return;
-        stop(e);
+    }
+    function moveArrows(step) {
+        if (closed || props.externalMixed || !interactive.value || route.value.length ||
+            !selection.value.length || drag) return;
+        if (busy.value) return false;
+        const direction = { x: step.x * props.cell, y: step.y * props.cell };
         const from = selection.value.filter((t) => t.canControl && !t.locked), to = from.map((t) => ({
             ...t,
             ...position(t, direction, props.cell, props.width, props.height, false),
         }));
-        if (!props.gm &&
+        if ((!props.gm || props.restrictGmMovement) &&
             to.some((t, i) => movementBlocked(from[i], t, props.walls, props.cell))) {
             error.value = gwText("Movement blocked by a wall.");
             return;
@@ -845,14 +839,9 @@ export function tokenController(element, options) {
             walkRoute();
             return;
         }
-        if (e.key === heldArrow) {
-            heldArrow = "";
-            queuedArrow = undefined;
-        }
+        arrows.release(e.key);
     }
     function blur() {
-        heldArrow = "";
-        queuedArrow = undefined;
         cancel();
     }
     root.value = element;
@@ -881,6 +870,8 @@ export function tokenController(element, options) {
     window.addEventListener("keydown", key);
     window.addEventListener("keyup", keyup);
     window.addEventListener("blur", blur);
+    const focus = () => arrows.clear();
+    window.addEventListener("focusin", focus);
     return {
         get view() {
             return {
@@ -903,6 +894,7 @@ export function tokenController(element, options) {
                 suggestedMeasurement: suggestedMeasurement.value,
                 routeEnd: routeEnd.value,
                 walking: walking.value,
+                dragging: !!drag?.original.length,
                 routeBlocked: route.value.slice(1).some((step, i) => step.some((token, j) => movementBlocked(route.value[i][j], token, props.walls, props.cell))),
                 undo: undo.value,
                 redo: redo.value,
@@ -916,7 +908,7 @@ export function tokenController(element, options) {
                 edit,
                 copy,
                 paste,
-                select: ids => { selected.value = ids; },
+                select: ids => { arrows.clear(); selected.value = ids; },
                 history,
                 cancel,
                 useSuggestedRoute,
@@ -939,7 +931,10 @@ export function tokenController(element, options) {
         },
         update(next, repaint = true) {
             const oldTool = props.tool, oldLayer = props.layer;
+            const wasRestricted = !props.gm || props.restrictGmMovement;
             Object.assign(props, next);
+            if (props.externalMixed) arrows.clear();
+            if (!wasRestricted && (!props.gm || props.restrictGmMovement)) cancel();
             if (oldLayer !== props.layer) { selected.value = []; context.value = undefined; }
       if (oldTool !== props.tool || oldLayer !== props.layer)
                 cancel();
@@ -952,7 +947,9 @@ export function tokenController(element, options) {
                         (sheet.value.canControl && !fresh.canControl))
                         sheet.value = undefined;
                 }
-                selected.value = selected.value.filter((id) => rows.some((t) => t.id === id && onLayer(t)));
+                const remaining = selected.value.filter((id) => rows.some((t) => t.id === id && onLayer(t)));
+                if (remaining.length !== selected.value.length) arrows.clear();
+                selected.value = remaining;
                 if (drag?.original.some((t) => !rows.some((r) => r.id === t.id &&
                     r.version === t.version &&
                     r.canControl &&
@@ -973,7 +970,7 @@ export function tokenController(element, options) {
             if (next.walls &&
                 walking.value &&
                 route.value.length &&
-                !props.gm &&
+                (!props.gm || props.restrictGmMovement) &&
                 route.value
                     .slice(1)
                     .some((step, i) => step.some((t, j) => movementBlocked(route.value[i][j], t, props.walls, props.cell))))
@@ -991,6 +988,7 @@ export function tokenController(element, options) {
             window.removeEventListener("keydown", key);
             window.removeEventListener("keyup", keyup);
             window.removeEventListener("blur", blur);
+            window.removeEventListener("focusin", focus);
         },
     };
 }

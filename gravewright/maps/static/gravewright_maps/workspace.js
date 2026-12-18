@@ -100,7 +100,7 @@ async function prepare(map) {
   const abort = preloadAbort = new AbortController();
   try {
     const [{ preloadScene }, response] = await Promise.all([
-      import('./vendor/board.js?v=scene-preparation-1'),
+      import('./vendor/board.js'),
       fetch(`/api/maps/${map.id}/manifest`, {signal: abort.signal, cache: 'no-store', priority: 'low'}),
     ]);
     if (!response.ok) throw Error(labels.mapFailed);
@@ -741,8 +741,8 @@ async function navigate(map, privateView = true) {
       return response.json();
     };
     const [manifest, layerState, {createBoard}, {createLayers}, {createTokens}] = await Promise.all([
-      read('manifest'), read('state'), import('./vendor/board.js?v=ingame-perf-1'), import('./layers.js'),
-      import('/static/gravewright_tokens/workspace.js?v=ingame-perf-1'),
+      read('manifest'), read('state'), import('./vendor/board.js'), import('./layers.js'),
+      import('/static/gravewright_tokens/workspace.js'),
     ]);
     if (version !== generation) return;
     const grid = {

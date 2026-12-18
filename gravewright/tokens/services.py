@@ -13,7 +13,7 @@ from gravewright.campaigns.models import Campaign
 from gravewright.campaigns.systems import resolve_system_id
 from gravewright.journals.services import identifier, member
 from gravewright.maps import services as maps
-from gravewright.maps.models import Receipt
+from gravewright.maps.models import Receipt, SceneState
 from gravewright.maps.objects import boolean, choice, number
 
 from .models import Token
@@ -248,6 +248,17 @@ def blocked(t, a, b, walls=None):
     return False
 
 
+def movement_restricted(scene, who):
+    """Players always collide; GMs can opt into collision in dynamic scenes."""
+    if who.role != "gm":
+        return True
+    try:
+        lighting = scene.environment.lighting
+    except SceneState.DoesNotExist:
+        return False
+    return lighting.get("mode") == "dynamic" and lighting.get("restrict_gm_movement") is True
+
+
 def movement(t, who, raw, start=None, limit=512, walls=None):
     """Validate control, revision, bounds and path collisions without saving a move."""
     if not control(t, who) or t.locked:
@@ -266,12 +277,13 @@ def movement(t, who, raw, start=None, limit=512, walls=None):
         else:
             raise maps.MapError("Invalid movement path.")
     points.append(end)
+    restricted = movement_restricted(t.scene, who)
     cached_walls = (
         list(t.scene.elements.filter(kind="walls"))
-        if who.role != "gm" and walls is None
+        if restricted and walls is None
         else []
     )
-    if who.role != "gm" and any(
+    if restricted and any(
         blocked(t, a, b, walls if walls is not None else cached_walls)
         for a, b in itertools.pairwise(points)
     ):
@@ -513,7 +525,7 @@ def preview(campaign, user, map_id, positions, previous):
         raise maps.MapError("Invalid drag scope.")
     result = []
     available = {t.pk: t for t in scene.tokens.filter(pk__in=requested).select_related("actor")}
-    walls = list(scene.elements.filter(kind="walls")) if who.role != "gm" else []
+    walls = list(scene.elements.filter(kind="walls")) if movement_restricted(scene, who) else []
     for token_id, p in zip(requested, positions):
         t = available.get(token_id)
         if t is None or (t.hidden and who.role != "gm"):

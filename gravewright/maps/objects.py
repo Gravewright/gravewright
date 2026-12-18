@@ -266,6 +266,7 @@ def layer_state(scene, who):
         "containerId": str(scene.campaign_id),
         "blockId": str(scene.block_id),
         "sceneId": str(scene.pk),
+        "viewerId": str(who.user_id),
         "version": env.version if env else 1,
         "walls": [],
         "lights": [],
@@ -293,6 +294,8 @@ def layer_state(scene, who):
             "mode": "none",
             "darkness": 1,
             "lights_out": True,
+            "remember_exploration": False,
+            "restrict_gm_movement": False,
             **(env.lighting if env else {}),
         },
         "fog": {
@@ -704,6 +707,8 @@ def apply(scene, who, area, action, p):
                 "mode": choice(p.get("mode"), {"none", "manual", "dynamic"}),
                 "darkness": number(p.get("darkness", 1), 0, 1),
                 "lights_out": boolean(p.get("lights_out", True)),
+                **{key: boolean(p.get(key, env.lighting.get(key, False)))
+                   for key in ("remember_exploration", "restrict_gm_movement")},
             }
         elif area == "fog":
             fog = {

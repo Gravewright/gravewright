@@ -9,20 +9,21 @@ export function wallController(element, options) {
     const reader = { state: () => options.read() };
     const writer = { command: (_a, _b, area, action, data) => options.command(area, action, data) };
     const root = box(), selected = box([]), clipboard = box([]), choice = box('normal'), picker = box(false), editing = box(), busy = box(false), error = box(''), clearConfirm = box(false);
-    const context = box(), start = box(), cursor = box({ x: 0, y: 0 }), offset = box({ x: 0, y: 0 }), marquee = box();
+    const context = box(), start = box(), cursor = box({ x: 0, y: 0 }), marquee = box();
     const preset = derive(() => wallPresets.find(p => p.id === choice.value));
-    let drag, closed = false;
+    let drag, pendingNode, closed = false, cancelledByRightClick = false;
     let queue = Promise.resolve();
     const scope = { container: props.containerId, block: props.blockId };
     const abort = new AbortController();
     const rendered = derive(() => props.state.walls.map(w => {
-        if (drag?.type === 'node' && drag.node) {
-            const n = drag.node;
-            return { ...w, ...(!drag.detach || w.id === n.wall.id ? Object.fromEntries([1, 2].filter(i => (!drag?.detach || i === n.endpoint) && Math.hypot(w[`x${i}`] - n.x, w[`y${i}`] - n.y) <= 1).flatMap(i => [[`x${i}`, cursor.value.x], [`y${i}`, cursor.value.y]])) : {}) };
+        const edit = pendingNode || (drag?.type === 'node' ? drag : undefined);
+        if (edit?.node) {
+            const n = edit.node, to = edit.destination || cursor.value;
+            return { ...w, ...(!edit.detach || w.id === n.wall.id ? Object.fromEntries([1, 2].filter(i => (!edit.detach || i === n.endpoint) && Math.hypot(w[`x${i}`] - n.x, w[`y${i}`] - n.y) <= 1).flatMap(i => [[`x${i}`, to.x], [`y${i}`, to.y]])) : {}) };
         }
-        return selected.value.includes(w.id) ? { ...w, x1: w.x1 + offset.value.x, y1: w.y1 + offset.value.y, x2: w.x2 + offset.value.x, y2: w.y2 + offset.value.y } : w;
+        return w;
     }));
-    async function run(area, action, data, after, { refreshOnError = false, onError } = {}) {
+    async function run(area, action, data, after, { refreshOnError = false, onError, batches } = {}) {
         queue = queue.then(async () => {
             if (closed)
                 return;
@@ -30,7 +31,11 @@ export function wallController(element, options) {
             error.value = '';
             options.repaint();
             try {
-                const result = await writer.command(scope.container, scope.block, area, action, data);
+                let result;
+                for (const payload of batches || [data]) {
+                    if (closed) return;
+                    result = await writer.command(scope.container, scope.block, area, action, payload);
+                }
                 if (closed)
                     return;
                 const state = await reader.state(scope.container, scope.block);
@@ -55,7 +60,7 @@ export function wallController(element, options) {
             finally {
                 if (!closed) {
                     busy.value = false;
-                    offset.value = { x: 0, y: 0 };
+                    pendingNode = undefined;
                     options.repaint();
                 }
             }
@@ -81,6 +86,14 @@ export function wallController(element, options) {
     function choose(id) { choice.value = id; picker.value = false; emit('tool', 'wall'); }
     function stop(e) { e.preventDefault(); e.stopPropagation(); }
     function down(e) {
+        cancelledByRightClick = false;
+        if (e.button === 2 && (start.value || drag)) {
+            stop(e);
+            cancel();
+            context.value = undefined;
+            cancelledByRightClick = true;
+            return;
+        }
         if (e.button === 2 && hitWall(point(e), props.state.walls, 10 / props.viewport.scale)) {
             stop(e);
             return;
@@ -95,10 +108,11 @@ export function wallController(element, options) {
         let type = 'draw';
         if (!start.value && node) {
             type = 'node';
+            selected.value = [node.wall.id];
             cursor.value = { x: node.x, y: node.y };
         }
         else if (!start.value && hit) {
-            type = 'move';
+            type = 'select';
             if (!selected.value.includes(hit.id))
                 selected.value = e.shiftKey ? [...selected.value, hit.id] : [hit.id];
             else if (e.shiftKey) {
@@ -132,8 +146,6 @@ export function wallController(element, options) {
             return;
         stop(e);
         drag.to = point(e);
-        if (drag.type === 'move')
-            offset.value = { x: drag.to.x - drag.from.x, y: drag.to.y - drag.from.y };
         if (drag.type === 'marquee') {
             marquee.value = { from: drag.from, to: drag.to };
             selected.value = [...new Set([...(drag.additive ? drag.original : []), ...props.state.walls.filter(w => enclosed(w, drag.from, drag.to)).map(w => w.id)])];
@@ -147,13 +159,10 @@ export function wallController(element, options) {
         drag = undefined;
         root.value?.releasePointerCapture(e.pointerId);
         marquee.value = undefined;
-        const distance = Math.hypot(d.to.x - d.from.x, d.to.y - d.from.y) * props.viewport.scale;
+        const released = point(e);
+        const distance = Math.hypot(released.x - d.from.x, released.y - d.from.y) * props.viewport.scale;
         if (d.type === 'draw' && distance >= 5)
             void create(target(e), !e.altKey);
-        if (d.type === 'move' && distance >= 3)
-            void run('wall-selection', 'move', { wall_ids: [...selected.value], dx: offset.value.x, dy: offset.value.y });
-        else
-            offset.value = { x: 0, y: 0 };
         if (d.type === 'node' && d.node) {
             if (distance < 3) {
                 if (['wall', 'door'].includes(props.tool))
@@ -161,7 +170,9 @@ export function wallController(element, options) {
                 return;
             }
             const p = destination;
-            void run('walls', d.detach ? 'move-endpoint' : 'move-node', d.detach ? { wall_id: d.node.wall.id, endpoint: d.node.endpoint, to_x: p.x, to_y: p.y } : { from_x: d.node.x, from_y: d.node.y, to_x: p.x, to_y: p.y });
+            if (p.x === d.node.x && p.y === d.node.y) return;
+            pendingNode = { ...d, destination: p };
+            void run('walls', d.detach ? 'move-endpoint' : 'move-node', d.detach ? { wall_id: d.node.wall.id, endpoint: d.node.endpoint, to_x: p.x, to_y: p.y } : { from_x: d.node.x, from_y: d.node.y, to_x: p.x, to_y: p.y }, undefined, { refreshOnError: true });
         }
     }
     async function create(end, chain) {
@@ -186,9 +197,17 @@ export function wallController(element, options) {
         drag = undefined;
         start.value = undefined;
         marquee.value = undefined;
-        offset.value = { x: 0, y: 0 };
     }
     function menu(e) {
+        // Consume the context menu belonging to the cancellation gesture.
+        // A subsequent idle right-click can still open the usual wall actions.
+        if (cancelledByRightClick || start.value || drag) {
+            stop(e);
+            cancel();
+            context.value = undefined;
+            cancelledByRightClick = false;
+            return;
+        }
         const p = point(e), w = hitWall(p, props.state.walls, 10 / props.viewport.scale);
         if (!w)
             return;
@@ -207,9 +226,16 @@ export function wallController(element, options) {
         context.value = undefined;
     }
     function remove() {
-        if (!selected.value.length)
+        if (!selected.value.length || busy.value)
             return;
-        void run('wall-selection', 'delete', { wall_ids: [...selected.value] }, () => { selected.value = []; editing.value = undefined; });
+        const ids = [...selected.value], batches = [];
+        // Each acknowledged batch respects the server/transport bounds and owns
+        // its own retry receipt. Never turn a selection into a scene-wide clear.
+        for (let offset = 0; offset < ids.length; offset += 500)
+            batches.push({ wall_ids: ids.slice(offset, offset + 500) });
+        cancel();
+        void run('wall-selection', 'delete', batches[0], () => { selected.value = []; editing.value = undefined; },
+            { batches, refreshOnError: true });
         context.value = undefined;
     }
     function split(w, p) {
@@ -259,6 +285,7 @@ export function wallController(element, options) {
             return;
         if (e.key === 'Escape') {
             cancel();
+            selected.value = [];
             context.value = undefined;
             picker.value = false;
             clearConfirm.value = false;
@@ -267,6 +294,10 @@ export function wallController(element, options) {
         if (busy.value)
             return;
         const mod = e.ctrlKey || e.metaKey;
+        if (mod && e.key.toLowerCase() === 'a') {
+            stop(e);
+            selected.value = props.state.walls.map(w => w.id);
+        }
         if (mod && e.key.toLowerCase() === 'c') {
             stop(e);
             copy();
@@ -291,7 +322,13 @@ export function wallController(element, options) {
         update(next) { if (next.tool !== undefined && next.tool !== props.tool) {
             cancel();
             context.value = undefined;
-        } Object.assign(props, next); repaint(); },
+            if (next.tool === 'managed') selected.value = [];
+        } Object.assign(props, next);
+            if (next.state) {
+                const valid = new Set(next.state.walls.map(w => w.id));
+                selected.value = selected.value.filter(id => valid.has(id));
+            }
+            repaint(); },
         destroy() { closed = true; abort.abort(); cancel(); for (const [name, fn] of listeners)
             element.removeEventListener(name, fn); window.removeEventListener('keydown', keyboard); } };
 }

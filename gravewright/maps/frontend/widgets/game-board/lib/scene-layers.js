@@ -1,3 +1,4 @@
+import { ExplorationMemory, explorationKey } from '../model/exploration-memory.js';
 import { transformedPoint } from '../../../features/selection/model/objects.js';
 import { arrowHead, textFontFamily, textLayout } from '../../../features/drawing/model/drawing.js';
 import { Container, Graphics, Sprite, Texture, Text } from "pixi.js";
@@ -41,6 +42,9 @@ export class SceneLayers {
     #fogCanvas;
     #fogSprite;
     #fogKey = "";
+    #exploration;
+    #explorationCanvas;
+    #explorationTexture;
     #visionLayer;
     #visionTexture;
     #visionCanvas;
@@ -359,7 +363,8 @@ export class SceneLayers {
         this.#bitmaps.clear();
     }
     dispose() { if (this.#closed)
-        return; this.#closed = true; this.#abort.abort(); this.clear(); }
+        return; this.#closed = true; this.#abort.abort(); this.clear();
+        this.#exploration?.dispose(); this.#exploration = undefined; }
     /**
      * Each part of the scene has its own key. Only a different scene, role,
      * geometry or quality profile remounts everything; a drawing, a card or a
@@ -788,7 +793,32 @@ export class SceneLayers {
         };
         tick();
     }
+    clearExplorationView() {
+        this.board.exploredTerrain?.(null);
+        this.#explorationTexture?.destroy(true);
+        this.#explorationTexture = undefined;
+        this.#explorationCanvas = undefined;
+        this.#exploration?.flush();
+    }
+    paintExploration(state, width, height, gm, polygons) {
+        if (!state.lighting.remember_exploration || (gm && !state.previewTokenVision)) {
+            this.clearExplorationView();
+            return;
+        }
+        const key = explorationKey(state, width, height, gm);
+        if (this.#exploration?.key !== key) {
+            this.#exploration?.dispose();
+            this.#exploration = new ExplorationMemory(key, width, height);
+        }
+        this.#exploration.reveal(polygons);
+        const canvas = this.#explorationCanvas ??= document.createElement("canvas");
+        this.#exploration.mask(canvas, polygons);
+        if (!this.#explorationTexture) this.#explorationTexture = Texture.from(canvas);
+        else this.#explorationTexture.source.update();
+        this.board.exploredTerrain?.(this.#explorationTexture, this.#exploration.scale, width, height);
+    }
     clearVision() {
+        this.clearExplorationView();
         cancelAnimationFrame(this.#visionFrame);
         this.#visionFrame = 0;
         this.#pendingVision = undefined;
@@ -905,6 +935,9 @@ export class SceneLayers {
             ctx.fillRect(light.x - radius, light.y - radius, radius * 2, radius * 2);
             ctx.restore();
         }
+        const shared = this.#lightRows.filter(({ light, visionReady }) => visionReady && light.provides_vision === true && light.enabled && light.intensity > 0);
+        const visible = [...polygons, ...shared.map(row => row.polygon)];
+        this.paintExploration(state, width, height, gm, visible);
         if (limited) {
             // Token vision reveals the map through the darkness, as in the legacy.
             // Keep the configured veil outside sight instead of painting a second,
@@ -912,8 +945,7 @@ export class SceneLayers {
             ctx.save();
             ctx.globalCompositeOperation = "destination-out";
             ctx.fillStyle = "#000";
-            const shared = this.#lightRows.filter(({ light, visionReady }) => visionReady && light.provides_vision === true && light.enabled && light.intensity > 0);
-            for (const polygon of [...polygons, ...shared.map(row => row.polygon)]) {
+            for (const polygon of visible) {
                 ctx.beginPath();
                 for (let i = 0; i < polygon.length; i += 2)
                     if (i === 0) ctx.moveTo(polygon[i], polygon[i + 1]);

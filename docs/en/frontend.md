@@ -921,6 +921,16 @@ Most app-specific JavaScript files under `static/` are directly served source. S
 
 Paths in this table are relative to `gravewright/`. Edit the source and rebuild these destinations. Do not make one-off fixes in minified board chunks or vendored libraries.
 
+Host module imports use canonical URLs without hand-written `?v=` values. The
+shared import map supplies content hashes for direct, relative and dynamic
+imports, including scene preparation, the board and the token workspace/controller.
+Fixed query strings bypass that map and can combine a new workspace with an old
+controller missing exports. Restart the server after replacing application
+assets: the content-hash index is cached for its process lifetime.
+`tests/e2e/token_asset_versions.py` checks scene opening, switching and reloading
+while legacy URLs deliberately serve incompatible code.
+
+
 Tools, the board, Builder catalogs, editors and preview retain their public
 entry URLs while importing named ES modules from `gravewright_maps/runtime/`,
 following the source's feature paths. Shared modules have one browser identity;
@@ -1288,6 +1298,22 @@ For rendering or interaction changes, use relevant scenarios under `tests/e2e/`,
 
 Scene selection follows the active workspace: Game selects game tokens and cards; Walls selects walls; Lighting selects lights; Effects selects effects; Sound selects sound sources; Images selects public images. GM selects private tokens, private images and regions. Drawing and measurement editing use their own tools. Click, marquee, context menus and Select All share this scope; changing workspaces cancels pending selection gestures.
 
+In **Walls → Select**, drag an endpoint to extend, shorten or redirect straight wall and door segments. Joined endpoints move together; Shift drags only one endpoint. Dragging the segment body only selects it. Double-click a wall segment to insert a vertex; Escape cancels the gesture. Delete/Backspace and **Remove selection** delete selected walls and doors immediately, without a confirmation window. The separate **Clear all scene walls** action retains its scene-wide confirmation.
+
+While drawing walls manually, right-click ends the current chain and discards
+only its unfinished preview. Completed segments, including one already being
+saved, remain. The cancellation click does not open the context menu or pan the
+map; the next left-click starts a fresh chain. Idle right-click wall actions
+remain available.
+
+Wall/door selections larger than 500 are removed in sequential batches of at most
+500 IDs, preserving the server and WebSocket limits. Each batch has its own retry
+receipt; unselected objects are never included. The tool remains busy until the
+operation finishes. If a batch fails, subsequent batches stop, the scene refreshes
+and surviving objects stay selected with the server diagnostic. Completed batches
+remain applied. Closing the workspace stops batches that have not been sent.
+
+
 The menubar uses F1–F8 in visual order: Game, GM, Images, Sound, Effects, Walls, Lighting and Edit Scene. These global bindings are listed in shortcut settings and can be reassigned. F5 selects Effects instead of reloading while the table accepts shortcuts; Ctrl+R remains available to reload. Hidden or unavailable actions do not run, and typing or modal focus does not switch layers.
 
 The bottom dock separates current-layer tools from labeled Chat, Actors and Combat buttons by default. The Panels disclosure lists scene and content directories, search, settings and campaign tools. Personal preferences can reorder, hide or pin these controls. The original actions and keyboard mappings remain available: shortcuts work with the disclosure closed, while unavailable controls remain unavailable. Escape returns focus to the disclosure button; outside clicks and focus leaving the disclosure close it. Narrow screens wrap pinned controls into additional rows and keep the panel list scrollable.
@@ -1426,9 +1452,10 @@ sidebar width are personal browser preferences scoped to profile and campaign.
 Changing the layout keeps the board and native component instances alive.
 
 Classic retains the top menubar and the original layer-specific tool buttons on
-the left, centered vertically over the map without a background strip. Tool
-buttons also stay transparent, without shadows or underline markers. The active
-tool uses the layer color; keyboard focus brightens and enlarges the icon. The arrow
+the left, centered vertically over the map in a dark dock with a subtle border,
+rounded outer corners and a soft shadow. Icons retain their existing sizes and
+36px buttons; the active tool uses a muted fill and inset border in the layer
+color. Keyboard focus brightens and enlarges the icon. The arrow
 below the tools collapses or expands them; that choice is saved with the personal
 layout preferences. Its right sidebar hosts the real Chat, Actors, Scenes,
 Journals, Items, Combat and Compendiums directories. Mind maps, Clues and Progress
@@ -1628,3 +1655,70 @@ matching bundled icon, repeated terms of the same size share that icon, and mixe
 or custom pools use a neutral dice group. A title that is itself a valid dice
 formula displays the actual expression; authored names remain intact. This also
 applies when rendering history, without editing saved messages or rerolling dice.
+
+## Wall classification experiment
+
+The Walls layer magic wand opens [Detect walls](wall-training.md): shared compact controls, direct map painting, local detection with an architecture-specific model and feature profile, and explicit preview confirmation. GM close zoom reaches 12.8×.
+
+## Dynamic lighting options
+
+The shared Visibility window offers two scene settings in dynamic mode, both off
+by default. **Remember explored areas** retains previously visible terrain in
+dark gray; live tokens, doors, drawings and effects outside current sight remain
+covered. Exploration follows the viewer's token vision and enabled shared vision
+sources, respecting walls. The unrestricted GM view never reveals exploration;
+GM token-vision preview has its own memory. Turning scene light on temporarily
+hides the fog without adding the whole map to exploration.
+
+Exploration is personal browser state, isolated by account, campaign, map,
+dimensions and preview role. A numeric coverage mask (at most 1024 pixels along
+its longest side, one bit per cell) survives reloads in local storage; no map
+image is stored. The eight most recently saved maps are retained. It is not
+synchronized to other browsers; disabling the option hides but does not erase
+its history. Storage failures fall back to memory for the current view.
+
+**GM tokens respect walls** applies the existing movement collision rules to GM
+commands and drag previews, including keyboard moves and routes. Open doors,
+passable walls and elevation retain their existing behavior. Validation runs on
+the server as well as the client. Outside dynamic mode or with this option off,
+GM movement remains unrestricted; player collision is unchanged. Old clients
+that omit these two settings preserve their saved values.
+
+`tests/e2e/dynamic_exploration.py` checks real fog pixels, creature occlusion,
+reload, GM drag/keyboard collision and EN/PT-BR/ES controls using isolated data.
+
+## Token camera follow
+
+Moving a selected, controlled token automatically keeps its center inside the
+usable map area, reserving the top bar, tool dock and Classic sidebar. Follow
+translates only the necessary axis and preserves zoom; stationary tokens and
+selection changes do not reframe the camera. Multiple selection keeps one stable
+target instead of alternating between tokens. Route execution and movement
+confirmed by another client use the same rule for the selected owner.
+
+Keyboard follow uses the token's displayed position without adding a camera
+animation or easing cycle. Reduced motion therefore keeps its existing instant
+movement behavior. A dragged token remains anchored to the pointer until release,
+when follow resumes. Manual pan, wheel zoom and explicit focus take priority.
+Camera requests are coalesced per frame, terrain streaming is throttled to the
+existing 80 ms camera cadence, and pending work is canceled on scene changes,
+selection changes or disposal. No camera state is broadcast to other users.
+
+`tests/e2e/token_camera.py` validates keyboard following, both interface layouts,
+manual pan/zoom, drag release, owner movement and scene cleanup with isolated
+data. The geometry and selection rules have focused Node tests.
+
+## Diagonal token movement
+
+Hold two perpendicular arrow keys to move the selected tokens diagonally. Both
+axes advance one grid cell in a single movement operation, using the same wall
+and door collision checks as dragging. Opposite arrows cancel their axis; key
+repeat uses the arrows still held. Releasing one arrow continues along the other
+axis on the next repeat. Mouse dragging and Ctrl-click routes accept diagonal
+segments, with the usual grid snapping and Alt override.
+
+Keyboard input coalesces each frame and buffers at most one repeat while a save
+is in flight. Blur, editor focus, tool/selection changes and disposal clear held
+keys and pending steps. `token-arrows.test.js` covers chords, release and pending
+saves; `tests/e2e/token_diagonal.py` exercises keyboard and pointer diagonals,
+grid/free movement and closed/open door collisions with disposable data.

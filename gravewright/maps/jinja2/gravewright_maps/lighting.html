@@ -22,10 +22,12 @@
         <small data-visibility-text="How dark the map becomes when lights are off. Does not affect full vision mode.">{{ tr('How dark the map becomes when lights are off. Does not affect full vision mode.') }}</small>
         <p class="visibility-panel__label" data-visibility-text="Scene light">{{ tr('Scene light') }}</p>
         <div class="visibility-panel__row">
-          <button data-lights="on">{{ icon('Lightbulb') }}<span data-visibility-text="On">{{ tr('On') }}</span></button>
-          <button data-lights="off">{{ icon('LightbulbFilament') }}<span data-visibility-text="Off">{{ tr('Off') }}</span></button>
+          <button data-lights="on">{{ icon('LightbulbFilament') }}<span data-visibility-text="Light on">{{ tr('Light on') }}</span></button>
+          <button data-lights="off">{{ icon('Lightbulb') }}<span data-visibility-text="Light off">{{ tr('Light off') }}</span></button>
         </div>
         <small data-visibility-text="Toggle the light without losing the darkness level set above.">{{ tr('Toggle the light without losing the darkness level set above.') }}</small>
+        <label class="visibility-panel__check"><input type="checkbox" data-lighting-option="remember_exploration"><span data-visibility-text="Remember explored areas">{{ tr('Remember explored areas') }}</span></label>
+        <label class="visibility-panel__check"><input type="checkbox" data-lighting-option="restrict_gm_movement"><span data-visibility-text="GM tokens respect walls">{{ tr('GM tokens respect walls') }}</span></label>
       </section>
       <section class="visibility-panel__section" data-mode-section="manual">
         <p data-fog-status></p>

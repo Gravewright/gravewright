@@ -31,3 +31,13 @@ test("zoom stays inside the scale range however hard the wheel is spun", () => {
         viewport = zoomAround({ x: 0, y: 0 }, viewport.position, viewport.scale, 1);
     assert.equal(viewport.scale, MIN_SCALE);
 });
+
+test('GM close zoom reaches 12.8 while player zoom retains its existing ceiling and anchor', async () => {
+    const { GM_MIN_SCALE, GM_MAX_SCALE } = await import('./board-input.js');
+    const pointer = { x: 400, y: 300 };
+    let camera = { position: { x: 0, y: 0 }, scale: 1 };
+    for (let i = 0; i < 60; i++) camera = zoomAround(pointer, camera.position, camera.scale, -1, GM_MIN_SCALE, GM_MAX_SCALE);
+    assert.equal(camera.scale, 12.8);
+    assert.equal(Math.round(camera.position.x + 400 * camera.scale), pointer.x);
+    assert.equal(zoomAround(pointer, {x:0,y:0}, MAX_SCALE, -1).scale, MAX_SCALE);
+});

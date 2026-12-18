@@ -20,7 +20,7 @@ export function createSelection(surface,board,map,gm,api,stateAPI,measurements){
  const soundUnit=()=>cell()/(map.measureValue||1);
  const soundRadius=value=>Math.max(.01,Math.min(1e6,Math.round(value*100)/100));
  const cell=()=>map.gridSize*map.imageScale,origin=()=>({x:(map.gridOffsetX||0)*map.imageScale,y:(map.gridOffsetY||0)*map.imageScale});
- const active=()=>stateAPI.getPath('_tool')==='select'&&!document.querySelector('.grid-calibration-panel')&&document.querySelector('#table-workspace')?.dataset.role!=='streamer';
+ const active=()=>stateAPI.getPath('_tool')==='select'&&stateAPI.getPath('_layer')!=='walls'&&!document.querySelector('.grid-calibration-panel')&&document.querySelector('#table-workspace')?.dataset.role!=='streamer';
  const scope=()=>`${stateAPI.getPath('_layer')||'game'}:${stateAPI.getPath('_tool')}`;
  let selectionScope=scope();
  const inWorkspace=o=>objectInSelectionWorkspace(o,stateAPI.getPath('_layer')||'game');

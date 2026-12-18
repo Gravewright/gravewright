@@ -106,6 +106,9 @@ export function mountShortcuts(table) {
         if (event.defaultPrevented || event.repeat || event.isComposing
             || event.target.closest?.('input,textarea,select,[contenteditable]:not([contenteditable=false])')) return;
         if ([...document.querySelectorAll('[aria-modal=true]')].some(visible)) return;
+        // A live map tool owns its advertised local keys until its overlay is disposed.
+        if ([...document.querySelectorAll('[data-tool-shortcuts]')].some(node => visible(node)
+            && node.dataset.toolShortcuts.split(' ').includes(event.key.toLowerCase()))) return;
         const value = combination(event);
         if (!value) return;
         const available = button => {

@@ -988,6 +988,16 @@ A maioria dos JavaScripts de cada app em `static/` é fonte servida diretamente.
 
 Os caminhos da tabela são relativos a `gravewright/`. Edite fontes e reconstrua os destinos. Evite correções isoladas em chunks minificados ou bibliotecas de terceiros.
 
+Imports de módulos do host usam URLs canônicas sem valores manuais de `?v=`.
+O mapa compartilhado de imports fornece hashes do conteúdo para imports diretos,
+relativos e dinâmicos, incluindo preparação de cenas, tabuleiro e espaço/controlador
+de tokens. Versões fixas na URL ignoram esse mapa e podem combinar um espaço novo
+com um controlador antigo sem os exports necessários. Reinicie o servidor após
+substituir assets da aplicação: o índice de hashes fica em cache durante a vida
+do processo. `tests/e2e/token_asset_versions.py` verifica abertura, troca e recarga
+de cenas enquanto URLs antigas retornam deliberadamente código incompatível.
+
+
 Ferramentas, tabuleiro, catálogos, editores e prévia do Builder mantêm suas URLs
 públicas de entrada e importam módulos ES nomeados de `gravewright_maps/runtime/`,
 seguindo os caminhos de cada recurso nas fontes. Módulos compartilhados têm uma
@@ -1377,6 +1387,23 @@ Para renderização/interação, use cenários relevantes de `tests/e2e/`, inclu
 
 A seleção da cena respeita a aba ativa: Jogo seleciona tokens de jogo e cartas; Paredes seleciona paredes; Iluminação seleciona luzes; Efeitos seleciona efeitos; Som seleciona fontes de som; Imagens seleciona imagens públicas. GM seleciona tokens privados, imagens privadas e regiões. Desenhos e medições são editados pelas ferramentas próprias. Clique, seleção por área, menus de contexto e Selecionar tudo respeitam esse limite; trocar de aba cancela gestos de seleção pendentes.
 
+Em **Paredes → Selecionar**, arraste uma ponta para aumentar, reduzir ou mudar a direção dos segmentos retos de paredes e portas. Pontas unidas se movem juntas; Shift arrasta somente uma ponta. Arrastar o meio do segmento apenas o seleciona. Clique duas vezes em uma parede para inserir um nó; Escape cancela o gesto. Delete/Backspace e **Remover seleção** excluem as paredes e portas selecionadas imediatamente, sem confirmação. A ação separada **Limpar todas as paredes da cena** mantém sua confirmação para a cena inteira.
+
+Ao desenhar paredes manualmente, o botão direito encerra o traçado atual e
+descarta apenas a prévia inacabada. Segmentos concluídos, inclusive um que já
+esteja sendo salvo, permanecem. O clique de cancelamento não abre o menu de
+contexto nem move o mapa; o próximo clique esquerdo começa um novo traçado.
+Fora de um traçado em andamento, o menu do botão direito continua disponível.
+
+Seleções com mais de 500 paredes/portas são removidas em lotes sequenciais de no
+máximo 500 IDs, respeitando os limites do servidor e do WebSocket. Cada lote tem
+seu próprio recibo para repetição; objetos não selecionados nunca são incluídos.
+A ferramenta permanece ocupada até terminar. Se um lote falhar, os próximos
+param, a cena é atualizada e os objetos restantes continuam selecionados com o
+diagnóstico do servidor. Lotes concluídos permanecem aplicados. Fechar o espaço
+de trabalho interrompe os lotes que ainda não foram enviados.
+
+
 A barra superior usa F1–F8 na ordem visual: Jogo, Mestre, Imagens, Som, Efeitos, Paredes, Iluminação e Editar Cena. Esses atalhos globais aparecem nas configurações e podem ser alterados. F5 seleciona Efeitos em vez de recarregar quando a mesa aceita atalhos; Ctrl+R continua disponível para recarregar. Ações ocultas ou indisponíveis não são acionadas, e digitar ou usar um modal não troca de aba.
 
 A barra inferior separa, por padrão, as ferramentas da camada atual dos botões com nome de Chat, Personagens e Combate. O botão Painéis lista os diretórios de cenas e conteúdo, busca, configurações e ferramentas da campanha. As preferências pessoais permitem ordenar, ocultar ou fixar esses controles. As ações e os atalhos originais são preservados: os atalhos funcionam com o menu fechado, e controles indisponíveis continuam indisponíveis. Escape devolve o foco ao botão Painéis; clicar fora ou mover o foco para fora fecha o menu. Em telas estreitas, os controles fixados ocupam linhas adicionais e a lista de painéis permite rolagem.
@@ -1526,9 +1553,10 @@ e a largura da lateral Classic são preferências pessoais do navegador, separad
 por perfil e campanha. Trocar o layout mantém o tabuleiro e os componentes nativos.
 
 Classic mantém o menu superior e os botões originais das ferramentas de cada
-camada à esquerda, centralizados verticalmente sobre o mapa, sem faixa de fundo.
-Os botões também ficam transparentes, sem sombras nem traços inferiores. A
-ferramenta ativa usa a cor da camada; o foco pelo teclado clareia e amplia o ícone.
+camada à esquerda, centralizados verticalmente sobre o mapa em uma dock escura
+com borda discreta, cantos externos arredondados e sombra suave. Os ícones mantêm
+seus tamanhos atuais e os botões de 36px; a ferramenta ativa usa fundo suave e
+borda interna na cor da camada. O foco pelo teclado clareia e amplia o ícone.
 A seta abaixo das ferramentas recolhe ou expande a barra; essa escolha é salva
 nas preferências pessoais de layout. A lateral direita recebe os diretórios reais de Chat,
 Personagens, Cenas, Diários, Itens, Combate e Compêndios. Mapas mentais, Pistas e
@@ -1739,3 +1767,76 @@ esse mesmo ícone, e conjuntos mistos ou personalizados usam um grupo neutro de
 dados. Um título que seja uma fórmula válida mostra a expressão realmente usada;
 nomes personalizados são preservados. Isso também vale para o histórico, sem
 alterar mensagens salvas nem rolar os dados novamente.
+
+## Experimento de classificação de paredes
+
+A varinha da camada Paredes abre [Detectar paredes](wall-training.md): controles compactos no padrão do sistema, pintura sobre o mapa, detecção local com modelo e perfil de características conforme a arquitetura e confirmação explícita da prévia. O zoom do mestre alcança 12,8×.
+
+## Opções de iluminação dinâmica
+
+A janela compartilhada Visibilidade oferece duas configurações da cena no modo
+dinâmico, ambas desmarcadas por padrão. **Manter áreas exploradas** conserva em
+cinza escuro o terreno já visto; tokens, portas, desenhos e efeitos fora da visão
+atual continuam cobertos. A exploração acompanha a visão dos tokens do usuário
+e das fontes de visão compartilhada ativadas, respeitando paredes. A visão livre
+do GM nunca registra exploração; a prévia de visão de token do GM tem memória
+própria. Acender a luz da cena oculta temporariamente a névoa sem adicionar o mapa
+inteiro à exploração.
+
+A exploração é um estado pessoal do navegador, separado por conta, campanha,
+mapa, dimensões e papel de prévia. Uma máscara numérica de cobertura (até 1024
+pixels no lado maior, um bit por célula) sobrevive à recarga no armazenamento
+local; nenhuma imagem do mapa é salva. São mantidos os oito mapas salvos mais
+recentemente. Não há sincronização entre navegadores; desmarcar a opção oculta
+sem apagar o histórico. Falhas no armazenamento mantêm apenas a memória da
+visualização atual.
+
+**Tokens do GM respeitam paredes** aplica as regras existentes de colisão aos
+comandos e prévias de arraste do GM, incluindo teclado e rotas. Portas abertas,
+paredes atravessáveis e elevação mantêm o comportamento existente. A validação
+ocorre no servidor e no cliente. Fora do modo dinâmico ou com a opção desmarcada,
+o movimento do GM continua livre; a colisão dos jogadores não muda. Clientes
+antigos que omitem essas duas configurações preservam os valores salvos.
+
+`tests/e2e/dynamic_exploration.py` verifica pixels reais da névoa, ocultação de
+criaturas, recarga, colisão do GM por arraste/teclado e controles EN/PT-BR/ES com
+dados isolados.
+
+## Acompanhamento de token pela câmera
+
+Mover um token selecionado e controlado mantém seu centro dentro da área útil do
+mapa, reservando espaço para a barra superior, a dock e a lateral Classic. O
+acompanhamento desloca apenas o eixo necessário e preserva o zoom; tokens parados
+e mudanças de seleção não reenquadram a câmera. A seleção múltipla mantém um alvo
+estável em vez de alternar entre tokens. A execução de rotas e movimentos
+confirmados por outro cliente seguem a mesma regra para o dono que selecionou o
+token.
+
+O acompanhamento pelo teclado usa a posição exibida do token sem acrescentar
+animação ou ciclo de aceleração à câmera. A preferência por movimento reduzido
+preserva, portanto, o comportamento instantâneo existente. Durante o arraste, o
+token permanece preso ao cursor até ser solto, quando o acompanhamento retorna.
+Pan manual, zoom pela roda e foco explícito têm prioridade. Requisições de câmera
+são agrupadas por quadro; o carregamento do terreno usa o intervalo existente de
+80 ms da câmera. Trabalho pendente é cancelado ao trocar cena ou seleção e ao
+fechar o mapa. A câmera de outros usuários não é alterada.
+
+`tests/e2e/token_camera.py` verifica teclado, os dois layouts de interface, pan e
+zoom manuais, fim do arraste, movimento do dono e limpeza ao trocar cena com dados
+isolados. A geometria e as regras de seleção têm testes Node específicos.
+
+## Movimento diagonal de tokens
+
+Segure duas setas perpendiculares para mover os tokens selecionados na diagonal.
+Os dois eixos avançam uma célula em uma única operação, com as mesmas verificações
+de paredes e portas usadas no arraste. Setas opostas anulam seu eixo; a repetição
+usa as setas ainda pressionadas. Soltar uma seta mantém o outro eixo na próxima
+repetição. O arraste com o mouse e as rotas com Ctrl+clique aceitam segmentos
+diagonais, preservando o encaixe na grade e a exceção com Alt.
+
+O teclado combina eventos por quadro e guarda no máximo uma repetição enquanto
+um movimento é salvo. Perder foco, focar um editor, trocar ferramenta/seleção e
+encerrar o controle limpam teclas e passos pendentes. `token-arrows.test.js` cobre
+combinações, soltura e salvamentos pendentes; `tests/e2e/token_diagonal.py` verifica
+diagonais pelo teclado e mouse, grade/movimento livre e colisões com portas
+fechadas/abertas usando dados descartáveis.

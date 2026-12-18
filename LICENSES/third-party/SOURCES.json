@@ -1027,5 +1027,194 @@
     "version": "6.3.0",
     "source": "Installed cbor2==6.3.0: cbor2-6.3.0.dist-info/licenses/LICENSE.txt; artifacts pinned in uv.lock",
     "sha256": "a6afd126d8f545a15166a22f25fadff4b9fb4978bbdd17e97d97d950b66d2fef"
+  },
+  {
+    "file": "LICENSES/third-party/python/scikit-learn/COPYING",
+    "package": "scikit-learn",
+    "version": "1.10.0",
+    "source": "Installed scikit-learn==1.10.0: scikit_learn-1.10.0.dist-info/licenses/COPYING; artifacts pinned in uv.lock",
+    "sha256": "8752dfe82d4a768e76ee309b202e7b33906d1ea9004d68cc61564391cc6b1a96"
+  },
+  {
+    "file": "LICENSES/third-party/python/numpy/LICENSE.txt",
+    "package": "numpy",
+    "version": "2.5.5",
+    "source": "Installed numpy==2.5.5: numpy-2.5.5.dist-info/licenses/LICENSE.txt; artifacts pinned in uv.lock",
+    "sha256": "8c3433f4b8b93e30a2b54a376ef8d0576a3e1e8d14b14eb288da0a75e0c99627"
+  },
+  {
+    "file": "LICENSES/third-party/python/numpy/numpy/_core/include/numpy/libdivide/LICENSE.txt",
+    "package": "numpy",
+    "version": "2.5.5",
+    "source": "Installed numpy==2.5.5: numpy-2.5.5.dist-info/licenses/numpy/_core/include/numpy/libdivide/LICENSE.txt; artifacts pinned in uv.lock",
+    "sha256": "fbc539f47d0cf83bc61378080fb873d5c14630126cacbfe754035c3926daa5ec"
+  },
+  {
+    "file": "LICENSES/third-party/python/numpy/numpy/_core/src/common/pythoncapi-compat/COPYING",
+    "package": "numpy",
+    "version": "2.5.5",
+    "source": "Installed numpy==2.5.5: numpy-2.5.5.dist-info/licenses/numpy/_core/src/common/pythoncapi-compat/COPYING; artifacts pinned in uv.lock",
+    "sha256": "3f2c1ffa76383a55ae0aac01c9737cd70050dff63e1f026694fbe9d662573c98"
+  },
+  {
+    "file": "LICENSES/third-party/python/numpy/numpy/_core/src/highway/LICENSE",
+    "package": "numpy",
+    "version": "2.5.5",
+    "source": "Installed numpy==2.5.5: numpy-2.5.5.dist-info/licenses/numpy/_core/src/highway/LICENSE; artifacts pinned in uv.lock",
+    "sha256": "e340270d4f64384569a91d546acb5b094d69ce47f0c015db77abb74dc6f815af"
+  },
+  {
+    "file": "LICENSES/third-party/python/numpy/numpy/_core/src/multiarray/dragon4_LICENSE.txt",
+    "package": "numpy",
+    "version": "2.5.5",
+    "source": "Installed numpy==2.5.5: numpy-2.5.5.dist-info/licenses/numpy/_core/src/multiarray/dragon4_LICENSE.txt; artifacts pinned in uv.lock",
+    "sha256": "f7b14309e5f54e5022b26448eefd419988ada2aec01d3c1162d84a0ea8f21f2c"
+  },
+  {
+    "file": "LICENSES/third-party/python/numpy/numpy/_core/src/npysort/x86-simd-sort/LICENSE.md",
+    "package": "numpy",
+    "version": "2.5.5",
+    "source": "Installed numpy==2.5.5: numpy-2.5.5.dist-info/licenses/numpy/_core/src/npysort/x86-simd-sort/LICENSE.md; artifacts pinned in uv.lock",
+    "sha256": "211e7d737d6179a08f791ebb0a99897ce7cd2457410c542876d125576edfe910"
+  },
+  {
+    "file": "LICENSES/third-party/python/numpy/numpy/_core/src/umath/svml/LICENSE",
+    "package": "numpy",
+    "version": "2.5.5",
+    "source": "Installed numpy==2.5.5: numpy-2.5.5.dist-info/licenses/numpy/_core/src/umath/svml/LICENSE; artifacts pinned in uv.lock",
+    "sha256": "c17011467b4fe6e20fbfbeda4df09e58c2bca5480a063e55735a4000a379aad9"
+  },
+  {
+    "file": "LICENSES/third-party/python/numpy/numpy/fft/pocketfft/LICENSE.md",
+    "package": "numpy",
+    "version": "2.5.5",
+    "source": "Installed numpy==2.5.5: numpy-2.5.5.dist-info/licenses/numpy/fft/pocketfft/LICENSE.md; artifacts pinned in uv.lock",
+    "sha256": "a85ca13fdf90160b64a0698215868c13b74d835ad0a4e2ba44713b8c5058a056"
+  },
+  {
+    "file": "LICENSES/third-party/python/numpy/numpy/linalg/lapack_lite/LICENSE.txt",
+    "package": "numpy",
+    "version": "2.5.5",
+    "source": "Installed numpy==2.5.5: numpy-2.5.5.dist-info/licenses/numpy/linalg/lapack_lite/LICENSE.txt; artifacts pinned in uv.lock",
+    "sha256": "a14cc25e10d40a3aa705b7de2fb764a6535d8ee9b2db4e1724900585457dfd55"
+  },
+  {
+    "file": "LICENSES/third-party/python/numpy/numpy/ma/LICENSE",
+    "package": "numpy",
+    "version": "2.5.5",
+    "source": "Installed numpy==2.5.5: numpy-2.5.5.dist-info/licenses/numpy/ma/LICENSE; artifacts pinned in uv.lock",
+    "sha256": "05f3b88351988ecfad10abe92c0c50e5875c6452d5009a0084cc291551ffcca6"
+  },
+  {
+    "file": "LICENSES/third-party/python/numpy/numpy/random/LICENSE.md",
+    "package": "numpy",
+    "version": "2.5.5",
+    "source": "Installed numpy==2.5.5: numpy-2.5.5.dist-info/licenses/numpy/random/LICENSE.md; artifacts pinned in uv.lock",
+    "sha256": "103166b62b80443afb9eb3488e052ea06be0cff566b908f199e561fde49af19f"
+  },
+  {
+    "file": "LICENSES/third-party/python/numpy/numpy/random/src/distributions/LICENSE.md",
+    "package": "numpy",
+    "version": "2.5.5",
+    "source": "Installed numpy==2.5.5: numpy-2.5.5.dist-info/licenses/numpy/random/src/distributions/LICENSE.md; artifacts pinned in uv.lock",
+    "sha256": "469778be8f33d54e1bcaab28c281cc472916d2d273f835e55bc487d30503face"
+  },
+  {
+    "file": "LICENSES/third-party/python/numpy/numpy/random/src/mt19937/LICENSE.md",
+    "package": "numpy",
+    "version": "2.5.5",
+    "source": "Installed numpy==2.5.5: numpy-2.5.5.dist-info/licenses/numpy/random/src/mt19937/LICENSE.md; artifacts pinned in uv.lock",
+    "sha256": "0e111337b25494a773106695f0e799f642b8567aaacca4f116a74a8177179156"
+  },
+  {
+    "file": "LICENSES/third-party/python/numpy/numpy/random/src/pcg64/LICENSE.md",
+    "package": "numpy",
+    "version": "2.5.5",
+    "source": "Installed numpy==2.5.5: numpy-2.5.5.dist-info/licenses/numpy/random/src/pcg64/LICENSE.md; artifacts pinned in uv.lock",
+    "sha256": "e7d4f4fb20358f314210a892ae17351e04993813646f697ec387385ca2a36918"
+  },
+  {
+    "file": "LICENSES/third-party/python/numpy/numpy/random/src/philox/LICENSE.md",
+    "package": "numpy",
+    "version": "2.5.5",
+    "source": "Installed numpy==2.5.5: numpy-2.5.5.dist-info/licenses/numpy/random/src/philox/LICENSE.md; artifacts pinned in uv.lock",
+    "sha256": "6f5828a57223d4cc7f8ea505a2623e7b978b242752c1515e355f46ba2cec1800"
+  },
+  {
+    "file": "LICENSES/third-party/python/numpy/numpy/random/src/sfc64/LICENSE.md",
+    "package": "numpy",
+    "version": "2.5.5",
+    "source": "Installed numpy==2.5.5: numpy-2.5.5.dist-info/licenses/numpy/random/src/sfc64/LICENSE.md; artifacts pinned in uv.lock",
+    "sha256": "9d4098846018319cd68e228ee6220361787f73bccbf00237a85e4fc9621b998f"
+  },
+  {
+    "file": "LICENSES/third-party/python/numpy/numpy/random/src/splitmix64/LICENSE.md",
+    "package": "numpy",
+    "version": "2.5.5",
+    "source": "Installed numpy==2.5.5: numpy-2.5.5.dist-info/licenses/numpy/random/src/splitmix64/LICENSE.md; artifacts pinned in uv.lock",
+    "sha256": "268b0ca06759d31ea3ca68dd35f20e877916e927b1c2a835e4592a3c4354b1f9"
+  },
+  {
+    "file": "LICENSES/third-party/python/scipy/LICENSE.txt",
+    "package": "scipy",
+    "version": "1.18.1",
+    "source": "Installed scipy==1.18.1: scipy-1.18.1.dist-info/LICENSE.txt; artifacts pinned in uv.lock",
+    "sha256": "17e7db9ffa4913121fa2df484633a362456a482da736c99db4711a98473770ea"
+  },
+  {
+    "file": "LICENSES/third-party/python/scipy/scipy/_lib/_uarray/LICENSE",
+    "package": "scipy",
+    "version": "1.18.1",
+    "source": "Installed scipy==1.18.1: scipy/_lib/_uarray/LICENSE; artifacts pinned in uv.lock",
+    "sha256": "c80c39b5fce06ba4897e14e0b0a88b54458334d951eb1361402ffad2cfb863b4"
+  },
+  {
+    "file": "LICENSES/third-party/python/scipy/scipy/fft/_duccfft/LICENSE.md",
+    "package": "scipy",
+    "version": "1.18.1",
+    "source": "Installed scipy==1.18.1: scipy/fft/_duccfft/LICENSE.md; artifacts pinned in uv.lock",
+    "sha256": "c254b2b5fd30ae3c89d36ba061730563b9760fca04f1b746a1b2c3157da2c789"
+  },
+  {
+    "file": "LICENSES/third-party/python/scipy/scipy/integrate/LICENSE_DOP",
+    "package": "scipy",
+    "version": "1.18.1",
+    "source": "Installed scipy==1.18.1: scipy/integrate/LICENSE_DOP; artifacts pinned in uv.lock",
+    "sha256": "ed9bf58c6d74d3fad9d92d1d67d9bff8141d8ab60de784516b0711364fd43357"
+  },
+  {
+    "file": "LICENSES/third-party/python/scipy/scipy/spatial/qhull_src/COPYING_QHULL.txt",
+    "package": "scipy",
+    "version": "1.18.1",
+    "source": "Installed scipy==1.18.1: scipy/spatial/qhull_src/COPYING_QHULL.txt; artifacts pinned in uv.lock",
+    "sha256": "106d55c931fd6a84822e5345d900273d059f1c27310d02567ccb313c5d18c55d"
+  },
+  {
+    "file": "LICENSES/third-party/python/joblib/LICENSE.txt",
+    "package": "joblib",
+    "version": "1.6.0",
+    "source": "Installed joblib==1.6.0: joblib-1.6.0.dist-info/licenses/LICENSE.txt; artifacts pinned in uv.lock",
+    "sha256": "42612911c1872c5e4b43f6ae0e8ee59467cd350332241cf72ce90640264fae6a"
+  },
+  {
+    "file": "LICENSES/third-party/python/threadpoolctl/LICENSE",
+    "package": "threadpoolctl",
+    "version": "3.8.0",
+    "source": "Installed threadpoolctl==3.8.0: threadpoolctl-3.8.0.dist-info/licenses/LICENSE; artifacts pinned in uv.lock",
+    "sha256": "ecd5f3320c3064582c4ebd53e413d8cd3ee5bb85f039e4137a3e9d3497a43cd4"
+  },
+  {
+    "file": "LICENSES/third-party/python/cloudpickle/LICENSE",
+    "package": "cloudpickle",
+    "version": "3.1.3",
+    "source": "Installed cloudpickle==3.1.3: cloudpickle-3.1.3.dist-info/licenses/LICENSE; artifacts pinned in uv.lock",
+    "sha256": "3029ea34173e9fdc233ad315dc6b100bd1ea71f529b1c1af97664a272fdc55f5"
+  },
+  {
+    "file": "LICENSES/third-party/python/narwhals/LICENSE.md",
+    "package": "narwhals",
+    "version": "2.31.0",
+    "source": "Installed narwhals==2.31.0: narwhals-2.31.0.dist-info/licenses/LICENSE.md; artifacts pinned in uv.lock",
+    "sha256": "811445f30147b8f0c9d444c9025fd528f9532c54b7b83f6e2368473dc91cfdf0"
   }
 ]

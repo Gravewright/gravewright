@@ -1,7 +1,8 @@
+import { cameraArea, followViewport } from "../model/camera-follow.js";
 import { observed, prefetchSnapshot } from "../model/prefetch-metrics.js";
 import { tileBlobCache } from "../model/tile-blob-cache.js";
 import { pingShapes, PING_DURATION } from "../model/map-ping.js";
-import { GM_MIN_SCALE, LONG_PRESS_MS, MAX_SCALE, movedBeyondThreshold, zoomAround } from "../model/board-input.js";
+import { GM_MIN_SCALE, GM_MAX_SCALE, LONG_PRESS_MS, MAX_SCALE, movedBeyondThreshold, zoomAround } from "../model/board-input.js";
 import { PRIORITY, TileScheduler } from "../model/tile-scheduler.js";
 import { fitToSurface, planTiles, regionTileUrls, sameRegion, visibleRange, worldPoint } from "../model/board-view.js";
 import { StableRegionHeartbeat } from "../model/stable-region-heartbeat.js";
@@ -271,12 +272,13 @@ export function createBoard(element, options, emit) {
         return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
     }
     function onWheel(event) {
+        pauseTokenFollow();
         cancelCameraFocus();
         const engine = board;
         if (!engine)
             return;
         const view = engine.viewport();
-        const next = zoomAround(surfacePoint(event), { x: view.x, y: view.y }, view.scale, event.deltaY, props.gm ? GM_MIN_SCALE : undefined);
+        const next = zoomAround(surfacePoint(event), { x: view.x, y: view.y }, view.scale, event.deltaY, props.gm ? GM_MIN_SCALE : undefined, props.gm ? GM_MAX_SCALE : undefined);
         engine.setViewport({ x: next.position.x, y: next.position.y, scale: next.scale });
         refreshTiles();
     }
@@ -286,9 +288,53 @@ export function createBoard(element, options, emit) {
         clearTimeout(press.timer);
         press = undefined;
     }
+    let followFrame = 0, followPoint, followPausedUntil = 0, followTilesTimer;
+    function cancelTokenFollow() {
+        cancelAnimationFrame(followFrame);
+        followFrame = 0;
+        followPoint = undefined;
+    }
+    function clearFollowTiles() {
+        clearTimeout(followTilesTimer);
+        followTilesTimer = undefined;
+    }
+    function pauseTokenFollow() {
+        cancelTokenFollow();
+        clearFollowTiles();
+        followPausedUntil = performance.now() + 250;
+    }
+    function followToken(point) {
+        if (disposed || !board || panning || focusFrame || performance.now() < followPausedUntil) return;
+        followPoint = point;
+        if (followFrame) return;
+        followFrame = requestAnimationFrame(() => {
+            followFrame = 0;
+            if (disposed || !board || panning || focusFrame || !followPoint) return;
+            const bounds = element.getBoundingClientRect();
+            const obstacles = [...document.querySelectorAll('.game-menubar,.game-dock,.classic-sidebar')]
+                .filter(node => node.getClientRects().length && getComputedStyle(node).visibility !== 'hidden')
+                .map(node => {
+                    const rect = node.getBoundingClientRect();
+                    return {left: rect.left - bounds.left, top: rect.top - bounds.top,
+                        right: rect.right - bounds.left, bottom: rect.bottom - bounds.top};
+                });
+            const next = followViewport(board.viewport(), followPoint, cameraArea(board.surface, obstacles));
+            followPoint = undefined;
+            if (!next) return;
+            board.setViewport(next);
+            overlayView.value = {...next};
+            // Reuse the camera-focus tile cadence without starting a second movement animation.
+            followTilesTimer ??= setTimeout(() => {
+                followTilesTimer = undefined;
+                if (!disposed) refreshTiles();
+            }, 80);
+        });
+    }
     let focusFrame = 0;
     function cancelCameraFocus() { cancelAnimationFrame(focusFrame); focusFrame = 0; }
     function focusCamera(world, minimumScale = 0) {
+        cancelTokenFollow();
+        clearFollowTiles();
         const engine = board;
         if (!engine)
             return;
@@ -367,6 +413,7 @@ export function createBoard(element, options, emit) {
         else if (event.button === 0)
             beginPress(event);
         else if (event.button === 1 || event.button === 2) {
+            pauseTokenFollow();
             if (event.button === 1)
                 event.preventDefault();
             cancelPress();
@@ -484,6 +531,8 @@ export function createBoard(element, options, emit) {
         if ('label' in next)
             board?.setLabel(props.label);
         if (changed && !sameScene) {
+            cancelTokenFollow();
+            clearFollowTiles();
             cancelCameraFocus();
             await render();
         } else {
@@ -503,13 +552,15 @@ export function createBoard(element, options, emit) {
                 applySceneLayers();
         }
     }
-    return { viewport, worldAt, drawingOverlay(active){props.drawingOverlay=active;sceneLayers?.setDrawingOverlay(active);}, editingLayer(layer){props.editingLayer=layer;sceneLayers?.setEditingLayer(layer);}, previewSelection(value){sceneLayers?.previewSelection(value);}, previewImage(value){sceneLayers?.previewImage(value);}, previewCard(value){sceneLayers?.previewCard(value);}, warm, hint(value) { warm(value.region, value.expires_at_ms, observed(value)); }, streamingStats: prefetchSnapshot, prioritize, ping, ready: readyPromise, update, destroy({preservePrefetch = false} = {}) {
+    return { viewport, worldAt, followToken, cancelTokenFollow, drawingOverlay(active){props.drawingOverlay=active;sceneLayers?.setDrawingOverlay(active);}, editingLayer(layer){props.editingLayer=layer;sceneLayers?.setEditingLayer(layer);}, previewSelection(value){sceneLayers?.previewSelection(value);}, previewImage(value){sceneLayers?.previewImage(value);}, previewCard(value){sceneLayers?.previewCard(value);}, warm, hint(value) { warm(value.region, value.expires_at_ms, observed(value)); }, streamingStats: prefetchSnapshot, prioritize, ping, ready: readyPromise, update, destroy({preservePrefetch = false} = {}) {
             if (!preservePrefetch) tileBlobCache.clear();
             for (const [name, listener] of Object.entries(listeners))
                 element.removeEventListener(name, listener);
             window.removeEventListener("keydown", shiftPing);
             window.removeEventListener("keyup", shiftPing);
             stopRenderProfile();
+            cancelTokenFollow();
+            clearFollowTiles();
             cancelCameraFocus();
             for (const frame of pingFrames)
                 cancelAnimationFrame(frame);

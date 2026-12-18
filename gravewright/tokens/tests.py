@@ -210,6 +210,42 @@ class TokenTests(TransactionTestCase):
                 {"actorId": str(self.actor.pk), "gridX": float("nan"), "gridY": 0},
             )
 
+    def test_gm_collision_option_applies_to_commands_and_drag_previews(self):
+        from gravewright.maps.models import SceneState
+        token = self.place()
+        wall = SceneObject.objects.create(scene=self.map, kind="walls", data={
+            "x1": 210, "x2": 210, "y1": 0, "y2": 500, "kind": "door",
+            "door_state": "closed", "movement_behavior": "block",
+        })
+        env = SceneState.objects.create(scene=self.map, lighting={
+            "mode": "dynamic", "restrict_gm_movement": True,
+        })
+        value = {"id": str(token.pk), "gridX": 5, "gridY": 1, "expectedVersion": token.version}
+        for user in (self.gm, self.player):
+            with self.assertRaisesMessage(MapError, "Movement blocked by a wall."):
+                self.cmd("move", value, user)
+            with self.assertRaisesMessage(MapError, "Movement blocked by a wall."):
+                services.preview(self.campaign.pk, user.pk, self.map.pk, [value], {})
+        token.refresh_from_db()
+        self.assertEqual(token.grid_x, 1)
+        # Routes around walls and open doors remain usable while testing as GM.
+        route = {**value, "path": [[1, 8], [5, 8]]}
+        self.assertEqual(services.preview(self.campaign.pk, self.gm.pk, self.map.pk, [route], {})[0]["gridX"], 5)
+        wall.data["door_state"] = "open"
+        wall.save()
+        self.cmd("move", value)
+        token.refresh_from_db()
+        wall.data["door_state"] = "closed"
+        wall.save()
+        value.update(gridX=1, expectedVersion=token.version)
+        for mode, enabled in (("dynamic", False), ("manual", True), ("none", True)):
+            env.lighting.update(mode=mode, restrict_gm_movement=enabled)
+            env.save()
+            self.assertEqual(services.preview(self.campaign.pk, self.gm.pk, self.map.pk, [value], {})[0]["gridX"], 1)
+            with self.assertRaisesMessage(MapError, "Movement blocked by a wall."):
+                services.preview(self.campaign.pk, self.player.pk, self.map.pk, [value], {})
+        self.cmd("move", value)
+
     def test_hidden_conditions_bars_and_vision_are_recipient_specific(self):
         t = self.place()
         self.cmd(

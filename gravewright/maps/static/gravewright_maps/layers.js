@@ -249,7 +249,7 @@ export function createLayers(surface, board, map, gm, initial) {
     menu = document.createElement("menu");
     menu.className = "gw-folder-menu directory-context-menu";
     menu.setAttribute("role", "menu");
-    menu.setAttribute("aria-label", "Wall actions");
+    menu.setAttribute("aria-label", translator.t("Wall actions"));
     menu.dataset.id = view.context.wall.id;
     menu.style.zIndex = 1500;
     menu.style.left =
@@ -287,7 +287,7 @@ export function createLayers(surface, board, map, gm, initial) {
     for (const [name, label, action] of items) {
       const li = document.createElement("li"),
         b = document.createElement("button");
-      b.append(icon(name), document.createTextNode(label));
+      b.append(icon(name), document.createTextNode(translator.t(label)));
       if (name === "Trash") b.className = "is-danger";
       if (name === "Clipboard") b.disabled = !view.clipboard.length;
       b.onclick = action;
@@ -305,7 +305,7 @@ export function createLayers(surface, board, map, gm, initial) {
         active = gm && getPath("_layer") === "walls";
       walls.hidden = !active;
       walls.style.display = active ? "" : "none";
-      walls.style.pointerEvents = getPath('_tool') === 'select' ? 'none' : '';
+      walls.style.pointerEvents = '';
       walls.classList.toggle(
         "wall-workspace--measure",
         getPath("_tool") === "measure",
@@ -326,6 +326,8 @@ export function createLayers(surface, board, map, gm, initial) {
                   : "#dfba75"
               : wallPreset(w).color;
           const group = node("g", {
+            "data-wall-id": w.id,
+            "data-wall-selected": String(view.selected.includes(w.id)),
             style: `color:${color}`,
             "aria-label": w.kind === "door" ? "Door" : wallPreset(w).name,
             role: "button",
@@ -358,6 +360,9 @@ export function createLayers(surface, board, map, gm, initial) {
           for (const n of [1, 2])
             group.append(
               node("circle", {
+                "data-wall-node": w.id,
+                "data-endpoint": n,
+                cursor: view.busy ? "wait" : "grab",
                 cx: w["x" + n],
                 cy: w["y" + n],
                 r: 4 / v.scale,

@@ -168,7 +168,7 @@ def check_browser(base, seed, output, executable, db_snapshot):
             rail_box = rail.bounding_box()
             stage_box = gm.locator('.game-table__stage').bounding_box()
             assert abs(rail_box['y'] + rail_box['height'] / 2 - (stage_box['y'] + stage_box['height'] / 2)) < 2
-            assert rail.evaluate('el => getComputedStyle(el).backgroundColor') == 'rgba(0, 0, 0, 0)'
+            assert rail.evaluate('el => getComputedStyle(el).backgroundColor') != 'rgba(0, 0, 0, 0)'
             assert stage_box['x'] == 0
             assert visible_tabs(gm) == ['chat', 'scenes', 'actors', 'journals', 'combat'], visible_tabs(gm)
             single_row(gm)
@@ -335,7 +335,7 @@ def check_browser(base, seed, output, executable, db_snapshot):
             assert abs(chat.bounding_box()['width'] - chosen_width) < 2
             gm.screenshot(path=str(output / 'classic-desktop.png'))
             cases.append('Resizing, minimization and switching preserve runtime nodes and drafts; layout and width survive reload')
-            cases.append('Transparent tools stay vertically centered; keyboard collapse survives layout switching and reload')
+            cases.append('Framed tool dock stays vertically centered; keyboard collapse survives layout switching and reload')
 
             # The bar must follow the same preferences as the original dock.
             menu = house(gm)

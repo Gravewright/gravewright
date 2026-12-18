@@ -8,7 +8,7 @@ Na 0.4.1, os avisos de Django 6.1.4, Autobahn 26.11.2, Twisted 26.10.0, MessageP
 
 ## Evidências e cobertura
 
-- Python: todos os **44 pacotes de terceiros** em [uv.lock](uv.lock), incluindo dependências diretas, opcionais, transitivas, de desenvolvimento e condicionadas à plataforma. Quarenta distribuições instaladas correspondem exatamente às versões originalmente fixadas. O aviso do Pillow foi posteriormente atualizado a partir do seu **wheel 13.0.0 para Windows e CPython 3.14**, baixado da URL do lock e conferido por SHA-256. Os wheels de `tzdata` e `u-msgpack-python` foram baixados das URLs do lock e conferidos pelos hashes SHA-256; não foi necessário instalá-los. Os dois pacotes opcionais de `vips` foram instalados posteriormente pelo lock atualizado em um ambiente Windows isolado; os avisos nativos também vêm dos arquivos libvips upstream correspondentes e dos fontes versionados dos componentes.
+- Python: os **44 pacotes de terceiros** originais em [uv.lock](uv.lock) (as adições posteriores estão listadas abaixo), incluindo dependências diretas, opcionais, transitivas, de desenvolvimento e condicionadas à plataforma. Quarenta distribuições instaladas correspondem exatamente às versões originalmente fixadas. O aviso do Pillow foi posteriormente atualizado a partir do seu **wheel 13.0.0 para Windows e CPython 3.14**, baixado da URL do lock e conferido por SHA-256. Os wheels de `tzdata` e `u-msgpack-python` foram baixados das URLs do lock e conferidos pelos hashes SHA-256; não foi necessário instalá-los. Os dois pacotes opcionais de `vips` foram instalados posteriormente pelo lock atualizado em um ambiente Windows isolado; os avisos nativos também vêm dos arquivos libvips upstream correspondentes e dos fontes versionados dos componentes.
 - Mapas: todas as **39 dependências npm** em [package-lock.json](gravewright/maps/frontend/package-lock.json), incluindo 26 builds opcionais do esbuild por plataforma. O [inventário do bundle](gravewright/maps/static/gravewright_maps/vendor/packages.json) identifica oito pacotes usados na compilação dos mapas.
 - Diários: todos os **38 pacotes** do [inventário do editor](gravewright/journals/static/gravewright_journals/vendor/packages.json), além do PDF.js e do core-js embutido em seus arquivos.
 - Outros materiais: Datastar servido localmente, 247 ícones SVG do Phosphor, avisos preservados da interface original e o modelo de PDF incluído.
@@ -263,3 +263,17 @@ os sons de portas de **Anthousai**, **soundmary** e **BenjaminNelan** usam
 alterações para reprodução local na instalação. URLs de origem, hashes, durações
 e textos completos das licenças acompanham os arquivos. Suas licenças permanecem
 separadas da licença do núcleo.
+
+## Execução do Extra Trees
+
+A detecção de paredes usa scikit-learn e as sete novas distribuições de execução fixadas abaixo. Os avisos copiados incluem os componentes incorporados nas distribuições instaladas de NumPy e SciPy; os textos originais das licenças estão intactos.
+
+| Pacote | Versão | Licença | Avisos |
+| --- | --- | --- | --- |
+| scikit-learn | 1.10.0 | `BSD-3-Clause` | [scikit-learn](LICENSES/third-party/python/scikit-learn/) |
+| numpy | 2.5.5 | `BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0` | [numpy](LICENSES/third-party/python/numpy/) |
+| scipy | 1.18.1 | `BSD-3-Clause and bundled component notices` | [scipy](LICENSES/third-party/python/scipy/) |
+| joblib | 1.6.0 | `BSD-3-Clause` | [joblib](LICENSES/third-party/python/joblib/) |
+| threadpoolctl | 3.8.0 | `BSD-3-Clause` | [threadpoolctl](LICENSES/third-party/python/threadpoolctl/) |
+| cloudpickle | 3.1.3 | `BSD-3-Clause` | [cloudpickle](LICENSES/third-party/python/cloudpickle/) |
+| narwhals | 2.31.0 | `MIT` | [narwhals](LICENSES/third-party/python/narwhals/) |

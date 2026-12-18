@@ -446,6 +446,29 @@ class MapTests(TransactionTestCase):
             rid,
         )
 
+    def test_dynamic_options_are_validated_persisted_and_preserved_for_legacy_clients(self):
+        from gravewright.maps.models import SceneState
+        m = self.upload()
+        scene = m["id"]
+        values = {"mode": "dynamic", "darkness": .75, "lights_out": True,
+                  "remember_exploration": True, "restrict_gm_movement": True}
+        self.object_command(scene, "lighting", "update", values)
+        for key in ("remember_exploration", "restrict_gm_movement"):
+            self.assertIs(SceneState.objects.get(scene_id=scene).lighting[key], True)
+            with self.assertRaises(services.MapError):
+                self.object_command(scene, "lighting", "update", {**values, key: "false"})
+        with self.assertRaises(services.MapError):
+            self.object_command(scene, "lighting", "update", values, self.player)
+        self.object_command(scene, "lighting", "update", {"mode": "manual", "darkness": .5, "lights_out": False})
+        self.client.force_login(self.player)
+        state = self.client.get(f"/api/maps/{scene}/state").json()
+        self.assertIs(state["lighting"]["remember_exploration"], True)
+        self.assertIs(state["lighting"]["restrict_gm_movement"], True)
+        self.assertEqual(state["viewerId"], str(self.player.pk))
+        self.object_command(scene, "lighting", "update", {**values,
+            "remember_exploration": False, "restrict_gm_movement": False})
+        self.assertIs(SceneState.objects.get(scene_id=scene).lighting["remember_exploration"], False)
+
     def test_effects_source_limits_permissions_and_atomic_mixed_selection(self):
         from gravewright.maps.models import SceneObject
 

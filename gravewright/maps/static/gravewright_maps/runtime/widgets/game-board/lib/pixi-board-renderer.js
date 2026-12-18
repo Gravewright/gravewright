@@ -1,4 +1,5 @@
 // widgets/game-board/lib/pixi-board-renderer.js
+import { ExploredTerrain } from "./explored-terrain.js";
 import { tileBlobCache } from "../model/tile-blob-cache.js";
 import "/static/gravewright_maps/vendor/pixi.js";
 import { Assets, Container, Graphics, Mesh, MeshGeometry, Sprite, Text, Texture } from "/static/gravewright_maps/vendor/pixi.js";
@@ -40,6 +41,7 @@ var PixiBoardRenderer = class {
   #wanted = /* @__PURE__ */ new Map();
   #destroyed = false;
   #renderFrame = 0;
+  #exploredTerrain;
   #contextRestored = () => {
     const pending = [this.#application.stage];
     while (pending.length) {
@@ -55,7 +57,10 @@ var PixiBoardRenderer = class {
     if (this.#destroyed || this.#renderFrame) return;
     this.#renderFrame = requestAnimationFrame(() => {
       this.#renderFrame = 0;
-      if (!this.#destroyed) this.#application.render();
+      if (!this.#destroyed) {
+        this.#exploredTerrain?.sync(this.#tiles, this.#layers.get("native:images")?.container);
+        this.#application.render();
+      }
     });
   }
   constructor(application, label) {
@@ -84,6 +89,19 @@ var PixiBoardRenderer = class {
   renderToTexture(container, target) {
     if (this.#destroyed) return;
     this.#application.renderer.render({ container, target, clear: true, clearColor: [0, 0, 0, 0] });
+  }
+  exploredTerrain(texture, scale, width, height) {
+    if (!texture) {
+      this.#exploredTerrain?.destroy();
+      this.#exploredTerrain = void 0;
+    } else {
+      if (!this.#exploredTerrain) {
+        this.#exploredTerrain = new ExploredTerrain();
+        this.#world.addChild(this.#exploredTerrain.container);
+      }
+      this.#exploredTerrain.update(texture, scale, width, height);
+    }
+    this.invalidate();
   }
   setViewport(view) {
     this.#world.position.set(view.x, view.y);
@@ -262,6 +280,7 @@ var PixiBoardRenderer = class {
   destroy() {
     if (this.#destroyed)
       return;
+    this.exploredTerrain(null);
     this.#destroyed = true;
     this.#application.canvas.removeEventListener("webglcontextrestored", this.#contextRestored);
     cancelAnimationFrame(this.#renderFrame);

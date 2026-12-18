@@ -1,3 +1,4 @@
+import { ExploredTerrain } from './explored-terrain.js';
 import { tileBlobCache } from "../model/tile-blob-cache.js";
 // Pixi builds its shader and uniform sync code with `new Function`, which the server's
 // Content-Security-Policy forbids (`script-src 'self'`, no `unsafe-eval`). This entry swaps those
@@ -56,6 +57,7 @@ export class PixiBoardRenderer {
     #wanted = new Map();
     #destroyed = false;
     #renderFrame = 0;
+    #exploredTerrain;
     #contextRestored = () => {
         // Pixi returns text canvases to its pool after upload. Recreate their
         // pixels rather than uploading a canvas that has since been cleared.
@@ -73,7 +75,10 @@ export class PixiBoardRenderer {
         if (this.#destroyed || this.#renderFrame) return;
         this.#renderFrame = requestAnimationFrame(() => {
             this.#renderFrame = 0;
-            if (!this.#destroyed) this.#application.render();
+            if (!this.#destroyed) {
+                this.#exploredTerrain?.sync(this.#tiles, this.#layers.get("native:images")?.container);
+                this.#application.render();
+            }
         });
     }
     constructor(application, label) {
@@ -106,6 +111,19 @@ export class PixiBoardRenderer {
     renderToTexture(container, target) {
         if (this.#destroyed) return;
         this.#application.renderer.render({ container, target, clear: true, clearColor: [0, 0, 0, 0] });
+    }
+    exploredTerrain(texture, scale, width, height) {
+        if (!texture) {
+            this.#exploredTerrain?.destroy();
+            this.#exploredTerrain = undefined;
+        } else {
+            if (!this.#exploredTerrain) {
+                this.#exploredTerrain = new ExploredTerrain();
+                this.#world.addChild(this.#exploredTerrain.container);
+            }
+            this.#exploredTerrain.update(texture, scale, width, height);
+        }
+        this.invalidate();
     }
     setViewport(view) {
         this.#world.position.set(view.x, view.y);
@@ -278,6 +296,7 @@ export class PixiBoardRenderer {
     destroy() {
         if (this.#destroyed)
             return;
+        this.exploredTerrain(null);
         this.#destroyed = true;
         this.#application.canvas.removeEventListener('webglcontextrestored', this.#contextRestored);
         cancelAnimationFrame(this.#renderFrame);

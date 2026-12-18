@@ -1,5 +1,5 @@
 import { onForeignDrop } from "/static/gravewright_actors/tree-drag.js";
-import { tokenController, createTokenTeleports, createTokenSnapshots } from "./controller.js?v=token-saving-1";
+import { tokenController, createTokenTeleports, createTokenSnapshots, TokenCamera } from "./controller.js";
 import { getPath } from "/static/gravewright_web/vendor/datastar-1.0.3.js";
 import { node, patchSVG } from "/static/gravewright_maps/layers.js";
 import { clone, icon, context } from "/static/gravewright_actors/workspace.js";
@@ -7,6 +7,7 @@ import { openSheet } from "/static/gravewright_actors/sheet.js";
 import { openPermissions } from '/static/gravewright_table/permissions.js';
 import { quickControls, conditionLayout, conditionTooltip, conditionDurationFields } from './quick-controls.js';
 export function createTokens(surface, board, map, gm, initial) {
+  const camera = new TokenCamera();
   const teleports = createTokenTeleports();
   const snapshots = createTokenSnapshots();
   const campaign = document.getElementById("table-workspace").dataset.tableId,
@@ -103,6 +104,7 @@ export function createTokens(surface, board, map, gm, initial) {
       systemId: state.systemId || document.getElementById("table-workspace").dataset.systemId || "",
       scene: map,
       gm,
+      restrictGmMovement: state.lighting.mode === "dynamic" && state.lighting.restrict_gm_movement === true,
       layer: getPath('_layer') || 'game',
       cell: g.cell,
       width: Math.max(0, map.width - g.x),
@@ -459,6 +461,7 @@ export function createTokens(surface, board, map, gm, initial) {
     const changed = JSON.stringify(selection) !== JSON.stringify(window.gravewrightTokenSelection);
     window.gravewrightTokenSelection = selection;
     window.gravewrightTokenState = {tokens: rows};
+    if (changed) board.cancelTokenFollow?.();
     if (changed) window.dispatchEvent(new CustomEvent('gravewright:token-selection'));
     const v = controller.view,
       p = props(),
@@ -776,6 +779,9 @@ export function createTokens(surface, board, map, gm, initial) {
         detail: { sceneId: map.id, vision: presentation.tokenPresentation.vision },
       }));
     }
+    const follow = camera.update({...v, interactive: v.interactive && !selectionPreview}, g, gm);
+    if (follow) board.followToken?.(follow);
+    else if (!v.interactive || selectionPreview) board.cancelTokenFollow?.();
     dialog(v);
   }
   const motion = (e) => controller.receiveMotion(e.detail),
@@ -894,6 +900,7 @@ export function createTokens(surface, board, map, gm, initial) {
     destroy() {
       if (closed) return;
       closed = true;
+      board.cancelTokenFollow?.();
       teleports.clear();
       snapshots.clear();
       quick.destroy();
