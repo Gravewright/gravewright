@@ -25,8 +25,14 @@ def control(row, who):
 
 
 def get(value, who):
+    query = Token.objects.select_related("actor", "scene")
+    if who.role == "gm":
+        # Read collision settings with the token, without loading large fog/drawing data.
+        query = query.select_related("scene__environment").defer(
+            "scene__environment__fog", "scene__environment__drawings"
+        )
     t = (
-        Token.objects.select_related("actor", "scene")
+        query
         .filter(pk=identifier(value), scene__campaign_id=who.campaign_id)
         .first()
     )

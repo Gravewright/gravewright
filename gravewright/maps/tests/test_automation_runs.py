@@ -164,9 +164,14 @@ class AutomationRunTests(TestCase):
         self.assertEqual(result, {"wallId": str(self.door_object.pk), "sprite": False})
         self.door_object.refresh_from_db()
         self.assertNotIn("sprite", self.door_object.data)
-        # Requesting the current state runs only the interaction graph.
+        # The GM explicitly unlocks before triggering the ordinary interaction.
         self.command("locked", action="update", version=self.door_object.version)
-        self.command("locked")
+        with self.assertRaisesMessage(services.MapError, "cannot be operated"):
+            self.command("locked")
+        self.door_object.refresh_from_db()
+        self.command("closed", action="update", version=self.door_object.version)
+        # Requesting the current state runs only the interaction graph.
+        self.command("closed")
         self.assertEqual([event["event"] for event in self.runs()[0]["events"]], ["interact"])
         for action, data in (("pause", {"paused": "yes"}), ("clear-sprite", {"wall_id": str(self.light_object.pk)}), ("other", {})):
             with self.subTest(action=action), self.assertRaises(services.MapError):
