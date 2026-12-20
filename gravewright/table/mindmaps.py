@@ -161,12 +161,17 @@ def _gm(who):
 
 
 def can_read(row, who):
-    return who.role == 'gm' or row.visibility == 'players' or (
-        who.role == 'player' and str(who.user_id) in row.editor_ids)
+    from .ownership import allows, tool_grants
+    grants = tool_grants(who, 'mindmaps', row)
+    return who.role == 'gm' or ((row.visibility == 'players' or (
+        who.role == 'player' and allows(grants, who, edit=True)))
+        and allows(grants, who))
 
 
 def can_edit(row, who):
-    return who.role == 'gm' or who.role == 'player' and str(who.user_id) in row.editor_ids
+    from .ownership import allows, tool_grants
+    return who.role == 'gm' or (who.role == 'player' and can_read(row, who) and
+        allows(tool_grants(who, 'mindmaps', row), who, edit=True))
 
 
 def get(value, who):
@@ -295,7 +300,11 @@ def command(who, action, payload):
             raise MapError(_INVALID)
         row.visibility = payload['visibility']
     if 'editorIds' in payload:
+        previous_editors = row.editor_ids
         row.editor_ids = _editors(payload['editorIds'], who)
+        if action != 'create' and set(previous_editors) != set(row.editor_ids):
+            from .ownership import sync_tool_editors
+            sync_tool_editors(who, 'mindmaps', row)
     if 'scopeSceneId' in payload:
         row.scene = scene(_uuid(payload['scopeSceneId']), who) if payload['scopeSceneId'] is not None else None
     if 'document' in payload:

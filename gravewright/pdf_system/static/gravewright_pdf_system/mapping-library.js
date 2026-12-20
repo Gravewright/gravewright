@@ -40,7 +40,6 @@ export function createMappingLibrary({ root, controller, campaign, t }) {
     modal.setAttribute("aria-labelledby", title.id);
     const close = button("close", "Close"); header.append(title, close);
     const body = node("div", { class: "table-form-modal__body" });
-    body.append(node("p", { class: "pdf-mapping-library__hint" }, t("Reuse fields, token bindings and formulas without copying PDFs or character values.")));
     const name = node("input", { type: "text", maxlength: "120", "data-pdf-library-name": "", translate: "no" });
     const nameLabel = node("label"); nameLabel.append(node("span", {}, t("Template name")), name);
     const list = node("select", { size: "5", "data-pdf-library-list": "", "aria-label": t("Saved mapping templates") });
@@ -56,7 +55,7 @@ export function createMappingLibrary({ root, controller, campaign, t }) {
     several.append(node("summary", {}, t("Apply to several characters")));
     const targets = node("div", { class: "pdf-mapping-library__targets", "data-pdf-library-targets": "" });
     const applySeveral = button("apply-many", "Apply to selected characters");
-    several.append(node("p", { class: "pdf-mapping-library__hint" }, t("Character names, values and PDFs are preserved. Token snapshots keep their own layouts.")), targets, applySeveral);
+    several.append(targets, applySeveral);
     const status = node("p", { role: "status", hidden: "", "data-pdf-library-status": "" });
     const issue = node("p", { role: "alert", hidden: "", "data-pdf-library-error": "" });
     const footer = node("footer"), done = button("done", "Done"); footer.append(done);

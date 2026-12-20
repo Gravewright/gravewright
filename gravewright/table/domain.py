@@ -78,6 +78,8 @@ def command(campaign_id, user_id, name, action, data, request_id):
         rid = identifier(request_id)
         previous = Receipt.objects.filter(campaign_id=campaign_id, user_id=user_id, request_id=rid).first()
         if previous:
+            from .variant_replays import validate
+            validate(who, name, data, previous.result)
             return previous.result
         prepared = module(name).prepare_import(who, data)
     return _write_command(campaign_id, user_id, name, action, data, request_id, prepared)
@@ -98,6 +100,8 @@ def _write_command(campaign_id, user_id, name, action, data, request_id, prepare
     receipt_model = {'clocks': ClockReceipt, 'clues': ClueReceipt, 'mindmaps': MindMapReceipt}.get(name, Receipt)
     previous = receipt_model.objects.filter(campaign_id=campaign_id,user_id=user_id,request_id=rid).first()
     if previous:
+        from .variant_replays import validate
+        validate(who, name, data, previous.result)
         if name in ('clocks', 'clues', 'mindmaps'):
             module(name).validate_replay(who, action, data, previous.result)
         if name == 'mindmaps':

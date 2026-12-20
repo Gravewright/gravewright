@@ -10,6 +10,8 @@ from .providers import get as combat_provider
 
 def _instances(encounter):
     """A linked actor is one document; each independent token is its own document."""
+    from gravewright.campaigns.variants import resolve
+    policy = resolve(encounter.scene.campaign)
     entries = encounter.combatants[:64]
     token_ids = [entry['tokenId'] for entry in entries if entry.get('tokenId')]
     tokens = {str(token.pk): token for token in Token.objects.filter(
@@ -27,6 +29,8 @@ def _instances(encounter):
         if actor is None:
             continue
         independent = token is not None and not token.linked
+        if policy and not policy.matches(token.snapshot if independent else actor.data):
+            continue
         key = ('token', str(token.pk)) if independent else ('actor', str(actor.pk))
         document = documents.setdefault(key, {
             'key': key,

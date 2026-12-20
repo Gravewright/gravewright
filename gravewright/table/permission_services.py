@@ -27,7 +27,9 @@ def resolve(who, kind, key):
     from gravewright.maps.models import Scene, Folder as SceneFolder
     from gravewright.cards.models import Deck
     from gravewright.compendiums.models import Pack
+    from .models import ProgressClock, ProgressClue, MindMap
     models = {'actors': Actor, 'items': Item, 'journals': Journal, 'scenes': Scene,
+              'clocks': ProgressClock, 'clues': ProgressClue, 'mindmaps': MindMap,
               'cards': Deck, 'compendiums': Pack, 'actor-folders': ActorFolder,
               'item-folders': ItemFolder, 'journal-folders': JournalFolder, 'scene-folders': SceneFolder}
     if kind == 'tokens':
@@ -98,6 +100,9 @@ def snapshot(who, kind, row, section=None):
         # A page can restrict parent access, but cannot grant access to a private journal.
         choices = ['inherit', 'none', 'read']
         grants, revision = policy.grants if policy else {'default': 'inherit'}, row.version
+    elif kind in {'clocks', 'clues', 'mindmaps'}:
+        choices = ['none', 'read'] if kind == 'clues' else ['none', 'read', 'owner']
+        grants, revision = access.tool_grants(who, kind, row), row.version
     else:
         default = 'read' if kind == 'cards' or kind == 'scenes' and row.visibility == 'players' or kind == 'compendiums' and row.shared else 'none'
         grants, revision = policy.grants if policy else {'default': default}, row.version
@@ -117,6 +122,12 @@ def store(who, kind, row, grants, key=None):
         row.permissions = grants
     else:
         DocumentAccess.objects.update_or_create(campaign_id=who.campaign_id, kind=kind, resource_id=key or str(row.pk), defaults={'grants': grants, 'version': row.version + 1})
+        if kind == 'clocks':
+            row.players_can_edit = grants.get('default') == 'owner'
+        elif kind == 'mindmaps':
+            row.editor_ids = [str(participant.user_id) for participant in Membership.objects.filter(
+                campaign_id=who.campaign_id, role='player', user__is_active=True)
+                if access.allows(grants, participant, edit=True)]
         if kind == 'journals':
             from gravewright.journals.models import Access
             row.access.all().delete()

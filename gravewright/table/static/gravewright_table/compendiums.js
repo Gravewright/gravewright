@@ -1,27 +1,16 @@
 import { gravewright } from '/static/gravewright_modules/frontend-api.js';
 import { mountModal } from './modal.js';
-import { modalText, openFormModal } from './form-modal.js';
+import { openFormModal } from './form-modal.js';
 import { openPermissions } from './permissions.js';
 import { compendiumTree, folderPath } from './compendium-tree.js';
+import { compendiumDocument, renderCompendiumContent } from './compendium-preview.js';
 
 const mime = 'application/x-gravewright-compendium';
 const targets = {actor:'#actors-panel',item:'#items-panel',journal:'#journals-panel',scene:'#maps-panel',deck:'.deck-upload'};
-const text = (en,pt) => window.gravewrightLocale?.messages?.text?.[en] || modalText(en,pt);
+const text = (en,pt,params) => gravewright.i18n.t(en,params);
 const nameOf = kind => ({actor:text('Characters','Personagens'),item:text('Items','Itens'),journal:text('Journals','Diários'),scene:text('Scenes','Cenas'),deck:text('Decks','Baralhos')})[kind] || kind;
 const node = (tag,cls,value) => {const el=document.createElement(tag);el.className=cls||'';if(value!=null)el.textContent=value;return el;};
 const normalized = value => String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-function plain(value, budget={remaining:12000}) {
-  if(budget.remaining<=0||!value)return '';
-  if(typeof value==='string'){const result=value.slice(0,budget.remaining);budget.remaining-=result.length;return result;}
-  if(Array.isArray(value))return value.map(item=>plain(item,budget)).filter(Boolean).join('\n');
-  if(typeof value==='object')return plain(value.text||value.doc||value.content||'',budget);
-  return '';
-}
-function description(entry) {
-  const data=entry.data?.data||entry.data||{};
-  return [data.description,data.bio,data.notes,data.summary,data.sections?.map(section=>({content:section.content})),entry.content_markdown,entry.content]
-    .map(value=>plain(value)).filter(Boolean).join('\n\n').slice(0,12000);
-}
 
 export function mountCompendiums(root, initial) {
   const campaign=document.getElementById('table-workspace').dataset.tableId;
@@ -29,11 +18,12 @@ export function mountCompendiums(root, initial) {
   let state=initial, query='', kind='', source='', busy=new Set(), dragged, highlighted;
   // Players may drag items into sheets they own; the sheet authorizes the drop.
   const draggable=entryKind=>gm||entryKind==='item';
-  const opened=new Set(), openFolders=new Set(), container=node('section','gw-compendiums');
+  const opened=new Set(), openFolders=new Set(), previews=new Map(), container=node('section','gw-compendiums');
   const toolbar=node('div','gw-compendiums__toolbar'),filters=node('div','gw-compendiums__filters'),search=node('input'),type=node('select'),pack=node('select');
   search.type='search';
   const error=node('p','gw-compendiums__error');error.setAttribute('role','alert');error.hidden=true;
-  const list=node('div','gw-compendiums__list');filters.append(type,pack);toolbar.append(search);container.append(toolbar,filters,error,list);root.replaceChildren(container);
+  const list=node('div','gw-compendiums__list');
+  filters.append(type,pack);toolbar.append(search);container.append(toolbar,filters,error,list);root.replaceChildren(container);
   function fail(cause){error.textContent=cause.message;error.hidden=false;}
   function button(label,action){const b=node('button','',label);b.type='button';b.onclick=()=>Promise.resolve().then(action).catch(fail);return b;}
   const create=gm?button('',()=>{
@@ -70,14 +60,33 @@ export function mountCompendiums(root, initial) {
   async function preview(p,e){
     const modal=node('section','table-modal-window gw-compendium-preview');modal.dataset.movable='';
     const controller=new AbortController();
-    modal.addEventListener('close',()=>{controller.abort();focusEntry(p.id,e.id);},{once:true});
+    previews.set(modal,{packId:p.id,id:e.id});
+    modal.addEventListener('close',()=>{controller.abort();previews.delete(modal);focusEntry(p.id,e.id);},{once:true});
     const header=node('header');header.dataset.moveHandle='';const title=node('strong','',e.name);title.title=e.name;title.id='compendium-preview-'+crypto.randomUUID();modal.setAttribute('aria-labelledby',title.id);
     const close=button('×',()=>modal.close());close.dataset.close='';close.setAttribute('aria-label',text('Close','Fechar'));header.append(title,close);
     const body=node('div','table-modal-body');body.append(node('p','gw-compendium-preview__type',nameOf(e.kind)),node('p','',text('Loading…','Carregando…')));
     modal.append(header,body);mountModal(modal);
     try{
       const value=await gravewright.compendiums.read({packId:p.id,id:e.id},{signal:controller.signal});if(!modal.isConnected)return;
-      body.replaceChildren(node('p','gw-compendium-preview__type',nameOf(e.kind)),node('div','gw-compendium-preview__text',description(value)||text('No description.','Sem descrição.')));
+      if(controller.signal.aborted)return;
+      const labels={Description:text('Description'),Notes:text('Notes'),Contents:text('Contents'),Quantity:text('Quantity'),Weight:text('Weight'),Cost:text('Cost'),Source:text('Source')};
+      const document=compendiumDocument(value,{gm}),metadata=node('div','gw-compendium-preview__metadata');
+      metadata.append(node('span','gw-compendium-preview__type',nameOf(e.kind)),node('span','gw-compendium-preview__source',p.name));
+      body.replaceChildren(metadata);
+      if(document.facts.length){const facts=node('dl','gw-compendium-preview__facts');for(const fact of document.facts){const pair=node('div');pair.append(node('dt','',labels[fact.label]),node('dd','',fact.value));facts.append(pair);}body.append(facts);}
+      const contents=node('div','gw-compendium-preview__contents');let hasContent=false,remaining=200000,remainingNodes=2500,truncated=false;
+      for(const section of document.sections){
+        if(remaining<=0||remainingNodes<=0){truncated=true;break;}
+        const content=renderCompendiumContent(body.ownerDocument,section.content,{gm,budget:remaining,maxNodes:remainingNodes});
+        remaining-=content.textContent.length;remainingNodes-=Number(content.dataset.nodeCount);truncated ||= content.dataset.truncated==='true';
+        if(!content.childElementCount)continue;hasContent=true;
+        const block=node('section','gw-compendium-preview__section');
+        if(section.title||document.sections.length>1)block.append(node('h2','',section.title||labels[section.label]));
+        block.append(content);contents.append(block);
+      }
+      if(!hasContent)contents.append(node('p','gw-compendium-preview__text',text('No description.','Sem descrição.')));
+      if(truncated)contents.append(node('p','gw-compendium-preview__notice',text('Preview shortened.')));
+      body.append(contents);
       if(gm){const footer=node('footer');const add=button(text('Import','Importar'),async()=>{add.disabled=true;try{await importEntry(p.id,e.id);modal.close();}catch(cause){add.disabled=false;const alert=body.querySelector('[role=alert]')||node('p');alert.textContent=cause.message;alert.setAttribute('role','alert');body.append(alert);}});footer.append(add);modal.append(footer);}
     }catch(cause){if(modal.isConnected){body.replaceChildren(node('p','',cause.message));body.firstChild.setAttribute('role','alert');}}
   }
@@ -132,6 +141,7 @@ export function mountCompendiums(root, initial) {
   }
   function update(next,previous=pack.value){
     state=next;
+    for(const [modal,ref] of previews)if(!state?.packs?.some(pack=>pack.id===ref.packId&&pack.entries.some(entry=>entry.id===ref.id)))modal.close();
     search.placeholder=text('Search compendiums','Pesquisar compêndios');search.setAttribute('aria-label',search.placeholder);
     type.setAttribute('aria-label',text('Content type','Tipo de conteúdo'));pack.setAttribute('aria-label',text('Compendium','Compêndio'));
     type.replaceChildren(new Option(text('All types','Todos os tipos'),''));
@@ -161,5 +171,5 @@ export function mountCompendiums(root, initial) {
   },options);
   window.addEventListener('gravewright:locale',()=>update(state),{signal:controller.signal});
   update(initial);
-  return {update,dispose(){controller.abort();clearDrag();}};
+  return {update,dispose(){controller.abort();clearDrag();for(const modal of previews.keys())modal.close(true);}};
 }

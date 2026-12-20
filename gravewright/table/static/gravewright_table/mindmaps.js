@@ -100,7 +100,7 @@ export function mountMindmaps(root, { api, t, sceneId = () => null, scenes = () 
         const label = node('label', 'mindmap-form__checkbox'), input = node('input'); input.type = 'checkbox'; input.name = 'editor'; input.value = member.id;
         input.checked = (draft.editorIds || []).includes(member.id); label.append(input, authored('span', '', member.name)); group.append(label); controls.push(input);
       }
-      group.append(node('p', 'mindmaps__hint', text('Selected players can read and edit this map, including a GM-only map. Streamers remain read-only.'))); fields.append(group);
+      fields.append(group);
       return controls;
     }, async controls => {
       const values = Object.fromEntries(controls.filter(control => control.name !== 'editor').map(control => [control.name, control.value]));
@@ -132,14 +132,17 @@ export function mountMindmaps(root, { api, t, sceneId = () => null, scenes = () 
       const openButton = button('', () => open(row.id), rowScope.signal, 'mindmaps__open');
       openButton.append(authored('strong', '', row.name), node('small', '', text(row.canEdit ? 'Editable mind map' : 'Read-only mind map')));
       card.append(openButton);
-      if (row.canConfigure) card.append(button('Permissions', () => settings(row), rowScope.signal), button('Delete mind map', () => remove(row), rowScope.signal));
+      if (row.canConfigure) card.append(button('Configure', () => settings(row), rowScope.signal),
+        button('Permissions', () => import('./permissions.js').then(({ openPermissions }) =>
+          openPermissions('mindmaps', row.id, { onSave: refresh, nested: true })), rowScope.signal),
+        button('Delete mind map', () => remove(row), rowScope.signal));
       list.append(card);
     }
     if (!state.mindmaps.length) list.append(node('p', 'mindmaps__hint', text('No mind maps are available.'))); root.append(list);
   }
   async function open(id, nodeId) {
     if (!alive()) return;
-    if (editors.has(id)) { editors.get(id).focus(nodeId); return; }
+    if (editors.has(id)) { editors.get(id).focus(nodeId); return editors.get(id).element; }
     if (opening.has(id)) return opening.get(id);
     const epoch = sequence;
     const pending = (async () => {
@@ -148,7 +151,7 @@ export function mountMindmaps(root, { api, t, sceneId = () => null, scenes = () 
       const row = epoch === sequence ? value?.mindmap || value : state.mindmaps.find(item => item.id === id);
       if (!row && epoch !== sequence) return;
       if (!row?.id || !row.document) throw Error(text('Mind map not found or access denied.'));
-      const editor = createEditor(row, () => editors.delete(id)); editors.set(id, editor); editor.focus(nodeId);
+      const editor = createEditor(row, () => editors.delete(id)); editors.set(id, editor); editor.focus(nodeId); return editor.element;
     })().finally(() => opening.delete(id));
     opening.set(id, pending); return pending;
   }
@@ -291,7 +294,7 @@ export function mountMindmaps(root, { api, t, sceneId = () => null, scenes = () 
         ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
       inspectorScope.abort(); inspectorScope = new AbortController(); inspector.replaceChildren();
       const item = getSelected();
-      if (!item) { inspector.append(node('p', 'mindmaps__hint', text('Select a topic to view its notes and links.'))); return; }
+      if (!item) return;
       const field = (key, label, type = 'text') => {
         const wrapper = node('label'), caption = node('span', '', text(label)), input = node(type === 'textarea' ? 'textarea' : 'input');
         input.name = key; if (type !== 'textarea') input.type = type; input.disabled = !editable();
@@ -416,14 +419,23 @@ export function mountMindmaps(root, { api, t, sceneId = () => null, scenes = () 
       return form('Unsaved mind map', fields => { fields.append(node('p', '', text('Discard your unsaved mind map changes?'))); return []; }, () => modal.close(true), 'Discard changes', editorSignal);
     }
     close.addEventListener('click', requestClose, { signal: editorSignal });
-    modal.addEventListener('close', () => { stopGesture(false); abort.abort(); paintScope.abort(); inspectorScope.abort(); onClose(); }, { once: true });
+    const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (active()) fit(); }) : null;
+    resize?.observe(canvas);
+    modal.addEventListener('close', () => { resize?.disconnect(); stopGesture(false); abort.abort(); paintScope.abort(); inspectorScope.abort(); onClose(); }, { once: true });
     // Prevent Escape from silently discarding the local draft.
     mountModal(modal, { nested: true, canClose: () => {
       if (gesture) { stopGesture(false); return false; }
       if (dirty()) { requestClose(); return false; } return !saving;
     } });
+    if (initial.canConfigure) void import('./document-presentation.js').then(({ addShowPlayers }) => {
+      if (active()) addShowPlayers(modal, { kind: 'mindmap', id: row.id, name: row.name }, async () => {
+        if (saving || stale) return false;
+        await saveMap(); return !dirty();
+      });
+    }).catch(fail);
     paint(); inspect(); stats(); fit();
     return {
+      element: modal,
       focus(nodeId) { if (!active()) return; if (nodeId) { const item = history.value.nodes.find(item => item.id === nodeId); if (item) { selected = item.id; view = { ...view, x: canvas.clientWidth / 2 - (item.x + 105) * view.scale, y: canvas.clientHeight / 2 - (item.y + 38) * view.scale }; paint(); inspect(); } } modal.focus(); },
       receive(next) {
         if (!active() || saving) return;

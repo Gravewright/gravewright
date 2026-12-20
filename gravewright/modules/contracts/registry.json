@@ -771,6 +771,38 @@
         "actor.updated",
         "actor.deleted"
       ]
+    },
+    "token.conditions": {
+      "context": "schemas/token.conditions.context.json",
+      "modes": [
+        "augment"
+      ],
+      "augment": "Dedicated root per selected token inside the existing Conditions editor; native controls remain available.",
+      "lifetime": "Disposed when the Conditions editor closes, token permissions or link mode change, the scene changes, access is revoked, or the module unloads.",
+      "operations": [
+        "actor.list",
+        "actor.read",
+        "actor.create",
+        "actor.update",
+        "actor.data.read",
+        "actor.data.update",
+        "actor.delete",
+        "token.read",
+        "token.move",
+        "token.data.read",
+        "token.data.update",
+        "asset.list",
+        "asset.upload",
+        "asset.download",
+        "actor.image.upload",
+        "card.asset.upload",
+        "locale.apply"
+      ],
+      "events": [
+        "actor.created",
+        "actor.updated",
+        "actor.deleted"
+      ]
     }
   },
   "protocol": {

@@ -135,6 +135,7 @@
       "type": "object",
       "description": "Read-only declarative compendiums. A system package supplies documents of its own types; a module without system supplies them for requiresSystem, or only journal packs when it declares no requirement.",
       "properties": {
+        "variant": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$" },
         "compendiums": {
           "type": "array",
           "minItems": 1,
@@ -184,6 +185,68 @@
       "type": "object",
       "description": "Registers this package ID and name as an installed campaign system.",
       "properties": {
+        "variants": {
+          "type": "object",
+          "description": "Table-wide document and catalog selection, stored in this system’s shared table storage. Untagged documents remain neutral.",
+          "properties": {
+            "storageKey": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240
+            },
+            "selectionPath": {
+              "type": "string",
+              "maxLength": 120,
+              "pattern": "^[A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z][A-Za-z0-9_]*){0,3}$"
+            },
+            "documentPath": {
+              "type": "string",
+              "maxLength": 120,
+              "pattern": "^[A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z][A-Za-z0-9_]*){0,3}$"
+            },
+            "default": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+            },
+            "values": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 16,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+              }
+            },
+            "collections": {
+              "type": "object",
+              "maxProperties": 16,
+              "propertyNames": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 240
+              },
+              "additionalProperties": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+              }
+            }
+          },
+          "required": [
+            "storageKey",
+            "selectionPath",
+            "documentPath",
+            "default",
+            "values"
+          ],
+          "additionalProperties": false
+        },
         "combat": {
           "type": "object",
           "description": "Declarative initiative. @paths read finite numeric values from the actor or independent token sheet.",

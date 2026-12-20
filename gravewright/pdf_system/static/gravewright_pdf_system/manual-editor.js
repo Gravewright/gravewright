@@ -70,7 +70,7 @@ export function createManualEditor({ root, controller, t, onConfigure }) {
   snapInput.addEventListener('change', () => { snap = snapInput.checked; }, { signal: listeners.signal });
   snapLabel.append(snapInput, document.createTextNode(t('Snap to grid')));
   toolbar.append(snapLabel);
-  tools?.insertBefore(disclosure, root.querySelector('[data-pdf-map-help]'));
+  tools?.insertBefore(disclosure, root.querySelector('[data-pdf-map-properties]'));
   if (!document.querySelector('link[data-pdf-layout-editor-style]')) {
     const stylesheet = document.createElement('link');
     stylesheet.rel = 'stylesheet';

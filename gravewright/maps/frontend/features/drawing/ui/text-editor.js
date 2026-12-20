@@ -122,8 +122,7 @@ export function openTextEditor({ row, viewport, onCommit, onCancel, onPreview = 
     const actions = element('div', 'drawing-text-editor__actions');
     button(actions, 'Cancel text edit', gwText('Cancel'), cancel);
     const apply = button(actions, 'Apply text', gwText('Apply text'), commit, 'drawing-text-editor__apply');
-    const hint = element('p', 'drawing-text-editor__hint', gwText('Enter: new line · Ctrl+Enter: apply · Esc: cancel'));
-    toolbar.append(main, extra, actions, hint);
+    toolbar.append(main, extra, actions);
     wrapper.append(frame, toolbar);
     const handles = new Map();
     for (const [kind, title, glyph] of [['move', 'Move text', '↔'], ['resize', 'Resize text width', '↔'], ['rotate', 'Rotate text', '↻']]) {

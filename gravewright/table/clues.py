@@ -80,12 +80,14 @@ def project(row, who):
 
 
 def state(who, scene_id=None):
+    from .ownership import resource_allows
     target = scene(scene_id, who) if scene_id is not None else None
     rows = ProgressClue.objects.filter(campaign_id=who.campaign_id).filter(
         Q(scene__isnull=True) | Q(scene=target))
     if who.role != 'gm':
         rows = rows.filter(visibility='players', value=F('segments'))
-    return {'clues': [project(row, who) for row in rows], 'is_gm': who.role == 'gm',
+    return {'clues': [project(row, who) for row in rows
+                     if resource_allows(who, 'clues', row, default='read')], 'is_gm': who.role == 'gm',
             'sceneId': str(target.pk) if target else None}
 
 

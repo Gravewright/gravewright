@@ -32,6 +32,7 @@ def free_port():
 def notification(status="available"):
     available = status == "available"
     return {
+        "packages": {"status": "current", "updates": []},
         "status": status,
         "available": available,
         "currentVersion": "0.2.1",
@@ -243,7 +244,7 @@ def main():
                         expect(alert.locator("[data-update-message]")).to_have_text(caption)
                         expect(alert.locator("[data-update-available]")).to_be_hidden()
                         expect(alert.locator("[data-update-action]")).to_be_hidden()
-                        expect(toggle).to_have_attribute("title", "VTT updates")
+                        expect(toggle).to_have_attribute("title", "VTT and package updates")
                         assert len(requests) == before + 1, requests
                         page.keyboard.press("Escape")
                         report.append(status + " result has no false notification badge or install action")
@@ -280,6 +281,91 @@ def main():
                     page.keyboard.press("Escape")
                     assert len(requests) == before + 1, requests
                     report.append("delayed automatic response cannot overwrite a newer manual check")
+
+                    package_updates = [
+                        {"id": "example.module", "name": "Module <b>with a very long authored name</b>",
+                         "type": "module", "currentVersion": "1.2.0", "availableVersion": "1.10.0"},
+                        {"id": "example.system", "name": "Example system", "type": "system",
+                         "currentVersion": "1.0.0", "availableVersion": "2.0.0"},
+                    ]
+                    for core_status in ("current", "failed", "available"):
+                        response["body"] = {**notification(core_status), "packages": {
+                            "status": "available", "updates": package_updates,
+                        }}
+                        page.goto(base + "/inside")
+                        expect(badge).to_be_visible()
+                        toggle.click()
+                        expect(alert.locator("[data-package-updates] li")).to_have_count(2)
+                        expect(alert.locator("[data-package-updates] b")).to_have_count(0)
+                        expect(alert.locator("[data-module-update-action]")).to_be_visible()
+                        expect(alert.locator("[data-system-update-action]")).to_be_visible()
+                        if core_status != "available":
+                            expect(alert.locator("[data-update-action]")).to_be_hidden()
+                        page.keyboard.press("Escape")
+                    page.evaluate("value => window.dispatchEvent(new CustomEvent('gravewright:core-update-status', {detail:value}))", notification("current"))
+                    expect(badge).to_be_visible()
+                    toggle.click()
+                    expect(alert.locator("[data-package-updates] li")).to_have_count(2)
+                    page.screenshot(path=str(OUTPUT / "packages-desktop.png"), animations="disabled")
+                    alert.locator("[data-module-update-action]").click()
+                    expect(page.locator("[data-module-catalog=installed][data-package-kind=module]")).to_be_visible()
+                    expect(panel).to_be_hidden()
+                    toggle.click()
+                    expect(alert.locator("[data-package-updates] li")).to_have_count(2)
+                    alert.locator("[data-system-update-action]").click()
+                    expect(page.locator("[data-module-catalog=installed][data-package-kind=system]")).to_be_visible()
+                    expect(alert.locator("[data-package-updates] li")).to_have_count(2)
+                    report.append("module/system alerts survive current or failed core checks and open their libraries")
+
+                    # Package changes recompare the installation immediately.
+                    response["body"] = notification("current")
+                    page.evaluate("document.querySelector('[data-module-catalog]').dispatchEvent(new Event('packages-changed'))")
+                    expect(badge).to_be_hidden()
+                    toggle.click()
+                    expect(alert.locator("[data-package-updates] li")).to_have_count(0)
+                    expect(alert.locator("[data-module-update-action]")).to_be_hidden()
+                    page.keyboard.press("Escape")
+                    report.append("install/remove notification clears obsolete package alerts")
+
+                    for package_status in ("failed", "unconfigured"):
+                        response["body"] = {**notification(), "packages": {"status": package_status, "updates": []}}
+                        page.goto(base + "/inside")
+                        expect(badge).to_be_visible()
+                        toggle.click()
+                        expect(alert.locator("[data-update-action]")).to_be_visible()
+                        expect(alert.locator("[data-package-updates]")).to_be_hidden()
+                        expect(alert).to_have_attribute("data-package-update-status", package_status)
+                        page.keyboard.press("Escape")
+                    report.append("package-check failures do not hide core updates")
+
+                    # Seed only the official Translator catalog mechanism in the
+                    # disposable database; no operator package is changed.
+                    seed_locales = """
+from pathlib import Path
+import json
+from gravewright.modules.models import Package
+from gravewright.accounts.models import User, UserPreference
+messages = {locale: {'name': locale, 'messages': json.loads((Path('gravewright/modules/locale_overrides') / (locale + '.json')).read_text())} for locale in ('pt-BR', 'es')}
+Package.objects.create(module_id='gravewright.translator', version='1.0.0', digest='a'*64, record={}, manifest={'sdk': {'requires': '>=1.0.0 <2.0.0'}}, locale_catalogs=messages)
+"""
+                    subprocess.run([sys.executable, "manage.py", "shell", "-c", seed_locales], cwd=ROOT, env=env, check=True, stdout=subprocess.DEVNULL)
+                    response["body"] = {**notification("current"), "packages": {"status": "available", "updates": package_updates}}
+                    for locale, heading in (("en", "Modules and systems"), ("pt-BR", "Módulos e sistemas"), ("es", "Módulos y sistemas")):
+                        change_locale = "from gravewright.accounts.models import User, UserPreference; UserPreference.objects.update_or_create(user=User.objects.get(role='owner'), defaults={'locale': " + repr(locale) + "})"
+                        subprocess.run([sys.executable, "manage.py", "shell", "-c", change_locale], cwd=ROOT, env=env, check=True, stdout=subprocess.DEVNULL)
+                        page.set_viewport_size({"width": 390, "height": 844})
+                        page.goto(base + "/inside")
+                        toggle.click()
+                        expect(alert.get_by_role("heading", name=heading, exact=True)).to_be_visible()
+                        expect(alert.locator("[data-package-updates] li")).to_have_count(2)
+                        box = panel.bounding_box()
+                        assert box['x'] >= 0 and box['x'] + box['width'] <= 390, box
+                        assert box['y'] >= 0 and box['y'] + box['height'] <= 844, box
+                        page.screenshot(path=str(OUTPUT / ("packages-" + locale + ".png")), animations="disabled")
+                    change_locale = "from gravewright.accounts.models import User, UserPreference; UserPreference.objects.filter(user__role='owner').update(locale='en')"
+                    subprocess.run([sys.executable, "manage.py", "shell", "-c", change_locale], cwd=ROOT, env=env, check=True, stdout=subprocess.DEVNULL)
+                    page.set_viewport_size({"width": 1440, "height": 1000})
+                    report.append("package alerts fit 390px with long names in English, Portuguese and Spanish")
 
                     # Virtual time keeps this acceptance check fast while still
                     # exercising the real scheduling and visibility handlers.

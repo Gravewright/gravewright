@@ -1,3 +1,4 @@
+import { createTranslator } from '/static/gravewright_modules/i18n.js';
 import { onForeignDrop } from "/static/gravewright_actors/tree-drag.js";
 import { tokenController, createTokenTeleports, createTokenSnapshots, TokenCamera } from "./controller.js";
 import { getPath } from "/static/gravewright_web/vendor/datastar-1.0.3.js";
@@ -6,14 +7,16 @@ import { clone, icon, context } from "/static/gravewright_actors/workspace.js";
 import { openSheet } from "/static/gravewright_actors/sheet.js";
 import { openPermissions } from '/static/gravewright_table/permissions.js';
 import { quickControls, conditionLayout, conditionTooltip, conditionDurationFields } from './quick-controls.js';
+import { attachTokenConditionsSurfaces } from './conditions-surface.js';
 export function createTokens(surface, board, map, gm, initial) {
+  const translator = createTranslator(), text = (key, params) => translator.t(key, params);
   const camera = new TokenCamera();
   const teleports = createTokenTeleports();
   const snapshots = createTokenSnapshots();
   const campaign = document.getElementById("table-workspace").dataset.tableId,
     svg = node("svg", {
       class: "token-workspace",
-      "aria-label": "Scene tokens",
+      "aria-label": text("Scene tokens"),
     }),
     status = document.createElement("p");
   status.className = "token-workspace__status";
@@ -60,6 +63,7 @@ export function createTokens(surface, board, map, gm, initial) {
     selectionPreview,
     lastStatus;
   function setStatus(message, error = false) {
+    message = message ? text(message) : "";
     const hidden = !message, role = error ? 'alert' : 'status';
     if (status.hidden !== hidden) status.hidden = hidden;
     if (status.getAttribute('role') !== role) status.setAttribute('role', role);
@@ -181,6 +185,11 @@ export function createTokens(surface, board, map, gm, initial) {
     },
   });
   function dialog(v) {
+    if (v.editor?.tokens.some(previous => {
+      const current = rows.find(token => token.id === previous.id);
+      return !current || current.canControl !== previous.canControl
+        || current.canOpenSheet !== previous.canOpenSheet || current.linkMode !== previous.linkMode;
+    })) { controller.call('closeEditor'); return; }
     const key = v.editor
       ? `${v.editor.mode}:${v.editor.tokens.map((t) => t.id).join(":")}`
       : "";
@@ -196,6 +205,7 @@ export function createTokens(surface, board, map, gm, initial) {
           form = el.querySelector("form"),
           f = form.elements,
           scale = map.measureValue || 1;
+        form.dataset.tokenNativeControls = '';
         const title =
           mode === "vision"
             ? "Token vision"
@@ -212,8 +222,6 @@ export function createTokens(surface, board, map, gm, initial) {
           v.editor.tokens.length > 1
             ? `${v.editor.tokens.length} tokens selecionados`
             : t.name;
-        el.querySelector(".token-editor__notice").hidden =
-          state.lighting.mode === "dynamic";
         el.querySelector("[data-range-label]").textContent =
           `Range (${map.measureUnit || "units"})`;
         f.enabled.checked = t.visionEnabled !== false;
@@ -313,15 +321,22 @@ export function createTokens(surface, board, map, gm, initial) {
             controller.call("closeEditor");
           }
         };
+        if (mode === 'conditions') {
+          el.classList.add('token-editor--conditions');
+          attachTokenConditionsSurfaces(el, v.editor.tokens, map.id);
+          // Owners may manage public markers; hidden markers remain GM-only.
+          if (!gm) f.visibility.querySelector('[value="gm"]').disabled = true;
+        }
         document.body.append(el);
       }
     }
     if (editor) {
-      editor.querySelector("fieldset").disabled = v.busy;
-      const p = editor.querySelector("[role=alert]");
+      const native = editor.querySelector('[data-token-native-controls]');
+      native.querySelector("fieldset").disabled = v.busy;
+      const p = native.querySelector("[role=alert]");
       p.hidden = !v.error;
       p.textContent = v.error;
-      editor.querySelector("[type=submit]").textContent = v.busy
+      native.querySelector("[type=submit]").textContent = v.busy
         ? "Saving…"
         : v.editor.mode === "conditions"
           ? "Add"
@@ -358,6 +373,13 @@ export function createTokens(surface, board, map, gm, initial) {
         });
     }
     const ckey = v.context;
+    if (ckey) {
+      const current = rows.find(token => token.id === ckey.token.id);
+      if (!current || current.version !== ckey.token.version || current.canControl !== ckey.token.canControl
+          || current.canOpenSheet !== ckey.token.canOpenSheet || current.linkMode !== ckey.token.linkMode) {
+        menu?.remove(); controller.call('closeContext'); return;
+      }
+    }
     if (ckey !== contextKey) {
       contextKey = ckey;
       menu?.remove();
@@ -409,9 +431,11 @@ export function createTokens(surface, board, map, gm, initial) {
             item("Gear", "Configure", () =>
               controller.call("edit", "configure"),
             );
-          item("Heart", "Conditions", () =>
-            controller.call("edit", "conditions"),
-          );
+        }
+        if (t.canControl) item("Heart", "Conditions", () =>
+          controller.call("edit", "conditions"),
+        );
+        if (gm) {
           item("Copy", "Copy", () => controller.call("copy"));
           item(
             "Clipboard",
@@ -557,7 +581,7 @@ export function createTokens(surface, board, map, gm, initial) {
         }),
       );
     const distance = (n) =>
-      `${Number(n.toFixed(2)).toLocaleString("en-US")} ${map.measureUnit || "units"}`;
+      `${translator.number(n, {maximumFractionDigits: 2})} ${!map.measureUnit || map.measureUnit === "units" ? text("units") : map.measureUnit}`;
     if (v.route.length) {
       const route = node("g", {
         class: "token-workspace__route",
@@ -637,7 +661,7 @@ export function createTokens(surface, board, map, gm, initial) {
               "font-size": 13,
               "stroke-width": 5,
             },
-            "Your route: " + distance(v.routeMeasurement.total),
+            text("Your route: {distance}", {distance: distance(v.routeMeasurement.total)}),
           ),
         );
         if (v.suggestedMeasurement) {
@@ -652,7 +676,7 @@ export function createTokens(surface, board, map, gm, initial) {
                 "font-size": 13,
                 "stroke-width": 5,
               },
-              "Suggested: " + distance(v.suggestedMeasurement.total),
+              text("Suggested: {distance}", {distance: distance(v.suggestedMeasurement.total)}),
             ),
             node(
               "text",
@@ -665,8 +689,8 @@ export function createTokens(surface, board, map, gm, initial) {
                 "stroke-width": 5,
               },
               v.routeMeasurement.total > v.suggestedMeasurement.total
-                ? "Save " + distance(v.routeMeasurement.total - v.suggestedMeasurement.total)
-                : "Route avoids walls",
+                ? text("Save {distance}", {distance: distance(v.routeMeasurement.total - v.suggestedMeasurement.total)})
+                : text("Route avoids walls"),
             ),
           );
           const foreign = node("foreignObject", {
@@ -678,7 +702,7 @@ export function createTokens(surface, board, map, gm, initial) {
             }),
             button = document.createElement("button");
           button.className = "token-workspace__use-route";
-          button.textContent = "Use suggested route";
+          button.textContent = text("Use suggested route");
           button.onpointerdown = (e) => {
             e.preventDefault();
             e.stopPropagation();
@@ -714,13 +738,7 @@ export function createTokens(surface, board, map, gm, initial) {
     patchSVG(svg, fragment);
     if (activeBadge && (!activeBadge.isConnected || !activeBadge.hasAttribute('data-condition-label'))) hideConditionTip();
     else if (activeBadge) conditionTip.textContent = activeBadge.dataset.conditionLabel;
-    setStatus(
-      v.error ||
-      (v.walking
-        ? "Following the route…"
-        : v.route.length
-          ? (v.routeBlocked ? "This route crosses a wall. Choose a suggested route or change the points. " : "") + "Ctrl+click adds points. Hold Ctrl to choose a suggestion; release to walk. Esc cancels."
-          : ""), !!v.error);
+    setStatus(v.error || "", !!v.error);
     const pieces = v.displayed.map((t) => ({
       key: t.id,
       teleportVersion: t.teleportVersion,

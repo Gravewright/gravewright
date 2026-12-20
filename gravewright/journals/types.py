@@ -85,6 +85,10 @@ def locations(journal, who):
 
 
 def via_board(journal, who):
+    from gravewright.campaigns.variants import resolve
+    variant = resolve(who.campaign)
+    if variant and not variant.matches(journal.data):
+        return False
     from .services import permissions
     from gravewright.table.ownership import policy, allows
     explicit = policy(who, 'journals', journal.pk)
@@ -109,11 +113,15 @@ def project(journal, who, clean):
         view['assignees'] = [actor['id'] for actor in assignees(journal, who)]
         return {'quest': view}
     if journal.type == 'quest_board':
+        from gravewright.campaigns.variants import resolve
+        variant = resolve(who.campaign)
         entries = []
         links=getattr(journal, '_directory_board_links', None)
         if links is None:
             links=journal.board_links.select_related('quest').filter(quest__campaign_id=who.campaign_id, quest__type='quest').order_by('-pinned', 'sort_order', 'id')
         for link in links:
+            if variant and not variant.matches(link.quest.data):
+                continue
             from gravewright.table.ownership import policy, allows
             explicit = policy(who, 'journals', link.quest_id)
             if explicit is not None and not allows(explicit, who):

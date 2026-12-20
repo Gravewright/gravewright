@@ -44,21 +44,6 @@ import { clone, clamp, round, length, newDocument, normalizeDocument, nearestWal
 
 const root = document.querySelector('[data-map-builder]');
 const svgNS = 'http://www.w3.org/2000/svg';
-const strings = {
-    select: 'Select an object to edit its properties.',
-    floor: 'Drag to paint the floor.',
-    room: 'Drag to draw a room. Esc cancels.',
-    wall: 'Drag between two points to draw a wall.',
-    door: 'Drag between two points to draw a door.',
-    decoration: 'Click or drag to place a decorative object.',
-    light: 'Click to place a light.',
-    particle: 'Click to place a particle emitter.',
-    shader: 'Click to place a shader effect.',
-    region: 'Drag to draw a region. Configure its presence triggers in Selection.',
-    erase: 'Click an object to erase it.',
-    pan: 'Drag to pan. Scroll to zoom.',
-    zoom: 'Click to zoom in. Alt-click, Shift-click or right-click zooms out.',
-};
 let retained, retainedUndo;
 function mountWorkspace(root) {
     const translator = createTranslator(), t = (key, params) => translator.t(key, params);
@@ -202,6 +187,7 @@ function mountWorkspace(root) {
         const banner = $('[data-builder-notice]');
         banner.hidden = false; banner.dataset.tone = tone; banner.dataset.source = source;
         $('[data-builder-notice-text]').textContent = message;
+        $('[data-builder-notice-text]').hidden = !message;
         const buttons = $('[data-builder-notice-actions]'); buttons.replaceChildren();
         for (const [label, callback] of actions) {
             const button = node('button', { type: 'button' }, t(label));
@@ -382,12 +368,10 @@ function mountWorkspace(root) {
         for (const button of root.querySelectorAll('[data-builder-tool]')) {
             button.setAttribute('aria-pressed', String(button.dataset.builderTool === name));
         }
-        $('[data-builder-tool-help]').textContent = t(strings[name]);
         const activeTool = $('[data-builder-active-tool]');
         if (activeTool) activeTool.textContent = t(state.boxSelect ? 'Rectangle selection' : { select: 'Select', floor: 'Floor', room: 'Room', wall: 'Wall', door: 'Door', decoration: 'Object', light: 'Light', particle: 'Particles', shader: 'Shader', region: 'Region', erase: 'Erase', pan: 'Pan', zoom: 'Zoom' }[name]);
         const shortcut = $('[data-builder-active-shortcut]'), key = state.boxSelect ? 'M' : { select: 'V', floor: 'F', wall: 'W', door: 'D', erase: 'E', pan: 'H', zoom: 'Z' }[name];
         shortcut.hidden = !key; shortcut.textContent = key || '';
-        $('[data-builder-panel-tool-help]').textContent = t(strings[name]);
         for (const section of root.querySelectorAll('[data-builder-brush-context]')) {
             section.hidden = section.dataset.builderBrushContext === 'rotation' ? !['floor', 'decoration'].includes(name)
                 : section.dataset.builderBrushContext === 'structure' ? !['wall', 'door', 'room'].includes(name)
@@ -396,8 +380,7 @@ function mountWorkspace(root) {
         const materialContext = $('[data-builder-brush-material-context]');
         if (materialContext) materialContext.hidden = !['floor', 'wall', 'door', 'decoration'].includes(name);
         $('[data-builder-stamp-size]').hidden = name !== 'floor' || state.paintMode !== 'brush';
-        $('[data-builder-paint-mode]').title = state.paintMode === 'polygon'
-            ? t('Click points, then double-click or press Enter to finish. Esc cancels.') : t('Shape');
+        $('[data-builder-paint-mode]').title = t('Shape');
         $('[data-builder-stamp-shape]').hidden = name !== 'floor' || state.paintMode !== 'brush';
         $('[data-builder-paint-operation]').value = state.paintOperation;
         renderPaintControls();
@@ -495,9 +478,7 @@ function mountWorkspace(root) {
         $('[data-builder-tile-tools]').hidden = painting || state.tool !== 'floor';
         $('[data-builder-stamp-shape]').hidden = painting || state.tool !== 'floor' || state.paintMode !== 'brush';
         $('[data-builder-terrain-controls]').hidden = !painting || state.tool !== 'floor';
-        $('[data-builder-terrain-help]').hidden = !painting;
         $('.map-builder__painting-layer').hidden = !['room', 'floor', 'wall', 'door', 'decoration', 'light', 'particle', 'shader', 'region'].includes(state.tool);
-        $('[data-builder-panel-tool-help]').hidden = !['select', 'erase', 'pan', 'zoom', 'region', 'room'].includes(state.tool);
         for (const [field, selector] of [['hardness', '[data-builder-terrain-hardness]'], ['intensity', '[data-builder-terrain-intensity]']]) {
             const input = $(selector);
             if (document.activeElement !== input) input.value = String(Math.round(state.terrainBrush[field] * 100));
@@ -591,7 +572,6 @@ function mountWorkspace(root) {
         if (busy || state.preview) return;
         const wasSampling = state.samplingFloor;
         setTool('floor'); state.samplingFloor = !wasSampling;
-        $('[data-builder-tool-help]').textContent = t(state.samplingFloor ? 'Click a floor on the active layer to sample its material.' : strings.floor);
         renderPaintControls();
     }
     function pickFloorMaterial(point) {
@@ -737,7 +717,7 @@ function mountWorkspace(root) {
         setSelection([]); commit();
         renderForm(); renderAssets(); renderCanvas(); renderLayers(); renderProperties();
         camera.resize(state.document.columns, state.document.rows, state.document.cellSize);
-        notify(t('Map applied. Undo restores the previous map.'));
+        hideNotice();
         viewport.focus({ preventScroll: true });
     }
     async function rerollDungeon() {
@@ -984,7 +964,7 @@ function mountWorkspace(root) {
     }
     const objectMenu = createObjectMenu({ t, signal, onError: cause => notify(t(cause.message), [], 'error') });
     const { renderProperties, openProperties, openPreset } = createInspectorController({
-        root, state, t, signal, toolHints: strings,
+        root, state, t, signal,
         selection: { refs: selectionRefs, current: selected, item: itemFor, set: setSelection, all: allRefs, label: elementLabel },
         library, isBusy: () => busy, isDisposed: () => disposed,
         commit, renderCanvas, renderLayers, renderSelection, applyPreviewControls,
@@ -1431,7 +1411,7 @@ function mountWorkspace(root) {
         onPreview: () => { renderCanvas(); },
         onCommit: refs => { if (refs?.length) { setSelection(refs.slice(0, 1)); recordUsage(refs); } hideNotice(); commit(); renderCanvas(); renderLayers(); renderProperties(); },
         onError: message => notify(t(message), [], 'error'),
-        onArmed: () => notify(t('Click to extend the wall. Esc cancels.'), [['Cancel', () => wallControls.cancel()]]),
+        onArmed: () => notify('', [['Cancel', () => wallControls.cancel()]]),
         onCancel: hideNotice,
         onFocus: () => viewport.focus({ preventScroll: true }),
     });
@@ -1516,8 +1496,7 @@ function mountWorkspace(root) {
             };
             picking = { kind, exclude, finish };
             viewport.classList.add('is-picking'); viewport.focus({ preventScroll: true });
-            notify(t(kind === 'elements' ? 'Click a live object, door or region on the map. Esc cancels.'
-                : kind === 'doors' ? 'Click a door on the map. Esc cancels.' : kind==='shaders'?'Click a shader on the map. Esc cancels.':'Click a light on the map. Esc cancels.'),
+            notify('',
                 [['Cancel', () => finish(null)]]);
         });
     }

@@ -23,6 +23,10 @@ while preserving campaigns, compatibility and existing work.
 - **Each new RPG system is one installable system package.** Keep its sheets,
   items, rules, automation, translations and assets together. Do not introduce
   a separately installed Server Rules companion under Modules.
+- **Table-wide rules variants are authoritative.** A selected edition filters
+  catalogs, choices and existing documents. Preserve inactive-edition data and
+  restore its visibility when that edition is selected again. Variant semantics
+  belong to the system package; the core only applies the generic contract.
 - **Respect the requested released host version.** Use its existing public APIs.
   Do not require a newer VTT or publish a VTT release as a workaround for a
   system-package task unless the owner explicitly requests that host upgrade.
@@ -176,6 +180,13 @@ Visually inspect layout changes using synthetic data, long content and empty
 states. Do not present buttons for functionality with no implemented action.
 Keep procedural map settings contextual without explanatory banners describing
 the selected map type or why unrelated controls do not apply.
+Do not display instructional notices, tutorial banners or contextual help paragraphs
+during tool use. Keep operational controls, validation, errors and numeric progress;
+put instructions in documentation or explicitly opened help.
+Do not add static explanatory paragraphs or tutorial banners to application or
+system-package screens. Use concise labels, counters and results. Show validation,
+permission failures and consequences of an action only where needed; preserve
+authored content and mechanical information required to make a choice.
 
 Fixed design-token dimensions use plain pixel values. Reuse existing tokens and
 add a new one when a value is shared across components. Padding, margins and
@@ -261,6 +272,10 @@ Read release versions from current manifests; do not hardcode release numbers
 in this guide. Keep `pyproject.toml`, `uv.lock`, frontend manifests and release
 notes consistent when changing versions. Document the resulting behavior for
 readers who have not seen the conversation.
+For the next publication of each repository, check its published version and
+increment only the patch component (`a.b.c` to `a.b.(c+1)`). Keep the major and
+minor components unchanged; local development package versions do not replace
+that published baseline.
 
 Build the public ZIP with `scripts/build_release.py`. Review file selection,
 exclusions, script permissions, integrity and checksum. Tag, commit, notes and

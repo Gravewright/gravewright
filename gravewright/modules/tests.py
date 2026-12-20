@@ -100,6 +100,24 @@ class ModuleTests(TestCase):
         with self.assertRaises(ModuleFailure):
             self.host.contracts.validate('schemas/dice.result.context.json', {**context, 'roll': {'expression': '1d4'}})
 
+    def test_token_conditions_is_augment_only_and_context_rejects_sheet_data(self):
+        state = self.activate()
+        with self.assertRaises(ModuleFailure):
+            self.host.configure(self.campaign.pk, {'example.test': '1.0.0'},
+                                {'token.conditions': 'example.test'}, state['moduleSetRevision'])
+        context = {'mountId': 'mount', 'tableId': str(self.campaign.pk),
+                   'moduleSetRevision': state['moduleSetRevision'], 'role': 'streamer',
+                   'sceneId': 'scene', 'tokenId': 'token', 'actorId': 'actor',
+                   'actorType': 'character', 'systemId': 'example.system', 'canEdit': False,
+                   'token': {'id': 'token', 'actorId': 'actor', 'actorType': 'character',
+                             'name': '', 'linkMode': 'snapshot', 'version': 1,
+                             'canControl': False, 'canOpenSheet': False}}
+        self.host.contracts.validate('schemas/token.conditions.context.json', context)
+        for extra in ({'data': {'private': True}}, {'snapshot': {'private': True}}):
+            with self.assertRaises(ModuleFailure):
+                self.host.contracts.validate('schemas/token.conditions.context.json',
+                                             {**context, 'token': {**context['token'], **extra}})
+
     def test_signature_digest_and_zip_traversal(self):
         record, raw = self.package()
         with self.assertRaises(ModuleFailure):

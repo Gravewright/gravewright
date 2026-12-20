@@ -2,10 +2,10 @@
 
 [Documentação](../README.pt-BR.md) · [English](../en/upgrading.md)
 
-Este guia cobre a **Gravewright 0.4.4 — Alpha**. Usuários instalam e atualizam
+Este guia cobre a **Gravewright 0.4.5 — Alpha**. Usuários instalam e atualizam
 pelo aplicativo nativo e pelos pacotes completos de Windows, Linux ou macOS.
-O `Gravewright-0.4.4-django.zip` é payload interno de atualizações compatíveis,
-não um instalador público. Veja as [notas da release](../releases/0.4.4.md).
+O `Gravewright-0.4.5-django.zip` é payload interno de atualizações compatíveis,
+não um instalador público. Veja as [notas da release](../releases/0.4.5.md).
 
 ## Antes de atualizar
 
@@ -71,24 +71,33 @@ de instalação ou operação do aplicativo para jogar.
 
 ### Numeração e pacotes da mesma versão
 
-O identificador da release é **0.4.4**, depois da **0.4.3**. O atualizador compara
+O identificador da release é **0.4.5**, depois da **0.4.4**. O atualizador compara
 números de versão; a primeira transição do runtime antigo exige o pacote
 completo da plataforma descrito acima. O projeto continua em Alpha e o SDK de navegador
 permanece `1.0.0`; APIs opcionais exigem verificação de capacidade. Notas
 históricas preservam seus identificadores.
 
 Uma instalação que informa a versão anterior numerada incorretamente como
-**3.0.1** considera a 0.4.4 uma versão inferior e não a recebe pela descoberta
+**3.0.1** considera a 0.4.5 uma versão inferior e não a recebe pela descoberta
 automática. Faça backup do código, banco e mídias correspondentes, depois siga
-a instalação manual com o pacote completo da 0.4.4 e seu checksum. Isso corrige
+a instalação manual com o pacote completo da 0.4.5 e seu checksum. Isso corrige
 a numeração da release; não tente fazer downgrade do banco apenas sobrepondo
 código antigo. Se precisar recuperar a instalação, restaure juntos código,
 banco e mídias correspondentes.
 
-Um host que já informa **0.4.4** não recebe uma reedição da 0.4.4 pela descoberta
+Um host que já informa **0.4.5** não recebe uma reedição da 0.4.5 pela descoberta
 de versões. Siga a atualização manual com o ZIP substituto e seu próprio
 checksum. Não faça downgrade de um banco apenas sobrepondo código antigo;
 recuperação exige código, banco e mídias correspondentes.
+
+## Atualização da 0.4.4 para a 0.4.5
+
+Faça backup da instalação e aplique a atualização compatível pelo aplicativo
+nativo ou pela Administração. Não há novas migrações nem dependências. O acesso
+atual a relógios, pistas e mapas mentais é mantido até o mestre salvar permissões
+explícitas para um documento. Atualize o VTT antes de instalar um sistema que
+declara `system.variants`, como o DnD 5e SRD 0.2.3; hosts anteriores rejeitam esse
+manifesto. Recarregue as abas abertas da mesa depois de atualizar.
 
 ## Atualização da 0.4.3 para a 0.4.4
 
@@ -197,7 +206,7 @@ para as regras detalhadas de seleção.
 
 ## Verificação e recuperação
 
-Depois de iniciar, confira se a Administração informa **0.4.4**. Entre como mestre
+Depois de iniciar, confira se a Administração informa **0.4.5**. Entre como mestre
 e jogador em uma campanha sintética ou copiada. Verifique gestor e mesa, PDF
 mapeado, upload de mapa/importação Universal VTT, relógio e pista cujo conteúdo
 continua oculto até completar. Confira visibilidade de diários privados,
@@ -290,3 +299,15 @@ raiz de ferramentas explícita do operador pode substituir `data/runner/`; use
 caminho absoluto ou relativo a esta instalação, nunca o estado ativo de outra.
 Para duas instalações independentes, prepare cada uma em seu próprio terminal
 e raiz.
+
+## Avisos de atualização
+
+O sininho da página Inside do proprietário verifica versões do VTT e dos
+módulos e sistemas instalados disponíveis no Marketplace. Ele lista a versão
+instalada e a nova versão de cada pacote, com acesso a Módulos ou Sistemas.
+A consulta de pacotes usa cache de cinco minutos e só oferece versões
+verificadas, compatíveis, não revogadas e do mesmo tipo de pacote. ZIPs locais
+sem uma entrada correspondente no Marketplace não podem ser verificados
+automaticamente. Uma falha na consulta de pacotes não oculta uma atualização
+do VTT, e uma falha na consulta do VTT não oculta atualizações de pacotes.
+Abrir o aviso nunca instala uma atualização.

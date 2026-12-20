@@ -101,6 +101,11 @@
     },
     "canEdit": {
       "type": "boolean"
+    },
+    "presentationTicket": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 8192
     }
   },
   "required": [
@@ -108,11 +113,22 @@
     "tableId",
     "moduleSetRevision",
     "tokenId",
-    "actorId",
-    "sceneId",
-    "width",
-    "height",
-    "grid"
+    "actorId"
   ],
-  "additionalProperties": false
+  "additionalProperties": false,
+  "anyOf": [
+    {
+      "required": [
+        "sceneId",
+        "width",
+        "height",
+        "grid"
+      ]
+    },
+    {
+      "required": [
+        "presentationTicket"
+      ]
+    }
+  ]
 }

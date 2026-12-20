@@ -68,10 +68,9 @@ export function openAssistant({campaignId = table?.dataset.tableId, prepare, fin
   input.setAttribute('aria-label', modalText('Request to the assistant', 'Pedido ao assistente'));
   const model = element('select', 'gm-assistant__model');
   model.setAttribute('aria-label', modalText('Assistant and model', 'Assistente e modelo'));
-  const hint = element('small', '', modalText('Enter sends · Shift+Enter adds a line', 'Enter envia · Shift+Enter quebra a linha'));
   const send = element('button', '', modalText('Send', 'Enviar'));
   send.type = 'submit';
-  footer.append(model, hint, send);
+  footer.append(model, send);
   form.append(input, footer);
   modal.append(header, log, form);
 

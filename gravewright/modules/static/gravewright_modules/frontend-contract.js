@@ -1,6 +1,20 @@
 // Generated from contracts/frontend.json; run scripts/generate_frontend_api.py.
 export const FRONTEND_CONTRACT = {
   "version": "1.2.0",
+  "presentations": {
+    "kinds": [
+      "actor",
+      "item",
+      "clock",
+      "clue",
+      "mindmap"
+    ],
+    "requiresExistingAccess": [
+      "clock",
+      "clue",
+      "mindmap"
+    ]
+  },
   "domains": {
     "mindmaps": {
       "create": "create",
@@ -232,7 +246,9 @@ export const FRONTEND_CONTRACT = {
     "table": [
       "search",
       "lobby",
-      "updateLobby"
+      "updateLobby",
+      "present",
+      "presentation"
     ]
   },
   "binary": {
@@ -367,7 +383,8 @@ export const FRONTEND_CONTRACT = {
     "journal.sheet",
     "preferences",
     "table.interface",
-    "dice.result"
+    "dice.result",
+    "token.conditions"
   ],
   "local": {
     "ui": [

@@ -83,7 +83,6 @@ if (root?.dataset.role === 'gm' && template) {
             $('[data-training-review]').hidden = !preview;
             $('[data-training-detect]').disabled = busy || !!stroke || (!!state && !pending && state.wallRegions < state.minimumWallRegions);
             $('[data-training-sample-count]').hidden = !state || !!preview;
-            $('[data-training-guide]').hidden = !!preview;
             $('[data-training-sample-count]').textContent = state ? t('Wall samples: {0}/{1} (minimum)', [state.wallRegions, state.minimumWallRegions]) : '';
             $('[data-training-confirm]').disabled = busy || !preview?.segments.length || (!!pending && pending.action !== 'confirm');
             $('[data-training-refine]').disabled = busy || !preview?.segments.length || !!preview?.refined || (!!pending && pending.action !== 'refine');
@@ -95,7 +94,6 @@ if (root?.dataset.role === 'gm' && template) {
             $('[data-training-refine]').textContent = t(pending?.action === 'refine' && !busy ? 'Retry' : 'Refine');
             canvas.toggleAttribute('data-review', !!preview);
             $('[data-training-thickness]').hidden = $('[data-training-size-keys]').hidden = !['brush', 'line'].includes(activeShape());
-            $('[data-training-polygon-hint]').hidden = activeShape() !== 'polygon';
             $('[data-training-size-value]').textContent = t('{0} px', [translator.number(Number($('[data-training-size]').value))]);
             queue();
         }

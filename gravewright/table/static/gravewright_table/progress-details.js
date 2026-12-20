@@ -45,6 +45,11 @@ export function createProgressDetails({ root, kind, signal, text, load, refresh,
       close.addEventListener('click', () => modal.close(), { signal: controller.signal });
       active = { id, modal, title, description, sceneId: context }; paint(row);
       modal.addEventListener('close', () => { controller.abort(); if (active?.modal === modal) active = undefined; }, { once: true });
+      if (state().is_gm) {
+        const { addShowPlayers } = await load('/static/gravewright_table/document-presentation.js');
+        if (!alive() || token !== sequence) { controller.abort(); return; }
+        addShowPlayers(modal, { kind, id, name: row.name });
+      }
       mountModal(modal, { nested: true });
       if (!alive()) modal.close?.(true);
       return modal;
@@ -63,7 +68,7 @@ export function bindProgressDetailsName(heading, { id, kind, text, open, report,
   heading.dataset.progressDetailsTrigger = kind;
   heading.setAttribute('tabindex', '0'); heading.setAttribute('role', 'button'); heading.setAttribute('aria-keyshortcuts', 'Enter Space');
   const hint = text('Double-click the name or press Enter or Space to open details.');
-  heading.setAttribute('aria-description', hint); heading.title = hint;
+  heading.setAttribute('aria-description', hint);
   const show = () => Promise.resolve(open(id)).catch(report);
   heading.addEventListener('dblclick', event => { event.preventDefault(); event.stopPropagation(); void show(); }, { signal });
   heading.addEventListener('keydown', event => {

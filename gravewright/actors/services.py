@@ -6,6 +6,8 @@ from django.db import transaction
 
 from gravewright.campaigns.catalog import get_ruleset
 from gravewright.campaigns.models import Campaign, Membership
+from gravewright.campaigns.variants import resolve as variant_policy
+from gravewright.campaigns.read_scope import scope as read_scope
 from gravewright.journals.services import identifier, member
 from gravewright.maps.models import Receipt
 from gravewright.maps.services import MapError, color, manage, title
@@ -31,8 +33,11 @@ def actor_type(system_id, value=None, *, campaign_id=None):
     return value
 
 
-def access(actor, who, edit=False):
+def access(actor, who, edit=False, *, variant_checked=False):
     from gravewright.table.ownership import allows
+    policy = None if variant_checked else variant_policy(who.campaign)
+    if policy and not policy.matches(actor.data):
+        return False
     return allows(actor.permissions, who, edit=edit)
 
 
@@ -59,7 +64,7 @@ def image_url(row, kind):
     return f"/game/actors/asset/{asset.pk}" if asset else None
 
 
-def project(row, who):
+def project(row, who, *, variant_checked=False):
     """Serialize actor metadata for one member; this does not include sheet data."""
     return dict(
         id=str(row.pk),
@@ -68,26 +73,28 @@ def project(row, who):
         actorType=row.type,
         systemId=resolve_system_id(who.campaign.system),
         folderId=str(row.folder_id) if row.folder_id else None,
-        canEdit=access(row, who, True),
-        canOpen=access(row, who),
+        canEdit=access(row, who, True, variant_checked=variant_checked),
+        canOpen=access(row, who, variant_checked=variant_checked),
         version=row.version,
         sheetVersion=row.sheet_version,
-        portraitUrl=image_url(row, "portrait") if access(row, who) else None,
-        tokenUrl=image_url(row, "token") if access(row, who) else None,
+        portraitUrl=image_url(row, "portrait") if access(row, who, variant_checked=variant_checked) else None,
+        tokenUrl=image_url(row, "token") if access(row, who, variant_checked=variant_checked) else None,
         **({"permissions": row.permissions} if who.role == "gm" else {}),
     )
 
 
+@read_scope()
 def state(campaign, user):
     who = member(campaign, user)
     provider = asset_provider(who.campaign.system)
     from gravewright.table.ownership import allows
+    queryset = Actor.objects.filter(campaign_id=campaign).defer("data").prefetch_related("assets").order_by("name")
+    policy = variant_policy(who.campaign)
+    if policy:
+        queryset = policy.filter_queryset(queryset)
     visible = [
         a
-        for a in Actor.objects.filter(campaign_id=campaign)
-        .defer("data")
-        .prefetch_related("assets")
-        .order_by("name")
+        for a in queryset
         if allows(a.permissions, who, listing=True)
     ]
     all_folders = {f.pk: f for f in Folder.objects.filter(campaign_id=campaign)}
@@ -99,7 +106,7 @@ def state(campaign, user):
             cursor = all_folders[cursor].parent_id
     return {
         "actorTypes": types(who.campaign.system, campaign_id=who.campaign_id),
-        "actors": [project(a, who) for a in visible],
+        "actors": [project(a, who, variant_checked=True) for a in visible],
         "folders": [
             dict(
                 id=str(f.pk),
@@ -145,11 +152,11 @@ def sheet(campaign, user, actor_id, token_id=None):
         t = get_token(token_id, who)
         if identifier(actor_id) != t.actor_id:
             raise MapError("Token does not belong to this actor.", "not_found")
-        if not (control(t, who) or access(t.actor, who)):
+        if not (control(t, who) or access(t.actor, who, variant_checked=True)):
             raise MapError("Sheet not available.", "forbidden")
         row = t.actor
         data = row.data if t.linked else t.snapshot
-        view = project(row, who)
+        view = project(row, who, variant_checked=True)
         view.update(
             canEdit=control(t, who),
             sheetVersion=row.sheet_version if t.linked else t.sheet_version,
@@ -188,6 +195,12 @@ def save_sheet(who, data):
         who.campaign.system, data.get("data"), old, who.role == "gm",
         campaign_id=who.campaign_id,
     )
+    policy = variant_policy(who.campaign)
+    if policy:
+        try:
+            clean = policy.prepare(clean, old)
+        except ValueError:
+            raise MapError("Character not found or access denied.", "not_found") from None
     if token:
         token.snapshot = clean
         token.sheet_version += 1
@@ -230,6 +243,8 @@ def command(campaign, user, action, data, request_id):
         campaign_id=campaign, user_id=user, request_id=request_id
     ).first()
     if receipt:
+        from gravewright.table.variant_replays import validate
+        validate(who, 'actors', data, receipt.result)
         return receipt.result
     result = {}
     if action == "sheet.save":
@@ -240,6 +255,12 @@ def command(campaign, user, action, data, request_id):
             clean = normalize_actor(
                 who.campaign.system, data.get("data", {}), campaign_id=campaign,
             )
+            policy = variant_policy(who.campaign)
+            if policy:
+                try:
+                    clean = policy.prepare(clean, create=True)
+                except ValueError:
+                    raise MapError("Character not found or access denied.", "not_found") from None
             row = Actor.objects.create(
                 campaign_id=campaign,
                 name=title(data.get("name")),

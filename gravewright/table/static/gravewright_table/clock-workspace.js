@@ -34,6 +34,7 @@ if (toggle && workspace.dataset.management !== 'true') {
   function clear() {
     feedEpoch += 1;
     latest = undefined; hud.hidden = true;
+    toggle.hidden = workspace.dataset.role !== 'gm';
     const empty = { clocks: [], is_gm: workspace.dataset.role === 'gm', sceneId: sceneId() };
     pinned.update(empty); editor?.update(empty);
   }
@@ -84,7 +85,7 @@ if (toggle && workspace.dataset.management !== 'true') {
   toggle.addEventListener('click', open, { signal });
   window.addEventListener('gravewright:resources', ({ detail }) => {
     if (detail.module !== 'clocks' || (detail.sceneId ?? null) !== sceneId()) return;
-    if (detail.unavailable) clear(); else receive(detail.state);
+    if (detail.unavailable) { clear(); panel?.close(true); } else receive(detail.state);
   }, { signal });
   window.addEventListener('gravewright:module-scene', () => { clear(); subscribe(); void refresh(); }, { signal });
   window.addEventListener('gravewright:connected', () => { subscribe(); void refresh(); }, { signal });

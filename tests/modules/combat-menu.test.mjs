@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
-const source = readFileSync(new URL('../../gravewright/table/static/gravewright_table/combat-panel.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../../gravewright/table/static/gravewright_table/combat-panel.js', import.meta.url), 'utf8').replace(/^import .*;\n/, '');
 
 class Events {
   listeners = new Map();
@@ -101,7 +101,7 @@ function fixture() {
   const state = {sceneId: 'scene', active: true, round: 1, config: {input: 'roll'},
     combatants: Array.from({length: 4}, (_, index) => ({id: 't' + index, token_id: 't' + index, name: 'b',
       position: index + 1, initiative: 20 - index, can_move_up: index > 0, can_move_down: index < 3, bars: []}))};
-  runInNewContext(source, {document: doc, window: view});
+  runInNewContext(source, {createTranslator: () => ({t: value => value}),document: doc, window: view});
   const render = () => view.GravewrightCombatPanel.renderPanel(panel, state);
   render();
   const trigger = () => panel.querySelectorAll('summary').at(-1);

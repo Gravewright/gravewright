@@ -26,7 +26,7 @@
 <div data-v-gwdice class="dice-tray__composition-actions"><button data-v-gwdice type="button" data-dice-action="clear">{{ icon('Trash',scope='data-v-gwdice') }}{{ tr('Clear roll') }}</button></div>
 <details data-v-gwdice class="dice-tray__help"><summary data-v-gwdice>{{ tr('How to write formulas') }}</summary><p data-v-gwdice><code translate="no">2d20kh1 · 4d6dl1 · 1d6! · 1d6!o · 1d6r=1 · 1d6rr=1 · 8d10 &gt;= 8 · max(1d6, 1d8)</code></p><p data-v-gwdice>dF: −1, 0 or +1. Use the formula for rerolls, functions, and comparisons.</p></details>
 <details data-v-gwdice class="dice-tray__more"><summary data-v-gwdice>{{ tr('More options') }} <small data-v-gwdice data-options-summary translate="no"></small></summary>
-<label data-v-gwdice>Independent rolls<input data-v-gwdice name="repeat" type="number" min="1" max="12" value="1" required><small data-v-gwdice data-dice-repeat-hint hidden></small></label>
+<label data-v-gwdice>Independent rolls<input data-v-gwdice name="repeat" type="number" min="1" max="12" value="1" required></label>
 <label data-v-gwdice><span data-v-gwdice>{{ tr('Roll name') }} <small data-v-gwdice>{{ tr('(optional)') }}</small></span><input data-v-gwdice name="label" maxlength="48" placeholder="Attack, damage, check…"></label></details>
 </div></div>
 {% include 'gravewright_dice/saved.html' %}

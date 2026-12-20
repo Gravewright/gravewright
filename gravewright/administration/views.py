@@ -78,7 +78,11 @@ def diagnostics(request):
 @owner
 def updates(request, action):
     if action == "notification":
-        return JsonResponse(CoreUpdateService().notification(), headers={"Cache-Control": "no-store"})
+        from gravewright.modules.update_notifications import notification
+
+        result = CoreUpdateService().notification()
+        result["packages"] = notification()
+        return JsonResponse(result, headers={"Cache-Control": "no-store"})
     if action == "apply":
         data = read_json(request)
         if (set(data) - {"version", "keep_old"} or not isinstance(data.get("version"), str)

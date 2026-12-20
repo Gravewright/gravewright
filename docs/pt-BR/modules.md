@@ -292,6 +292,7 @@ O [registro e os schemas de contexto](../../gravewright/modules/contracts/regist
 | `actor.directory` | Lista de atores |
 | `actor.sheet` | Ficha de ator; `actorId` |
 | `token.sheet` | Ficha de token; ator/token e contexto da cena |
+| `token.conditions` | Controles no editor Condições existente, por token selecionado; somente augment |
 | `item.directory` | Lista de itens |
 | `item.sheet` | Ficha de item; `itemId` |
 | `journal.sheet` | Documento; `journalId` |
@@ -304,11 +305,47 @@ O [registro e os schemas de contexto](../../gravewright/modules/contracts/regist
 | `preferences` | Preferências da mesa |
 | `table.interface` | Área da mesa |
 
-`augment` é o padrão e mantém o conteúdo nativo. `replace` o oculta durante a montagem selecionada. Uma única candidata é escolhida automaticamente; candidatas concorrentes exigem preferência explícita da mesa. Extensões em modo augment continuam sendo montadas. O CSS é compartilhado, portanto prefixe seus seletores. Raízes de sobreposição não interceptam entrada por padrão; habilite-a somente nos elementos interativos do módulo.
+`augment` é o padrão e mantém o conteúdo nativo. Nas superfícies que o aceitam, `replace` o oculta durante a montagem selecionada. Uma única candidata é escolhida automaticamente; candidatas concorrentes exigem preferência explícita da mesa. Extensões em modo augment continuam sendo montadas. O CSS é compartilhado, portanto prefixe seus seletores. Raízes de sobreposição não interceptam entrada por padrão; habilite-a somente nos elementos interativos do módulo.
 
 Coordenadas usam pixels lógicos da cena: origem superior esquerda, x para direita, y para baixo e âncora dos tokens no centro. `viewport.sceneToViewport({x,y})` e `viewport.viewportToScene({x,y})` convertem pixels CSS da área visível, independentemente da densidade de pixels. Use a identidade da cena montada, não a seleção global de mapas.
 
 A API global `gravewright.ui` também oferece `app.shell` e `inside.content`; são superfícies da página do host, não domínios aceitos pelo runtime de pacotes assinados. Veja a [arquitetura do frontend](frontend.md).
+
+### Editor de condições dos tokens
+
+Registre `token.conditions` na fase síncrona de registro após consultar
+`api.capabilities().surfaces?.includes('token.conditions')`. A extensão complementa
+a janela **Condições** já aberta pelo menu do token. Não acrescente outra entrada
+ao menu nem abra uma segunda janela para os mesmos controles. Os marcadores
+nativos continuam disponíveis junto das condições e presets do sistema.
+
+```javascript
+register('token.conditions', {
+  mode: 'augment',
+  mount({root, context, api, signal}) {
+    return mountOwnConditions({root, api, signal,
+      actorId: context.actorId, tokenId: context.tokenId});
+  },
+});
+```
+
+`mountOwnConditions` pertence à extensão e renderiza dentro de `root`; limpeza e
+leituras assíncronas usam o ciclo de vida do mount. Mantenha os textos no catálogo
+Translator do módulo. Pacotes assinados e `gravewright.ui.register` aceitam somente
+augment; o servidor também rejeita preferências de substituição.
+
+Há um mount por token selecionado. O contexto congelado contém mesa/mount/revisão,
+papel, `sceneId`, `tokenId`, `actorId`, `actorType`, `systemId`, `canEdit` e `token`.
+Este último contém somente `id`, `actorId`, `actorType`, `name`, `linkMode`,
+`version`, `canControl` e `canOpenSheet` da projeção autorizada do token. Nomes
+ocultos ficam vazios; dados de ator, snapshots, barras e condições não são copiados.
+Leia a ficha por `api.actors.sheet(actorId, {tokenId})`, com autorização atual.
+
+Fechar o editor, trocar de cena, perder permissões do token, alterar o vínculo ou
+desativar o módulo descarta o mount. Edições normais mantêm a janela aberta;
+gravar continua exigindo revisão atual e permissão nos serviços nativos.
+Jogadores podem gerenciar marcadores públicos dos tokens controlados; marcadores
+ocultos continuam exclusivos do mestre, e streamers permanecem somente leitura.
 
 ### Personalizar o visual dos resultados de dados
 
@@ -508,7 +545,10 @@ A modal recebe progresso real via NDJSON de `POST /api/marketplace/install`, sol
 
 Um módulo ativo pode exportar `customize(context)` junto aos métodos obrigatórios
 do ciclo de vida. A lista de extensões mostra **Personalizar** imediatamente antes
-de Desativar (ou sozinho para jogadores). O callback recebe os mesmos assets,
+de Desativar (ou sozinho para jogadores). O sistema ativo disponibiliza o mesmo
+callback em **Configurações → Sistema → Personalizar**, somente para sua versão
+exata ativa e não revogada. Isso não libera a troca do sistema selecionado.
+O callback recebe os mesmos assets,
 armazenamento e ciclo de vida de `start`; não ganha novas permissões. Use
 `storage.user` para preferências pessoais e feche as modais e libere os recursos
 em `onDispose`. O host fornece apenas o botão; o módulo mantém sua interface,
@@ -632,6 +672,46 @@ Fichas de item também preservam a barra de título e emitem
 `root.closest('.item-sheet')`; `event.detail.waitUntil(promise)` aguarda
 gravações, inclusive ao pressionar ESC. Uma rejeição mantém o item aberto.
 A perda de acesso fecha a janela imediatamente, sem aguardar novas escritas.
+
+## Variantes de sistema para toda a mesa
+
+Um sistema pode declarar `system.variants` para restringir toda a mesa a um
+conjunto compatível de documentos e catálogos:
+
+```json
+"variants": {
+  "storageKey": "rules",
+  "selectionPath": "edition",
+  "documentPath": "rulesEdition",
+  "default": "classic",
+  "values": ["classic", "revised"],
+  "collections": {"compendiums/classic.json": "classic", "compendiums/revised.json": "revised"}
+}
+```
+
+O mestre grava a seleção no armazenamento compartilhado já oferecido ao sistema,
+com a revisão de compare-and-swap. O host valida o valor e atualiza as projeções
+dependentes após o commit. Uma seleção ausente usa `default`; excluir a
+configuração restaura esse padrão. Caminhos contêm até quatro chaves de objetos,
+sem índices de arrays ou nomes de protótipos. Os caminhos das coleções devem
+constar em `content.compendiums`, e todas as variantes devem pertencer a `values`.
+
+Apenas documentos da variante ativa ficam visíveis ou aceitam ações. Marcadores
+ausentes, nulos ou vazios são neutros. A troca preserva os documentos e volta a
+exibi-los quando sua variante é selecionada. O filtro cobre metadados dos
+catálogos, leituras individuais e em lote, importações, documentos existentes,
+tokens e combate. Índices nativos oferecem `variant` opcional em pacotes e entradas;
+índices personalizados oferecem o campo nas entradas explicitamente marcadas,
+sem carregar os corpos. Coleções excluídas pela variante declarada são ignoradas
+antes da leitura dos arquivos.
+
+Um módulo de compêndio pode declarar `content.variant` junto de `requiresSystem`
+para atribuir todo seu catálogo a uma variante suportada. Documentos importados
+e respostas de leitura do catálogo preservam esse marcador, mesmo quando a
+entrada original não o traz. Pacotes que usam esses campos exigem um host com
+este contrato; hosts anteriores rejeitam os campos desconhecidos do manifesto.
+O host não executa regras específicas do sistema, e trocar a seleção nunca
+converte os dados dos documentos existentes.
 
 <a id="compêndios-fornecidos-por-um-pacote-de-sistema"></a>
 

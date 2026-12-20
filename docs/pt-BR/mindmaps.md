@@ -113,3 +113,7 @@ O navegador expõe as mesmas leituras, além de `create`, `update`, `node`, `del
 UUIDs de operação e versões obrigatórias. Aplique a migração
 [`0005_mind_maps`](../../gravewright/table/migrations/0005_mind_maps.py) antes de
 iniciar este código em uma instalação existente.
+
+Use **Permissões** no diretório para definir o acesso padrão e as exceções de
+cada jogador. `none` explícito nega acesso mesmo quando o documento é público;
+`read` permite apenas leitura. Veja [acesso por jogador](api.md#acesso-por-jogador-a-relógios-pistas-e-mapas-mentais) para edição e regras de visibilidade.

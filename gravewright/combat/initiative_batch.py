@@ -22,7 +22,7 @@ from gravewright.maps.services import MapError, scene
 from gravewright.tokens.models import Token
 from gravewright.tokens.services import presentation
 from .models import Encounter, InitiativeBatchReceipt
-from .services import initiative_score, identity, state
+from .services import initiative_score, identity, state, variant_combatants
 
 ACTION = 'roll-initiative-batch'
 MAX_INPUT_BYTES = 128 * 1024
@@ -85,6 +85,8 @@ def _prepare(payload):
 
 def _sources(who, target, row, entries):
     """Validate the whole frozen plan before any random draw or mutation."""
+    from gravewright.campaigns.variants import resolve
+    policy = resolve(who.campaign)
     combatants = {identity(entry): entry for entry in row.combatants}
     token_ids = [entry['tokenId'] for entry in entries if 'tokenId' in entry]
     actor_ids = [entry['actorId'] for entry in entries if 'actorId' in entry]
@@ -100,6 +102,8 @@ def _sources(who, target, row, entries):
         actor = token.actor if token else actors.get(entry.get('actorId'))
         if actor is None or actor.campaign_id != who.campaign_id:
             raise MapError('Combatant source is no longer available.', 'conflict')
+        if policy and not policy.matches(token.snapshot if token and not token.linked else actor.data):
+            raise MapError('Combatant source is no longer available.', 'not_found')
         source = entry['source']
         sheet_version = token.sheet_version if token and not token.linked else actor.sheet_version
         if source['actorVersion'] != actor.version or source['sheetVersion'] != sheet_version \
@@ -120,6 +124,8 @@ def _sources(who, target, row, entries):
 
 def _response(who, target, outcome, *, replayed):
     # A retry acknowledges the original outcomes while showing the live scene.
+    from gravewright.table.variant_replays import validate
+    validate(who, 'combat', {}, {'batch': outcome})
     return {**state(who, str(target.pk)), 'batch': {**deepcopy(outcome), 'replayed': replayed}}
 
 
@@ -169,7 +175,9 @@ def execute(campaign_id, user_id, payload, request_id):
         outcomes.append(({kind: entry[kind], 'initiative': value}, visibility))
     current_id = identity(row.combatants[row.turn]) if row.combatants and row.turn < len(row.combatants) else None
     row.combatants.sort(key=initiative_score, reverse=True)
-    row.turn = (0 if data['selectFirst'] else next((i for i, entry in enumerate(row.combatants)
+    allowed=variant_combatants(who,target,row.combatants)
+    first=next((index for index,entry in enumerate(row.combatants) if identity(entry) in allowed),0)
+    row.turn = (first if data['selectFirst'] else next((i for i, entry in enumerate(row.combatants)
                 if identity(entry) == current_id), 0)) if row.active else 0
     row.version += 1
     row.save(update_fields=['combatants', 'turn', 'version'])

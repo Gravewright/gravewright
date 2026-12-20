@@ -19,7 +19,7 @@
 <link rel="stylesheet" href="{{ static('gravewright_tokens/tokens.css') }}"><link rel="stylesheet" href="{{ static('gravewright_actors/actors.css') }}">{% if actor_sheet_provider %}<link rel="stylesheet" href="{{ static(actor_sheet_provider.stylesheet) }}">{% endif %}
 {% endblock %}
 {% block extra_head %}
-<script src="{{ static('gravewright_table/combat-panel.js') }}" defer></script>
+<script type="module" src="{{ static('gravewright_table/combat-panel.js') }}"></script>
 <script type="module" src="{{ static('gravewright_table/directories.js') }}"></script>
 <link rel="stylesheet" href="{{ static('gravewright_table/modules-original.css') }}">
 <script type="module" src="{{ static('gravewright_table/media-workspace.js') }}"></script>

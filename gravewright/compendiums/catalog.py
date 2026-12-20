@@ -157,7 +157,7 @@ def _sources(campaign, selected):
         yield package, required[0], provider[1], provider[2]
 
 
-def _package_collections(manager, package, provider, actor_types, item_types, pack_id):
+def _package_collections(manager, package, provider, actor_types, item_types, pack_id, policy=None):
     from gravewright.modules.packages import ModuleFailure, safe_path
     from .content import MAX_COLLECTION_BYTES, validate_collection
     paths = package.manifest.get('content', {}).get('compendiums', [])
@@ -166,6 +166,11 @@ def _package_collections(manager, package, provider, actor_types, item_types, pa
     try:
         base = manager.directory / 'packages' / str(safe_path(package.module_id)) / str(safe_path(package.version)) / str(safe_path(package.digest))
         for relative in paths:
+            variant = package.manifest.get('content', {}).get('variant')
+            if policy and package.module_id == provider:
+                variant = policy.definition.get('collections', {}).get(relative, variant)
+            if policy and not policy.matches({}, variant):
+                continue
             key = (str(base.resolve()), package.digest, package.record.get('sha256'), relative,
                    provider, tuple(sorted(actor_types)), tuple(sorted(item_types)))
             cached = _cached_collection(key)
@@ -187,7 +192,7 @@ def _package_collections(manager, package, provider, actor_types, item_types, pa
                 _cache_collection(key, value, len(raw))
             else:
                 value = cached[0]
-            yield base, value
+            yield base, {**value, '_variant': variant}
     except (ModuleFailure, OSError, ValueError, TypeError, KeyError, RecursionError) as error:
         # Unavailable or changed approved content never falls back to another
         # release, directory or an arbitrary path provided by a browser client.
@@ -208,9 +213,13 @@ def module_collections(who, pack_id=None):
     if not isinstance(selected, dict) or not selected:
         return
     manager = None
+    from gravewright.campaigns.variants import resolve
+    policy = resolve(who.campaign)
     for package, provider, actor_types, item_types in _sources(who.campaign, selected):
+        if package.manifest.get('content', {}).get('variant') and policy is None:
+            continue
         manager = manager or host()
-        yield from _package_collections(manager, package, provider, actor_types, item_types, pack_id)
+        yield from _package_collections(manager, package, provider, actor_types, item_types, pack_id, policy)
 
 
 def native_collections(who):
@@ -228,11 +237,14 @@ def native_collections(who):
         collection.pop('_module_id', None)
         collection.pop('_module_path', None)
         collection.pop('_pack_ids', None)
+        collection.pop('_variant', None)
         yield index.parent, collection
 
 
 def available(who, pack_id=None):
     from itertools import chain
+    from gravewright.campaigns.variants import resolve
+    policy = resolve(who.campaign)
     for base, collection in chain(native_collections(who), module_collections(who, pack_id)):
         for pack in collection.get('packs',[]):
             if not isinstance(pack,dict) or pack.get('type') not in KINDS or not isinstance(pack.get('entries'),list):
@@ -240,10 +252,19 @@ def available(who, pack_id=None):
             rid = _pack_id(base, collection, pack)
             if pack_id is not None and rid != pack_id:
                 continue
+            variant = collection.get('_variant', collection.get('variant'))
+            if policy:
+                if not policy.matches({}, variant):
+                    continue
+                entries = [entry for entry in pack['entries'] if isinstance(entry, dict)
+                           and policy.matches(entry.get('data', {}), variant)]
+                if pack['entries'] and not entries:
+                    continue
+                pack = {**pack, 'entries': entries}
             # New role defaults preserve legacy grants until explicitly configured.
             if who.role != 'gm':
-                from gravewright.table.ownership import policy
-                explicit = policy(who, 'compendiums', rid)
+                from gravewright.table.ownership import policy as ownership_policy
+                explicit = ownership_policy(who, 'compendiums', rid)
                 level = explicit.get(who.role, explicit.get('default', 'none')) if explicit is not None else native_level(who, collection_key(base, collection), pack)
                 allowed = level in {'read', 'owner'}
                 if not allowed:
@@ -280,6 +301,8 @@ def folder_packs(who, key):
 
 def summaries(who):
     rows=[]
+    from gravewright.campaigns.variants import resolve
+    policy = resolve(who.campaign)
     for rid,base,collection,pack in available(who):
         label=str(pack.get('label',pack.get('name',pack.get('id'))))
         row=dict(id=rid,name=f"{collection.get('name',base.name)} / {label}",
@@ -287,6 +310,15 @@ def summaries(who):
                  entries=[dict(id=str(e.get('id')),name=str(e.get('name',e.get('title','Imported'))),kind=KINDS[pack['type']],type=str(e.get('type','')),version=1)
                           for e in pack.get('entries',[]) if isinstance(e,dict)])
         folder=_folder(collection)
+        if policy:
+            variant = collection.get('_variant', collection.get('variant'))
+            if variant:
+                row['variant'] = variant
+            for summary, entry in zip(row['entries'], pack.get('entries', [])):
+                from gravewright.campaigns.variants import _read
+                tag = _read(entry.get('data', {}), policy.document_path) or variant
+                if tag:
+                    summary['variant'] = tag
         if folder:
             # The folder path names the collection, so the directory shows the label alone.
             # folderIds address each enclosing folder for GM permissions.
@@ -333,6 +365,15 @@ def command(who, action, payload, *, prepared=None):
     if record is None:
         raise MapError('Compendium not found.','not_found')
     _,base,collection,pack=record
+    def read_entry(entry):
+        result = document(entry)
+        variant = collection.get('_variant', collection.get('variant'))
+        if variant and isinstance(result.get('data'), dict):
+            from gravewright.campaigns.variants import resolve
+            policy = resolve(who.campaign)
+            if policy:
+                result['data'] = policy.stamp(result['data'], variant)
+        return result
     if action=='permissions':
         manage(who)
         level=payload.get('level')
@@ -350,12 +391,12 @@ def command(who, action, payload, *, prepared=None):
         indexed = {str(entry.get('id')): entry for entry in pack.get('entries', []) if isinstance(entry, dict)}
         if any(value not in indexed for value in ids):
             raise MapError('Entry not found.', 'not_found')
-        return {'entries': [document(indexed[value]) for value in ids]}
+        return {'entries': [read_entry(indexed[value]) for value in ids]}
     entry=next((e for e in pack.get('entries',[]) if isinstance(e,dict) and str(e.get('id'))==str(payload.get('id'))),None)
     if entry is None:
         raise MapError('Entry not found.','not_found')
     if action=='read':
-        return document(entry)
+        return read_entry(entry)
     manage(who)
     if action!='import':
         raise MapError('Native compendiums are read only.')
@@ -367,6 +408,10 @@ def command(who, action, payload, *, prepared=None):
     kind=KINDS[pack['type']]
     name=title(entry.get('name',entry.get('title','Imported')))
     data=document(entry.get('data',{}))
+    from gravewright.campaigns.variants import resolve
+    policy = resolve(who.campaign)
+    if policy and kind in ('actor', 'item', 'journal'):
+        data = policy.stamp(data, collection.get('_variant', collection.get('variant')))
     import_folder=data.pop('importFolder',None)
     if kind=='actor':
         from gravewright.actors.models import Actor

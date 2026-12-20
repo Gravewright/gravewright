@@ -73,22 +73,19 @@ export function createFieldActionsEditor({ root, hostWindow, controller, t, onCl
     bar.value = TOKEN_VALUES.find(([slot]) => slot && view.actor?.data?.token?.bars?.[slot] === fieldName)?.[0] || "";
     const barDisabled = spec.type === "boolean" || !!spec.multiline || !!info?.readOnly;
     bar.disabled = barDisabled;
-    const barHint = node("p", { class: "pdf-field-actions__hint" }, t("Choose which token value this field controls."));
-    body.append(label("Token value", bar), barHint);
+    body.append(label("Token value", bar));
     const formula = node("input", {
       type: "text", maxlength: "512", "data-pdf-action-formula": "", autocomplete: "off", spellcheck: "false", translate: "no",
     });
     formula.value = configured?.formula || "";
     const rollLabel = node("input", { type: "text", maxlength: "48", "data-pdf-action-label": "", translate: "no" });
     rollLabel.value = configured?.label || "";
-    const hint = node("p", { class: "pdf-field-actions__hint" }, t("Use @value for this field. Leave the formula empty to disable rolling."));
-    body.append(label("Roll formula", formula), label("Roll label", rollLabel), hint);
+    body.append(label("Roll formula", formula), label("Roll label", rollLabel));
     const calculation = node('input', { type: 'text', maxlength: '512', 'data-pdf-action-calculation': '',
       autocomplete: 'off', spellcheck: 'false', translate: 'no' });
     calculation.value = view.calculatedFields?.[fieldName] || '';
     calculation.disabled = barDisabled;
-    body.append(label('Calculated value formula', calculation), node('p', { class: 'pdf-field-actions__hint' },
-      t('Leave empty for an editable field. Calculated values update automatically and cannot roll dice.')));
+    body.append(label('Calculated value formula', calculation));
     const references = node('select', { 'data-pdf-action-reference': '' });
     for (const binding of view.referenceFields || []) references.append(node('option', { value: binding.field }, binding.name || binding.field));
     references.setAttribute('translate', 'no');

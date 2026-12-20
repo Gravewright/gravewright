@@ -33,6 +33,14 @@ alterar o cálculo dos dados nem as permissões do chat. O [guia de módulos](mo
 contém o exemplo completo, os campos de contexto e as regras de limpeza.
 Descubra a superfície em `api.capabilities().surfaces`.
 
+### Editor de condições dos tokens
+
+`token.conditions` acrescenta controles à janela Condições existente, com um mount
+por token selecionado. Detecte suporte em `api.capabilities().surfaces`.
+Somente augment é permitido; os marcadores nativos continuam disponíveis.
+O [guia de módulos](modules.md#editor-de-condições-dos-tokens) documenta contexto,
+permissões e limpeza. Fechar o editor invalida seus mounts e APIs.
+
 ### Métodos e payloads
 
 O mapeamento de métodos para comandos está em [`contracts/frontend.json`](../../gravewright/modules/contracts/frontend.json); [`domain-api.js`](../../gravewright/modules/static/gravewright_modules/domain-api.js) acrescenta atalhos. Validação e projeção de permissões pertencem aos serviços nativos. O contrato é um registro de métodos, não um schema completo de payloads. Exemplos estão nos [testes de API frontend](../../gravewright/table/tests/test_frontend_api.py), [testes dos domínios](../../gravewright/table/tests/test_modules.py) e testes de cada app.
@@ -230,7 +238,8 @@ aceita os campos de configuração e o `id` e a `version` existentes.
 `advance({id, version, delta})` aceita delta inteiro de -24 a 24 e limita o
 progresso ao intervalo válido. Reiniciar e excluir aceitam `{id, version}`.
 Somente mestres configuram, reiniciam ou excluem; jogadores avançam apenas
-relógios públicos com `playersCanEdit: true`. Espectadores continuam somente
+relógios públicos com permissão efetiva `owner` (usando `playersCanEdit: true`
+quando não existem permissões explícitas). Espectadores continuam somente
 com leitura. Os relógios retornados expõem `canEdit`, `canConfigure` e o escopo
 salvo em `sceneId`.
 
@@ -297,7 +306,8 @@ Módulos vinculados explicitamente a uma cena mantêm esse contexto autoritativo
 | `delete` | `{id, version}`; exclusivo do mestre |
 
 `visibility` é `gm` ou `players`. `editorIds` contém UUIDs de jogadores atuais da
-campanha; selecionados leem/editam mesmo mapas privados. Todos os mestres editam,
+campanha; selecionados leem/editam mesmo mapas privados enquanto não houver
+permissões explícitas do documento que substituam esses padrões. Todos os mestres editam,
 e a visibilidade pública concede somente leitura aos demais. Jogadores alteram
 `name`, `document` e campos dos tópicos; escopo/acesso continuam exclusivos dos
 mestres. Streamers não escrevem. Escritas retornam `{id, version, mindmap}`
@@ -746,3 +756,53 @@ a interface usa ingl?s. O adaptador nativo `gravewright.i18n` consulta o cat?log
 da interface; m?dulos instalados devem usar o contexto recebido.
 
 [Formato e exemplo completo de módulo de imagens](modules.md#módulos-de-imagens-para-o-map-builder).
+
+### Apresentações temporárias de documentos
+
+`api.table.present({kind: 'actor' | 'item' | 'clock' | 'clue' | 'mindmap', id, tokenId?, targets?}, options)`
+exige mestre e UUID de operação. `tokenId` seleciona a cópia do token do personagem;
+`targets: null` envia aos jogadores, enquanto uma lista explícita de IDs exige
+apresentações direcionadas. Uma repetição reutiliza seu UUID e não pode alterar os
+destinatários. A entrega usa `gravewright:handout.presented`, com `resource_type`
+e um ticket vinculado ao destinatário.
+
+`api.table.presentation(ticket)` retorna `{kind, view, tokenId, expiresIn}` por
+GET autenticado sem cache. Tickets duram 90 segundos; leituras verificam novamente
+participação, autoridade do emissor, disponibilidade do documento e variante ativa
+do sistema. A projeção define `canEdit: false`, omite permissões e limita o acesso
+às imagens do personagem ao ticket. Não altera permissões nem versões. Montagens
+de módulos apresentadas recebem `presentationTicket`; sua API de domínios lê o
+documento apresentado e rejeita mutações. O contexto de token apresentado pode
+omitir a geometria da cena, permitindo mostrar sua ficha sem expor uma cena privada.
+As rotas existentes de apresentação de diários e regras de público das páginas
+permanecem em vigor.
+
+### Acesso por jogador a relógios, pistas e mapas mentais
+
+O serviço existente de permissões aceita os tipos `clocks`, `clues` e `mindmaps`.
+Somente o mestre consulta ou altera suas configurações de acesso. As janelas
+nativas oferecem **Permissões**, com padrão para todos os jogadores e exceções
+individuais. `none` remove o documento do estado HTTP, das atualizações em tempo
+real, dos vínculos de recursos e das visualizações abertas; `read` permite apenas
+consultar. Relógios e mapas mentais também aceitam `owner`, permitindo avançar
+relógios ou editar o grafo sem conceder configurações exclusivas do mestre.
+Espectadores permanecem somente para leitura.
+
+Visibilidade do relógio e acesso à cena continuam obrigatórios. Pistas também
+exigem descoberta concluída e visibilidade para jogadores; notas do mestre nunca
+entram nas projeções dos jogadores. Proprietários de mapas mentais podem acessar
+grafos privados, como os editores selecionados anteriormente. Antes de salvar
+permissões explícitas, valem a visibilidade, `playersCanEdit` e `editorIds`
+existentes. As permissões salvas substituem esses padrões antigos de edição; não
+expõem cenas privadas nem ignoram a descoberta de pistas. Alterações incrementam
+a versão do documento e usam as atualizações de recursos após a confirmação da
+transação.
+
+Os controles de edição existentes continuam sincronizados com as permissões: alterar
+os editores de um mapa mental ou a edição geral de um relógio atualiza a política,
+preservando exceções individuais que não foram alteradas.
+
+Apresentações de ferramentas reutilizam as janelas nativas em leitura e conferem
+as permissões existentes do destinatário a cada acesso. Não concedem acesso às
+ferramentas. Pistas não descobertas, notas do mestre e links sem permissão em
+mapas mentais permanecem ocultos. A revogação fecha a janela.

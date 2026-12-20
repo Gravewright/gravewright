@@ -237,7 +237,7 @@ export function pickResourceLink(insert, { api, resourceApi = api?.mindmaps, t =
   kind.append(new Option(t('All resource types'), ''));
   const results = document.createElement('select'); results.size = 10; results.required = true;
   results.setAttribute('aria-label', t('Campaign resources'));
-  const hint = document.createElement('p'); hint.textContent = t('Choose a resource from this campaign. Its own permissions always apply.');
+  const hint = document.createElement('p'); hint.hidden = true;
   const footer = document.createElement('footer'), submit = document.createElement('button'); submit.type = 'submit'; submit.textContent = t('Add link');
   header.append(heading, close); body.append(alert, query, kind, results, hint); footer.append(submit); form.append(header, body, footer); modal.append(form);
   let rows = [], reading, epoch = 0, timer, busy = false;
@@ -253,7 +253,8 @@ export function pickResourceLink(insert, { api, resourceApi = api?.mindmaps, t =
       rows.forEach((row, index) => { const option = new Option(resourceLabel(row, t), String(index)); option.setAttribute('translate', 'no'); results.append(option); });
       if (previous) { const index = rows.findIndex(row => row.kind === previous.kind && row.id === previous.id && row.pageId === previous.pageId); if (index >= 0) results.value = String(index); }
       if (kind.options.length === 1) for (const item of value.kinds || []) kind.append(new Option(t(item.label), item.id));
-      hint.textContent = t(value.truncated ? 'More resources match. Refine your search.' : rows.length ? 'Choose a resource from this campaign. Its own permissions always apply.' : 'No resources found.');
+      hint.hidden = rows.length > 0;
+      hint.textContent = rows.length ? '' : t('No resources found.');
     } catch (error) {
       if (!signal.aborted && !request.signal.aborted) { alert.textContent = t(error.message || 'Could not load campaign resources.'); alert.hidden = false; }
     } finally { if (token === epoch) results.removeAttribute('aria-busy'); }

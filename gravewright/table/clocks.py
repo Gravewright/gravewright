@@ -74,7 +74,15 @@ def _gm(who):
 
 
 def _can_edit(row, who):
-    return who.role == 'gm' or (who.role == 'player' and row.visibility == 'players' and row.players_can_edit)
+    from .ownership import allows, tool_grants
+    return who.role == 'gm' or (who.role == 'player' and can_read(row, who) and
+        allows(tool_grants(who, 'clocks', row), who, edit=True))
+
+
+def can_read(row, who):
+    from .ownership import resource_allows
+    return who.role == 'gm' or (row.visibility == 'players' and
+        resource_allows(who, 'clocks', row, default='read'))
 
 
 def project(row, who):
@@ -91,13 +99,13 @@ def state(who, scene_id=None):
         Q(scene__isnull=True) | Q(scene=target))
     if who.role != 'gm':
         rows = rows.filter(visibility='players')
-    return {'clocks': [project(row, who) for row in rows], 'is_gm': who.role == 'gm',
+    return {'clocks': [project(row, who) for row in rows if can_read(row, who)], 'is_gm': who.role == 'gm',
             'sceneId': str(target.pk) if target else None}
 
 
 def _get(value, who):
     row = ProgressClock.objects.filter(pk=_identifier(value), campaign_id=who.campaign_id).first()
-    if row is None or who.role != 'gm' and row.visibility != 'players':
+    if row is None or not can_read(row, who):
         raise MapError(_NOT_FOUND, 'not_found')
     if row.scene_id:
         scene(row.scene_id, who)
@@ -169,6 +177,7 @@ def command(who, action, payload):
         row.delete()
         return {'id': clock_id}
     if action == 'update':
+        current_players_can_edit = row.players_can_edit
         fields = {**_fields(row), **{key: payload[key] for key in CONFIG_FIELDS if key in payload}}
         if 'segments' in payload and 'value' not in payload:
             fields['value'] = min(row.value, _integer(payload['segments'], 2, 24))
@@ -178,6 +187,9 @@ def command(who, action, payload):
             target = scene(_identifier(payload['scopeSceneId']), who) if payload['scopeSceneId'] is not None else None
         _assign(row, fields)
         row.scene = target
+        if 'playersCanEdit' in payload and row.players_can_edit != current_players_can_edit:
+            from .ownership import sync_tool_editors
+            sync_tool_editors(who, 'clocks', row)
     elif action == 'advance':
         row.value = max(0, min(row.segments, row.value + _integer(payload['delta'], -24, 24)))
     elif action == 'reset':

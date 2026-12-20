@@ -6,6 +6,8 @@ record retries."""
 
 from copy import deepcopy
 from gravewright.campaigns.catalog import get_ruleset
+from gravewright.campaigns.variants import resolve as variant_policy
+from gravewright.campaigns.read_scope import scope as read_scope
 from gravewright.table.domain import title, color, manage, identifier, version, document, permissions, MapError
 from .models import Item, Folder
 
@@ -17,6 +19,9 @@ def types(system_id, *, campaign_id=None):
 
 def access(row, who, edit=False):
     from gravewright.table.ownership import allows
+    policy = variant_policy(who.campaign)
+    if policy and not policy.matches(row.data):
+        return False
     return allows(row.permissions, who, edit=edit)
 
 
@@ -33,9 +38,13 @@ def project(row, who):
                 permissions=row.permissions if who.role=='gm' else {})
 
 
+@read_scope()
 def state(who, scene_id=None):
     from gravewright.table.ownership import allows
-    rows=[project(row,who) for row in Item.objects.filter(campaign_id=who.campaign_id).order_by('name') if allows(row.permissions,who,listing=True)]
+    queryset=Item.objects.filter(campaign_id=who.campaign_id).order_by('name')
+    policy=variant_policy(who.campaign)
+    if policy:queryset=policy.filter_queryset(queryset)
+    rows=[project(row,who) for row in queryset if allows(row.permissions,who,listing=True)]
     used={row['folderId'] for row in rows}
     folders=list(Folder.objects.filter(campaign_id=who.campaign_id))
     # Include ancestors of visible items, without leaking unrelated private folders.
@@ -53,6 +62,13 @@ def folder(value,who):
 
 
 def command(who,action,p):
+    def prepare(raw, previous=None, *, create=False):
+        clean=document(raw)
+        policy=variant_policy(who.campaign)
+        if policy:
+            try:clean=policy.prepare(clean,previous,create=create)
+            except ValueError:raise MapError('Item not found.', 'not_found') from None
+        return clean
     if action.startswith('folder-'):
         manage(who)
         if action=='folder-create':
@@ -76,15 +92,15 @@ def command(who,action,p):
             raise MapError('Enable a system that provides item types to create items.')
         grants=permissions(p.get('permissions',{}),who) if who.role=='gm' else {str(who.user_id):'owner'}
         row=Item.objects.create(campaign_id=who.campaign_id,name=title(p.get('name')),type=title(p.get('type','item'),80),system_id=who.campaign.system,
-            data=document(p.get('data',{})),permissions=grants,folder=folder(p.get('folderId'),who))
+            data=prepare(p.get('data',{}),create=True),permissions=grants,folder=folder(p.get('folderId'),who))
     else:
         row=get(p.get('id'),who,True);version(row,p)
         if action=='delete':manage(who);row.delete();return {}
         if action=='duplicate':
-            manage(who);row.pk=None;row.name=title(p.get('name',row.name+' copy'));row.version=1
+            manage(who);row.data=prepare(row.data,create=True);row.pk=None;row.name=title(p.get('name',row.name+' copy'));row.version=1
         elif action=='permissions':manage(who);row.permissions=permissions(p.get('permissions'),who);row.version+=1
         elif action=='update':
-            row.name=title(p.get('name',row.name));row.data=document(p.get('data',row.data));row.version+=1
+            row.name=title(p.get('name',row.name));row.data=prepare(p.get('data',row.data),row.data);row.version+=1
             if 'folderId' in p:manage(who);row.folder=folder(p['folderId'],who)
         else:raise MapError('Unknown item command.')
         row.save()

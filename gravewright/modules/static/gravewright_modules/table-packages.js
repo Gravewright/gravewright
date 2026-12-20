@@ -10,6 +10,11 @@ export function tablePackages(packages, systemId, modules = []) {
   ));
 }
 
+export function activeSystemPackage(packages, systemId, modules = []) {
+  return packages.find(pkg => pkg.id === systemId && pkg.system && !pkg.django && !pkg.revoked
+    && modules.some(row => row.id === pkg.id && row.version === pkg.version));
+}
+
 // The API reports only an error code, so explain activation failures here.
 const ACTIVATION_ERRORS = {
   system_required: [

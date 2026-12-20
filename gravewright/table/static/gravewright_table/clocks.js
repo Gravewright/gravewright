@@ -170,7 +170,7 @@ export function mountClocks(root, { api, sceneId = () => null, scenes = () => []
     element.setAttribute('aria-valuemin', '0'); element.setAttribute('aria-valuemax', String(clock.segments));
     element.setAttribute('aria-valuenow', String(clock.value));
     const hint = text('Left-click to advance; right-click to reduce. Use the arrow keys to adjust progress.');
-    element.setAttribute('aria-description', hint); element.setAttribute('title', hint);
+    element.setAttribute('aria-description', hint);
     const adjust = delta => advance(clock, delta).catch(report);
     element.addEventListener('click', event => {
       if (event.button !== undefined && event.button !== 0) return;
@@ -230,6 +230,8 @@ export function mountClocks(root, { api, sceneId = () => null, scenes = () => []
       if (!pinnedOnly && clock.canConfigure === true) controls.append(
         action('Reset clock', 'reset', () => commands.run('reset', contextPayload(clock)), { disabled: clock.value === 0 }),
         action('Edit clock', 'edit', () => openEditor(clock)),
+        action('Permissions', 'permissions', () => import('./permissions.js').then(({ openPermissions }) =>
+          openPermissions('clocks', clock.id, { onSave: refresh, nested: true }))),
         action('Delete clock', 'delete', () => remove(clock)),
       );
       if (controls.children.length) card.append(controls);
@@ -241,7 +243,7 @@ export function mountClocks(root, { api, sceneId = () => null, scenes = () => []
     if (focused && alive() && (!document.activeElement || document.activeElement === document.body
       || document.activeElement === document.documentElement)) focusTargets.get(focused)?.focus({ preventScroll: true });
   }
-  async function mountEditor(title, save, build, submitLabel, authorized = () => state.is_gm === true) {
+  async function mountEditor(title, save, build, submitLabel, authorized = () => state.is_gm === true, presentation) {
     if (editorOpening || !alive()) return;
     for (const modal of modals) if (modal.isConnected) { modal.focus(); return; }
     editorOpening = true;
@@ -263,22 +265,29 @@ export function mountClocks(root, { api, sceneId = () => null, scenes = () => []
       let busy = false;
       close.addEventListener('click', () => { if (!busy) modal.close(); }, { signal: modalSignal });
       cancel.addEventListener('click', () => { if (!busy) modal.close(); }, { signal: modalSignal });
-      form.addEventListener('submit', async event => {
-        event.preventDefault(); if (busy || !alive() || !form.reportValidity()) return;
+      async function persist(closeAfter = false) {
+        if (busy || !alive() || !form.reportValidity()) return false;
         busy = true; alert.hidden = true;
         const locked = [close, cancel, submit, ...controls];
         locked.forEach(control => { control.disabled = true; }); modal.setAttribute('aria-busy', 'true');
-        try { await save(controls, modalSignal); if (alive() && !modalSignal.aborted) modal.close(); }
+        try { await save(controls, modalSignal); if (closeAfter && alive() && !modalSignal.aborted) modal.close(); return true; }
         catch (error) {
           if (alive() && !modalSignal.aborted) {
             alert.textContent = text(conflict(error)
               ? 'This clock changed. Your draft is preserved. Close and reopen the editor to review the current version.'
               : error?.message || 'Could not save the clock.'); alert.hidden = false;
           }
+          return false;
         } finally {
           busy = false; locked.forEach(control => { control.disabled = false; }); modal.removeAttribute('aria-busy');
         }
-      }, { signal: modalSignal });
+      }
+      form.addEventListener('submit', event => { event.preventDefault(); void persist(true); }, { signal: modalSignal });
+      if (presentation) {
+        const { addShowPlayers } = await load('/static/gravewright_table/document-presentation.js');
+        if (!alive() || modalSignal.aborted || !authorized()) return;
+        addShowPlayers(modal, presentation, () => persist());
+      }
       modal.addEventListener('close', () => { abort.abort(); modals.delete(modal); }, { once: true });
       modals.add(modal); mountModal(modal, { nested: true, canClose: () => !busy });
       return modal;
@@ -293,6 +302,7 @@ export function mountClocks(root, { api, sceneId = () => null, scenes = () => []
     return mountEditor(snapshot ? 'Edit clock' : 'New clock', async (controls, modalSignal) => {
       const values = Object.fromEntries(controls.map(control => [control.name, control.type === 'checkbox' ? control.checked : control.value]));
       await commands.run(snapshot ? 'update' : 'create', clockConfigPayload(snapshot, values, editingContext), attemptKey, modalSignal);
+      if (snapshot) Object.assign(snapshot, state.clocks.find(row => row.id === snapshot.id));
     }, (fields, modalSignal) => {
       const controls = [], field = (key, label, { type = 'text', options, value = draft[key] } = {}) => {
         const wrapper = node('label', type === 'checkbox' ? 'clocks-editor__checkbox' : '');
@@ -320,7 +330,7 @@ export function mountClocks(root, { api, sceneId = () => null, scenes = () => []
       field('playersCanEdit', 'Players can advance this clock', { type: 'checkbox' });
       field('pinned', 'Pin on the table', { type: 'checkbox' });
       return controls;
-    }, 'Save changes', () => state.is_gm === true && (!snapshot || state.clocks.some(row => row.id === snapshot.id && row.canConfigure === true)));
+    }, 'Save changes', () => state.is_gm === true && (!snapshot || state.clocks.some(row => row.id === snapshot.id && row.canConfigure === true)), snapshot && { kind: 'clock', id: snapshot.id, name: snapshot.name });
   }
   function remove(clock) {
     const snapshot = { ...clock };

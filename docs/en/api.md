@@ -33,6 +33,14 @@ changing dice evaluation or chat permissions. The [module guide](modules.md#cust
 contains the complete registration example, context fields and disposal rules.
 Discover the surface through `api.capabilities().surfaces`.
 
+### Token conditions editor
+
+`token.conditions` adds controls inside the existing Conditions window, with one
+mount per selected token. Discover it with `api.capabilities().surfaces`.
+Only augmentation is supported; native marker controls remain available.
+The [module guide](modules.md#token-conditions-editor) documents context,
+permissions and disposal. Closing the editor invalidates its mounts and APIs.
+
 ### Methods and payloads
 
 The authoritative method-to-command mapping is [`contracts/frontend.json`](../../gravewright/modules/contracts/frontend.json); [`domain-api.js`](../../gravewright/modules/static/gravewright_modules/domain-api.js) supplies convenience methods. Payload validation and permission projection belong to the native service for each domain. This contract is a method registry, not a full payload schema. Representative payloads and result assertions live in [frontend API tests](../../gravewright/table/tests/test_frontend_api.py), [table domain tests](../../gravewright/table/tests/test_modules.py), and each app's tests.
@@ -224,7 +232,8 @@ there are at most 128 clocks per campaign. Update accepts those configuration
 fields plus the existing `id` and `version`. `advance({id, version, delta})`
 accepts an integer delta from -24 to 24 and clamps progress to its valid range.
 Reset and delete accept `{id, version}`. Only GMs configure, reset or delete;
-players advance only public clocks with `playersCanEdit: true`. Streamers remain
+players advance only public clocks with an effective `owner` grant (falling back
+to `playersCanEdit: true` when no explicit permissions exist). Streamers remain
 read-only. Returned clocks expose `canEdit`, `canConfigure` and their saved
 scope as `sceneId`.
 
@@ -288,7 +297,8 @@ An explicitly scene-bound module retains its authoritative scene context.
 | `delete` | `{id, version}`; GM-only |
 
 `visibility` is `gm` or `players`. `editorIds` contains current campaign player
-UUIDs; selected editors can read/edit even a private map. All GMs can edit, and
+UUIDs; selected editors can read/edit even a private map when no explicit
+document permissions override them. All GMs can edit, and
 public visibility grants other participants reading only. Players can change
 `name`, `document` and topic fields; configuring scope/access remains GM-only.
 Streamers cannot write. Writes return `{id, version, mindmap}` (delete returns
@@ -732,3 +742,47 @@ Translator/language packs, the interface uses English. The native
 supplied context.
 
 [Image module format and complete example](modules.md#map-builder-image-modules).
+
+### Temporary document presentations
+
+`api.table.present({kind: 'actor' | 'item' | 'clock' | 'clue' | 'mindmap', id, tokenId?, targets?}, options)`
+requires the GM and an operation UUID. `tokenId` selects an actor's token snapshot;
+`targets: null` broadcasts to players, while an explicit player-ID list requires
+targeted handouts. A retry reuses its UUID and cannot change recipients. Delivery
+uses `gravewright:handout.presented` with `resource_type` and a recipient-bound ticket.
+
+`api.table.presentation(ticket)` returns `{kind, view, tokenId, expiresIn}` through
+an authenticated no-cache GET. Tickets last 90 seconds; reads recheck membership,
+issuer authority, current document availability and active system variant. The
+projection sets `canEdit: false`, omits permissions and scopes actor image access
+to the ticket. It never changes document grants or versions. Presented module
+mounts receive `presentationTicket`; their domain API reads the presented document
+and rejects mutations. A presented token context may omit scene geometry, so a
+private scene need not be exposed to show its sheet. Existing journal presentation
+routes and page-audience rules remain in place.
+
+### Per-player access to clocks, clues and mind maps
+
+The existing ownership service accepts `clocks`, `clues` and `mindmaps` as document
+kinds. Only the GM can read or update their permission settings. Native windows
+provide a **Permissions** button with a default for all players and individual
+exceptions. `none` removes the document from HTTP state, realtime state, resource
+links and open readers; `read` permits viewing only. Clocks and mind maps also
+accept `owner`, allowing clock progress or graph editing without GM configuration
+powers. Streamers always remain read-only.
+
+Clock visibility and scene access still apply. Clues additionally require completed
+discovery and player visibility; notes for the GM never enter player projections.
+Mind-map owners may access private graphs, as legacy selected editors could.
+Before explicit grants are saved, existing visibility, `playersCanEdit` and
+`editorIds` determine access. Saved document grants override those legacy editing
+defaults; they do not expose hidden scenes or bypass clue discovery. Changes
+increment the document version and use the existing post-commit resource updates.
+
+Existing editing controls stay synchronized with document permissions: changing
+mind-map editors or general clock editing updates the policy while preserving
+individual exceptions that were not changed.
+
+Tool presentations reuse native read-only windows and recheck the recipient’s existing
+permissions on each read. They do not grant tool access. Undiscovered clues, GM
+notes and unauthorized mind-map links remain hidden. Revocation closes the window.

@@ -29,3 +29,6 @@
 .token-workspace__turn--next{stroke:#a9a193;stroke-opacity:.5;stroke-dasharray:4 4}
 .token-condition-duration{grid-column:1/-1;display:grid;grid-template-columns:1fr var(--size-70);gap:var(--space-1)}.token-condition-duration label{display:grid;gap:var(--space-half);min-width:0}.token-condition-duration label:last-child{grid-column:1/-1}.token-condition-duration label[hidden]{display:none}
 .token-editor input[type=color]{height:34px;cursor:pointer}
+.token-editor--conditions{width:610px;left:max(13px,calc(50vw - 305px));}
+[data-token-conditions-surface]{padding:var(--space-2);}
+[data-token-conditions-surface]:not(:has(.gw-module-surface :not(:empty))){padding:var(--space-0);}

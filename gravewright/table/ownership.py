@@ -53,6 +53,39 @@ def resource_allows(who, kind, row, *, default='none', listing=False):
     return allows(grants, who, default=default, listing=listing)
 
 
+def tool_grants(who, kind, row):
+    """Preserve legacy tool access until the GM saves explicit document grants."""
+    explicit = policy(who, kind, row.pk)
+    if explicit is not None:
+        return explicit
+    if kind == 'clocks':
+        return {'default': 'owner' if row.players_can_edit else 'read'}
+    if kind == 'mindmaps':
+        return {'default': 'read', **{user_id: 'owner' for user_id in row.editor_ids}}
+    return {'default': 'read'}
+
+
+def sync_tool_editors(who, kind, row):
+    """Keep legacy configuration writes consistent with explicit permissions."""
+    explicit = policy(who, kind, row.pk)
+    if explicit is None:
+        return
+    grants = dict(explicit)
+    if kind == 'clocks':
+        grants['default'] = 'owner' if row.players_can_edit else 'read'
+    elif kind == 'mindmaps':
+        from gravewright.campaigns.models import Membership
+        for participant in Membership.objects.filter(campaign_id=who.campaign_id, role='player'):
+            user_id = str(participant.user_id)
+            if user_id in row.editor_ids:
+                grants[user_id] = 'owner'
+            elif level(grants, participant) == 'owner':
+                grants[user_id] = 'read'
+    DocumentAccess.objects.filter(campaign_id=who.campaign_id, kind=kind, resource_id=str(row.pk)).update(
+        grants=grants, version=row.version + 1)
+    who._ownership_cache = {}
+
+
 def journal_grants(journal, who):
     explicit = policy(who, 'journals', journal.pk)
     return explicit if explicit is not None else {

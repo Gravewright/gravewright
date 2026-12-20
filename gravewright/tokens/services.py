@@ -10,6 +10,8 @@ from django.db import transaction
 
 from gravewright.actors import services as actors
 from gravewright.campaigns.models import Campaign
+from gravewright.campaigns.variants import resolve as variant_policy
+from gravewright.campaigns.read_scope import scope as read_scope
 from gravewright.campaigns.systems import resolve_system_id
 from gravewright.journals.services import identifier, member
 from gravewright.maps import services as maps
@@ -20,8 +22,14 @@ from .models import Token
 from gravewright.administration.configuration import runtime
 
 
+def variant_visible(row, who):
+    policy = variant_policy(who.campaign)
+    return not policy or policy.matches(data(row))
+
+
 def control(row, who):
-    return actors.access(row.actor, who, True)
+    # Independent token snapshots retain their own document variant.
+    return variant_visible(row, who) and actors.access(row.actor, who, True, variant_checked=True)
 
 
 def get(value, who):
@@ -36,7 +44,7 @@ def get(value, who):
         .filter(pk=identifier(value), scene__campaign_id=who.campaign_id)
         .first()
     )
-    if not t:
+    if not t or not variant_visible(t, who):
         raise maps.MapError("Token not found.", "not_found")
     maps.scene(t.scene_id, who)
     if t.hidden and who.role != "gm":
@@ -107,6 +115,8 @@ def clean_appearance(raw, previous):
 
 def project(t, who):
     """Expose geometry and only the bars, names and conditions this member sees."""
+    if not variant_visible(t, who):
+        raise maps.MapError("Token not found.", "not_found")
     sheet = presentation(t)
     config = sheet["token"]
     gm = who.role == "gm"
@@ -155,11 +165,12 @@ def project(t, who):
     }
 
 
+@read_scope()
 def rows(scene, who):
     return [
         project(t, who)
         for t in scene.tokens.select_related("actor").prefetch_related("actor__assets")
-        if not t.hidden or who.role == "gm"
+        if (not t.hidden or who.role == "gm") and variant_visible(t, who)
     ]
 
 
@@ -195,6 +206,7 @@ def geometry(scene):
     )
 
 
+@read_scope()
 def vision(scene, who):
     cell, ox, oy, _, _ = geometry(scene)
     return (
@@ -312,6 +324,9 @@ def command(campaign, user, action, raw, request_id):
     from gravewright.journals.services import writable
     writable(who)
     scene = maps.scene(raw.get("mapId"), who)
+    if previous:
+        from gravewright.table.variant_replays import validate
+        validate(who, 'tokens', raw, result)
     visible = rows(scene, who)
     visible_ids = {token["id"] for token in visible}
     return {
@@ -333,6 +348,8 @@ def _write_command(campaign, user, action, raw, request_id):
         campaign_id=campaign, user_id=user, request_id=request_id
     ).first()
     if previous:
+        from gravewright.table.variant_replays import validate
+        validate(who, 'tokens', raw, previous.result)
         return previous.result
     created = []
     presence_changes = []
@@ -516,6 +533,7 @@ def _write_command(campaign, user, action, raw, request_id):
     return receipt_result
 
 
+@read_scope()
 def preview(campaign, user, map_id, positions, previous):
     """Validate transient drag coordinates without changing persisted positions."""
     who = member(campaign, user)
@@ -534,7 +552,7 @@ def preview(campaign, user, map_id, positions, previous):
     walls = list(scene.elements.filter(kind="walls")) if movement_restricted(scene, who) else []
     for token_id, p in zip(requested, positions):
         t = available.get(token_id)
-        if t is None or (t.hidden and who.role != "gm"):
+        if t is None or (t.hidden and who.role != "gm") or not variant_visible(t, who):
             raise maps.MapError("Token not available.")
         t.scene = scene
         x, y = movement(t, who, p, previous.get(str(t.pk)), 16, walls)
@@ -542,6 +560,7 @@ def preview(campaign, user, map_id, positions, previous):
     return result
 
 
+@read_scope()
 def motion_for(campaign, user, map_id, positions):
     """A preview carries only coordinates, never another recipient's sheet projection."""
     who = member(campaign, user)
@@ -549,7 +568,8 @@ def motion_for(campaign, user, map_id, positions):
     queryset = scene.tokens.filter(pk__in=[p["id"] for p in positions])
     if who.role != "gm":
         queryset = queryset.filter(hidden=False)
-    versions = {
-        str(pk): version for pk, version in queryset.values_list("pk", "version")
-    }
+    policy = variant_policy(who.campaign)
+    versions = ({str(token.pk): token.version for token in queryset.select_related('actor')
+                 if policy.matches(data(token))} if policy else
+                {str(pk): version for pk, version in queryset.values_list('pk', 'version')})
     return [p for p in positions if versions.get(p["id"]) == p["version"]]

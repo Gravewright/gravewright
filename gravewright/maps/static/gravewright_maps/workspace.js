@@ -373,7 +373,6 @@ function settings(map) {
     status.textContent = modalText('Current view captured. Save to apply.', 'Visão atual capturada. Salve para aplicar.');
     status.hidden = false;
   };
-  el.querySelector('[data-view-hint]').textContent = modalText('Choose the view used when this scene opens.', 'Escolha a visão usada ao abrir esta cena.');
   el.querySelector('[data-current-view]').disabled = current?.id !== map.id;
   const calibrate = el.querySelector("[data-calibrate]");
   calibrate.disabled = current?.id !== map.id;

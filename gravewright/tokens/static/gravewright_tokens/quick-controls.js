@@ -1,3 +1,4 @@
+import { createTranslator } from '/static/gravewright_modules/i18n.js';
 import { registerEscapeClose } from '/static/gravewright_web/escape.js';
 import { rpgIcon } from '/static/gravewright_web/rpg-icons.js';
 const layoutKey = 'gravewright.conditions.anonymous';
@@ -5,11 +6,8 @@ export function conditionLayout() {
   try { return localStorage.getItem(layoutKey) === 'classic' ? 'classic' : 'gravewright'; }
   catch { return 'gravewright'; }
 }
-const labels = {
-  en: ['Bar 1', 'Bar 2', 'Conditions', 'Add', 'Remove', 'Positive', 'Negative', 'Neutral', 'Only GM', 'Open character sheet', 'Could not save the change.'],
-  'pt-BR': ['Barra 1', 'Barra 2', 'Condições', 'Adicionar', 'Remover', 'Positiva', 'Negativa', 'Neutra', 'Só o mestre', 'Abrir ficha', 'Não foi possível salvar a alteração.'],
-  es: ['Barra 1', 'Barra 2', 'Condiciones', 'Añadir', 'Eliminar', 'Positiva', 'Negativa', 'Neutra', 'Solo director', 'Abrir ficha', 'No se pudo guardar el cambio.'],
-};
+const translator = createTranslator();
+const t = key => translator.t(key);
 function element(tag, className, text) {
   const el = document.createElement(tag);
   if (className) el.className = className;
@@ -34,12 +32,7 @@ export function conditionTooltip(condition) {
 }
 
 function durationLabels() {
-  const lang = document.documentElement.lang;
-  const values = lang.startsWith('pt')
-    ? ['Duração','Sem duração','Turnos','Rodadas','Quantidade','Expira','Início do turno','Fim do turno','Início da rodada','Fim da rodada','turnos restantes','rodadas restantes','turno restante','rodada restante']
-    : lang.startsWith('es')
-    ? ['Duración','Sin duración','Turnos','Rondas','Cantidad','Expira','Inicio del turno','Final del turno','Inicio de la ronda','Final de la ronda','turnos restantes','rondas restantes','turno restante','ronda restante']
-    : ['Duration','No duration','Turns','Rounds','Amount','Expires','Start of turn','End of turn','Start of round','End of round','turns remaining','rounds remaining','turn remaining','round remaining'];
+  const values = [t('Duration'), t('No duration'), t('Turns'), t('Rounds'), t('Amount'), t('Expires'), t('Start of turn'), t('End of turn'), t('Start of round'), t('End of round'), t('turns remaining'), t('rounds remaining'), t('turn remaining'), t('round remaining')];
   return Object.fromEntries(['duration','none','turnsLabel','roundsLabel','amount','expires','turnsStart','turnsEnd','roundsStart','roundsEnd','turns','rounds','turnsSingle','roundsSingle'].map((key,i)=>[key,values[i]]));
 }
 
@@ -63,7 +56,7 @@ export function conditionDurationFields(form) {
 }
 
 export function quickControls(surface, { campaign, gm, command, read, openSheet, repaint }) {
-  const text = labels[document.documentElement.lang] || labels.en;
+  const text = [t('Bar 1'), t('Bar 2'), t('Conditions'), t('Add'), t('Remove'), t('Positive'), t('Negative'), t('Neutral'), t('Only GM'), t('Open character sheet'), t('Could not save the change.')];
   const panel = element('section', 'token-quick-controls');
   const hud = element('aside', 'token-condition-hud');
   const tooltip = element('div', 'token-condition-tooltip');

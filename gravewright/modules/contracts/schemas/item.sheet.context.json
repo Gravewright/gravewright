@@ -49,6 +49,11 @@
         "gm",
         "player"
       ]
+    },
+    "presentationTicket": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 8192
     }
   },
   "required": [

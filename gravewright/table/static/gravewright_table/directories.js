@@ -7,6 +7,7 @@ import { openPermissions } from './permissions.js';
 import { initialContent, restoreContent, contentReady } from './content-state.js';
 import { mountCompendiums } from './compendiums.js';
 import { createTranslator } from '/static/gravewright_modules/i18n.js';
+import { addShowPlayers } from './document-presentation.js';
 const root=document.querySelector('#table-workspace'),table=root?.dataset.tableId,gm=root?.dataset.role==='gm',states={items:initialContent('items')},windows=new Map();let scene=window.gravewrightMaps?.current?.id||null;
 const typeTranslator=createTranslator(root?.dataset.systemId||'gravewright');
 const modules=['items','combat','compendiums'],pending={};
@@ -64,6 +65,9 @@ function itemSheet(item){
  const existing=windows.get(item.id);
  if(existing?.isConnected){existing.focus();return;}
  const sheet=createItem(item);sheet.classList.add('item-sheet');sheet.dataset.itemId=item.id;windows.set(item.id,sheet);
+ addShowPlayers(sheet,{kind:'item',id:item.id,name:item.name},async()=>{
+  const tasks=[];sheet.dispatchEvent(new CustomEvent('gravewright:sheet-flush',{detail:{waitUntil:task=>tasks.push(task)}}));await Promise.all(tasks);
+ });
  sheet.addEventListener('close',()=>windows.delete(item.id),{once:true});
  if(!item.canEdit){sheet.querySelector('[name=name]').readOnly=true;sheet.querySelector('[type=submit]').hidden=true;}
 }
@@ -178,7 +182,7 @@ function render(name){if(name==='compendiums'){const show=gm||!!states.compendiu
  if(name==='combat'){if(target.contains(document.activeElement)&&document.activeElement.matches('[data-combat-initiative]'))return;target.dataset.selectedTokenCount=String(window.gravewrightTokenSelection?.length||0);window.GravewrightCombatPanel?.renderPanel(target,state);if(pending[name])target.querySelectorAll('button,input').forEach(el=>el.disabled=true);return;}
  const list=target.querySelector('[data-entries]'),query=target.querySelector('input[type=search]').value.toLowerCase();
  if(name==='items'){
-  for(const sheet of document.querySelectorAll('.item-sheet[role=dialog]')){const current=state.items.find(item=>item.id===sheet.dataset.itemId);if(!current||current.canOpen===false)sheet.close(true);else if(!current.canEdit){sheet.querySelector('[name=name]').readOnly=true;sheet.querySelector('[type=submit]').hidden=true;}}
+  for(const sheet of document.querySelectorAll('.item-sheet[role=dialog]:not(.document-presentation)')){const current=state.items.find(item=>item.id===sheet.dataset.itemId);if(!current||current.canOpen===false)sheet.close(true);else if(!current.canEdit){sheet.querySelector('[name=name]').readOnly=true;sheet.querySelector('[type=submit]').hidden=true;}}
   renderItems(target,state,list,query);
  }
 }

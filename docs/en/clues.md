@@ -138,3 +138,7 @@ uv run --locked python manage.py migrate
 
 Extension authors can use the `clues` domain of the [public API](api.md).
 The API applies the same discovery, privacy, scope and role checks as the native UI.
+
+Use **Permissions** in the directory to set the default access and individual
+player exceptions. Explicit `none` denies access even when the document is public;
+`read` is read-only. See [per-player tool access](api.md#per-player-access-to-clocks-clues-and-mind-maps) for editing grants and visibility rules.

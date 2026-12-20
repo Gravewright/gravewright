@@ -3,7 +3,8 @@ import { HttpClient } from '/static/gravewright_modules/http-client.js';
 const http = new HttpClient();
 const POLL_MS = 5 * 60 * 1000;
 let root, latest, open = false, lastRequest = 0, pending, controller, timer, generation = 0;
-let updating = false;
+let updating = false, coreRevision = 0;
+let packageListRoot, packageListKey;
 
 function text(selector, value) {
   const element = root?.querySelector(selector);
@@ -14,14 +15,17 @@ function render() {
   if (!root) return;
   const value = latest ?? {status: 'checking'};
   const available = value.status === 'available' && value.available !== false && !!value.availableVersion;
+  const packages = value.packages ?? {status: 'checking', updates: []};
+  const updates = packages.status === 'available' ? packages.updates ?? [] : [];
+  const anyAvailable = available || updates.length > 0;
   const labels = root.dataset;
   const messages = {available: labels.labelNew, current: labels.labelCurrent,
     'ahead-of-channel': labels.labelAhead, failed: labels.labelFailed};
   root.dataset.updateStatus = value.status;
-  root.classList.toggle('gw-update-notification--available', available);
-  root.querySelector('.gw-update-notification__badge').hidden = !available;
+  root.classList.toggle('gw-update-notification--available', anyAvailable);
+  root.querySelector('.gw-update-notification__badge').hidden = !anyAvailable;
   const trigger = root.querySelector('[data-update-toggle]');
-  trigger.title = available ? labels.labelAvailable : labels.labelTitle;
+  trigger.title = anyAvailable ? labels.labelAvailable : labels.labelTitle;
   trigger.setAttribute('aria-label', trigger.title);
   trigger.setAttribute('aria-expanded', String(open));
   root.querySelector('.gw-update-notification__panel').hidden = !open;
@@ -31,7 +35,34 @@ function render() {
   root.querySelector('[data-update-current-row]').hidden = !value.currentVersion;
   root.querySelector('[data-update-available-row]').hidden = !available;
   root.querySelector('[data-update-action]').hidden = !available;
-  text('[data-update-announcement]', available ? `${labels.labelAvailable}: ${value.availableVersionLabel ?? value.availableVersion}` : '');
+  const packageMessages = {current: labels.labelPackagesCurrent, failed: labels.labelPackagesFailed,
+    unconfigured: labels.labelPackagesUnconfigured, available: labels.labelPackagesAvailable};
+  const packageMessage = packageMessages[packages.status] ?? labels.labelChecking;
+  text('[data-package-update-message]', packageMessage);
+  root.dataset.packageUpdateStatus = packages.status;
+  root.querySelector('[data-package-updates]').hidden = !updates.length;
+  root.querySelector('[data-module-update-action]').hidden = !updates.some(item => item.type !== 'system');
+  root.querySelector('[data-system-update-action]').hidden = !updates.some(item => item.type === 'system');
+  const key = JSON.stringify(updates);
+  const list = root.querySelector('[data-package-updates]');
+  if (packageListRoot !== root || packageListKey !== key || list.childElementCount !== updates.length) {
+    const entries = updates.map(item => {
+      const entry = document.createElement('li');
+      const name = document.createElement('strong');
+      name.textContent = item.name;
+      const version = document.createElement('span');
+      version.textContent = `${item.currentVersion} → ${item.availableVersion}`;
+      entry.append(name, version);
+      return entry;
+    });
+    list.replaceChildren(...entries);
+    packageListRoot = root;
+    packageListKey = key;
+  }
+  text('[data-update-announcement]', [
+    available ? `${labels.labelAvailable}: ${value.availableVersionLabel ?? value.availableVersion}` : '',
+    updates.length ? `${labels.labelPackagesAvailable} (${updates.length})` : '',
+  ].filter(Boolean).join('. '));
 }
 
 function close(restoreFocus = false) {
@@ -44,23 +75,33 @@ function close(restoreFocus = false) {
 function schedule() {
   clearTimeout(timer);
   if (!root || document.hidden || updating) return;
-  const delay = latest?.status === 'checking' ? 5000 : Math.max(1000, POLL_MS - (Date.now() - lastRequest));
+  const delay = checking() ? 5000 : Math.max(1000, POLL_MS - (Date.now() - lastRequest));
   timer = setTimeout(() => void refresh(), delay);
+}
+
+function checking() {
+  return latest?.status === 'checking' || latest?.packages?.status === 'checking';
 }
 
 async function refresh() {
   if (!root || document.hidden || pending || updating) return;
-  if (Date.now() - lastRequest < POLL_MS && latest?.status !== 'checking') return schedule();
+  if (Date.now() - lastRequest < POLL_MS && !checking()) return schedule();
   const revision = generation;
+  const coreRequestRevision = coreRevision;
   controller = new AbortController();
   lastRequest = Date.now();
-  pending = http.post('/api/admin/updates/notification', {}, {signal: controller.signal, timeoutMs: 60000});
+  pending = http.post('/api/admin/updates/notification', {}, {signal: controller.signal, timeoutMs: 120000});
   try {
     const value = await pending;
-    if (revision === generation) { latest = value; render(); }
+    if (revision === generation) {
+      latest = coreRequestRevision === coreRevision ? value : {...latest, packages: value.packages};
+      render();
+    }
   } catch (error) {
     if (revision === generation && error.name !== 'AbortError') {
-      latest = {...latest, status: 'failed', available: false};
+      latest = {...latest,
+        ...(coreRequestRevision === coreRevision ? {status: 'failed', available: false} : {}),
+        packages: {status: 'failed', updates: []}};
       render();
     }
   } finally {
@@ -77,6 +118,7 @@ function sync() {
       ++generation;
       controller?.abort();
       controller = pending = latest = undefined;
+      packageListRoot = packageListKey = undefined;
       lastRequest = 0;
       clearTimeout(timer);
       return;
@@ -93,7 +135,7 @@ document.addEventListener('click', event => {
     render();
     if (open) { root.querySelector('[data-update-close]').focus(); void refresh(); }
   } else if (event.target.closest('[data-update-close]')) close(true);
-  else if (!root.contains(event.target) || event.target.closest('[data-update-action]')) close();
+  else if (!root.contains(event.target) || event.target.closest('a')) close();
 });
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && open && !event.defaultPrevented) {
@@ -110,15 +152,24 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('gravewright:core-update-status', event => {
   if (!root || !event.detail?.status) return;
-  ++generation;
-  controller?.abort();
-  controller = pending = undefined;
-  latest = event.detail;
+  ++coreRevision;
+  // A manual core check supersedes only the core part of a pending response.
+  // Let its independent package discovery finish.
+  if (event.detail.status === 'unchecked') {
+    ++generation;
+    controller?.abort();
+    controller = pending = undefined;
+  }
+  latest = {...event.detail, packages: latest?.packages ?? {status: 'checking', updates: []}};
   lastRequest = latest.status === 'unchecked' ? 0 : Date.now();
   render();
   if (latest.status === 'unchecked') void refresh();
   else schedule();
 });
+document.addEventListener('packages-changed', () => {
+  lastRequest = 0;
+  void refresh();
+}, true);
 window.addEventListener('gravewright:core-update-progress', event => {
   updating = event.detail?.active === true;
   if (updating) {

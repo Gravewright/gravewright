@@ -42,10 +42,6 @@ function refresh() {
     const expression = field('expression').value.trim(), repeat = Number(field('repeat').value);
     for (const b of $('.dice-tray__actions').querySelectorAll('button'))
         b.disabled = busy || !expression || presetInvalid;
-    const hint = $('[data-dice-repeat-hint]');
-    hint.setAttribute('translate', 'no');
-    hint.textContent = t('{count} separate results in chat, without adding them together.', { count: repeat });
-    show(hint, repeat > 1);
     field('customName').placeholder = field('label').value || t('My roll');
     $('[data-options-summary]').textContent = [repeat !== 1 ? t('{count} rolls', { count: repeat }) : '', field('label').value.trim()].filter(Boolean).join(' · ');
     $('[data-dice-action="save"]').disabled = !expression || !(field('customName').value.trim() || field('label').value.trim());
@@ -130,7 +126,7 @@ function preview(update = true) {
     refresh();
 }
 function choosePreset(id, update = true) { preset = dicePresets.find(p => p.id === id); values = Object.fromEntries(preset.fields.map(f => [f.key, f.initial])); for (const b of $('.dice-presets__choices').children)
-    b.setAttribute('aria-pressed', String(b.dataset.preset === id)); $('.dice-presets__hint').textContent = preset.hint; const fields = $('.dice-presets__fields'); fields.replaceChildren(); for (const f of preset.fields) {
+    b.setAttribute('aria-pressed', String(b.dataset.preset === id)); const fields = $('.dice-presets__fields'); fields.replaceChildren(); for (const f of preset.fields) {
     const el = clone('preset-field');
     el.querySelector('span').textContent = f.label;
     const input = el.querySelector('input');

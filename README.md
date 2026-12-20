@@ -9,7 +9,7 @@
 
 Gravewright is a self-hosted virtual tabletop for running role-playing games in a browser. This repository contains the Django implementation: server-rendered Jinja2 pages, Datastar interactions, a JavaScript/PixiJS board and Django Channels WebSockets.
 
-The current project version is **0.4.4**, an alpha preview. The source includes campaigns, maps and scenes, independent system sheets and the bundled PDF System, tokens, chat and dice, journals and quests, progress clocks and clues, collaborative mind maps, audio, cards, combat, compendiums and installable browser modules and trusted Django apps. Game rules and document types belong to their system providers. See the [user guide](docs/en/user-guide.md) for the main workflows and current limitations, and [release identifiers](docs/en/development.md#release-identifiers) for package and tag names.
+The current project version is **0.4.5**, an alpha preview. The source includes campaigns, maps and scenes, independent system sheets and the bundled PDF System, tokens, chat and dice, journals and quests, progress clocks and clues, collaborative mind maps, audio, cards, combat, compendiums and installable browser modules and trusted Django apps. Game rules and document types belong to their system providers. See the [user guide](docs/en/user-guide.md) for the main workflows and current limitations, and [release identifiers](docs/en/development.md#release-identifiers) for package and tag names.
 
 ## Campaign preparation and play
 
@@ -28,6 +28,14 @@ The manager and table share campaign records. GM-only preparation, undiscovered
 clues and private documents are filtered on the server. A scene or document link
 does not grant permission to its target. See the guides for authorization,
 concurrent editing and backup behavior.
+
+## New in 0.4.5
+
+- **Show Players** in journal, character, token-sheet, item, clock, clue and mind-map windows opens a temporary read-only view for the chosen players without changing saved permissions.
+- Set a default access level and individual player exceptions for clocks, clues and mind maps.
+- Systems can apply one rules variant to the whole table; documents from the other variant stay stored and hidden until it is selected again.
+- The owner's update bell also lists newer Marketplace modules and systems.
+- Compendiums scroll continuously and load a document only when its preview opens.
 
 ## New in 0.4.4
 
@@ -57,9 +65,9 @@ Gravewright **0.4.1** expands the [Map Builder](docs/en/map-builder.md):
   [third-party notices](THIRD_PARTY_NOTICES.md); 2-Minute Tabletop remains excluded
   while permission is pending.
 
-See the [complete 0.4.4 notes](docs/releases/0.4.4.md#english).
+See the [complete 0.4.5 notes](docs/releases/0.4.5.md#english).
 
-Download the complete platform ZIP from the [0.4.4 release](https://github.com/Gravewright/gravewright/releases/tag/v0.4.4),
+Download the complete platform ZIP from the [0.4.5 release](https://github.com/Gravewright/gravewright/releases/tag/v0.4.5),
 verify its SHA-256 and extract it into a writable folder. Open the launcher
 beside the project files and click **Prepare and start**.
 

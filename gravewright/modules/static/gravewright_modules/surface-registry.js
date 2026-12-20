@@ -18,6 +18,7 @@ export class SurfaceRegistry {
     const entry = typeof declaration === 'function' ? { mount: declaration } : { ...declaration };
     entry.mode ??= 'augment';
     if (typeof entry.mount !== 'function' || !['augment', 'replace'].includes(entry.mode)) throw new ModuleError('invalid_data');
+    if (domain === 'token.conditions' && entry.mode !== 'augment') throw new ModuleError('invalid_data');
     if (entry.types !== undefined) {
       if (!['actor.sheet', 'token.sheet'].includes(domain) || !Array.isArray(entry.types) || !entry.types.length || entry.types.some(type => typeof type !== 'string' || !type.length) || new Set(entry.types).size !== entry.types.length) throw new ModuleError('invalid_data');
       entry.types = [...entry.types];

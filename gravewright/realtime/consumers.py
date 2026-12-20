@@ -1459,13 +1459,16 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
         if value.get('issuer') == str(self.user_id): return
         if value.get('targets') is not None and str(self.user_id) not in value['targets']: return
         if value['target'] and value['target'] != str(self.user_id): return
-        from gravewright.journals.presentations import ticket, resolve
+        if value.get('resource_type') in ('actor', 'item', 'clock', 'clue', 'mindmap'):
+            from gravewright.table.presentations import ticket, resolve
+        else:
+            from gravewright.journals.presentations import ticket, resolve
         issued = ticket(value, self.user_id)
         try:
             await db(resolve)(issued, self.user_id, self.campaign_id)
         except journals.JournalError:
             return
-        await self.emit('handout.presented', {'ticket': issued, 'requestId': event['request_id'], 'resource_type': 'journal'})
+        await self.emit('handout.presented', {'ticket': issued, 'requestId': event['request_id'], 'resource_type': value.get('resource_type', 'journal')})
 
     async def room_journals(self, event):
         async with self.projection("journals"):

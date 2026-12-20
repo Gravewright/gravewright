@@ -167,7 +167,7 @@ def check_browser(base, seed, output, executable, fixture):
                 page.locator('[data-manager-view=mindmaps]').get_by_role('button', name='Refresh mind maps', exact=True).click()
             assert refreshed.value.ok, refreshed.value.text()
             card = page.locator(f'[data-manager-view=mindmaps] [data-mindmap-id="{identifier}"]')
-            card.get_by_role('button', name='Permissions', exact=True).click()
+            card.get_by_role('button', name='Configure', exact=True).click()
             modal = page.locator('.mindmap-form')
             expect(modal).to_be_visible()
             return modal

@@ -99,13 +99,14 @@ export function mountProgressHudLayout(root, { profileId, campaignId, kind, t = 
         handle.setAttribute('role', 'group');
         handle.setAttribute('aria-label', `${t('Move indicator')}: ${handle.textContent}`);
         handle.setAttribute('aria-keyshortcuts', 'ArrowLeft ArrowRight ArrowUp ArrowDown');
-        handle.title = t(MOVE_HELP);
+        handle.setAttribute('aria-description', t(MOVE_HELP));
       } else {
         // The title also opens a role-specific modal. Keep that action's
         // semantics and keyboard hint when decorating it as a drag handle.
         handle.setAttribute('aria-keyshortcuts', 'Enter Space ArrowLeft ArrowRight ArrowUp ArrowDown');
         const moving = t(MOVE_HELP);
-        if (!handle.title?.includes(moving)) handle.title = [handle.title, moving].filter(Boolean).join(' ');
+        const description = handle.getAttribute('aria-description') || '';
+        if (!description.includes(moving)) handle.setAttribute('aria-description', [description, moving].filter(Boolean).join(' '));
       }
       const initial = { x: box.left, y: box.top };
       if (kind === 'clock' && view.innerWidth <= 480) {

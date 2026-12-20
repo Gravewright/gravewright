@@ -67,7 +67,7 @@ export function mountShortcuts(table) {
         const row = node('div', '', { class: 'shortcut-row', 'data-shortcut-action': entry.id });
         const fieldId = `shortcut-${entry.id.replaceAll(':', '-')}`;
         const field = node('input', '', { id: fieldId, type: 'text', readonly: '', translate: 'no',
-            'data-shortcut-record': entry.id, 'aria-describedby': 'shortcut-recording-hint' });
+            'data-shortcut-record': entry.id });
         fields.set(entry.id, field);
         field.addEventListener('focus', () => {
             field.dataset.recording = 'true'; field.value = t('Press a key combination…'); error.hidden = true;
@@ -79,7 +79,6 @@ export function mountShortcuts(table) {
         row.append(node('label', t(entry.label), { for: fieldId }), field, clear);
         groups.get(entry.group).append(row);
     }
-    panel.querySelector('header p').id = 'shortcut-recording-hint';
     panel.querySelector('[data-shortcut-reset]').addEventListener('click', () => save({}), { signal });
     read();
     window.addEventListener('storage', event => { if (event.key === storageKey || event.key === null) read(); }, { signal });

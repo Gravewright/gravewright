@@ -201,9 +201,11 @@ def main():
                     expect(root.locator("[data-release-notes] h2").first).to_have_text(BUNDLED_SECTION)
                     report.append("current check keeps installed notes and hides unnecessary install controls")
 
-                    # The page locale is set before module initialization, as if
-                    # selected through the official translation provider.
-                    page.add_init_script("""new MutationObserver((_, observer) => {
+                    # The page locale and its reviewed catalog are set before module
+                    # initialization, as the official translation provider does.
+                    catalog = (ROOT / "gravewright/modules/locale_overrides/pt-BR.json").read_text(encoding="utf-8")
+                    page.add_init_script("window.gravewrightLocale = {id: 'pt-BR', messages: " + catalog + "};" + """
+                    new MutationObserver((_, observer) => {
                         if (document.documentElement) {
                             document.documentElement.lang = 'pt-BR'; observer.disconnect();
                         }

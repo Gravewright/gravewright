@@ -16,10 +16,16 @@ def duration(value):
 
 def advance(encounter, phase, entry, *, round_boundary=False):
     """Advance only forward, inside the command's transaction and retry receipt."""
+    from gravewright.campaigns.variants import resolve
+    policy = resolve(encounter.scene.campaign)
     ids = [item['tokenId'] for item in encounter.combatants if item.get('tokenId')]
     if not round_boundary:
         ids = [entry['tokenId']] if entry.get('tokenId') in ids else []
-    for token in Token.objects.filter(scene=encounter.scene, pk__in=ids).only('id','conditions','version'):
+    queryset = Token.objects.filter(scene=encounter.scene, pk__in=ids)
+    queryset = queryset.select_related('actor') if policy else queryset.only('id', 'conditions', 'version')
+    for token in queryset:
+        if policy and not policy.matches(token.actor.data if token.linked else token.snapshot):
+            continue
         kept, changed = [], False
         for condition in token.conditions:
             clock = condition.get('duration')

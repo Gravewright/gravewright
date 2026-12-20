@@ -141,3 +141,7 @@ Apply pending migrations before restarting an existing installation:
 ```bash
 uv run --locked python manage.py migrate
 ```
+
+Use **Permissions** in the directory to set the default access and individual
+player exceptions. Explicit `none` denies access even when the document is public;
+`read` is read-only. See [per-player tool access](api.md#per-player-access-to-clocks-clues-and-mind-maps) for editing grants and visibility rules.

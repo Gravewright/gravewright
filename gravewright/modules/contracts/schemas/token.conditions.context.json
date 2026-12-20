@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "mountId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tableId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "moduleSetRevision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sceneId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tokenId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "actorId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "role": {
+      "enum": [
+        "gm",
+        "player",
+        "streamer"
+      ]
+    },
+    "actorType": {
+      "type": "string"
+    },
+    "systemId": {
+      "type": "string"
+    },
+    "canEdit": {
+      "type": "boolean"
+    },
+    "token": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "actorId": {
+          "type": "string"
+        },
+        "actorType": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "linkMode": {
+          "enum": [
+            "linked",
+            "snapshot"
+          ]
+        },
+        "version": {
+          "type": "integer"
+        },
+        "canControl": {
+          "type": "boolean"
+        },
+        "canOpenSheet": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "actorId",
+        "actorType",
+        "name",
+        "linkMode",
+        "version",
+        "canControl",
+        "canOpenSheet"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "mountId",
+    "tableId",
+    "moduleSetRevision",
+    "sceneId",
+    "tokenId",
+    "actorId",
+    "actorType",
+    "systemId",
+    "canEdit",
+    "token"
+  ],
+  "additionalProperties": false
+}

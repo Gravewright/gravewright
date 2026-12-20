@@ -61,3 +61,18 @@ test('failed replacement restores native visibility and rejects competing replac
   registry.close();
   assert.throws(()=>registry.public.register('actor.sheet',()=>{}),{code:'stale_context'});
 });
+
+test('token conditions registrations only augment native controls and freeze their projected context', async () => {
+  const registry = new SurfaceRegistry((context, life) => ({check:()=>life.check()}));
+  const menu = new Element(), native = new Element(), blocks = [];
+  menu.append(native);
+  assert.throws(() => registry.register('token.conditions', {mode:'replace',mount(){}}), {code:'invalid_data'});
+  const unregister = registry.register('token.conditions', block => blocks.push(block));
+  const context = {sceneId:'scene',tokenId:'token',actorId:'actor',canEdit:false,token:{name:'Visible name',canControl:false}};
+  const detach = registry.attach(menu, 'token.conditions', context); await tick();
+  assert.equal(native.hidden, false); assert.equal(blocks[0].context.canEdit, false);
+  assert.throws(() => {blocks[0].context.token.canControl=true;}, TypeError);
+  context.token.name='Changed outside'; assert.equal(blocks[0].context.token.name,'Visible name');
+  detach(); assert.equal(blocks[0].signal.aborted,true); assert.throws(blocks[0].api.check,{code:'stale_context'});
+  assert.deepEqual(menu.children,[native]);unregister();registry.close();
+});

@@ -19,7 +19,7 @@
             <input type="range" data-training-size min="1" max="64" step="1" value="16" aria-keyshortcuts="A D - +" data-tip="Thickness (A / −, D / +)">
           </label>
           <kbd data-training-size-keys>A / − · D / +</kbd>
-          <span data-training-polygon-hint data-copy="Double-click or Enter to finish" hidden></span>
+
         </div>
         <div class="wall-training__architecture-row">
           <label><span data-copy="Architecture"></span><select data-training-architecture>
@@ -31,8 +31,8 @@
           <button type="button" data-training-redo data-tip="Redo" data-aria="Redo" aria-label="Redo" disabled>{{ icon('ArrowClockwise') }}</button>
         </div>
       </div>
-      <output data-training-sample-count aria-live="polite" data-tip="Mark at least 15 separate wall regions."></output>
-      <p class="wall-training__guide" data-training-guide data-copy="Mark at least 15 different walls and examples of non-wall areas so we can try to detect walls. Optionally, mark areas to ignore."></p>
+      <output data-training-sample-count aria-live="polite"></output>
+
       <div class="wall-training__progress" data-training-progress hidden>
         <span data-training-progress-label role="status"></span>
         <progress></progress>

@@ -78,6 +78,7 @@ class ModuleRuntime {
               if (!registering || !this.domains.includes(domain)) throw new ModuleError("invalid_data", "Unknown domain or late registration");
               const declaration = typeof value === "function" ? { mode: "augment", mount: value } : value;
               if (!declaration || !["augment", "replace"].includes(declaration.mode ?? "augment") || typeof declaration.mount !== "function") throw new ModuleError("invalid_data");
+              if (domain === 'token.conditions' && (declaration.mode ?? 'augment') !== 'augment') throw new ModuleError('invalid_data');
               const types = declaration.types;
               if (types !== undefined && (!['actor.sheet', 'token.sheet'].includes(domain) || !Array.isArray(types) || !types.length || types.some(type => typeof type !== 'string' || !type.length) || new Set(types).size !== types.length)) throw new ModuleError('invalid_data', 'Invalid sheet types');
               if (this.declarations.some(d => d.module === active && d.domain === domain && (!types || !d.types || types.some(type => d.types.includes(type))))) throw new ModuleError('conflict', 'Overlapping domain registration');
@@ -125,6 +126,7 @@ class ModuleRuntime {
     const old = this.surfaces.get(surface);
     if (!old) return;
     await Promise.all(old.map((life) => life.close()));
+    if (this.surfaces.get(surface) !== old) return;
     const lives = [];
     this.surfaces.set(surface, lives);
     const eligible = d => !d.types || d.types.includes(surface.context.actorType ?? surface.context.itemType);
@@ -150,7 +152,8 @@ class ModuleRuntime {
       const unlink = declaration.module.life.link(() => life.close());
       life.onDispose(unlink);
       const identity = { moduleId: declaration.module.descriptor.id, tableId: this.state.tableId, moduleSetRevision: this.state.moduleSetRevision, mountId: crypto.randomUUID(), ..."sceneId" in surface.context ? { sceneId: surface.context.sceneId } : {} };
-      const context = freezeContext({ ...structuredClone(surface.context), role: this.state?.role ?? "player", mountId: identity.mountId, moduleSetRevision: identity.moduleSetRevision });
+      if (surface.context.presentationTicket) identity.presentationTicket = surface.context.presentationTicket;
+      const context = freezeContext({ ...structuredClone(surface.context), role: identity.presentationTicket ? "player" : this.state?.role ?? "player", mountId: identity.mountId, moduleSetRevision: identity.moduleSetRevision });
       const block = {
         ...this.bridge.context(declaration.module.descriptor, identity, life),
         root,

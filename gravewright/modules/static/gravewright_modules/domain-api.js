@@ -60,6 +60,8 @@ export function createDomainApi(call, { events, ui, i18n, files, context = {} } 
   };
   api.dice = { roll: (expression, payload = {}, options) => request('dice', 'roll', { ...payload, expression }, options) };
   api.table = {
+    present: (payload, options) => request('table', 'present', payload, options),
+    presentation: (ticket, options) => request('table', 'presentation', {ticket}, options),
     search: (query, {kind, recent, ...options} = {}) => request('table', 'search', {query, ...(kind !== undefined ? {kind} : {}), ...(recent !== undefined ? {recent} : {})}, options),
     lobby: (options) => request('table', 'lobby', {}, options),
     updateLobby: (payload, options) => request('table', 'updateLobby', payload, options),

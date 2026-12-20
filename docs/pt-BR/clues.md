@@ -140,3 +140,7 @@ uv run --locked python manage.py migrate
 
 Extensões podem usar o domínio `clues` da [API pública](api.md). A API aplica as
 mesmas verificações de descoberta, privacidade, escopo e função da interface nativa.
+
+Use **Permissões** no diretório para definir o acesso padrão e as exceções de
+cada jogador. `none` explícito nega acesso mesmo quando o documento é público;
+`read` permite apenas leitura. Veja [acesso por jogador](api.md#acesso-por-jogador-a-relógios-pistas-e-mapas-mentais) para edição e regras de visibilidade.

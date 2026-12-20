@@ -90,8 +90,8 @@
                 <button class="pdf-sheet__btn pdf-sheet__map-toggle" type="button" data-pdf="downloadFilled" title="Download a flattened PDF copy with the current field values">Filled PDF</button>
               </div>
             </header>
-            <p class="pdf-sheet__hint pdf-sheet__mapping-hint" data-pdf-unmapped hidden>This PDF has no form fields. Use Map fields to add editable areas.</p>
-            <p class="pdf-sheet__hint pdf-sheet__mapping-hint" data-pdf-actions-hint hidden>Double-click a field to link a token value or configure a roll. You can also focus a field and press F2.</p>
+
+
             <div class="pdf-sheet__roll-actions" data-pdf-rolls role="group" aria-label="Field rolls" hidden></div>
             <div class="pdf-sheet__mapping-tools" data-pdf-mapping-tools hidden>
               <label><span>Field type</span><select class="pdf-sheet__select" data-pdf-map-tool>
@@ -102,7 +102,7 @@
                 <option value="multiline">Multiline text</option>
               </select></label>
               <button type="button" data-pdf-map-add>Add field</button>
-              <p data-pdf-map-help>Choose a field type and drag a rectangle on the page. Select a field to move, resize or rename it.</p>
+
               <div class="pdf-sheet__map-properties" data-pdf-map-properties hidden>
                 <label><span>Field name</span><input type="text" maxlength="120" required data-pdf-map-name translate="no"></label>
                 {% for key,label in [('x','Left (%)'),('y','Top (%)'),('width','Width (%)'),('height','Height (%)')] %}
@@ -115,11 +115,7 @@
             <section class="pdf-sheet__stage">
               <div class="pdf-sheet__empty" hidden>
                 <p>No PDF selected yet.</p>
-                <p class="pdf-sheet__hint">
-                  Upload your PDF sheet through the Actors tab (<strong
-                    >Upload template</strong
-                  >) and select it using the PDF button above.
-                </p>
+
               </div>
               <div class="pdf-sheet__doc">
                 <div class="pdf-sheet__page-host"></div>
@@ -182,9 +178,7 @@
             </div>
             <div class="pdf-sheet__field-group">
               <h3>Token bars</h3>
-              <p class="pdf-sheet__hint" data-no-fields>
-                Open a PDF with fields first.
-              </p>
+
               <div class="pdf-sheet__bar-map" data-bar-choices>
                 {% for key,label in [('bar1Value','Bar 1 ·
                 Current'),('bar1Max','Bar 1 · Maximum'),('bar2Value','Bar 2 ·

@@ -1,4 +1,4 @@
-import { activationMessage, tablePackages } from "./table-packages.js";
+import { activationMessage, activeSystemPackage, tablePackages } from "./table-packages.js";
 import { HttpClient } from "./http-client.js";
 import { BrowserBridge } from "./browser-bridge.js";
 import { ModuleRuntime } from "./module-runtime.js";
@@ -6,6 +6,7 @@ import { rollResultContext, setRollResultVisible } from "./roll-results.js";
 import { attachSurface } from "./frontend-api.js";
 import { contentReady, afterContentReady } from '/static/gravewright_table/content-state.js';
 import { createTranslator } from "./i18n.js";
+import { tokenConditionsContext } from '/static/gravewright_tokens/conditions-surface.js';
 // Table integration: native DOM surfaces are attached to both host-page UI
 // registrations and signed-package mounts, each with its own lifetime ownership.
 const table = document.querySelector("#table-workspace");
@@ -36,18 +37,34 @@ if (table) {
     error.textContent = activationError;
     error.hidden = !activationError;
     pane.append(error);
-    const customizeButton = (id) => {
+    const customizeButton = (id, onError = report) => {
       const customize = document.createElement("button");
       customize.type = "button";
       customize.dataset.moduleCustomize = id;
       customize.textContent = translator.t("Customize");
       customize.onclick = async () => {
         customize.disabled = true;
-        try { await runtime.customize(id); } catch (error) { report(error); }
-        finally { customize.disabled = false; }
+        try { await runtime.customize(id); } catch (error) { onError(error); }
+        finally { customize.disabled = scope.signal.aborted || !runtime.canCustomize(id); }
       };
       return customize;
     };
+    if (systemCustomization) {
+      systemCustomization.replaceChildren();
+      const pkg = activeSystemPackage(packages, table.dataset.systemId, moduleState?.modules);
+      systemCustomization.hidden = !pkg || !runtime.canCustomize(pkg.id);
+      if (!systemCustomization.hidden) {
+        const error = document.createElement('p');
+        error.role = 'alert';
+        error.hidden = true;
+        const customize = customizeButton(pkg.id, failure => {
+          error.textContent = translator.t('A module could not load correctly. Refresh to retry.');
+          error.hidden = false;
+          report(failure);
+        });
+        systemCustomization.append(customize, error);
+      }
+    }
     const visiblePackages = tablePackages(packages, table.dataset.systemId, moduleState?.modules);
     if (!visiblePackages.length) {
       const p = document.createElement("p");
@@ -111,14 +128,21 @@ if (table) {
     } });
     const releasePublic = attachSurface(element, domain, { tableId, ...context });
     surfaces.set(element, () => {
+      element.removeEventListener('gravewright:surface-close', closeSurface);
       releasePublic();
       release();
       root.remove();
       if (domain === 'dice.result') setRollResultVisible(element, root, true);
       if (suppressed) native.forEach((el, i) => el.hidden = hidden[i]);
     });
+    function closeSurface() { surfaces.get(element)?.(); surfaces.delete(element); }
+    element.addEventListener('gravewright:surface-close', closeSurface, { once: true });
   }, scan = function() {
-    document.querySelectorAll(".item-sheet[data-item-id]").forEach(el=>attach(el,"item.sheet",{itemId:el.dataset.itemId}));
+    document.querySelectorAll('[data-token-conditions-surface]').forEach(element => {
+      const context = tokenConditionsContext(element);
+      if (context && context.sceneId === window.gravewrightMaps?.current?.id) attach(element, 'token.conditions', { ...context, role: table.dataset.role || 'player' });
+    });
+    document.querySelectorAll(".item-sheet[data-item-id]").forEach(el=>attach(el,"item.sheet",{itemId:el.dataset.itemId,...el.dataset.presentationTicket?{presentationTicket:el.dataset.presentationTicket}:{}}));
     const combat=document.querySelector("#combat-panel .game-directory");
     if(combat){
       const sceneId=window.gravewrightMaps?.current?.id;
@@ -143,7 +167,7 @@ if (table) {
     }
     document.querySelectorAll(".actor-directory__sheet[data-actor-id],.token-sheet[data-actor-id]").forEach((el) => {
       if (el.dataset.sceneId && el.dataset.sceneId !== window.gravewrightMaps?.current?.id) return;
-      attach(el.querySelector('.actor-sheet__content') ?? el, el.classList.contains("token-sheet") ? "token.sheet" : "actor.sheet", { actorId: el.dataset.actorId, systemId: el.dataset.systemId, actorType: el.dataset.actorType, canEdit: el.dataset.canEdit === "true", ...el.dataset.tokenId ? { tokenId: el.dataset.tokenId } : {}, ...el.dataset.sceneId ? sceneContext() : {} });
+      attach(el.querySelector('.actor-sheet__content') ?? el, el.classList.contains("token-sheet") ? "token.sheet" : "actor.sheet", { actorId: el.dataset.actorId, systemId: el.dataset.systemId, actorType: el.dataset.actorType, canEdit: el.dataset.canEdit === "true", ...el.dataset.tokenId ? { tokenId: el.dataset.tokenId } : {}, ...el.dataset.sceneId ? sceneContext() : {}, ...el.dataset.presentationTicket?{presentationTicket:el.dataset.presentationTicket}:{} });
     });
   }, sceneContext = function() {
     const map = window.gravewrightMaps?.current;
@@ -173,6 +197,7 @@ if (table) {
   };
   const tableId = table.dataset.tableId, scope = new AbortController(), http = new HttpClient(void 0, () => scope.signal), bridge = new BrowserBridge(tableId);
   const pane = document.querySelector("[data-table-modules]"), manage = pane?.dataset.manage === "true";
+  const systemCustomization = document.querySelector('[data-system-customization]');
   let state, packages = [], timer, fetching = false, again = false, activationError = "";
   const report = (error) => {
     if (error?.code === "stale_context" || scope.signal.aborted) return;

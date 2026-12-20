@@ -1,5 +1,9 @@
 {
   "version": "1.2.0",
+  "presentations": {
+    "kinds": ["actor", "item", "clock", "clue", "mindmap"],
+    "requiresExistingAccess": ["clock", "clue", "mindmap"]
+  },
   "domains": {
     "mindmaps": {
       "create": "create",
@@ -208,7 +212,7 @@
   "services": {
     "chat": ["history", "send", "remove", "clear"],
     "dice": ["roll"],
-    "table": ["search", "lobby", "updateLobby"]
+    "table": ["search", "lobby", "updateLobby", "present", "presentation"]
   },
   "binary": {
     "maps": {"upload": "upload", "importUniversalVtt": "upload"},
@@ -230,7 +234,7 @@
     "administration.updates": ["check", "notification", "channel", "apply"],
     "modules": ["list", "catalog", "catalogLatest", "status", "install", "state", "configure", "activation", "update", "removalPreview", "remove", "defaultMarketplace", "configureDefaultMarketplace", "acknowledge", "localInstallationInfo", "installLocal"]
   },
-  "surfaces": ["actor.directory", "actor.sheet", "token.sheet", "item.directory", "item.sheet", "scene.directory", "scene.controls", "scene.overlay", "chat.log", "combat.tracker", "journal.sheet", "preferences", "table.interface", "dice.result"],
+  "surfaces": ["actor.directory", "actor.sheet", "token.sheet", "item.directory", "item.sheet", "scene.directory", "scene.controls", "scene.overlay", "chat.log", "combat.tracker", "journal.sheet", "preferences", "table.interface", "dice.result", "token.conditions"],
   "local": {
     "ui": ["register", "openModal"],
     "i18n": [

@@ -7,6 +7,8 @@ import uuid
 from django.db import transaction
 from . import types
 from gravewright.campaigns.models import Membership, Campaign
+from gravewright.campaigns.variants import resolve as variant_policy
+from gravewright.campaigns.read_scope import scope as read_scope
 from .models import Journal, Folder, Access, Asset, Receipt, BoardEntry
 from . import documents, data as shapes
 
@@ -49,6 +51,9 @@ def writable(who):
 
 
 def permissions(journal, who):
+    policy = variant_policy(who.campaign)
+    if policy and not policy.matches(journal.data):
+        return False, False
     from gravewright.table.ownership import allows, journal_grants
     grants = journal_grants(journal, who)
     return allows(grants, who), allows(grants, who, edit=True)
@@ -56,6 +61,9 @@ def permissions(journal, who):
 
 def get(journal_id, who, edit=False):
     journal = Journal.objects.prefetch_related('access').filter(pk=identifier(journal_id), campaign_id=who.campaign_id).first()
+    policy = variant_policy(who.campaign)
+    if journal is not None and policy and not policy.matches(journal.data):
+        raise JournalError('Document not found or access denied.', 'not_found')
     if journal is None or not (permissions(journal, who)[int(edit)] or (not edit and types.via_board(journal, who))):
         raise JournalError('Document not found or access denied.', 'not_found')
     return journal
@@ -92,6 +100,9 @@ def clean_data(raw, journal, who, *, _trusted_links=False):
     """Normalize document data while preserving hidden content and asset ownership."""
     if not isinstance(raw, dict) or len(json.dumps(raw)) > 512_000:
         raise JournalError('The document is too large.')
+    policy = variant_policy(who.campaign)
+    if policy and not policy.matches(raw):
+        raise JournalError('Document not found or access denied.', 'not_found')
     if not isinstance(raw.get('sections', []), list):
         raise JournalError('Invalid document pages.')
     if who.role != 'gm':
@@ -175,6 +186,8 @@ def clean_data(raw, journal, who, *, _trusted_links=False):
         for page in clean['sections']:
             page['category'] = chapter_names.get(page['chapterId'], '')
     clean = types.clean_type(raw, clean, journal, who)
+    if policy:
+        clean = policy.prepare(clean, journal.data)
     # Hidden blocks/pages added back above count toward the portable document
     # limit, but must never be re-authorized as if the player submitted them.
     if sum(1 for _ in links.nodes(clean)) > links.MAX_LINKS:
@@ -237,6 +250,9 @@ def visible_chapters(clean, pages, *, page_only=False):
 
 def projection(journal, who, *, _resolve_links=True, _resolver=None):
     """Build recipient-visible content and omit GM-only fields, pages and blocks."""
+    policy = variant_policy(who.campaign)
+    if policy and not policy.matches(journal.data):
+        raise JournalError('Document not found or access denied.', 'not_found')
     gm=who.role=='gm'
     clean=shapes.normalize_data_for(journal.type,journal.data)
     view={'id':str(journal.pk),'type':journal.type,'title':journal.title,
@@ -298,6 +314,7 @@ def metadata_state(who):
     return _state(who, resolve_links=False)
 
 
+@read_scope()
 def _state(who, *, resolve_links=True):
     campaign_id, user_id = who.campaign_id, who.user_id
     resolver = None
@@ -309,12 +326,13 @@ def _state(who, *, resolve_links=True):
         return resolver
     from gravewright.table.ownership import allows, journal_grants
     journals=[]
-    rows=directory_rows(campaign_id)
+    policy=variant_policy(who.campaign)
+    rows=[row for row in directory_rows(campaign_id) if not policy or policy.matches(row.data)]
     from gravewright.actors.models import Actor
     from gravewright.actors.services import access as actor_access
     assigned={value for row in rows if row.type == 'quest' for value in shapes.normalize_quest_data(row.data)['assignees']}
     who._quest_actor_cache={str(actor.pk):{'id':str(actor.pk),'name':actor.name} for actor in Actor.objects.filter(
-        campaign_id=campaign_id,pk__in=assigned).only('id','name','permissions') if actor_access(actor,who)}
+        campaign_id=campaign_id,pk__in=assigned).only('id','name','permissions','data') if actor_access(actor,who)}
     for j in rows:
         if permissions(j,who)[0] or types.via_board(j,who):
             journals.append(projection(j,who,_resolve_links=resolve_links,_resolver=get_resolver))
@@ -346,6 +364,8 @@ def command(campaign_id,user_id,action,payload,request_id):
         writable(who)
         receipt=Receipt.objects.filter(campaign_id=campaign_id,user_id=user_id,request_id=rid).first()
         if receipt:
+            from gravewright.table.variant_replays import validate
+            validate(who, 'journals', payload, receipt.result)
             if receipt.result.get('message_id') and who.role != 'gm':
                 raise JournalError('Only the GM can retrieve a table roll.')
             return receipt.result
@@ -364,8 +384,11 @@ def apply(who,action,p):
     if action=='create':
         kind = p.get('journal_type', 'diary')
         if not isinstance(kind, str) or kind not in shapes.JOURNAL_TYPES: raise JournalError('Invalid document type.')
+        initial=shapes.empty_data_for(kind)
+        policy=variant_policy(who.campaign)
+        if policy:initial=policy.prepare(initial,create=True)
         j=Journal.objects.create(campaign_id=who.campaign_id,creator_id=who.user_id,
-            title=text(p.get('title'),120,'Title'),folder=folder(p.get('folder_id'),who,True),type=kind,data=shapes.empty_data_for(kind))
+            title=text(p.get('title'),120,'Title'),folder=folder(p.get('folder_id'),who,True),type=kind,data=initial)
         if kind == 'quest':
             j.data['status'] = 'available'; j.save(update_fields=['data'])
         Access.objects.create(journal=j,user_id=who.user_id,level='owner')

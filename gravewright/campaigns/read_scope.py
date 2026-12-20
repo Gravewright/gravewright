@@ -20,7 +20,14 @@ _answers = ContextVar('gravewright_read_scope', default=None)
 
 @contextmanager
 def scope():
-    """Reuse answers in this context, including synchronous calls it makes."""
+    """Reuse answers in this context, including synchronous calls it makes.
+
+    A projection that opens its own scope during a delivery joins the open one:
+    starting over would resolve the member's access again for every projection.
+    """
+    if _answers.get() is not None:
+        yield
+        return
     token = _answers.set({})
     try:
         yield

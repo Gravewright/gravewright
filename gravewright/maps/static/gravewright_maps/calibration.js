@@ -78,14 +78,6 @@ export function calibrate(surface, board, map, imageScale, done) {
       g.append(text);
     }
     panel.querySelector("header b").textContent = `${samples.length} / 3`;
-    panel.querySelector("[aria-live]").textContent =
-      samples.length === 3
-        ? "Check the preview alignment over the map."
-        : [
-            "Outline a cell near the top-left corner.",
-            "Outline a cell near the center of the map.",
-            "Outline a cell near the bottom-right corner.",
-          ][samples.length];
     for (const [i, step] of [...panel.querySelectorAll("i")].entries())
       step.classList.toggle(
         "grid-calibration-panel__step--done",

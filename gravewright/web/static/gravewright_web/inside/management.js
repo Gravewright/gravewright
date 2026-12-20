@@ -25,11 +25,6 @@ const text = (root, selector, value) => {
   if (el) el.textContent = value ?? "";
 };
 const show = (root, selector, visible) => root.querySelector(selector)?.toggleAttribute("hidden", !visible);
-const blueprintAudioCleanupErrors = {
-  en: "Copying without audio would exceed an object's connection limit. Include audio or simplify its graph.",
-  "pt-BR": "Copiar sem áudio ultrapassaria o limite de conexões de um objeto. Inclua o áudio ou simplifique o grafo.",
-  es: "Copiar sin audio superaría el límite de conexiones de un objeto. Incluye el audio o simplifica el grafo."
-};
 const marketplaceErrors = {
   managed_start_required: "Start Gravewright with the 0.1.2 or newer Runner or main.py to activate Django apps. When upgrading from 0.1.1, replace the old launcher using the new release ZIP and installer.",
   update_in_progress: "Another server operation is running. Wait for it to finish before activating Django apps.",
@@ -80,7 +75,7 @@ async function run(root, work, signal) {
     if (signal?.aborted) return;
     const code = error.code ?? error.message;
     const blueprintMessage = code === 'blueprint_audio_cleanup_limit'
-      && (blueprintAudioCleanupErrors[document.documentElement.lang] || blueprintAudioCleanupErrors.en);
+      && createTranslator().t("Copying without audio would exceed an object's connection limit. Include audio or simplify its graph.");
     text(root, "[role=alert]", blueprintMessage || (root.dataset.moduleCatalog && marketplaceErrors[code]) || (error.status === 403 ? "Only the installation owner or campaign GM can perform this action." : error.status === 409 ? "The state changed. Refresh before trying again." : error.status === 413 ? "The archive exceeds the 256 MB upload limit." : error.message || "The operation failed. Check the file or connection and try again."));
     show(root, "[role=alert]", true);
   } finally {
@@ -99,14 +94,14 @@ function modules(root) {
   // Installing another version replaces the installed one; the server refuses
   // a downgrade or a different package kind under the same ID.
   const replacementError = code => code === 'newer_installed'
-    ? ui('A newer version of this package is installed. Remove it before installing an older version.', 'Uma versão mais nova deste pacote já está instalada. Remova-a antes de instalar uma versão mais antiga.', 'Ya hay instalada una versión más nueva de este paquete. Elimínala antes de instalar una versión anterior.')
+    ? t('A newer version of this package is installed. Remove it before installing an older version.')
     : code === 'package_type_changed'
-      ? ui('This package ID is installed as another kind of package. Remove it before installing this one.', 'Este ID de pacote já está instalado como outro tipo de pacote. Remova-o antes de instalar este.', 'Este ID de paquete ya está instalado como otro tipo de paquete. Elimínalo antes de instalar este.')
+      ? t('This package ID is installed as another kind of package. Remove it before installing this one.')
       : undefined;
   // A replaced active language or server app takes effect after a reload.
   const replacedActive = (result, previous) => !!result?.restartRequired || !!(result?.replaced?.length && previous?.globalEnabled);
   const badgeLabels = pkg => packageBadges(pkg, installed).map(badge => badge.kind === 'django' ? translator.t('Django · Server')
-    : badge.kind === 'compendiums' ? translator.t('Compendiums') : ui('For ', 'Para ', 'Para ') + badge.name);
+    : badge.kind === 'compendiums' ? translator.t('Compendiums') : t('For ') + badge.name);
   const normalize = value => String(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const installedOnly = root.dataset.moduleCatalog === "installed";
   const kind = root.dataset.packageKind;
@@ -118,8 +113,8 @@ function modules(root) {
   const localDialog = manager.querySelector('[data-local-install]');
   const detail = root.querySelector('[data-package-detail]');
   const native = root.querySelector('[data-native-system]');
-  const ui = (en, pt, es) => translator.locale === 'pt-BR' ? pt : translator.locale === 'es' ? es : en;
-  const nativeRow = native ? (() => { const r = JSON.parse(native.textContent); return {id:r.systemId, name:r.title, version:'', builtin:true, system:{}, description:ui('Built into Gravewright. Available when creating a table.', 'Integrado ao Gravewright. Disponível ao criar uma mesa.', 'Integrado en Gravewright. Disponible al crear una mesa.')}; })() : null;
+  const t = (key, params) => translator.t(key, params);
+  const nativeRow = native ? (() => { const r = JSON.parse(native.textContent); return {id:r.systemId, name:r.title, version:'', builtin:true, system:{}, description:t('Built into Gravewright. Available when creating a table.')}; })() : null;
   const packageType = r => r.system || r.type === 'system' ? 'system' : 'module';
   function view(mode) {
     root.dataset.view = !installedOnly || mode === 'list' ? 'list' : 'tiles';
@@ -136,11 +131,11 @@ function modules(root) {
     text(area, '[data-progress-name]', row.name ?? row.id);
     function progress(event) {
       const labels = {
-        catalog: ui('Checking catalog…', 'Consultando catálogo…', 'Consultando catálogo…'),
-        download: ui('Downloading package…', 'Baixando pacote…', 'Descargando paquete…'),
-        verify: ui('Verifying signature and installing…', 'Verificando assinatura e instalando…', 'Verificando firma e instalando…'),
-        complete: ui('Installation complete', 'Instalação concluída', 'Instalación completada'),
-        error: ui('Installation failed', 'Falha na instalação', 'Error de instalación')
+        catalog: t('Checking catalog…'),
+        download: t('Downloading package…'),
+        verify: t('Verifying signature and installing…'),
+        complete: t('Installation complete'),
+        error: t('Installation failed')
       };
       let label = labels[event.stage];
       if (event.stage === 'download' && event.total) {
@@ -176,7 +171,7 @@ function modules(root) {
           if (done) break;
         }
       } finally { reader.releaseLock(); }
-      if (!complete) throw new Error(ui('Installation interrupted. Refresh to check the result.', 'Instalação interrompida. Atualize para conferir o resultado.', 'Instalación interrumpida. Actualiza para comprobar el resultado.'));
+      if (!complete) throw new Error(t('Installation interrupted. Refresh to check the result.'));
       return result;
     } catch (error) { progress({stage:'error'}); throw error; }
     finally { close.disabled = false; }
@@ -210,7 +205,7 @@ function modules(root) {
       for (const [tag, count] of [['', all.length], ...[...counts].sort((a,b) => collator.compare(tagLabel(a[0]),tagLabel(b[0])) || collator.compare(a[0],b[0]))]) {
         const button = document.createElement('button'), name = document.createElement('span'), number = document.createElement('span');
         button.type = 'button'; button.dataset.category = tag; button.setAttribute('aria-pressed', String(category === tag));
-        name.textContent = tag ? tagLabel(tag) : ui('All packages', 'Todos os pacotes', 'Todos los paquetes'); name.translate = false;
+        name.textContent = tag ? tagLabel(tag) : t('All packages'); name.translate = false;
         number.textContent = count; button.append(name, number);
         button.onclick = () => { category = tag; page = 1; render(); };
         categories.append(button);
@@ -247,7 +242,7 @@ function modules(root) {
         for (const label of labels) { const badge = document.createElement('span'); badge.textContent = label; tags.append(badge); }
       }
       text(card, "[data-version]", row.builtin ? "PDF" : upgrade ? `v${upgrade.version} → v${row.version}` : `v${(local ?? row).version}`);
-      const status = row.builtin ? ui('Built-in', 'Integrado', 'Integrado') : local?.revoked ? ui('Revoked', 'Revogado', 'Revocado') : local?.globalEnabled ? ui('Active', 'Ativo', 'Activo') : local ? ui('Installed', 'Instalado', 'Instalado') : upgrade ? ui('Update available', 'Atualização disponível', 'Actualización disponible') : ui('Available', 'Disponível', 'Disponible');
+      const status = row.builtin ? t('Built-in') : local?.revoked ? t('Revoked') : local?.globalEnabled ? t('Active') : local ? t('Installed') : upgrade ? t('Update available') : t('Available');
       text(card, '[data-status]', status);
       card.dataset.status = row.builtin ? 'builtin' : local?.revoked ? 'revoked' : local?.globalEnabled ? 'active' : 'installed';
       card.dataset.packageId = row.id;
@@ -267,7 +262,7 @@ function modules(root) {
             const update = current?.querySelector('[data-action=update]');
             if (update) {
               update.disabled = true;
-              update.title = ui('Up to date', 'Atualizado', 'Actualizado');
+              update.title = t('Up to date');
               update.setAttribute('aria-label', update.title);
             }
           }
@@ -283,7 +278,7 @@ function modules(root) {
       show(card, "[data-action=install]", !local);
       if (upgrade) {
         // Installing a newer release replaces the installed one on the server.
-        const install = card.querySelector("[data-action=install]"), label = ui('Update', 'Atualizar', 'Actualizar');
+        const install = card.querySelector("[data-action=install]"), label = t('Update');
         install.title = label;
         install.setAttribute('aria-label', label);
         const span = install.querySelector('span');
@@ -302,8 +297,8 @@ function modules(root) {
         if (replacedActive(result, upgrade)) { location.reload(); return; }
         await refresh();
         manager.querySelector('[data-module-catalog=installed]').dispatchEvent(new Event('packages-changed'));
-        text(root, '[role=status]', upgrade ? ui('Package updated. The previous version was replaced.', 'Pacote atualizado. A versão anterior foi substituída.', 'Paquete actualizado. La versión anterior fue reemplazada.')
-          : ui('Package installed. It is now in your library.', 'Pacote instalado. Ele já está na sua biblioteca.', 'Paquete instalado. Ya está en tu biblioteca.'));
+        text(root, '[role=status]', upgrade ? t('Package updated. The previous version was replaced.')
+          : t('Package installed. It is now in your library.'));
         show(root, "[role=status]", true);
       });
       // Modules, language packages included, are turned on in each table; only Django apps run server-wide.
@@ -312,7 +307,7 @@ function modules(root) {
         button.type = 'button';
         button.dataset.action = 'global-activation';
         button.textContent = '⏻';
-        button.title = local.globalEnabled ? ui('Deactivate languages', 'Desativar idiomas', 'Desactivar idiomas') : ui('Activate languages', 'Ativar idiomas', 'Activar idiomas');
+        button.title = local.globalEnabled ? t('Deactivate languages') : t('Activate languages');
         button.setAttribute('aria-label', button.title);
         if (local.django) {
           button.title = local.globalEnabled ? 'Deactivate Django app and restart server' : 'Activate trusted Django server code and restart server';
@@ -344,7 +339,7 @@ function modules(root) {
       }
       grid.append(card);
     }
-    text(root, '.module-catalog__empty', (q || filter !== 'all') ? ui('No matching packages.', 'Nenhum pacote corresponde aos filtros.', 'Ningún paquete coincide con los filtros.') : installedOnly ? ui('Your library is empty. Use Install to add packages.', 'Sua biblioteca está vazia. Use Instalar para adicionar pacotes.', 'Tu biblioteca está vacía. Usa Instalar para añadir paquetes.') : ui('No compatible packages of this type are available.', 'Nenhum pacote compatível deste tipo está disponível.', 'No hay paquetes compatibles de este tipo disponibles.'));
+    text(root, '.module-catalog__empty', (q || filter !== 'all') ? t('No matching packages.') : installedOnly ? t('Your library is empty. Use Install to add packages.') : t('No compatible packages of this type are available.'));
     show(root, ".module-catalog__empty", !rows.length && (installedOnly || ready));
   }
   async function refresh() {
@@ -426,7 +421,7 @@ function modules(root) {
         openPackageModal(localDialog);
         localDialog.querySelector('input[type=file]').focus();
       } catch (error) {
-        text(browser, '[role=alert]', error.message || ui('Could not read the local installation configuration.', 'Não foi possível ler a configuração da instalação local.', 'No se pudo leer la configuración de instalación local.'));
+        text(browser, '[role=alert]', error.message || t('Could not read the local installation configuration.'));
         show(browser, '[role=alert]', true);
       }
     };
@@ -436,17 +431,17 @@ function modules(root) {
       const form = new FormData(event.currentTarget);
       void perform(localDialog, async () => {
         const file = form.get('file');
-        if (!(file instanceof File) || !file.size) throw new Error(ui('Select a ZIP file.', 'Selecione um arquivo ZIP.', 'Selecciona un archivo ZIP.'));
-        if (file.size > Number(localDialog.dataset.maxBytes)) throw new Error(ui('The ZIP exceeds the 64 MiB package limit.', 'O ZIP ultrapassa o limite de 64 MiB por pacote.', 'El ZIP supera el límite de 64 MiB por paquete.'));
+        if (!(file instanceof File) || !file.size) throw new Error(t('Select a ZIP file.'));
+        if (file.size > Number(localDialog.dataset.maxBytes)) throw new Error(t('The ZIP exceeds the 64 MiB package limit.'));
         let result;
         try {
           result = await http.upload('/api/module-packages/install-local', form);
         } catch (error) {
           const message = replacementError(error.code) ?? (error.code === 'conflict'
-            ? ui('This ID and version are already installed with different contents.', 'Este ID e versão já estão instalados com conteúdo diferente.', 'Este ID y versión ya están instalados con contenido diferente.')
+            ? t('This ID and version are already installed with different contents.')
             : error.code === 'unavailable'
-              ? ui('This package is not compatible with the current SDK.', 'Este pacote não é compatível com o SDK atual.', 'Este paquete no es compatible con el SDK actual.')
-              : ui('The ZIP is not a valid package for this library.', 'O ZIP não é um pacote válido para esta biblioteca.', 'El ZIP no es un paquete válido para esta biblioteca.'));
+              ? t('This package is not compatible with the current SDK.')
+              : t('The ZIP is not a valid package for this library.'));
           throw new Error(message);
         }
         closeLocal();
@@ -455,8 +450,8 @@ function modules(root) {
         if (replacedActive(result, previous)) { location.reload(); return; }
         await refresh();
         text(root, '[role=status]', result?.replaced?.length
-          ? ui('Package updated from ZIP. The previous version was replaced.', 'Pacote atualizado pelo ZIP. A versão anterior foi substituída.', 'Paquete actualizado desde ZIP. La versión anterior fue reemplazada.')
-          : ui('Local package installed from ZIP.', 'Pacote local instalado do ZIP.', 'Paquete local instalado desde ZIP.'));
+          ? t('Package updated from ZIP. The previous version was replaced.')
+          : t('Local package installed from ZIP.'));
         show(root, '[role=status]', true);
       });
     };
@@ -491,8 +486,7 @@ function modules(root) {
   };
 }
 function privacySettings(root) {
-  const language = document.documentElement.lang;
-  const ui = (en, pt, es) => language === 'pt-BR' ? pt : language === 'es' ? es : en;
+  const t = createTranslator().t;
   root.querySelector('[data-privacy-form]').onsubmit = event => {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(event.target));
@@ -501,9 +495,9 @@ function privacySettings(root) {
       try {
         await http.post('/api/admin/settings/privacy', data);
       } catch {
-        throw Error(ui('Could not save the policy. Check the fields and try again.','Não foi possível salvar a política. Confira os campos e tente novamente.','No se pudo guardar la política. Revisa los campos e inténtalo de nuevo.'));
+        throw Error(t('Could not save the policy. Check the fields and try again.'));
       }
-      text(root, '[role=status]', data.enabled ? ui('Saved. The policy is visible on login.','Salva. A política está visível no login.','Guardada. La política está visible al iniciar sesión.') : ui('Saved. The policy is hidden on login.','Salva. A política está oculta no login.','Guardada. La política está oculta al iniciar sesión.'));
+      text(root, '[role=status]', data.enabled ? t('Saved. The policy is visible on login.') : t('Saved. The policy is hidden on login.'));
       show(root, '[role=status]', true);
     });
   };
@@ -511,25 +505,24 @@ function privacySettings(root) {
 function administration(root) {
   let report, preview, release, automatic = {};
   const language = document.documentElement.lang;
-  const ui = (en, pt, es) => language === 'pt-BR' ? pt : language === 'es' ? es : en;
+  const t = createTranslator().t;
   const updateProgress = createUpdateProgress(root, {
-    locale: language,
     requestStatus: async signal => (await http.get('/api/admin/status', {signal, timeoutMs: 10000})).updates,
     onStatus: value => updates(value),
   });
   const normalize = value => String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const categories = {module:ui('Modules','Módulos','Módulos'), campaign:ui('Tables','Mesas','Mesas'), snapshot:ui('Backups','Backups','Copias de seguridad'), updates:ui('Updates','Atualizações','Actualizaciones'), settings:ui('Settings','Configurações','Configuración')};
+  const categories = {module:t('Modules'), campaign:t('Tables'), snapshot:t('Backups'), updates:t('Updates'), settings:t('Settings')};
   const actions = {
-    'module.install':ui('Package installed','Pacote instalado','Paquete instalado'),
-    'module.global_activation':ui('Language options changed','Opções de idioma alteradas','Opciones de idioma modificadas'),
-    'module.activate':ui('Module activated','Módulo ativado','Módulo activado'),
-    'updates.check':ui('Update check','Verificação de atualização','Comprobación de actualización'),
-    'updates.channel':ui('Update channel changed','Canal de atualização alterado','Canal de actualización modificado'),
-    'campaign.clone':ui('Table copied','Mesa copiada','Mesa copiada'),
-    'campaign.import':ui('Table imported','Mesa importada','Mesa importada'),
-    'campaign.export':ui('Table exported','Mesa exportada','Mesa exportada'),
-    'snapshot.create':ui('Backup created','Backup criado','Copia de seguridad creada'),
-    'snapshot.restore':ui('Backup restored','Backup restaurado','Copia de seguridad restaurada')
+    'module.install':t('Package installed'),
+    'module.global_activation':t('Language options changed'),
+    'module.activate':t('Module activated'),
+    'updates.check':t('Update check'),
+    'updates.channel':t('Update channel changed'),
+    'campaign.clone':t('Table copied'),
+    'campaign.import':t('Table imported'),
+    'campaign.export':t('Table exported'),
+    'snapshot.create':t('Backup created'),
+    'snapshot.restore':t('Backup restored')
   };
   function updates(value) {
     release = value;
@@ -543,16 +536,16 @@ function administration(root) {
     text(root, '[data-installed-release-name]', installed.name);
     text(root, '[data-available-release-name]', value.releaseName || value.availableVersionLabel || value.availableVersion);
     show(root, '[data-available-release]', available);
-    const statuses = {current:ui('Up to date','Atualizado','Actualizado'),available:ui('Update available','Atualização disponível','Actualización disponible'),failed:ui('Could not check for updates','Não foi possível verificar atualizações','No se pudieron buscar actualizaciones'),unchecked:ui('Not checked yet','Ainda não verificado','Todavía sin comprobar'),'ahead-of-channel':ui('No newer version available','Nenhuma versão mais recente disponível','No hay una versión más reciente disponible')};
+    const statuses = {current:t('Up to date'),available:t('Update available'),failed:t('Could not check for updates'),unchecked:t('Not checked yet'),'ahead-of-channel':t('No newer version available')};
     summary(root.querySelector('[data-update-summary]'), {
-      [ui('Status','Situação','Estado')]: statuses[value.status] ?? value.status,
-      ...value.checkedAt ? {[ui('Last check','Última verificação','Última comprobación')]:new Date(value.checkedAt*1000).toLocaleString(language)} : {},
+      [t('Status')]: statuses[value.status] ?? value.status,
+      ...value.checkedAt ? {[t('Last check')]:new Date(value.checkedAt*1000).toLocaleString(language)} : {},
     });
     const failed = ['failed', 'rolled_back'].includes(automatic.stage);
     show(root, '[data-install-panel]', available || !!automatic.busy || failed);
     text(root, '[data-automatic-help]', automatic.supported
-      ? ui('The server will restart during installation. Keep a copy of the previous version to help with recovery.','O servidor será reiniciado durante a instalação. Mantenha uma cópia da versão anterior para facilitar a recuperação.','El servidor se reiniciará durante la instalación. Conserva una copia de la versión anterior para facilitar la recuperación.')
-      : ui('Start Gravewright with its launcher to install updates here.','Inicie o Gravewright pelo seu inicializador para instalar atualizações por aqui.','Inicia Gravewright con su iniciador para instalar actualizaciones aquí.'));
+      ? t('The server will restart during installation. Keep a copy of the previous version to help with recovery.')
+      : t('Start Gravewright with its launcher to install updates here.'));
     const installButton = root.querySelector('[data-action=apply-update]');
     installButton.hidden = !available || !automatic.supported;
     installButton.dataset.unavailable = String(!automatic.supported || !!automatic.busy || !available);
@@ -561,7 +554,7 @@ function administration(root) {
     keepOld.dataset.unavailable = String(!!automatic.busy);
     keepOld.disabled = !!automatic.busy;
     keepOld.closest('label').hidden = !available;
-    const stages = {replace:ui('Replacing project files','Substituindo arquivos do projeto','Sustituyendo archivos del proyecto'),queued:ui('Update queued','Atualização na fila','Actualización en cola'),download:ui('Downloading release','Baixando versão','Descargando versión'),verify:ui('Verifying release','Validando versão','Validando versión'),dependencies:ui('Preparing dependencies','Preparando dependências','Preparando dependencias'),backup:ui('Backing up database and files','Salvando banco e arquivos','Guardando base y archivos'),migrate:ui('Applying migrations','Aplicando migrações','Aplicando migraciones'),restart:ui('Restarting server','Reiniciando servidor','Reiniciando servidor'),rollback:ui('Restoring previous version','Restaurando versão anterior','Restaurando versión anterior'),rolled_back:ui('Update failed; previous version restored','A atualização falhou; versão anterior restaurada','La actualización falló; versión anterior restaurada'),failed:ui('Update failed; check the update log','A atualização falhou; consulte o log de atualização','La actualización falló; consulta el registro')};
+    const stages = {replace:t('Replacing project files'),queued:t('Update queued'),download:t('Downloading release'),verify:t('Verifying release'),dependencies:t('Preparing dependencies'),backup:t('Backing up database and files'),migrate:t('Applying migrations'),restart:t('Restarting server'),rollback:t('Restoring previous version'),rolled_back:t('Update failed; previous version restored'),failed:t('Update failed; check the update log')};
     text(root, '[data-automatic-progress]', (stages[automatic.stage] ?? '') + (automatic.stage === 'download' && automatic.total ? ` · ${Math.floor(100 * automatic.received / automatic.total)}%` : ''));
     show(root, '[data-automatic-progress]', !!stages[automatic.stage] && (!!automatic.busy || failed));
     show(root, '[data-container-update]', value.installFormat === 'container');
@@ -593,13 +586,13 @@ function administration(root) {
       title.textContent = item.name || `Gravewright ${item.version}`;
       const date = item.publishedAt ? new Date(item.publishedAt) : null;
       meta.textContent = [date && !Number.isNaN(date.getTime()) ? date.toLocaleDateString(language) : '',
-        item.installed ? ui('Installed','Instalada','Instalada') : ''].filter(Boolean).join(' · ');
+        item.installed ? t('Installed') : ''].filter(Boolean).join(' · ');
       heading.append(title, meta);
       const body = document.createElement('div'); body.className = 'release-notes';
       if (!renderReleaseNotes(body, item.notes, {locale: language, url: item.url, title: item.name})) {
-        const empty = document.createElement('p'); empty.textContent = ui('No release notes.','Sem notas da versão.','Sin notas de versión.'); body.append(empty);
+        const empty = document.createElement('p'); empty.textContent = t('No release notes.'); body.append(empty);
       }
-      for (const [url, caption] of [[item.url, ui('Open release','Abrir release','Abrir versión')], [item.artifact?.url, ui('Download','Baixar','Descargar')]]) {
+      for (const [url, caption] of [[item.url, t('Open release')], [item.artifact?.url, t('Download')]]) {
         try {
           const parsed = new URL(url);
           if (parsed.protocol !== 'https:' || parsed.hostname !== 'github.com' || parsed.username || parsed.password) continue;
@@ -609,7 +602,7 @@ function administration(root) {
       }
       row.append(heading, body); history.append(row);
     }
-    if (!history.childElementCount) history.textContent = ui('Check for updates to load the version history.','Verifique as atualizações para carregar o histórico de versões.','Busca actualizaciones para cargar el historial de versiones.');
+    if (!history.childElementCount) history.textContent = t('Check for updates to load the version history.');
   }
   async function refresh() {
     updates((await http.get('/api/admin/status')).updates);
@@ -624,7 +617,7 @@ function administration(root) {
     text(root, '[data-event-count]', `${filtered.length} / ${all.length}`);
     if (!filtered.length) {
       const empty = document.createElement('p');empty.className = 'diagnostics__empty';
-      empty.textContent = all.length ? ui('No events match these filters.','Nenhum evento corresponde aos filtros.','Ningún evento coincide con los filtros.') : ui('No administrative activity recorded yet.','Nenhuma atividade administrativa registrada ainda.','Todavía no hay actividad administrativa registrada.');
+      empty.textContent = all.length ? t('No events match these filters.') : t('No administrative activity recorded yet.');
       area.append(empty);
     }
     for (const e of filtered) {
@@ -632,13 +625,13 @@ function administration(root) {
       const entry = document.createElement('details');entry.className = 'diagnostics__event';
       const heading = document.createElement('summary'), copy = document.createElement('div'), title = document.createElement('strong'), subtitle = document.createElement('span'), time = document.createElement('time');
       title.textContent = actions[e.event] ?? e.event;
-      if (e.event === 'module.global_activation') title.textContent = fields.enabled ? ui('Languages activated','Idiomas ativados','Idiomas activados') : ui('Languages deactivated','Idiomas desativados','Idiomas desactivados');
+      if (e.event === 'module.global_activation') title.textContent = fields.enabled ? t('Languages activated') : t('Languages deactivated');
       subtitle.textContent = [categories[e.event.split('.')[0]] ?? e.event.split('.')[0], fields.module, fields.version ? `v${fields.version}` : '', fields.status === 'failed' ? '' : fields.status, fields.channel].filter(Boolean).join(' · ');
       copy.append(title, subtitle);
       time.dateTime = new Date(e.ts * 1000).toISOString();time.textContent = new Date(e.ts * 1000).toLocaleString(language);
       heading.append(copy, time);entry.append(heading);
       if (fields.status === 'failed') {
-        const badge = document.createElement('span');badge.className = 'diagnostics__failure';badge.textContent = ui('Failed','Falhou','Falló');heading.append(badge);
+        const badge = document.createElement('span');badge.className = 'diagnostics__failure';badge.textContent = t('Failed');heading.append(badge);
       }
       const detail = document.createElement('div'), code = document.createElement('code'), pre = document.createElement('pre');detail.className = 'diagnostics__detail';
       code.textContent = e.event;pre.textContent = JSON.stringify(fields, null, 2);detail.append(code,pre);entry.append(detail);area.append(entry);
@@ -647,7 +640,7 @@ function administration(root) {
   async function diagnostics() {
     report = await http.get('/api/admin/diagnostics');
     const area = root.querySelector('[data-metrics]');area.replaceChildren();
-    const names = {campaigns:ui('Tables','Mesas','Mesas'),users:ui('Accounts','Contas','Cuentas'),backups:ui('Backups','Backups','Copias de seguridad')};
+    const names = {campaigns:t('Tables'),users:t('Accounts'),backups:t('Backups')};
     for (const [group, values] of Object.entries(report.metrics)) for (const [key, value] of Object.entries(values)) {
       const metric = document.createElement('div'), number = document.createElement('strong'), name = document.createElement('span');metric.className = 'diagnostics__metric';
       name.textContent = names[key] ?? `${group} · ${key}`;number.textContent = typeof value === 'number' ? value.toLocaleString(language) : String(value);metric.append(name,number);area.append(metric);
@@ -680,7 +673,7 @@ function administration(root) {
         // A lost/truncated response or server error does not prove rejection:
         // the supervisor may already have accepted the job.
         if (!error.status || error.status >= 500) updateProgress.awaitConfirmation();
-        else updateProgress.failStart(ui('Could not start the update. Check for local changes, another update or a changed release.','Não foi possível iniciar a atualização. Verifique alterações locais, outra atualização em curso ou mudança na release.','No se pudo iniciar la actualización. Comprueba cambios locales, otra actualización o cambios en la versión.'));
+        else updateProgress.failStart(t('Could not start the update. Check for local changes, another update or a changed release.'));
         return;
       }
       updates({...release, automatic});
@@ -734,15 +727,14 @@ function administration(root) {
   void run(root, refresh);
 }
 function defaultMarketplace(root) {
-  const language = document.documentElement.lang;
-  const ui = (en, pt, es) => language === 'pt-BR' ? pt : language === 'es' ? es : en;
+  const t = createTranslator().t;
   const button = root.querySelector('[data-action=install-default-marketplace]');
   function render(state) {
     text(root, '[data-marketplace-state]', state.default
-      ? ui('The default marketplace is installed and ready.', 'O marketplace padrão está instalado e pronto.', 'El marketplace predeterminado está instalado y listo.')
+      ? t('The default marketplace is installed and ready.')
       : state.configured
-        ? ui('A custom marketplace is already configured.', 'Um marketplace personalizado já está configurado.', 'Ya hay un marketplace personalizado configurado.')
-        : ui('No marketplace is configured for this installation.', 'Nenhum marketplace está configurado nesta instalação.', 'No hay ningún marketplace configurado en esta instalación.'));
+        ? t('A custom marketplace is already configured.')
+        : t('No marketplace is configured for this installation.'));
     button.hidden = !!state.configured;
   }
   async function refresh() {
@@ -752,11 +744,7 @@ function defaultMarketplace(root) {
     try {
       render(await http.post('/api/marketplace/default'));
     } catch {
-      throw new Error(ui(
-        'Could not install the default marketplace. Check the server connection and try again.',
-        'Não foi possível instalar o marketplace padrão. Verifique a conexão do servidor e tente novamente.',
-        'No se pudo instalar el marketplace predeterminado. Comprueba la conexión del servidor e inténtalo de nuevo.'
-      ));
+      throw new Error(t('Could not install the default marketplace. Check the server connection and try again.'));
     }
   });
   void run(root, refresh);

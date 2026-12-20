@@ -459,9 +459,7 @@ export function createLayers(surface, board, map, gm, initial) {
           node(
             "title",
             {},
-            `${label}. ${translator.t(gm
-              ? "Click to open/close; right-click to lock/unlock"
-              : "Click to open/close")}`,
+            label,
           ),
         );
         g.onpointerdown = (e) => e.stopPropagation();

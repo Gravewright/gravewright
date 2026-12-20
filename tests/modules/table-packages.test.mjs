@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { tablePackages } from '../../gravewright/modules/static/gravewright_modules/table-packages.js';
+import { activeSystemPackage, tablePackages } from '../../gravewright/modules/static/gravewright_modules/table-packages.js';
 
 const dice = { id: 'dice', version: '1' };
 const translator = { id: 'translator', version: '1', locales: {} };
@@ -8,6 +8,16 @@ const savage = { id: 'savage', version: '2', system: {} };
 const older = { ...savage, version: '1' };
 const dnd = { id: 'dnd', version: '1', system: {} };
 const packages = [dice, dnd, older, savage, translator];
+
+test('system customization uses only the selected active exact release', () => {
+  assert.equal(activeSystemPackage(packages, 'savage', [older]), older);
+  assert.equal(activeSystemPackage(packages, 'savage', [savage]), savage);
+  assert.equal(activeSystemPackage(packages, 'savage', [dnd]), undefined);
+  assert.equal(activeSystemPackage(packages, 'dice', [dice]), undefined);
+  assert.equal(activeSystemPackage(packages, 'savage'), undefined);
+  assert.equal(activeSystemPackage([{...savage, revoked:true}], 'savage', [savage]), undefined);
+  assert.equal(activeSystemPackage([{...savage, django:{}}], 'savage', [savage]), undefined);
+});
 
 test('systems have their own section; modules and languages are listed', () => {
   assert.deepEqual(tablePackages(packages, 'savage', [savage]), [dice, translator]);

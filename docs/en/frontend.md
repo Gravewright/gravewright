@@ -2,7 +2,16 @@
 
 [Documentation index](../README.md) · [Português](../pt-BR/frontend.md) · [API reference](api.md)
 
+The package manager and managed-update progress window read English source keys
+through `createTranslator().t(...)`. Their Portuguese and Spanish strings belong
+to the official Translator catalogs and reviewed host overrides; they do not
+maintain separate locale branches. Keep the Translator authoring inventory and
+reviewed entries synchronized when changing those messages. Extension-owned
+catalogs continue to use their own i18n namespaces.
+
 The application renders Jinja2 HTML on the server, uses Datastar for reactive signals and fragment updates, and runs JavaScript controllers for interactive workspaces. The game board uses PixiJS and a separate source/build pipeline. There is no single application-wide SPA build step.
+
+Compendium directories use continuous scrolling within their existing folders and packs, without pagination. Search and type/source filters apply to the complete authorized index. Document bodies load only when opening a preview.
 
 ## Follow a page from its template
 
@@ -33,6 +42,9 @@ such as the algorithms behind procedural maps. Keep control instructions,
 permissions, errors and consequences of destructive actions visible where needed.
 Empty states should name what is missing and offer the relevant action. Preserve
 descriptions authored by users and content supplied by installed packages.
+
+Do not add static explanatory paragraphs or tutorial banners to host or
+system-package screens. Prefer labels, counters and results.
 
 `modules/static/gravewright_modules/domain-api.js` exposes the generated domain
 contract to pages and leased modules. `file-api.js` keeps file bytes in multipart
@@ -892,8 +904,14 @@ The realtime controller connects the current table's authenticated WebSocket, tr
 
 The native item and compendium directories sort copies of visible entries by
 their displayed names using the active locale; stored document order and IDs
-stay unchanged. Compendium packs, filters and previews use compact rows and
-content-sized default windows, with internal scrolling for long content. Manual
+stay unchanged. Compendiums list every matching entry in a continuous scroll; search
+and type/pack filters operate on the full authorized index. Selecting a preview
+performs its document read. The native reader preserves paragraphs, headings,
+lists and tables, while keeping authored HTML and links inert. Generic document
+facts and named sections avoid exposing technical payloads. Preview size and DOM
+budgets bound unusually large documents; closing cancels outstanding reads, and
+permission changes close stale previews. Packs, filters and previews use compact
+rows and content-sized windows with internal scrolling for long content. Manual
 window layouts retain the shared drag, resize, minimize and reset controls. GMs
 can create the first compendium from the empty directory; read access does not
 expose import or permission controls. System-owned item editors remain in their
@@ -1165,9 +1183,16 @@ with no displacement and no traversed path does not save or enter the busy
 state. Paths that leave and return to the same position remain real operations
 so region entry/exit automation is preserved.
 
+Tool selection, placement, editing and movement do not display instructional
+banners or contextual tutorial paragraphs. Keep controls, numeric progress,
+validation and operation errors available. Instructions belong in documentation
+and explicitly opened help, rather than recurring messages over the workspace.
+
 The token workspace saves silently, including when a confirmation takes longer.
-Pending commands keep the interaction guard for concurrent edits. Errors and
-route instructions remain immediate; there is no saving notice or notice timer.
+Pending commands keep the interaction guard for concurrent edits. Errors remain
+immediate; routine movement instructions and progress do not show a corner banner.
+Route summaries, default units and the suggested-route action use Translator,
+including locale-aware numbers; custom scene unit names remain authored content.
 Unchanged status text is not rewritten on every paint.
 
 Local token previews reuse the scene's layer keys and image reconciliation while
@@ -1722,3 +1747,22 @@ is in flight. Blur, editor focus, tool/selection changes and disposal clear held
 keys and pending steps. `token-arrows.test.js` covers chords, release and pending
 saves; `tests/e2e/token_diagonal.py` exercises keyboard and pointer diagonals,
 grid/free movement and closed/open door collisions with disposable data.
+
+### Show Players in document windows
+
+GM journal, character, token-sheet and item windows use a visible **Show Players**
+text button in the shared header. It opens the existing recipient picker. Journal
+pages retain their audience filtering and existing ownership choices. Characters
+and items open temporarily for recipients as read-only system sheets, without
+changing saved permissions. Independent tokens present their own snapshot.
+Presentation windows close when their 90-second access expires or access is revoked.
+
+The isolated `tests/e2e/show_players.py` scenario exercises both browser sessions,
+all four document windows, unchanged permissions and a narrow viewport.
+
+Clock, clue and mind-map directories expose the shared **Permissions** editor to
+the GM. Mind maps keep their other settings under **Configure**. Player dock
+buttons appear only when the server projects an accessible document; removing
+access also clears pinned content and closes its reader/editor. The ownership
+modal uses Translator and nests above the directory, preserving the source window.
+`tests/e2e/tool_permissions.py` verifies grants and live revocation with two players.

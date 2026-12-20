@@ -136,7 +136,7 @@ export function mountSceneControls(host, { t, getSceneId, load, control, edit, l
     function inspect() {
         inspector.replaceChildren();
         const owner = sceneControlRows(catalog).find(row => row.id === selected);
-        if (!owner) { inspector.append(make('p', { class: 'scene-controls__hint' }, t('Choose an element to control it.'))); return; }
+        if (!owner) return;
         const head = make('div', { class: 'scene-controls__head' });
         head.append(make('strong', { translate: 'no' }, ownerName(owner)), make('span', { class: 'scene-controls__kind' }, kindName(owner)));
         const tools = make('div', { class: 'scene-controls__tools' });
@@ -145,7 +145,7 @@ export function mountSceneControls(host, { t, getSceneId, load, control, edit, l
         if (owner.editable && onTest) tools.append(button('Test behavior', { 'data-scene-controls-test': '' }, () => void child(onTest, owner)));
         if (owner.nativeKind) tools.append(button('Edit settings', { 'data-scene-controls-settings': '' }, () => void child(editSettings, owner)));
         for (const node of tools.querySelectorAll('button')) node.disabled = locked();
-        inspector.append(head, tools, make('p', { class: 'scene-controls__hint' }, t('Changes apply to the live scene.')));
+        inspector.append(head, tools);
         const actions = make('div', { class: 'scene-controls__actions' });
         for (const item of sceneControlActions(owner)) {
             const action = button(item.label, { 'data-scene-controls-action': item.action, ...(item.value === undefined ? {} : { 'data-scene-controls-value': String(item.value) }) },

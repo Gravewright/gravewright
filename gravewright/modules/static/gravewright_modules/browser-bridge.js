@@ -1,3 +1,4 @@
+import { presentationCall } from './presentation-api.js';
 import { OPERATION_TRANSPORTS } from "./generated.js";
 import { applyLocale } from "./module-locale.js";
 import { HttpClient, ApiError } from "./http-client.js";
@@ -90,6 +91,7 @@ class BrowserBridge {
           const value = payload;
           return applyLocale(life, value.id, value.messages);
         }
+        if (identity.presentationTicket && !['actor.list', 'actor.read', 'actor.data.read', 'token.read', 'token.data.read', 'asset.list', 'asset.download'].includes(name)) throw new ModuleError('permission_denied');
         await this.ensure(identity, life);
         life.check();
         if (!(name in OPERATION_TRANSPORTS)) throw new ModuleError("unavailable");
@@ -125,6 +127,7 @@ class BrowserBridge {
     const call = (domain, method, payload, options) => life.wait(async signal => {
       await this.ensure(identity, life);
       life.check();
+      if(domain==='table'&&method==='presentation')return this.http.get(`/api/containers/${encodeURIComponent(this.tableId)}/document-presentation/${encodeURIComponent(payload.ticket)}`,{signal,cache:'no-store'});
       return this.request(this.root(identity.moduleId) + '/api', {
         domain, method, payload: this.viewedScene(identity, domain, method, payload),
         requestId: options.requestId ?? crypto.randomUUID(),
@@ -134,7 +137,7 @@ class BrowserBridge {
     }, options.signal);
     const files = createFileCaller({ http: this.http, life, identity, path: this.root(identity.moduleId) + '/files',
       ensure: () => this.ensure(identity, life) });
-    return createDomainApi(call, { context: identity, files, i18n: createTranslator(identity.moduleId, life), events: createEvents(window, life, identity,
+    return createDomainApi(identity.presentationTicket ? presentationCall(call, identity.presentationTicket) : call, { context: identity, files: identity.presentationTicket ? undefined : files, i18n: createTranslator(identity.moduleId, life), events: createEvents(window, life, identity,
       domain => call(domain === 'maps.layers' ? 'maps' : domain, domain === 'maps.layers' ? 'layers' : 'state', {}, {})), ui: createUiApi(life, ui) });
   }
   events(identity, life) {
@@ -180,6 +183,7 @@ class BrowserBridge {
     });
     const persistent = (scope) => {
       const call = (action, key2, rest = {}) => life.wait(async (signal) => {
+        if(identity.presentationTicket && !['get','list'].includes(action))throw new ModuleError('permission_denied');
         encodeJson(rest);
         await this.ensure(identity, life);
         life.check();

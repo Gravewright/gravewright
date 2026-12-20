@@ -327,7 +327,7 @@ export function lightingWorkspace(surface, board, map, gm, api) {
               transform: `translate(${e.x + (selected ? view.delta.x : 0)},${e.y + (selected ? view.delta.y : 0)}) scale(${1 / v.scale})`,
             });
           origin.append(
-            node("title", {}, `${e.data.animation} · double-click to edit`),
+            node("title", {}, e.data.animation),
             node("circle", { r: 13 }),
             node("path", {
               transform: `rotate(${e.data.rotation})`,

@@ -2,7 +2,16 @@
 
 [Índice da documentação](../README.pt-BR.md) · [English](../en/frontend.md) · [Referência da API](api.md)
 
+O gerenciador de pacotes e a janela de progresso de atualização consultam chaves
+em inglês por `createTranslator().t(...)`. As traduções em português e espanhol
+pertencem aos catálogos oficiais do Translator e aos complementos revisados do
+host, sem ramificações próprias por idioma. Ao alterar essas mensagens, mantenha
+o inventário e as revisões de autoria do Translator sincronizados. Catálogos de
+extensões continuam usando seus próprios namespaces de i18n.
+
 A aplicação renderiza HTML Jinja2 no servidor, usa Datastar para sinais reativos e atualizações de fragmentos e executa controladores JavaScript nos espaços interativos. O tabuleiro usa PixiJS e possui pipeline próprio de fontes/build. Não existe um build único de SPA para toda a aplicação.
+
+Os diretórios de compêndios usam rolagem contínua dentro das pastas e coleções existentes, sem paginação. Busca e filtros de tipo/fonte abrangem todo o índice autorizado. O corpo dos documentos é carregado somente ao abrir a prévia.
 
 ## Acompanhe a página pelo template
 
@@ -33,6 +42,9 @@ implementação, como os algoritmos dos mapas procedurais. Mantenha instruções
 controles, permissões, erros e consequências de ações destrutivas onde necessários.
 Estados vazios devem indicar o que falta e oferecer a ação correspondente.
 Preserve descrições escritas pelos usuários e conteúdos de pacotes instalados.
+
+Não acrescente parágrafos explicativos fixos ou avisos de tutorial às telas do
+host ou dos sistemas. Prefira rótulos, contadores e resultados.
 
 `modules/static/gravewright_modules/domain-api.js` expõe o contrato gerado às
 páginas e aos módulos com montagem autorizada. `file-api.js` mantém bytes em
@@ -957,9 +969,14 @@ O controlador de tempo real conecta o WebSocket autenticado da mesa atual, geren
 
 Os diretórios nativos de itens e compêndios ordenam cópias das entradas visíveis
 pelo nome exibido, usando o idioma ativo; a ordem armazenada e os IDs dos
-documentos permanecem intactos. Pacotes, filtros e prévias de compêndios usam
-linhas compactas e janelas com tamanho inicial ajustado ao conteúdo, com rolagem
-interna para conteúdos longos. O usuário mantém os controles compartilhados de
+documentos permanecem intactos. Compêndios listam todos os resultados em
+rolagem contínua; busca e filtros usam o índice autorizado completo. Selecionar uma prévia
+carrega o documento. O leitor nativo preserva parágrafos, títulos, listas e
+tabelas, mantendo HTML e links autorais inertes. Dados genéricos e seções nomeadas
+evitam expor payloads técnicos. Limites de conteúdo e DOM controlam documentos
+muito grandes; fechar cancela leituras pendentes, e mudanças de permissão fecham
+prévias antigas. Pacotes, filtros e prévias usam linhas compactas e janelas
+ajustadas ao conteúdo, com rolagem interna. O usuário mantém os controles compartilhados de
 mover, redimensionar, minimizar e redefinir janelas. Mestres podem criar o
 primeiro compêndio no diretório vazio; acesso de leitura não exibe controles de
 importação ou permissões. Os editores de itens de cada sistema permanecem em
@@ -1243,10 +1260,19 @@ movimento sem deslocamento e sem caminho percorrido não grava nem entra no
 estado ocupado. Caminhos que saem e retornam à mesma posição continuam sendo
 operações reais para preservar a automação de entrada/saída de regiões.
 
+A seleção, colocação, edição e movimentação nas ferramentas não exibem avisos
+de instrução nem parágrafos de tutorial contextual. Mantenha controles, progresso
+numérico, validações e erros de operação disponíveis. As instruções ficam na
+documentação e na ajuda aberta explicitamente, em vez de mensagens recorrentes
+sobre a área de trabalho.
+
 A área de tokens salva silenciosamente, inclusive quando a confirmação demora.
 Comandos pendentes mantêm a proteção de interação para edições concorrentes.
-Erros e instruções de rota continuam imediatos; não há aviso nem temporizador de
-salvamento. Textos de estado que não mudaram não são reescritos a cada renderização.
+Erros continuam imediatos; instruções e progresso rotineiros de movimento não
+exibem avisos no canto. Resumos de rota, unidades padrão e a ação de usar a rota
+sugerida passam pelo Translator, incluindo números no formato do idioma; nomes
+de unidades personalizados da cena permanecem como conteúdo autoral.
+Textos de estado que não mudaram não são reescritos a cada renderização.
 
 Prévias locais de tokens reutilizam as chaves das camadas da cena e a atualização
 de imagens enquanto suas entradas imutáveis continuam iguais. Elas não percorrem
@@ -1840,3 +1866,24 @@ encerrar o controle limpam teclas e passos pendentes. `token-arrows.test.js` cob
 combinações, soltura e salvamentos pendentes; `tests/e2e/token_diagonal.py` verifica
 diagonais pelo teclado e mouse, grade/movimento livre e colisões com portas
 fechadas/abertas usando dados descartáveis.
+
+### Revelar nas janelas de documentos
+
+As janelas do mestre para diários, personagens, fichas de token e itens usam o
+botão de texto **Revelar** (**Show Players** em inglês) no cabeçalho compartilhado. Ele abre o seletor de
+destinatários existente. Páginas dos diários mantêm os filtros de público e as
+opções de permissões existentes. Personagens e itens abrem temporariamente como
+fichas do sistema somente para leitura, sem alterar as permissões salvas. Tokens
+independentes apresentam sua própria cópia. A janela fecha quando o acesso de
+90 segundos expira ou é revogado.
+
+O cenário isolado `tests/e2e/show_players.py` exercita as duas sessões de navegador,
+os quatro documentos, a preservação das permissões e uma tela estreita.
+
+Diretórios de relógios, pistas e mapas mentais oferecem ao mestre o editor
+compartilhado de **Permissões**. Mapas mentais mantêm os demais ajustes em
+**Configurar**. Botões do dock dos jogadores aparecem somente quando o servidor
+retorna algum documento acessível; remover o acesso também limpa o conteúdo
+fixado e fecha sua visualização ou editor. A modal de permissões usa Translator
+e abre sobre o diretório, preservando a janela de origem.
+`tests/e2e/tool_permissions.py` verifica concessões e revogação ao vivo com dois jogadores.

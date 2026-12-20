@@ -5,7 +5,7 @@ campaign transfer. Public wrappers retain the shared table command boundary."""
 
 from copy import deepcopy
 from uuid import UUID
-from django.db.models import F, Prefetch
+from django.db.models import F, Prefetch, Exists, OuterRef
 from gravewright.table.domain import manage,identifier,version,title,boolean,document,MapError
 from .models import Pack,Entry
 
@@ -24,9 +24,20 @@ def state(who,scene_id=None):
     # The directory needs only metadata. Keep document bodies and portable
     # archives out of this query, including for packs the member cannot read.
     entries=Entry.objects.only('id','pack_id','name','kind','version').annotate(entry_type=F('data__type'))
-    rows=Pack.objects.filter(campaign_id=who.campaign_id).prefetch_related(Prefetch('entries',queryset=entries)).order_by('name')
+    from gravewright.campaigns.variants import resolve
+    policy = resolve(who.campaign)
+    if policy:
+        entries = policy.filter_queryset(entries, 'data__data').annotate(entry_variant=F('data__data__' + policy.document_path.replace('.', '__')))
+    rows=Pack.objects.filter(campaign_id=who.campaign_id).annotate(has_entries=Exists(Entry.objects.filter(pack_id=OuterRef('pk')))).prefetch_related(Prefetch('entries',queryset=entries)).order_by('name')
     return {'packs':[dict(id=str(p.pk),name=p.name,shared=p.shared,locked=p.locked,version=p.version,systemId=p.system_id,
-        entries=[dict(id=str(e.pk),name=e.name,kind=e.kind,type=e.entry_type if isinstance(e.entry_type,str) else '',version=e.version) for e in p.entries.all()]) for p in rows if resource_allows(who,'compendiums',p,default='read' if p.shared else 'none')]+summaries(who),'isGM':who.role=='gm'}
+        entries=[dict(id=str(e.pk),name=e.name,kind=e.kind,type=e.entry_type if isinstance(e.entry_type,str) else '',version=e.version,
+                      **({'variant': e.entry_variant} if policy and isinstance(e.entry_variant,str) and e.entry_variant else {})) for e in p.entries.all()]) for p in rows if resource_allows(who,'compendiums',p,default='read' if p.shared else 'none') and (not policy or p.entries.all() or not p.has_entries)]+summaries(who),'isGM':who.role=='gm'}
+
+
+def visible_entries(who, row):
+    from gravewright.campaigns.variants import resolve
+    policy = resolve(who.campaign)
+    return policy.filter_queryset(row.entries.all(), 'data__data') if policy else row.entries.all()
 
 
 def prepare_import(who, payload):
@@ -36,7 +47,7 @@ def prepare_import(who, payload):
         from .catalog import prepare_import as prepare_native
         return prepare_native(who, payload)
     row = pack(payload.get('packId'), who)
-    entry = row.entries.filter(pk=identifier(payload.get('id'))).first()
+    entry = visible_entries(who, row).filter(pk=identifier(payload.get('id'))).first()
     if not entry:
         raise MapError('Entry not found.')
     if row.system_id and row.system_id != who.campaign.system:
@@ -66,11 +77,11 @@ def command(who,action,p, *, prepared=None):
             try:normalized=[UUID(value) for value in ids]
             except (ValueError,TypeError,AttributeError):raise MapError('Invalid compendium entry IDs.', 'invalid_data') from None
             if len(set(normalized)) != len(normalized):raise MapError('Invalid compendium entry IDs.', 'invalid_data')
-            entries={str(entry.pk):entry for entry in row.entries.filter(pk__in=normalized)}
+            entries={str(entry.pk):entry for entry in visible_entries(who, row).filter(pk__in=normalized)}
             if len(entries) != len(ids):raise MapError('Entry not found.', 'not_found')
             return {'entries':[dict(id=str(entry.pk),name=entry.name,kind=entry.kind,data=deepcopy(entry.data),version=entry.version)
                                for value in normalized for entry in [entries[str(value)]]]}
-        entry=row.entries.filter(pk=identifier(p.get('id'))).first()
+        entry=visible_entries(who, row).filter(pk=identifier(p.get('id'))).first()
         if not entry:raise MapError('Entry not found.')
         return dict(id=str(entry.pk),name=entry.name,kind=entry.kind,data=deepcopy(entry.data),version=entry.version)
     manage(who)
@@ -109,7 +120,7 @@ def command(who,action,p, *, prepared=None):
             if entry.bundle:entry.bundle.delete(save=False)
             raise
         row.version+=1;row.save();return {'id':str(entry.pk)}
-    entry=row.entries.filter(pk=identifier(p.get('id'))).first()
+    entry=visible_entries(who, row).filter(pk=identifier(p.get('id'))).first()
     if not entry:raise MapError('Entry not found.')
     if action=='remove':version(entry,p);entry.delete();row.version+=1;row.save();return {}
     if action=='import':
@@ -124,6 +135,10 @@ def command(who,action,p, *, prepared=None):
             result=_import_validated_campaign(*prepared['archive'],who.user,target=who.campaign,merge=True)
             return {'id':str(result.imported_resource),'kind':entry.kind}
         data=deepcopy(entry.data)
+        from gravewright.campaigns.variants import resolve
+        policy = resolve(who.campaign)
+        if policy and entry.kind in ('actor', 'item', 'journal'):
+            data['data'] = policy.stamp(data.get('data', {}))
         if entry.kind=='actor':
             from gravewright.actors.models import Actor
             from gravewright.actors.services import actor_type

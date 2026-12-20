@@ -24,13 +24,10 @@ class View extends EventTarget {
   addEventListener(name, callback, options) { this.listeners.set(callback, name); super.addEventListener(name, callback, options); }
   removeEventListener(name, callback, options) { this.listeners.delete(callback); super.removeEventListener(name, callback, options); }
 }
-const fullHint = 'The whole map is visible to everyone. Nothing is hidden.';
 const catalogs = {
   'pt-BR': { Visibility: 'Visibilidade', 'Full vision': 'Visão completa', Mode: 'Modo', Close: 'Fechar', Detach: 'Desacoplar', Minimize: 'Minimizar',
-    [fullHint]: 'Todo o mapa está visível.', 'Manual lighting is active.': 'Iluminação manual ativa.',
-    'Click to add points. Click the first point to close.': 'Clique para adicionar pontos.', 'Could not save the change.': 'Não foi possível salvar.' },
-  es: { Visibility: 'Visibilidad', 'Full vision': 'Visión completa', Mode: 'Modo', Close: 'Cerrar', Detach: 'Desacoplar', Minimize: 'Minimizar',
-    [fullHint]: 'Todo el mapa es visible.' },
+    'Could not save the change.': 'Não foi possível salvar.' },
+  es: { Visibility: 'Visibilidad', 'Full vision': 'Visión completa', Mode: 'Modo', Close: 'Cerrar', Detach: 'Desacoplar', Minimize: 'Minimizar' },
 };
 function fixture(locale = 'en') {
   const view = globalThis.window = new View();
@@ -39,11 +36,10 @@ function fixture(locale = 'en') {
   const panel = new Element(), icon = new Element(), heading = new Element(), title = new Element({ 'data-visibility-text': 'Visibility' }, 'Visibility');
   heading.append(icon, title); panel.append(heading);
   const full = new Element({ 'data-visibility-text': 'Full vision' }, 'Full vision'), group = new Element({ 'data-visibility-aria': 'Mode' });
-  const modeHint = new Element({ 'data-mode-hint': '' }), status = new Element({ 'data-fog-status': '' }), brush = new Element({ 'data-brush-hint': '' });
   const alert = new Element({ role: 'alert' }), input = new Element({ name: 'darkness' }), output = new Element();
   input.value = '0.65'; input.disabled = true; output.value = '0.65';
   const close = new Element({ 'data-visibility-action': 'close' }), detach = new Element({ 'data-visibility-action': 'detach' }), minimize = new Element({ 'data-visibility-action': 'minimize' });
-  panel.append(full, group, modeHint, status, brush, alert, input, output, close, detach, minimize);
+  panel.append(full, group, alert, input, output, close, detach, minimize);
   document.activeElement = input;
   let popup;
   const labels = mountVisibilityPanelText(panel, { translator: createTranslator(), getPopup: () => popup });
@@ -53,16 +49,14 @@ function fixture(locale = 'en') {
     view.gravewrightLocale = { id, messages: catalogs[id] || {} };
     view.dispatchEvent(new CustomEvent('gravewright:locale', { detail: view.gravewrightLocale }));
   };
-  return { panel, heading, icon, title, full, group, modeHint, status, brush, alert, input, output, close, detach, minimize, view, labels, state, language,
+  return { panel, heading, icon, title, full, group, alert, input, output, close, detach, minimize, view, labels, state, language,
     detachWindow() { return popup = { closed: false, document: { title: 'Visibility', documentElement: { lang: 'en' } } }; } };
 }
 
-test('full vision uses English defaults and an English brush hint without a language pack', () => {
+test('full vision uses English defaults without instructional elements or a language pack', () => {
   const f = fixture();
   assert.equal(f.title.textContent, 'Visibility');
   assert.equal(f.full.textContent, 'Full vision');
-  assert.equal(f.modeHint.textContent, fullHint);
-  assert.equal(f.brush.textContent, 'Alt+scroll on the map to adjust quickly.');
   assert.equal(f.panel.getAttribute('aria-label'), 'Visibility');
   f.labels.destroy();
 });
@@ -72,35 +66,27 @@ test('installed catalogs translate the icon title immediately and language chang
   f.close.addEventListener('click', () => closes++);
   assert.equal(f.title.textContent, 'Visibilidade');
   assert.equal(f.full.textContent, 'Visão completa');
-  assert.equal(f.modeHint.textContent, 'Todo o mapa está visível.');
   assert.equal(f.close.getAttribute('title'), 'Fechar');
   f.language('es');
   assert.equal(f.title.textContent, 'Visibilidad');
   assert.equal(f.full.textContent, 'Visión completa');
-  assert.equal(f.modeHint.textContent, 'Todo el mapa es visible.');
   assert.equal(f.group.getAttribute('aria-label'), 'Modo');
   assert.equal(f.close.getAttribute('aria-label'), 'Cerrar');
   assert.equal(f.heading.children[0], f.icon);
   assert.equal(document.activeElement, f.input);
   assert.equal(f.input.value, '0.65'); assert.equal(f.output.value, '0.65'); assert.equal(f.input.disabled, true);
   f.close.dispatchEvent(new Event('click')); assert.equal(closes, 1);
-  f.language('en'); assert.equal(f.title.textContent, 'Visibility'); assert.equal(f.modeHint.textContent, fullHint);
+  f.language('en'); assert.equal(f.title.textContent, 'Visibility');
   f.labels.destroy();
 });
 
-test('state changes translate the current fog, polygon and error messages instead of restoring raw source text', () => {
+test('mode and brush changes preserve translated errors without requiring instructional elements', () => {
   const f = fixture('pt-BR');
   f.labels.update({ mode: 'manual', fogEnabled: true, shape: 'polygon', error: 'Could not save the change.' });
-  assert.equal(f.status.textContent, 'Iluminação manual ativa.');
-  assert.equal(f.brush.textContent, 'Clique para adicionar pontos.');
   assert.equal(f.alert.textContent, 'Não foi possível salvar.');
   f.language('en');
-  assert.equal(f.modeHint.textContent, 'Paint revealed areas by hand, independently of tokens and lights.');
-  assert.equal(f.status.textContent, 'Manual lighting is active.');
   assert.equal(f.alert.textContent, 'Could not save the change.');
   f.labels.update({ mode: 'dynamic', fogEnabled: false, shape: 'square', error: '' });
-  assert.equal(f.modeHint.textContent, 'Players only see what their tokens and lights reach. Walls block vision.');
-  assert.equal(f.status.textContent, 'Manual lighting is off. Choose an initial state to enable it.');
   assert.equal(f.alert.textContent, '');
   f.labels.destroy();
 });
@@ -115,10 +101,8 @@ test('detached titles follow the locale and closing disposes translations before
   assert.equal(f.view.listeners.size, 0);
   f.language('es'); f.labels.update({ ...f.state, mode: 'manual' });
   assert.equal(popup.document.title, 'Visibilidade');
-  assert.equal(f.modeHint.textContent, 'Todo o mapa está visível.');
   const reopened = mountVisibilityPanelText(f.panel, { translator: createTranslator() });
   reopened.update(f.state);
   assert.equal(f.title.textContent, 'Visibilidad');
-  assert.equal(f.modeHint.textContent, 'Todo el mapa es visible.');
   reopened.destroy(); assert.equal(f.view.listeners.size, 0);
 });

@@ -1,17 +1,5 @@
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+import { createTranslator } from '/static/gravewright_modules/i18n.js';
+const translator = createTranslator();
 (function () {
     let activeMenu, menuSequence = 0;
 
@@ -169,20 +157,7 @@
 
     function labelsFor(panel) {
         const data = panel?.dataset || {};
-        const out = { ...FALLBACK_LABELS };
-        if (document.documentElement.lang.toLowerCase().startsWith('pt')) Object.assign(out, {
-            start: 'Iniciar combate', end: 'Encerrar combate', empty: 'Nenhum combatente nesta cena.',
-            noCombatants: 'Nenhum combatente na ordem.', inactive: 'Fora de combate', waitingGm: 'Aguardando o mestre.',
-            round: 'Rodada', turn: 'Turno', initiative: 'Iniciativa', rollAll: 'Rolar iniciativa',
-            rollNpcs: 'Rolar para NPCs', rollMissing: 'Rolar iniciativas pendentes', rollOne: 'Rolar iniciativa',
-            setInitiative: 'Definir iniciativa', previousTurn: 'Turno anterior', nextTurn: 'Próximo turno',
-            previousRound: 'Rodada anterior', nextRound: 'Próxima rodada', addSelected: 'Adicionar tokens selecionados',
-            actions: 'Ações do combatente', centerToken: 'Centralizar token', openSheet: 'Abrir ficha',
-            setTurn: 'Definir turno atual', remove: 'Remover do combate', hide: 'Ocultar dos jogadores',
-            reveal: 'Exibir aos jogadores', markDefeated: 'Marcar como derrotado', clearDefeated: 'Remover derrota',
-            nextUp: 'Próximo', moveUp: 'Mover para cima', moveDown: 'Mover para baixo', configure: 'Configurar iniciativa',
-            bar1: 'Barra 1', bar2: 'Barra 2', adjustResource: 'Ajustar recurso',
-        });
+        const out = Object.fromEntries(Object.entries(FALLBACK_LABELS).map(([key, value]) => [key, translator.t(value)]));
         Object.keys(FALLBACK_LABELS).forEach((key) => {
             const value = data[`label${key.charAt(0).toUpperCase()}${key.slice(1)}`];
             if (value) out[key] = value;

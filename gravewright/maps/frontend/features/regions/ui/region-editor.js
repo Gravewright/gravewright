@@ -42,7 +42,6 @@ export function openRegionEditor(zone, { save, tokens = [], campaignId, sceneId 
     details.className = 'region-editor__filters'; details.dataset.regionFilters = '';
     details.open = zone.region.filters !== undefined;
     const summary = document.createElement('summary'); summary.textContent = t('Presence filters');
-    const hint = document.createElement('p'); hint.textContent = t('All selected criteria must match. Empty lists accept any token.');
     const visibilityLabel = document.createElement('label'), visibilityCaption = document.createElement('span');
     visibilityCaption.textContent = t('Visibility');
     const visibility = document.createElement('select'); visibility.name = 'regionVisibility'; visibility.dataset.regionFilterVisibility = '';
@@ -50,7 +49,7 @@ export function openRegionEditor(zone, { save, tokens = [], campaignId, sceneId 
         visibility.add(new Option(t(label), value));
     visibility.value = filters.visibility;
     visibilityLabel.append(visibilityCaption, visibility);
-    details.append(summary, hint, visibilityLabel);
+    details.append(summary, visibilityLabel);
 
     function choices(key, caption, rows, empty) {
         const field = document.createElement('fieldset'); field.dataset.regionFilter = key;

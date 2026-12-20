@@ -57,6 +57,37 @@ function surface() {
   } };
 }
 
+test('signed token conditions preserve native controls and dispose on close and module unload', async () => {
+  const blocks=[];
+  const f=fixture({addon:{start(){},stop(){},register({register}){
+    assert.throws(()=>register('token.conditions',{mode:'replace',mount(){}}),{code:'invalid_data'});
+    register('token.conditions',{mode:'augment',mount:block=>blocks.push(block)});
+  }}});
+  const first=surface();first.surface.domain='token.conditions';
+  first.surface.context={...first.surface.context,sceneId:'scene',tokenId:'token',actorId:'actor',canEdit:false,token:{name:'',canControl:false}};
+  const detach=f.runtime.attach(first.surface);
+  await f.runtime.reconcile({...f.state(['addon']),role:'streamer'});
+  assert.equal(blocks.length,1);assert.equal(blocks[0].context.role,'streamer');assert.equal(blocks[0].context.canEdit,false);
+  assert.ok(first.visibility.every(value=>value===true));assert.throws(()=>{blocks[0].context.token.name='secret';},TypeError);
+  detach();assert.equal(blocks[0].signal.aborted,true);
+  const second=surface();second.surface={...second.surface,domain:'token.conditions',context:first.surface.context};
+  f.runtime.attach(second.surface);await f.runtime.queue;assert.equal(blocks.length,2);
+  await f.runtime.reconcile(f.state([],'2'));assert.equal(blocks[1].signal.aborted,true);assert.equal(second.root.children.length,0);
+  assert.deepEqual(f.errors,[]);await f.runtime.close();
+});
+
+test('a token conditions panel detached during asynchronous cleanup cannot be mounted again', async () => {
+  const cleaning=deferred(),cleanup=deferred();let mounts=0;
+  const f=fixture({addon:{start(){},stop(){},register({register}){
+    register('token.conditions',{mount({onDispose}){mounts++;onDispose(async()=>{cleaning.resolve();await cleanup.promise;});}});
+  }}});
+  const s=surface();s.surface.domain='token.conditions';const detach=f.runtime.attach(s.surface);
+  await f.runtime.reconcile(f.state(['addon']));
+  const remount=f.runtime.mountSurface(s.surface);await cleaning.promise;detach();cleanup.resolve();await remount;
+  assert.equal(mounts,1);assert.equal(f.runtime.surfaces.has(s.surface),false);assert.equal(s.root.children.length,0);
+  await f.runtime.close();
+});
+
 test('system sheet replaces the whole document and actor registration also serves tokens', async () => {
   const mounted = [];
   const module = id => ({ start(){}, stop(){}, register({register}) {

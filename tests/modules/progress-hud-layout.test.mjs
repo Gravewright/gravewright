@@ -9,6 +9,7 @@ class Element extends EventTarget {
     this.attributes = new Map(); this.children = []; this.textContent = 'Authored title'; this.capture = new Set();
   }
   setAttribute(name, value) { this.attributes.set(name, value); }
+  getAttribute(name) { return this.attributes.get(name) ?? null; }
   append(child) { child.parent = this; this.children.push(child); }
   contains(child) { return this === child || this.children.some(value => value.contains(child)); }
   querySelectorAll(selector) { return this.children.flatMap(child => [child, ...child.querySelectorAll(selector)]).filter(child => child.matches(selector)); }
@@ -64,7 +65,8 @@ test('clamping keeps full indicators within the viewport and below the HUD origi
 
 test('dragging one card persists only its final position, independently from the other card', () => {
   const f = fixture();
-  assert.equal(f.writes.length, 0); assert.match(f.first.heading.title, /^translated:Drag/);
+  assert.equal(f.writes.length, 0); assert.match(f.first.heading.getAttribute('aria-description'), /^translated:Drag/);
+  assert.equal(f.first.heading.title, undefined);
   assert.equal(f.first.heading.attributes.get('aria-label'), 'translated:Move indicator: Authored title');
   f.down(); f.move({ clientX: 43, clientY: 80 }); assert.deepEqual(f.point(f.first), { x: 20, y: 66 });
   f.move({ clientX: 200, clientY: 220 });
@@ -216,12 +218,14 @@ test('description/edit title semantics survive positioning and a tap stays a nat
   const f = fixture(), heading = f.first.heading;
   heading.dataset.progressDetailsTrigger = 'clock';
   heading.setAttribute('role', 'button'); heading.setAttribute('aria-label', 'translated:Clock details: Authored title');
-  heading.title = 'translated:Double-click for details';
+  heading.setAttribute('aria-description', 'translated:Double-click for details');
   f.layout.refresh(); f.layout.refresh();
   assert.equal(heading.attributes.get('role'), 'button');
   assert.equal(heading.attributes.get('aria-label'), 'translated:Clock details: Authored title');
   assert.match(heading.attributes.get('aria-keyshortcuts'), /Enter Space.*ArrowLeft/);
-  assert.equal(heading.title.split('translated:Drag').length, 2);
+  assert.equal(heading.getAttribute('aria-description').split('translated:Drag').length, 2);
+  assert.match(heading.getAttribute('aria-description'), /^translated:Double-click for details/);
+  assert.equal(heading.title, undefined);
   const down = event('pointerdown', heading), up = event('pointerup', heading);
   f.root.dispatchEvent(down); f.document.dispatchEvent(up);
   assert.equal(down.defaultPrevented, false); assert.equal(up.defaultPrevented, false);

@@ -26,12 +26,12 @@
     </div>
     <section id="house-system" role="tabpanel" aria-labelledby="house-tab-system" class="house-menu__system" data-table-system data-show="$_houseSection==='system'" style="display:none">
       <div class="house-menu__system-heading">{{ icon('BookOpen') }}<div><h2 translate="no">{{ table_system.title or tr('No system selected') }}</h2><p class="house-menu__system-status">{{ icon('Lock') }}{{ tr('Read-only') }}</p></div></div>
-      <p>{{ tr('The system defines this campaign’s character sheets and rules. It cannot be changed here.') }}</p>
       <dl class="house-menu__system-facts">
         {% if table_system.id %}<div><dt>{{ tr('Identifier') }}</dt><dd translate="no">{{ table_system.id }}</dd></div>{% endif %}
         {% if table_system.version %}<div><dt>{{ tr('Version') }}</dt><dd translate="no">{{ table_system.version }}</dd></div>{% endif %}
         <div><dt>{{ tr('Status') }}</dt><dd>{{ tr('Available') if table_system.available else tr('Unavailable') }}</dd></div>
       </dl>
+      <div data-system-customization hidden></div>
     </section>
     <section id="house-extensions" role="tabpanel" aria-labelledby="house-tab-extensions" class="house-menu__extensions" data-show="$_houseSection==='extensions'" style="display:none">
       <section data-table-modules data-package-manage="{{ 'true' if request.user.role=='owner' else 'false' }}" data-manage="{{ 'true' if owner else 'false' }}"></section>
@@ -57,7 +57,7 @@
 {% if member_role in ('gm', 'player') %}<button type="button" data-entry-preferences-open>{{ tr('Entry settings') }}</button>{% endif %}
 </section>
 <section class="house-menu__preference-group dock-preferences" data-dock-settings>
-<header><strong>{{ tr('Customize the dock') }}</strong><p>{{ tr('Choose which tools and panels appear, and their order. Saved for your profile and this table on this device.') }}</p></header>
+<header><strong>{{ tr('Customize the dock') }}</strong></header>
 <p>{{ tr('Hidden controls keep their keyboard shortcuts. Settings always remain available from the table logo.') }}</p>
 <button type="button" data-dock-reset>{{ tr('Restore dock defaults') }}</button>
 <p role="alert" data-dock-settings-error hidden>{{ tr('Could not load or save dock preferences on this device.') }}</p>
@@ -65,7 +65,7 @@
 </section>
 </section>
 <section id="house-preferences" role="tabpanel" aria-labelledby="house-tab-preferences" class="house-menu__preferences" data-table-preferences data-show="$_houseSection==='preferences'" style="display:none">
-<header><strong>{{ house.rendering.title }}</strong><p>{{ house.rendering.description }}</p></header>
+<header><strong>{{ house.rendering.title }}</strong></header>
 <div class="house-menu__profiles" role="radiogroup" aria-label="{{ house.rendering.title }}">
 {% for profile in ['performance','balanced','quality'] %}
 <button type="button" role="radio" aria-checked="{{ 'true' if profile=='performance' else 'false' }}" class="house-menu__profile" data-render-choice="{{ profile }}" title="{{ house.rendering.profiles[profile].detail }}">
@@ -74,9 +74,9 @@
 </button>
 {% endfor %}
 </div>
-<p class="house-menu__preference-note">{{ house.rendering.localHint }}</p>
+
 <section class="house-menu__preference-group" data-table-conditions>
-<header><strong>Conditions</strong><p>Choose where to display token conditions on this device.</p></header>
+<header><strong>Conditions</strong></header>
 <div class="house-menu__condition-options" role="group" aria-label="Condition display">
 <button type="button" data-condition-choice="classic" aria-pressed="false"><strong>Classic</strong><small>Icons over tokens on the map.</small></button>
 <button type="button" data-condition-choice="gravewright" aria-pressed="false"><strong translate="no">Gravewright</strong><small>{{ tr('In the upper right corner, grouped by token.') }}</small></button>
@@ -86,25 +86,25 @@
 </section>
 <section id="house-interaction" role="tabpanel" aria-labelledby="house-tab-interaction" class="house-menu__preferences" data-show="$_houseSection==='interaction'" style="display:none">
 <section class="house-menu__preference-group" data-table-ping>
-<header><strong>Map ping</strong><p>Hold on the map to ping. The GM can hold Shift to smoothly focus the table's cameras.</p></header>
+<header><strong>Map ping</strong></header>
 <label class="house-menu__preference-row">Identification color<input type="color" name="pingColor" value="#f2c679" disabled></label>
 <p role="alert" hidden>Could not save the change.</p>
 </section>
 <section class="house-menu__preference-group" data-table-pointers>
-<header><strong>Mouse pointers</strong><p>Choose whether to see other participants' pointers and share your own. Saved for your profile on this device.</p></header>
+<header><strong>Mouse pointers</strong></header>
 <label class="house-menu__preference-row">Show participants' pointers<input type="checkbox" data-map-pointer-visibility checked></label>
 <label class="house-menu__preference-row">Share my pointer<input type="checkbox" data-map-pointer-sharing checked></label>
 <p role="alert" data-map-pointer-preference-error hidden>Could not save the change.</p>
 </section>
 <section class="house-menu__preference-group" data-table-presentations>
-<header><strong>Scene presentations</strong><p>Choose whether scene behaviors can focus your camera. This preference is saved for your profile on this device.</p></header>
+<header><strong>Scene presentations</strong></header>
 <label class="house-menu__preference-row">Allow behavior camera focus<input type="checkbox" data-automation-camera-preference></label>
 </section>
 </section>
 {% if owner %}
 <section id="house-dice" role="tabpanel" aria-labelledby="house-tab-dice" class="house-menu__preferences" data-show="$_houseSection==='dice'" style="display:none">
 <section class="house-menu__preference-group" data-dice-settings>
-<header><p>{{ tr('Choose the dice shown to everyone at this table. Other faces and typed formulas remain available.') }}</p></header>
+<header></header>
 <form data-dice-settings-form>
 <fieldset class="dice-preferences__choices" disabled><legend>{{ tr('Visible dice') }}</legend>
 {% for face in dice_faces %}<label><input type="checkbox" name="faces" value="{{ face }}"><span translate="no">d{{ face }}</span></label>{% endfor %}
@@ -115,7 +115,7 @@
 </section>
 {% endif %}
 <section id="house-shortcuts" role="tabpanel" aria-labelledby="house-tab-shortcuts" class="house-menu__preferences house-menu__shortcuts" data-show="$_houseSection==='shortcuts'" style="display:none" data-shortcut-settings>
-<header><strong>Keyboard shortcuts</strong><p>Choose a field and press a key combination. Escape cancels recording. Saved for your profile on this device.</p></header>
+<header><strong>Keyboard shortcuts</strong></header>
 <p role="alert" data-shortcut-error hidden></p>
 <button type="button" data-shortcut-reset>Restore defaults</button>
 <div data-shortcut-list></div>

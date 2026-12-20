@@ -10,7 +10,7 @@ import { interactiveObjectPresets, openInteractiveObjectCatalog } from './intera
 import { defaultBlueprint } from './blueprint-model.js';
 import { createDoorArtworkPreview } from './door-artwork-preview.js';
 
-export function createInspectorController({ root, state, t, signal: parentSignal, toolHints, selection, library,
+export function createInspectorController({ root, state, t, signal: parentSignal, selection, library,
     isBusy, isDisposed, commit, renderCanvas, renderLayers, renderSelection, applyPreviewControls,
     chooseQuickTool, deleteSelection, openNativeEditor, openBehavior, loadFilterCatalog,
     setSidebarTab, pickOnMap, createTorchComponent, detachTorch, notify, onModal, onOptions }) {
@@ -59,13 +59,12 @@ export function createInspectorController({ root, state, t, signal: parentSignal
         const selectionLabel = $('[data-builder-selection-label]');
         if (!target && selectionLabel) {
             selectionLabel.textContent = refs.length > 1 ? t('{count} selected', { count: refs.length })
-                : item ? selection.label(state.selection.kind, item) : t(toolHints[state.tool]);
+                : item ? selection.label(state.selection.kind, item) : '';
         }
         const materials = $('[data-builder-materials]'); if (!target && materials) materials.hidden = !item || item.empty || refs.length > 1 || isNativeKind(state.selection.kind) || state.selection.kind === 'regions' || item.brush?.operation === 'erase';
         container.dataset.empty = String(!item);
         if (!item) {
-            container.append($('[data-builder-quick-tool=select] svg').cloneNode(true), node('strong', {}, t('Nothing selected')),
-                node('p', { class: 'map-builder__hint' }, t(toolHints.select)));
+            container.append($('[data-builder-quick-tool=select] svg').cloneNode(true), node('strong', {}, t('Nothing selected')));
             const choose = node('button', { type: 'button', 'data-builder-select-on-map': '' }, t('Select on map'));
             choose.addEventListener('click', () => chooseQuickTool('select'), { signal }); container.append(choose);
             applyPreviewControls(); return;
@@ -433,7 +432,6 @@ export function createInspectorController({ root, state, t, signal: parentSignal
         apply.addEventListener('click', () => {
             if (isBusy() || state.preview || !state.document.doors.some(entry => entry.id === door.value)) return;
             configurePressurePlate(item, door.value); commit(); renderProperties();
-            notify(t('Pressure plate configured: first token opens the door; last token closes it.'));
         }, { signal });
         actions.append(pick, apply); preset.append(actions,
             node('p', { class: 'map-builder__hint' }, t('Applying this preset replaces this region\u2019s Blueprint.')));

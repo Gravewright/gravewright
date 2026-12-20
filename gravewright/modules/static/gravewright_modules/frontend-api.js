@@ -7,6 +7,7 @@ import { mountModal } from '/static/gravewright_table/modal.js';
 import { createUiApi, setModalHost } from './modal-api.js';
 import { createFileCaller, domainTiming } from './file-api.js';
 import { createGlobalApi } from './global-api.js';
+import { presentationCall } from './presentation-api.js';
 
 setModalHost(mountModal, document);
 
@@ -15,13 +16,14 @@ setModalHost(mountModal, document);
 const page = new Lifetime();
 const http = new HttpClient(undefined, () => page.signal);
 const segment = value => encodeURIComponent(value);
-const registry = new SurfaceRegistry((context, life) => tableApi(context.tableId, context.sceneId, life));
+const registry = new SurfaceRegistry((context, life) => tableApi(context.tableId, context.sceneId, life, context.presentationTicket));
 
-export function tableApi(tableId, sceneId, life = page) {
+export function tableApi(tableId, sceneId, life = page, presentationTicket) {
   // Binding another table enables HTTP reads/writes; it does not open its socket.
   const context = { tableId, ...(sceneId ? { sceneId } : {}) };
   const call = (domain, method, payload, options) => life.wait(async signal => {
     if (!tableId) throw new ModuleError('stale_context', 'Choose a table with gravewright.forTable(tableId).');
+    if(domain==='table'&&method==='presentation')return http.get(`/api/containers/${segment(tableId)}/document-presentation/${segment(payload.ticket)}`,{signal,cache:'no-store'});
     const currentScene = tableId === document.querySelector('#table-workspace')?.dataset.tableId
       ? window.gravewrightMaps?.current?.id : undefined;
     const campaignRead = domain === 'mindmaps' || domain === 'journals' && ['resources', 'resolve'].includes(method);
@@ -77,7 +79,7 @@ export function tableApi(tableId, sceneId, life = page) {
   }, options.signal);
   const files = createFileCaller({ http, life, identity: context, path: `/api/tables/${segment(tableId)}/files`,
     ensure: () => { if (!tableId) throw new ModuleError('stale_context'); } });
-  return createDomainApi(call, { context, files, i18n: createTranslator('gravewright', life), events: createEvents(window, life, context,
+  return createDomainApi(presentationTicket ? presentationCall(call,presentationTicket) : call, { context, files: presentationTicket ? undefined : files, i18n: createTranslator('gravewright', life), events: createEvents(window, life, context,
     domain => call(domain === 'maps.layers' ? 'maps' : domain, domain === 'maps.layers' ? 'layers' : 'state', {}, {})), ui: createUiApi(life, registry.public) });
 }
 

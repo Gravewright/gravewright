@@ -1,7 +1,9 @@
 import { detachWindow } from '/static/gravewright_table/window-controls.js';
+import { addShowPlayers } from '/static/gravewright_table/document-presentation.js';
+import { gravewright } from '/static/gravewright_modules/frontend-api.js';
 
 /** The host owns window controls; the selected system owns the whole body. */
-export function openSheet(campaign, actor, token, gm, onClose = () => {}) {
+export function openSheet(campaign, actor, token, gm, onClose = () => {}, {presentationTicket} = {}) {
   const el = document.getElementById('actor-sheet-window').content.firstElementChild.cloneNode(true);
   const actorId = typeof actor === 'string' ? actor : actor.id;
   const metadata = typeof actor === 'string' ? token : actor;
@@ -9,10 +11,11 @@ export function openSheet(campaign, actor, token, gm, onClose = () => {}) {
   el.dataset.actorType = metadata?.actorType || '';
   el.dataset.systemId = metadata?.systemId || document.querySelector('#table-workspace').dataset.systemId;
   el.dataset.canEdit = String(metadata?.canEdit ?? token?.canControl ?? gm);
+  if (presentationTicket) el.dataset.presentationTicket=presentationTicket;
   if (token) {
     el.classList.replace('actor-directory__sheet', 'token-sheet');
     el.dataset.tokenId = token.id;
-    el.dataset.sceneId = token.mapId;
+    if(token.mapId)el.dataset.sceneId = token.mapId;
   }
   const content = el.querySelector('.actor-sheet__content'), root = el.querySelector('.actor-sheet__native');
   const heading = el.querySelector('.actor-directory__sheet-heading strong');
@@ -52,7 +55,8 @@ export function openSheet(campaign, actor, token, gm, onClose = () => {}) {
     try {
       const implementation = await import(el.dataset.sheetProvider);
       if (closed || current !== generation) return;
-      provider = implementation.mountSheet({ root, window: el, campaign, actorId, token, gm, setTitle, lifecycle });
+      provider = implementation.mountSheet({ root, window: el, campaign, actorId, token, gm, setTitle, lifecycle,
+        ...(presentationTicket?{readPresentation:async()=> (await gravewright.table.presentation(presentationTicket)).view,presentationTicket}:{}) });
     } catch (failure) { if (!closed && current === generation) report(failure); }
   };
   async function close(force = false) {
@@ -65,6 +69,7 @@ export function openSheet(campaign, actor, token, gm, onClose = () => {}) {
       ++generation;
       provider?.destroy();
       popup?.close();
+      el.dispatchEvent(new Event('close'));
       el.remove();
       window.removeEventListener('gravewright:access-revoked', revoke);
       onClose();
@@ -83,6 +88,9 @@ export function openSheet(campaign, actor, token, gm, onClose = () => {}) {
       el.querySelector('.gw-window__body').hidden = el.classList.contains('gw-window--minimized');
     }
   };
+  if(!presentationTicket)addShowPlayers(el,{kind:'actor',id:actorId,name:metadata?.name||'',...(token?{tokenId:token.id}:{})},async()=>{
+    await lifecycle('gravewright:sheet-flush');await provider?.flush();
+  });
   document.body.append(el);
   // Bundled sheets can open immediately without waiting for unrelated content
   // and marketplace discovery. External systems never have this provider.

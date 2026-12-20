@@ -289,6 +289,7 @@ The [registry and context schemas](../../gravewright/modules/contracts/registry.
 | `actor.directory` | Actor list |
 | `actor.sheet` | Actor sheet; `actorId` |
 | `token.sheet` | Token sheet; actor/token and scene context |
+| `token.conditions` | Controls inside the existing Conditions editor, per selected token; augment only |
 | `item.directory` | Item list |
 | `item.sheet` | Item sheet; `itemId` |
 | `journal.sheet` | Journal document; `journalId` |
@@ -301,11 +302,48 @@ The [registry and context schemas](../../gravewright/modules/contracts/registry.
 | `preferences` | Table preferences |
 | `table.interface` | Table workspace |
 
-`augment` is the default and keeps native content. `replace` hides native content while the selected module mounts. One replacement candidate is selected automatically; competing candidates need an explicit table preference. Additional augmentations still mount. CSS is shared with the page, so namespace selectors. Scene overlay roots do not intercept input by default; opt in only for your interactive elements.
+`augment` is the default and keeps native content. On surfaces that support it, `replace` hides native content while the selected module mounts. One replacement candidate is selected automatically; competing candidates need an explicit table preference. Additional augmentations still mount. CSS is shared with the page, so namespace selectors. Scene overlay roots do not intercept input by default; opt in only for your interactive elements.
 
 Coordinates are logical scene pixels, origin at top left, positive x right and y down. Token coordinates refer to the center. `viewport.sceneToViewport({x,y})` and `viewport.viewportToScene({x,y})` convert to/from CSS viewport pixels independently of device pixel ratio. Use the mounted scene identity rather than a globally selected map.
 
 The global `gravewright.ui` also exposes `app.shell` and `inside.content`; these are host-page surfaces, not accepted domains in the signed module runtime. See [frontend architecture](frontend.md).
+
+### Token conditions editor
+
+Register `token.conditions` during the synchronous registration phase after checking
+`api.capabilities().surfaces?.includes('token.conditions')`. It augments the
+existing **Conditions** window opened from the token context menu. Do not add
+another menu item or open a second window for the same controls. Native marker
+controls remain available alongside the system's conditions and effect presets.
+
+```javascript
+register('token.conditions', {
+  mode: 'augment',
+  mount({root, context, api, signal}) {
+    return mountOwnConditions({root, api, signal,
+      actorId: context.actorId, tokenId: context.tokenId});
+  },
+});
+```
+
+`mountOwnConditions` belongs to the extension and renders inside `root`; its
+cleanup and asynchronous reads use the mount lifetime. Keep interface text in
+the module Translator catalog. Both signed modules and `gravewright.ui.register`
+accept augmentation only, and the server rejects replacement preferences.
+
+There is one mount per selected token. Its frozen context includes table/mount/
+revision, role, `sceneId`, `tokenId`, `actorId`, `actorType`, `systemId`, `canEdit`
+and `token`. The latter contains only `id`, `actorId`, `actorType`, `name`,
+`linkMode`, `version`, `canControl` and `canOpenSheet` from the authorized token
+projection. Hidden names remain empty; actor data, snapshots, bars and conditions
+are not copied into the context. Read the sheet through
+`api.actors.sheet(actorId, {tokenId})` with current authorization.
+
+Closing the editor, changing scenes, losing token permissions, changing link mode
+or unloading the module disposes the mount. Normal data edits keep the editor
+open; writes still require fresh revisions and native service permissions.
+Players may manage public native markers on controlled tokens; hidden markers
+remain GM-only, and streamers remain read-only.
 
 ### Custom dice result designs
 
@@ -500,7 +538,10 @@ The installation modal receives NDJSON progress from `POST /api/marketplace/inst
 
 An active browser module may export `customize(context)` alongside its required
 lifecycle methods. The table extension list displays **Customize** immediately
-before Deactivate (or on its own for players). The callback receives the same
+before Deactivate (or on its own for players). The active system exposes the
+same callback under **Settings → System → Customize**, only for its exact
+active, non-revoked release. This does not enable changing the selected system.
+The callback receives the same
 module-scoped assets, storage and lifetime as `start`; no new permissions are
 granted. Use `storage.user` for personal choices, and close dialogs and dispose
 resources on `onDispose`. The host only supplies the button; the module owns its
@@ -622,6 +663,44 @@ deleting the shipped defaults without configuring them is supported. Git ignores
 the contents of both folders, so extensions stay out of this repository.
 
 [Ethical module porting](ethical-module-porting.md)
+
+## Table-wide system variants
+
+A system can declare `system.variants` to restrict the whole table to one
+compatible set of documents and catalogs:
+
+```json
+"variants": {
+  "storageKey": "rules",
+  "selectionPath": "edition",
+  "documentPath": "rulesEdition",
+  "default": "classic",
+  "values": ["classic", "revised"],
+  "collections": {"compendiums/classic.json": "classic", "compendiums/revised.json": "revised"}
+}
+```
+
+The GM writes the selection using the system's existing shared table storage
+and compare-and-swap revision. The host validates the selected value and refreshes
+dependent projections after commit. A missing selection uses `default`; deleting
+the setting restores that default. Paths contain at most four object keys, never
+array indices or prototype names. Collection paths must be declared in
+`content.compendiums`, and all variant values must belong to `values`.
+
+Only documents matching the active variant are visible or actionable. Missing,
+null and empty document tags are neutral. Switching preserves stored documents
+and reveals them again when their variant is selected. Filtering applies to
+catalog metadata, single and batch reads, imports, existing documents, tokens
+and combat. Native catalog indexes expose optional `variant` on packs and entries;
+custom indexes expose it on explicitly tagged entries without loading bodies.
+Collections excluded by their declared variant are skipped before file reads.
+
+A compendium addon can declare `content.variant` alongside `requiresSystem` to
+assign its entire catalog to one supported variant. Imported documents and
+catalog read payloads retain that tag even when source entries were untagged.
+Packages using these fields require a host that implements this contract; older
+hosts reject the unknown manifest fields. No system-specific rules run in the
+host, and changing the selection never converts existing document data.
 
 <a id="compendiums-supplied-by-a-system-package"></a>
 

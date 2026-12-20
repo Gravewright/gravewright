@@ -128,6 +128,12 @@ def invoke(campaign_id, user_id, domain, method, payload, request_id=None, scene
                              repeat=p.get('repeat', 1), label=p.get('label', ''),
                              visibility=p.get('visibility', 'public'), map_id=scene)
         if domain == 'table':
+            if method in ('present', 'presentation'):
+                from gravewright.table import presentations
+                if method == 'present':
+                    document = {key: value for key, value in p.items() if key not in ('sceneId', 'mapId')}
+                    return presentations.present(campaign_id, user_id, document, request_id)
+                return presentations.resolve(p.get('ticket'), user_id, campaign_id)
             if method == 'search':
                 return table.search(campaign_id, user_id, p.get('query', ''), kind=p.get('kind',''), recent=p.get('recent'))
             if method == 'lobby':

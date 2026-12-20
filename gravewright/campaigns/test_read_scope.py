@@ -46,6 +46,16 @@ class ReadScopeTests(TestCase):
             self.assertEqual(gm.role, 'gm')
             self.assertEqual(scene(self.hidden.pk, gm).pk, self.hidden.pk)
 
+    def test_a_nested_scope_joins_the_open_one_and_leaves_it_open(self):
+        with read_scope.scope():
+            who = member(self.campaign.pk, self.player_user.pk)
+            with self.assertNumQueries(0):
+                with read_scope.scope():
+                    self.assertIs(member(self.campaign.pk, self.player_user.pk), who)
+                self.assertIs(member(self.campaign.pk, self.player_user.pk), who)
+        with self.assertNumQueries(1):
+            member(self.campaign.pk, self.player_user.pk)
+
     def test_denials_are_not_cached_and_writes_always_check(self):
         with read_scope.scope():
             who = member(self.campaign.pk, self.player_user.pk)

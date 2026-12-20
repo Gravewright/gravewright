@@ -2,17 +2,17 @@
 
 [Documentação](../README.pt-BR.md) · [English](../en/getting-started.md)
 
-Para jogar localmente, baixe o **ZIP completo da sua plataforma na 0.4.4** pela
-[página da release](https://github.com/Gravewright/gravewright/releases/tag/v0.4.4)
+Para jogar localmente, baixe o **ZIP completo da sua plataforma na 0.4.5** pela
+[página da release](https://github.com/Gravewright/gravewright/releases/tag/v0.4.5)
 e confira o arquivo `.sha256` correspondente. Extraia em uma pasta gravável,
 mantenha os arquivos do projeto juntos e abra o [launcher gráfico](launcher.md):
 
 | Plataforma | Pacote | Abrir |
 | --- | --- | --- |
-| Windows x64 | `Gravewright-0.4.4-windows-x64.zip` | `Gravewright.exe` |
-| Linux x86_64 | `Gravewright-0.4.4-linux-x86_64.zip` | `Gravewright.AppImage` |
-| macOS Apple Silicon | `Gravewright-0.4.4-macos-arm64.zip` | `Gravewright.app` |
-| macOS Intel | `Gravewright-0.4.4-macos-x86_64.zip` | `Gravewright.app` |
+| Windows x64 | `Gravewright-0.4.5-windows-x64.zip` | `Gravewright.exe` |
+| Linux x86_64 | `Gravewright-0.4.5-linux-x86_64.zip` | `Gravewright.AppImage` |
+| macOS Apple Silicon | `Gravewright-0.4.5-macos-arm64.zip` | `Gravewright.app` |
+| macOS Intel | `Gravewright-0.4.5-macos-x86_64.zip` | `Gravewright.app` |
 
 Clique em **Preparar e iniciar**. As ferramentas e dependências ausentes são
 baixadas; depois o VTT abre em `http://127.0.0.1:3000` por padrão. As próximas
@@ -32,8 +32,9 @@ notarização. Consulte [Linux](linux-runner.md), [macOS](macos-runner.md) ou
 o atualizador antigo depende dos instaladores removidos.
 
 Para uma instalação existente, siga [atualização](upgrading.md) antes de
-substituir arquivos. As [notas da 0.4.4](../releases/0.4.4.md) cobrem a correção do treino de
-paredes; as [notas da 0.4.3](../releases/0.4.3.md) cobrem detecção de paredes, terreno explorado e movimento de tokens.
+substituir arquivos. As [notas da 0.4.5](../releases/0.4.5.md) cobrem variantes de
+sistema para toda a mesa, o botão Revelar e permissões por jogador; as [notas da 0.4.4](../releases/0.4.4.md)
+cobrem a correção do treino de paredes; as [notas da 0.4.3](../releases/0.4.3.md) cobrem detecção de paredes, terreno explorado e movimento de tokens.
 
 ## Primeiro acesso
 

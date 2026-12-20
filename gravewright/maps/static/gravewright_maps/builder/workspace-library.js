@@ -199,8 +199,6 @@ export function createWorkspaceLibrary({ root, state, t, locale, signal, isBusy,
         container.hidden = false;
         container.classList.toggle('map-builder__asset-list--native', light);
         renderDockTools();
-        const helper = $('[data-builder-library-help]');
-        if (helper) { helper.hidden = !light; helper.textContent = light ? t('Choose a preset, then click the map to place it. Edit its settings in Selection.') : ''; }
         const search = $('[data-builder-search]').value.trim().toLocaleLowerCase(locale());
         const collection = renderLibraryFilter();
         if (light) {

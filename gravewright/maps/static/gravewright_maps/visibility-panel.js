@@ -1,9 +1,3 @@
-const modeHints = {
-  none: 'The whole map is visible to everyone. Nothing is hidden.',
-  dynamic: 'Players only see what their tokens and lights reach. Walls block vision.',
-  manual: 'Paint revealed areas by hand, independently of tokens and lights.',
-};
-
 /** Keep source keys stable when Translator changes an open or detached panel. */
 export function mountVisibilityPanelText(panel, { translator, getPopup = () => undefined }) {
   let state, disposed = false;
@@ -13,13 +7,6 @@ export function mountVisibilityPanelText(panel, { translator, getPopup = () => u
   };
   function dynamicText() {
     if (disposed || !state) return;
-    text('[data-mode-hint]', modeHints[state.mode] || modeHints.none);
-    text('[data-fog-status]', state.fogEnabled
-      ? 'Manual lighting is active.'
-      : 'Manual lighting is off. Choose an initial state to enable it.');
-    text('[data-brush-hint]', state.shape === 'polygon'
-      ? 'Click to add points. Click the first point to close.'
-      : 'Alt+scroll on the map to adjust quickly.');
     text('[role=alert]', state.error || '');
   }
   function translate() {

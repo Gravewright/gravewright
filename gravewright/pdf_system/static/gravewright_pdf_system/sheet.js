@@ -11,7 +11,7 @@ import {
   Link,
 } from "/static/gravewright_journals/vendor/editor.js";
 const show = (el, on) => el.toggleAttribute("hidden", !on);
-export function mountSheet({ root: el, window: hostWindow, campaign, actorId, token, gm, setTitle, lifecycle: extensionLifecycle }) {
+export function mountSheet({ root: el, window: hostWindow, campaign, actorId, token, gm, setTitle, lifecycle: extensionLifecycle, readPresentation, presentationTicket }) {
   const translator = createTranslator(), text = (key, params) => translator.t(key, params);
   el.append(document.getElementById('system-sheet-body').content.cloneNode(true));
   const snapshot = token?.linkMode === 'snapshot';
@@ -80,7 +80,7 @@ export function mountSheet({ root: el, window: hostWindow, campaign, actorId, to
             return { items: (await r.json()).templates };
           }
           if (name === "asset.download") {
-            const r = await fetch(`/game/actors/asset/${args.id}`);
+            const r = await fetch(presentationTicket ? `/game/document-presentation/${encodeURIComponent(presentationTicket)}/asset/${args.id}` : `/game/actors/asset/${args.id}`);
             if (!r.ok) throw Error("PDF not available.");
             return { blob: await r.blob() };
           }
@@ -96,6 +96,7 @@ export function mountSheet({ root: el, window: hostWindow, campaign, actorId, to
     props,
     repaint: render,
     async read() {
+      if(readPresentation)return readPresentation();
       const r = await fetch(
         `/api/containers/${campaign}/actors/${actorId}/sheet` +
           (token ? "?tokenId=" + token.id : ""),
@@ -243,8 +244,6 @@ export function mountSheet({ root: el, window: hostWindow, campaign, actorId, to
     if (!a) return;
     const mappingLabel = el.querySelector('[data-pdf-map-toggle-label]');
     mappingLabel.textContent = text(v.mappingEditing ? 'Finish mapping' : 'Map fields');
-    show(el.querySelector('[data-pdf-unmapped]'), gm && v.canMap && !v.mappingEditing && !v.nativeFieldCount && !v.manualFields.length);
-    show(el.querySelector('[data-pdf-actions-hint]'), v.canConfigureFieldActions && !!v.openFieldNames.length);
     show(el.querySelector('[data-pdf-library-open]'), v.canConfigureFieldActions);
     show(el.querySelector('[data-pdf-diagnostics-open]'), v.canConfigureFieldActions);
     const filledButton = el.querySelector('[data-pdf=downloadFilled]');
@@ -398,7 +397,6 @@ export function mountSheet({ root: el, window: hostWindow, campaign, actorId, to
       input.disabled = !a.canEdit || snapshot;
     for (const action of el.querySelectorAll("[data-image-action]"))
       show(action, a.canEdit && !snapshot);
-    show(el.querySelector("[data-no-fields]"), !v.openFieldNames.length);
     show(el.querySelector("[data-bar-choices]"), !!v.openFieldNames.length);
     const barNames = v.openFieldNames.filter(name => !v.fields[name]?.manualId
       || !v.fields[name].multiline && v.fields[name].type !== 'boolean');

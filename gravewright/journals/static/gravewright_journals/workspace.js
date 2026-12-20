@@ -761,7 +761,9 @@ class JournalWindow {
             this.renderIndex();
             this.renderPage();
         });
-        this.$('[data-action=present]').title = presentationLabel();
+        const presentButton=this.$('[data-action=present]');
+        presentButton.textContent=presentationLabel();presentButton.title=presentationLabel();
+        presentButton.setAttribute('aria-label',presentationLabel());presentButton.classList.add('gw-show-players');
         this.el.addEventListener('click', async (e) => {
             if (e.target.closest('[data-action=present]')) { await this.present(); return; }
 
@@ -875,6 +877,7 @@ if (window.gravewrightRealtime)
 let presented;
 const presentationsSeen = new Set();
 window.addEventListener('gravewright:handout.presented', async ({detail}) => {
+    if (detail.resource_type && detail.resource_type !== 'journal') return;
     if (presentationsSeen.has(detail.requestId)) return;
     presentationsSeen.add(detail.requestId);
     if (presentationsSeen.size > 100) presentationsSeen.delete(presentationsSeen.values().next().value);

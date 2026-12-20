@@ -55,6 +55,7 @@ function fixture({ pinnedOnly = false, data, loadHook, onRender } = {}) {
     async delete(payload, options) { calls.push(['delete', structuredClone(payload), options]); return { id: payload.id }; },
   } };
   const load = async path => {
+    if (path === '/static/gravewright_table/document-presentation.js') return {addShowPlayers(modal, reference, flush) { modal.presentation = {reference, flush}; }};
     assert.equal(path, '/static/gravewright_table/modal.js'); await loadHook?.();
     return { mountModal(modal, options) {
       modals.push({ modal, options });

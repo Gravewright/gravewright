@@ -405,6 +405,11 @@ class ModulePackages:
                     raise ModuleFailure("invalid_data", "File type not allowed")
             manifest = json.loads(package.read("manifest.json"))
             self.contracts.validate("schemas/manifest.json", manifest)
+            from gravewright.campaigns.variants import validate_manifest
+            try:
+                validate_manifest(manifest)
+            except (ValueError, KeyError, TypeError):
+                raise ModuleFailure("invalid_data") from None
             locale_catalogs = {}
             if "locales" in manifest:
                 from .localization import validate_catalog
@@ -646,6 +651,7 @@ class ModulePackages:
             )
             or any(
                 k not in self.contracts.registry["domains"] or v not in modules
+                or "replace" not in self.contracts.registry["domains"][k]["modes"]
                 for k, v in replacements.items()
             )
         ):
@@ -699,6 +705,11 @@ class ModulePackages:
                     + (f" {versions}" if versions else "") + " active in this table.",
                 )
             actor_types, item_types = provider[1], provider[2]
+            variant = installed.manifest['content'].get('variant')
+            if variant:
+                variants = provider[3].manifest.get('system', {}).get('variants', {}) if provider[3] else {}
+                if variant not in variants.get('values', []):
+                    raise ModuleFailure('incompatible_content')
         root = self.directory / "packages" / installed.module_id / installed.version / installed.digest
         for relative in installed.manifest["content"]["compendiums"]:
             try:
@@ -776,8 +787,11 @@ class ModulePackages:
             raise ModuleFailure("invalid_data")
         if (row.revision if row else None) != expected_revision:
             raise ModuleFailure("conflict")
+        from gravewright.campaigns.variants import storage_change, notify_storage_change
+        variant = storage_change(table_id, module_id, user_id, key, action, value)
         if action == "delete":
             row.delete()
+            notify_storage_change(table_id, variant, action, value)
             return None
         try:
             size = len(
@@ -799,6 +813,7 @@ class ModulePackages:
             key=key,
             defaults={"value": value, "revision": revision},
         )
+        notify_storage_change(table_id, variant, action, value)
         return {"value": value, "revision": revision}
 
 

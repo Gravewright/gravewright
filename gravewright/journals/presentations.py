@@ -96,7 +96,7 @@ def resolve(value, user_id, campaign_id=None):
         from gravewright.table.ownership import journal_grants
         grants = dict(journal_grants(journal, who))
         grants[str(who.user_id)] = 'read'
-        viewer = SimpleNamespace(role='player', user_id=who.user_id, campaign_id=who.campaign_id,
+        viewer = SimpleNamespace(role='player', user_id=who.user_id, campaign_id=who.campaign_id, campaign=who.campaign,
                                  _presentation_journal_id=str(journal.pk),
                                  _ownership_cache={'journals': {str(journal.pk): grants}})
         page_id = data.get('page_id')

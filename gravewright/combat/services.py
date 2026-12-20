@@ -5,6 +5,8 @@ supply current authorization, serialization and idempotent command handling."""
 
 from copy import deepcopy
 from gravewright.campaigns.models import Membership
+from gravewright.campaigns.variants import resolve as variant_policy
+from gravewright.campaigns.read_scope import scope as read_scope
 from gravewright.table.domain import manage, version, identifier, MapError, number, boolean
 from gravewright.maps.services import scene
 from gravewright.tokens import services as tokens
@@ -102,7 +104,20 @@ def actor_for(entry):
     return Actor.objects.filter(pk=entry.get('actorId')).first()
 
 
+def variant_combatants(who, target, entries):
+    """Resolve eligible participant identities in bounded queries."""
+    policy=variant_policy(who.campaign)
+    if not policy:
+        return {identity(entry) for entry in entries}
+    token_ids=[entry['tokenId'] for entry in entries if entry.get('tokenId')]
+    actor_ids=[entry['actorId'] for entry in entries if not entry.get('tokenId') and entry.get('actorId')]
+    allowed={str(token.pk) for token in Token.objects.filter(pk__in=token_ids,scene=target).select_related('actor') if policy.matches(tokens.data(token))}
+    allowed.update(str(actor.pk) for actor in policy.filter_queryset(Actor.objects.filter(pk__in=actor_ids,campaign_id=who.campaign_id).only('pk')))
+    return allowed
 
+
+
+@read_scope()
 def state(who, scene_id=None):
     if not scene_id:return dict(encounterId=None,active=False,round=0,turn=0,combatants=[],version=0)
     target=scene(scene_id,who);row=Encounter.objects.filter(scene=target).first()
@@ -120,9 +135,11 @@ def state(who, scene_id=None):
     actor_ids = [entry['actorId'] for entry, token in participants if token is None and entry.get('actorId')]
     actor_rows = {actor.pk: actor for actor in Actor.objects.filter(pk__in=actor_ids, campaign_id=who.campaign_id)
                   .prefetch_related('assets')}
+    policy=variant_policy(who.campaign)
     for index, (entry, token) in enumerate(participants):
         actor = token.actor if token else actor_rows.get(uuid.UUID(str(entry['actorId']))) if entry.get('actorId') else None
         if not actor:continue
+        if policy and not policy.matches(tokens.data(token) if token else actor.data):continue
         if who.role!='gm' and (entry.get('hidden') or (token.hidden if token else not actors.access(actor,who))):continue
         data=tokens.presentation(token) if token else {}
         controlled=tokens.control(token,who) if token else actors.access(actor,who,True)
@@ -146,8 +163,17 @@ def state(who, scene_id=None):
             'current':row.active and index==row.turn,'is_current':row.active and index==row.turn,
             'can_move_up':index>0,'can_move_down':index<len(row.combatants)-1})
     # Old active encounters get a stable read-only fallback until their next start.
+    display_turn=row.turn
+    if policy:
+        display_turn=next((index for index,entry in enumerate(rows) if entry['is_current']),0)
+        visible_ids={entry['id'] for entry in rows}
+        next_id=next((identity(row.combatants[(row.turn+offset)%len(row.combatants)])
+                      for offset in range(1,len(row.combatants))
+                      if identity(row.combatants[(row.turn+offset)%len(row.combatants)]) in visible_ids
+                      and not row.combatants[(row.turn+offset)%len(row.combatants)].get('defeated')),None)
+        for entry in rows:entry['is_next']=row.active and entry['id']==next_id
     encounter_id = row.config.get('_encounter_id') or (f'legacy:{target.pk}' if row.active else None)
-    return dict(sceneId=str(target.pk),encounterId=encounter_id,active=row.active,round=row.round,turn=row.turn,combatants=rows,current_name=next((c['name'] for c in rows if c['is_current']),''),next_name=next((c['name'] for c in rows if c['is_next']),''),version=row.version,config=configuration(who, row))
+    return dict(sceneId=str(target.pk),encounterId=encounter_id,active=row.active,round=row.round,turn=display_turn,combatants=rows,current_name=next((c['name'] for c in rows if c['is_current']),''),next_name=next((c['name'] for c in rows if c['is_next']),''),version=row.version,config=configuration(who, row))
 
 
 def command(who,action,p):
@@ -155,6 +181,12 @@ def command(who,action,p):
     row,created=Encounter.objects.get_or_create(scene=target)
     if not created:version(row,p)
     config = configuration(who, row)
+    allowed_ids=variant_combatants(who,target,row.combatants)
+    available=lambda entry: identity(entry) in allowed_ids
+    first_available=next((index for index,entry in enumerate(row.combatants) if available(entry)),None)
+    if action in ('remove','initiative','toggle','order-up','order-down','set-turn') or action=='roll' and p.get('scope')=='one':
+        if p.get('tokenId',p.get('actorId')) not in allowed_ids:
+            raise MapError('Combatant not found.', 'not_found')
     if who.role!='gm':
         if action!='next' or not row.active or not row.combatants:raise MapError('Only the GM can manage combat.', 'forbidden')
         active=row.combatants[row.turn]
@@ -201,6 +233,7 @@ def command(who,action,p):
         if scope=='one' and not any(identity(entry)==p.get('tokenId',p.get('actorId')) for entry in row.combatants):
             raise MapError('Combatant not found.')
         for entry in row.combatants:
+            if not available(entry):continue
             if scope=='one' and identity(entry)!=p.get('tokenId',p.get('actorId')):continue
             if scope=='missing' and entry.get('initiative') is not None:continue
             if scope=='npcs':
@@ -225,29 +258,33 @@ def command(who,action,p):
         if index is None:raise MapError('Combatant not found.')
         if action=='set-turn':row.turn=index
         else:
-            target_index=max(0,min(len(row.combatants)-1,index+(-1 if action=='order-up' else 1)))
+            indices=range(index-1,-1,-1) if action=='order-up' else range(index+1,len(row.combatants))
+            target_index=next((candidate for candidate in indices if available(row.combatants[candidate])),index)
             row.combatants[index],row.combatants[target_index]=row.combatants[target_index],row.combatants[index]
     elif action in ('next-round','previous-round'):
         if not row.active:raise MapError('Combat has not started.')
-        if action=='next-round':skipped_entries=deepcopy(row.combatants[row.turn+1:])
-        row.history=(row.history+[dict(round=row.round,turn=row.turn,tokenId=identity(row.combatants[row.turn]))])[-256:];row.round=max(1,row.round+(-1 if action=='previous-round' else 1));row.turn=0
+        if first_available is None:raise MapError('Add combatants first.')
+        if action=='next-round':skipped_entries=deepcopy([entry for entry in row.combatants[row.turn+1:] if available(entry)])
+        row.history=(row.history+[dict(round=row.round,turn=row.turn,tokenId=identity(row.combatants[row.turn]))])[-256:];row.round=max(1,row.round+(-1 if action=='previous-round' else 1));row.turn=first_available
     elif action=='start':
-        if not row.combatants:raise MapError('Add combatants first.')
+        if first_available is None:raise MapError('Add combatants first.')
         row.config={**row.config, '_encounter_id':str(uuid.uuid4())}
-        row.active=True;row.round=1;row.turn=0;row.history=[]
+        row.active=True;row.round=1;row.turn=first_available;row.history=[]
     elif action=='stop':
         row.active=False;row.round=0;row.turn=0;row.history=[];row.combatants=[]
         row.config.pop('_encounter_id', None)
     elif action=='next':
-        if row.combatants and all(c.get('defeated') for c in row.combatants):raise MapError('No undefeated combatants.')
+        if not any(available(c) and not c.get('defeated') for c in row.combatants):raise MapError('No undefeated combatants.')
         if not row.active or not row.combatants:raise MapError('Combat has not started.')
         row.history=(row.history+[dict(round=row.round,turn=row.turn,tokenId=identity(row.combatants[row.turn]))])[-256:]
         for _ in row.combatants:
             row.turn+=1
             if row.turn>=len(row.combatants):row.turn=0;row.round+=1
+            if not available(row.combatants[row.turn]):continue
             if not row.combatants[row.turn].get('defeated'):break
             skipped_entries.append(deepcopy(row.combatants[row.turn]))
     elif action=='previous':
+        while row.history and row.history[-1].get('tokenId') not in allowed_ids:row.history.pop()
         if not row.history:raise MapError('No previous turn.')
         old=row.history.pop();row.round=old['round'];row.turn=next((i for i,c in enumerate(row.combatants) if identity(c)==old.get('tokenId')),min(old['turn'],max(0,len(row.combatants)-1)))
     else:raise MapError('Unknown combat command.')
@@ -266,6 +303,7 @@ def command(who,action,p):
         provider=system_provider(who)
         ticked=set()
         def phase(name, entry, *, boundary=False, periodic=False):
+            if not available(entry):return
             advance_conditions(row,name,entry,round_boundary=boundary)
             advance(row,name,entry,round_boundary=boundary,provider=provider,periodic=periodic,ticked=ticked)
         if previous_entry:
