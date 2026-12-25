@@ -57,7 +57,7 @@ class AudioResourceDeltaTests(TestCase):
         Playlist.objects.create(campaign=self.campaign, name='Private playlist')
         source = SceneObject.objects.create(scene=self.scene, kind='spatialSounds', data={
             'trackId': str(first.pk), 'x': 0, 'y': 0, 'radius': 5, 'gain': .7,
-            'enabled': False, 'occlusion': True, 'falloff': 'smooth', 'loop': True})
+            'enabled': True, 'occlusion': True, 'falloff': 'smooth', 'loop': True})
         gm, player = self.consumer(), self.consumer()
         _, gm_before = self.deliver(gm)
         _, player_before = self.deliver(player, self.player)

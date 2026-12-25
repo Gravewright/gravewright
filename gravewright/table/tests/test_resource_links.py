@@ -237,8 +237,18 @@ class ResourceLinkTests(TestCase):
         private_zone = SceneObject.objects.create(scene=self.scene, kind='zones', data=clean({'name': 'PRIVATE_ZONE', 'geometry': {'shape': 'rect', 'x': 20, 'y': 20, 'width': 20, 'height': 20}, 'audience': {'kind': 'gm'}}, self.who()))
         track = Track.objects.create(campaign=self.campaign, name='Audible source', file='sound.ogg', content_type='audio/ogg')
         sound = SceneObject.objects.create(scene=self.scene, kind='spatialSounds', data={'trackId': str(track.pk), 'name': 'Sound source', 'x': 10, 'y': 10, 'radius': 10, 'gain': 1, 'enabled': True})
-        for row in (visible_pin, public_zone, sound):
+        for row in (visible_pin, public_zone):
             self.assertIsNotNone(self.resolve('scene-object', row, self.player))
+        # A sound source is linked for players only while one of their tokens hears it.
+        self.assertIsNotNone(self.resolve('scene-object', sound))
+        self.assertIsNone(self.resolve('scene-object', sound, self.player))
+        self.assertIsNone(self.resolve('track', track, self.player))
+        from gravewright.actors.models import Actor
+        from gravewright.tokens.models import Token
+        listener = Actor.objects.create(campaign=self.campaign, name='Listener', permissions={str(self.player.pk): 'owner'})
+        Token.objects.create(scene=self.scene, actor=listener)
+        self.assertIsNotNone(self.resolve('scene-object', sound, self.player))
+        self.assertIsNotNone(self.resolve('track', track, self.player))
         for row in (private_pin, private_zone):
             self.assertIsNone(self.resolve('scene-object', row, self.player))
         foreign = SceneObject.objects.create(scene=self.foreign_scene, kind='images', data={'name': 'FOREIGN_IMAGE'})

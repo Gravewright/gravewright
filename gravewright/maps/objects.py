@@ -307,6 +307,9 @@ def layer_state(scene, who):
         },
     }
     for obj in scene.elements.all():
+        # Audible sources reach players through the audio state, which knows the listener.
+        if obj.kind == "spatialSounds" and who.role != "gm":
+            continue
         if obj.kind in result:
             result[obj.kind].append(entry(obj))
     from .blueprint_runtime import automation_paused

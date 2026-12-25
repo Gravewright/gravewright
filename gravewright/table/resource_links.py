@@ -325,6 +325,9 @@ class Resolver:
         from gravewright.combat import services as combat
         target = services.scene(identifier, self.who)
         projected = objects.layer_state(target, self.who)
+        if self.who.role != "gm":
+            from gravewright.audio.services import spatial_state
+            projected["spatialSounds"] = spatial_state(target, self.who)
         for kind in ("walls", "lights", "particles", "images", "shaders", "markers", "journalPins", "spatialSounds", "zones"):
             for row in projected.get(kind, []):
                 # Undiscovered barriers have geometry for clipping, not discoverable links.

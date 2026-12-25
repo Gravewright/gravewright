@@ -40,11 +40,12 @@ class SpatialProjectionTests(TestCase):
         with patch('gravewright.audio.services.sound_attenuation', wraps=services.sound_attenuation) as attenuation, \
                 CaptureQueriesContext(connection) as queries:
             projected = self.state()
-        self.assertEqual([row['effectiveGain'] for row in projected['spatialSounds']], [0, 0, 0])
+        self.assertEqual(projected['spatialSounds'], [])
         attenuation.assert_not_called()
         self.assertFalse(any("'walls'" in query['sql'] for query in queries))
-        # Sources and their permitted media remain available even when inaudible.
-        self.assertEqual([row['id'] for row in projected['tracks']], [str(self.sound.pk)])
+        # The GM keeps every source; a player learns about one only by hearing it.
+        self.assertEqual(projected['tracks'], [])
+        self.assertEqual([row['effectiveGain'] for row in self.state(self.gm)['spatialSounds']], [0, 0, 0])
 
     def test_no_sources_skip_listeners_and_walls(self):
         self.prepare()
@@ -75,7 +76,7 @@ class SpatialProjectionTests(TestCase):
         self.assertEqual(self.state(self.gm, str(self.token.pk))['spatialSounds'][0]['effectiveGain'], .8)
         self.actor.permissions = {}
         self.actor.save(update_fields=['permissions'])
-        self.assertEqual(self.state()['spatialSounds'][0]['effectiveGain'], 0)
+        self.assertEqual(self.state()['spatialSounds'], [])
 
     def test_falloff_boundary_remains_audible_only_for_constant_sources(self):
         self.prepare()
@@ -83,7 +84,7 @@ class SpatialProjectionTests(TestCase):
         self.source(x=-50, falloff='linear', occlusion=False)
         self.source(x=-50, falloff='smooth', occlusion=False)
         values = {row['falloff']: row['effectiveGain'] for row in self.state()['spatialSounds']}
-        self.assertEqual(values, {'constant': .8, 'linear': 0, 'smooth': 0})
+        self.assertEqual(values, {'constant': .8})
 
     def test_radius_and_proximity_updates_preserve_permissions_and_versions(self):
         from gravewright.maps.services import MapError
@@ -109,4 +110,4 @@ class SpatialProjectionTests(TestCase):
         self.assertEqual(self.state()['spatialSounds'][0]['effectiveGain'], .8)
         self.token.grid_x = 3
         self.token.save(update_fields=['grid_x'])
-        self.assertEqual(self.state()['spatialSounds'][0]['effectiveGain'], 0)
+        self.assertEqual(self.state()['spatialSounds'], [])

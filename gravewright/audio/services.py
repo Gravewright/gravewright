@@ -95,8 +95,16 @@ def control_effects(target, controls):
     return changed
 
 
+# What a listener needs to play a sound. Anything else on the record stays with the GM.
+PLAYER_SOURCE_FIELDS = ('trackId', 'x', 'y', 'radius', 'gain', 'falloff', 'loop', 'enabled', 'occlusion')
+PLAYER_AMBIENT_FIELDS = ('trackId', 'status', 'position', 'startedAt', 'volume', 'loop', 'playId')
+
+
 def spatial_state(target, who, preview_token_id=None):
-    """Project gains without tracing rays that cannot improve the listener's gain."""
+    """Project gains without tracing rays that cannot improve the listener's gain.
+
+    Players receive only the sources they can hear at this moment.
+    """
     cell, ox, oy, _, _ = geometry(target)
     candidates = Token.objects.filter(scene=target).select_related('actor')
     if who.role == 'gm':
@@ -132,8 +140,34 @@ def spatial_state(target, who, preview_token_id=None):
                         walls = list(SceneObject.objects.filter(scene=target, kind='walls').values_list('data', flat=True))
                     acoustic = sound_attenuation(walls=walls, origin=(data['x'], data['y'], 0), target=(x, y, z))
                 gain = max(gain, falloff * acoustic * data['gain'])
+        if who.role != 'gm':
+            if gain <= 0:
+                continue
+            data = {key: data[key] for key in PLAYER_SOURCE_FIELDS if key in data}
         sources.append({**data, 'id': str(obj.pk), 'version': obj.version, 'effectiveGain': gain})
     return sources
+
+
+def player_state(who, scene_id, playback, revision, sources, score, now):
+    """Build a listener's state from what is audible, never from the GM's transport.
+
+    Stopped sounds, later tracks of a composition and their catalog entries are
+    absent. Each one arrives with its own playback, as it does for a new client.
+    """
+    ambient = [row for row in playback.get('ambient', []) if row.get('status') != 'stopped' and row.get('volume', 1) > 0]
+    if score['state'] == 'stopped':
+        score = {key: score[key] for key in ('state', 'version', 'playbacks', 'serverTime')}
+    ids = {row['asset']['id'] for row in score['playbacks']} | {row['trackId'] for row in [*ambient, *sources]}
+    tracks = {str(row.pk): row for row in Track.objects.filter(campaign_id=who.campaign_id, pk__in=ids)}
+    ambient = [project_playback({key: row[key] for key in PLAYER_AMBIENT_FIELDS if key in row},
+                                tracks[row['trackId']].duration if row['trackId'] in tracks else 0, now)
+               for row in ambient]
+    # A sound that reached its natural end is stopped, whatever its stored status says.
+    ambient = [row for row in ambient if row['status'] != 'stopped']
+    heard = {row['asset']['id'] for row in score['playbacks']} | {row['trackId'] for row in [*ambient, *sources]}
+    return dict(tracks=[projection(row) for key, row in tracks.items() if key in heard], playlists=[],
+                playback={'ambient': ambient}, score=score, spatialSounds=sources, version=revision,
+                serverTime=now, isGM=False, sceneId=scene_id)
 
 
 def state(who,scene_id=None,preview_token_id=None):
@@ -144,16 +178,14 @@ def state(who,scene_id=None,preview_token_id=None):
         sources=spatial_state(target,who,preview_token_id)
     from .soundtrack import snapshot
     score=snapshot(playback.get('score'),now)
-    ids={r['asset']['id'] for r in score['playbacks']}
-    ids|={r['trackId'] for r in playback.get('ambient',[])}|{r['trackId'] for r in sources}
-    if playback.get('soundtrack',{}).get('trackId'):ids.add(playback['soundtrack']['trackId'])
-    tracks=Track.objects.filter(campaign_id=who.campaign_id)
-    if who.role!='gm':tracks=tracks.filter(pk__in=ids)
-    tracks=list(tracks)
+    if who.role!='gm':
+        return {**player_state(who,scene_id,playback,revision,sources,score,now),
+                'soundscape':soundscape_state(target) if scene_id else None}
+    tracks=list(Track.objects.filter(campaign_id=who.campaign_id))
     durations={str(t.pk):t.duration for t in tracks}
     playback['ambient']=[project_playback(p,durations.get(p['trackId'],0),now) for p in playback.get('ambient',[])]
-    return dict(tracks=[projection(t) for t in tracks],playlists=[dict(id=str(p.pk),name=p.name,tracks=p.tracks,mode=p.mode,kind=p.kind,fade=p.fade,version=p.version) for p in Playlist.objects.filter(campaign_id=who.campaign_id)] if who.role=='gm' else [],
-                soundscape=soundscape_state(target) if scene_id else None,playback=playback,score=score,spatialSounds=sources,version=revision,serverTime=now,isGM=who.role=='gm',sceneId=scene_id)
+    return dict(tracks=[projection(t) for t in tracks],playlists=[dict(id=str(p.pk),name=p.name,tracks=p.tracks,mode=p.mode,kind=p.kind,fade=p.fade,version=p.version) for p in Playlist.objects.filter(campaign_id=who.campaign_id)],
+                soundscape=soundscape_state(target) if scene_id else None,playback=playback,score=score,spatialSounds=sources,version=revision,serverTime=now,isGM=True,sceneId=scene_id)
 
 
 def command(who,action,p):
