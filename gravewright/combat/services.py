@@ -117,6 +117,20 @@ def variant_combatants(who, target, entries):
 
 
 
+# Stored combatant fields players may read; anything else stays with the GM.
+PLAYER_ENTRY_FIELDS = ('tokenId', 'actorId', 'initiative', 'defeated', 'hidden')
+
+
+def combatant_name(token, actor, who, controlled):
+    """Apply the token label rule, so the tracker cannot name a masked participant."""
+    if token:
+        return tokens.display_name(token, who, own=controlled)
+    config = actor.data.get('token')
+    display = config.get('display') if isinstance(config, dict) else None
+    masked = isinstance(display, dict) and not display.get('name', True)
+    return '' if masked and not controlled else actor.name
+
+
 @read_scope()
 def state(who, scene_id=None):
     if not scene_id:return dict(encounterId=None,active=False,round=0,turn=0,combatants=[],version=0)
@@ -153,14 +167,18 @@ def state(who, scene_id=None):
             resource=source_bars.get(slot) if isinstance(source_bars,dict) else None
             if controlled and isinstance(resource,dict) and all(type(resource.get(key)) in (int,float) and math.isfinite(resource[key]) for key in ('value','max')) and resource['max']>0:
                 resources.append(dict(slot=slot,value=resource['value'],max=resource['max'],percent=resource['value']/resource['max']*100))
+        gm=who.role=='gm'
+        current=row.active and index==row.turn
+        # Players receive an explicit field list; stored entries never pass through whole.
+        stored=entry if gm else {key:entry[key] for key in PLAYER_ENTRY_FIELDS if key in entry}
         rows.append({'position':len(rows)+1,'conditions_count':len(token.conditions) if token else len(actor.data.get('conditions',[])),
             'bars':resources,
             'bar':{'value':value,'max':maximum,'percent':value/maximum*100} if controlled and maximum>0 else None,
             'is_next':row.active and index==next_index,'has_acted':row.active and index<row.turn,
-            **entry,'id':identity(entry),'token_id':entry.get('tokenId'),'actor_id':str(actor.pk),
+            **stored,'id':identity(entry),'token_id':entry.get('tokenId'),'actor_id':str(actor.pk),
             'portrait_url':actors.image_url(actor,'token') or actors.image_url(actor,'portrait'),
-            'name':data.get('token',{}).get('name') or actor.name,'canControl':controlled,
-            'current':row.active and index==row.turn,'is_current':row.active and index==row.turn,
+            'name':(data.get('token',{}).get('name') or actor.name) if gm else combatant_name(token,actor,who,controlled),
+            'canControl':controlled,'current':current,'is_current':current,
             'can_move_up':index>0,'can_move_down':index<len(row.combatants)-1})
     # Old active encounters get a stable read-only fallback until their next start.
     display_turn=row.turn

@@ -113,6 +113,15 @@ def clean_appearance(raw, previous):
     return result
 
 
+def display_name(t, who, sheet=None, own=None):
+    """Return the label this member may read, or an empty string when it is masked."""
+    config = (sheet or presentation(t))["token"]
+    if who.role != "gm" and not config["display"].get("name", True):
+        if not (control(t, who) if own is None else own):
+            return ""
+    return t.actor.name if t.linked else config.get("name", t.actor.name)
+
+
 def project(t, who):
     """Expose geometry and only the bars, names and conditions this member sees."""
     if not variant_visible(t, who):
@@ -139,9 +148,7 @@ def project(t, who):
         "gridY": t.grid_y,
         "cells": config["size"],
         "heightCells": config["size"],
-        "name": (t.actor.name if t.linked else config.get("name", t.actor.name))
-        if gm or own or config["display"].get("name", True)
-        else "",
+        "name": display_name(t, who, sheet, own),
         "imageUrl": actors.image_url(t.actor, "token")
         or actors.image_url(t.actor, "portrait"),
         "version": t.version,

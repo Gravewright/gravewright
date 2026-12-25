@@ -174,3 +174,20 @@ test('queued scroll-into-view events keep the menu open until an ancestor or vie
     assert.equal(f.doc.listenerCount + f.view.listenerCount, 0);
   }
 });
+
+test('a name withheld by the server is shown as a neutral label', () => {
+  const f = fixture();
+  f.panel.dataset.isGm = 'false';
+  f.state.combatants = f.state.combatants.slice(0, 2).map((row, index) => (
+    {...row, name: '', is_current: index === 0, is_next: index === 1}));
+  Object.assign(f.state, {current_name: '', next_name: ''});
+  f.render();
+  assert.deepEqual(f.panel.querySelectorAll('.gw-combat-combatant__name').map(node => node.textContent),
+    ['Unknown combatant', 'Unknown combatant']);
+  assert.equal(f.panel.querySelector('.gw-combat-header__current').textContent, 'Unknown combatant');
+  assert.equal(f.panel.querySelector('.gw-combat-header__next').textContent, 'Next: Unknown combatant');
+  Object.assign(f.state, {combatants: []});
+  f.render();
+  assert.equal(f.panel.querySelector('.gw-combat-header__current').textContent, '-');
+  assert.equal(f.panel.querySelector('.gw-combat-header__next'), null);
+});

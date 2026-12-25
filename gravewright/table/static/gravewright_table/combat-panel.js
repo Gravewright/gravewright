@@ -130,6 +130,7 @@ const translator = createTranslator();
         bar1: "Bar 1",
         bar2: "Bar 2",
         adjustResource: "Adjust resource",
+        unknownCombatant: "Unknown combatant",
     };
 
     function el(tag, className, text) {
@@ -368,7 +369,7 @@ const translator = createTranslator();
         row.append(position, portrait(combatant));
 
         const main = el("div", "gw-combat-combatant__main");
-        main.appendChild(el("span", "gw-combat-combatant__name", combatant.name || "???"));
+        main.appendChild(el("span", "gw-combat-combatant__name", combatant.name || L.unknownCombatant));
 
         const meta = [];
         if (combatant.conditions_count) meta.push(`${combatant.conditions_count} ⊘`);
@@ -397,10 +398,13 @@ const translator = createTranslator();
             return wrap;
         }
         wrap.appendChild(el("strong", "gw-combat-header__title", `${L.round} ${state.round}`));
-        const current = state.current_name || "-";
+        // The server leaves a masked name empty; a present row still needs a label.
+        const rows = Array.isArray(state.combatants) ? state.combatants : [];
+        const current = state.current_name || (rows.some((row) => row.is_current) ? L.unknownCombatant : "-");
+        const next = state.next_name || (rows.some((row) => row.is_next) ? L.unknownCombatant : "");
         wrap.appendChild(el("span", "gw-combat-header__current", current));
-        if (state.next_name && state.next_name !== current) {
-            wrap.appendChild(el("span", "gw-combat-header__next", `${L.nextUp}: ${state.next_name}`));
+        if (next && (next !== current || !state.next_name)) {
+            wrap.appendChild(el("span", "gw-combat-header__next", `${L.nextUp}: ${next}`));
         }
         return wrap;
     }
