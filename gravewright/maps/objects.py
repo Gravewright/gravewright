@@ -164,6 +164,38 @@ def entry(obj):
     return data
 
 
+# What a player's board needs to draw, clip and operate each kind of object.
+# Authored names, graphs, private runtime state and future fields are absent
+# unless they are listed here on purpose.
+PLAYER_FIELDS = {
+    "walls": ("id", "version", "x1", "y1", "x2", "y2", "kind", "presentation", "door_state", "discovered",
+              "movement_behavior", "vision_behavior", "light_behavior", "sound_behavior",
+              "vertical_bottom", "vertical_top", "blocks_light", "blocks_sight", "rotationAnchor",
+              "asset_id", "thickness", "interactionEnabled", "blueprintAppearance", "blueprintInteraction"),
+    "lights": ("id", "version", "x", "y", "elevation", "bright_radius", "dim_radius", "intensity", "angle",
+               "rotation", "color", "animation", "enabled", "provides_vision"),
+    "particles": ("id", "version", "x", "y", "color", "enabled", "rotation", "scale", "light_response",
+                  "light_emission", "density", "kind"),
+    "shaders": ("id", "version", "x", "y", "color", "enabled", "rotation", "scale", "light_response",
+                "light_emission", "radius", "opacity", "intensity", "speed", "provides_vision", "blend_mode",
+                "source"),
+    "images": ("id", "version", "asset_id", "scene_id", "src", "natural_width", "natural_height", "x", "y",
+               "rotation", "scale", "z_index", "layer", "surface", "surfacePlane", "interactionEnabled"),
+}
+
+
+def player_entry(kind, row):
+    """Build the player's copy of an already projected object from listed fields only."""
+    result = {key: row[key] for key in PLAYER_FIELDS[kind] if key in row}
+    if kind == "images":
+        # A mechanism shows its state and active image, never its graphs.
+        if isinstance(row.get("lever"), dict):
+            result["lever"] = {"state": row["lever"]["state"]}
+        if isinstance(row.get("torch"), dict):
+            result["torch"] = {"state": row["torch"]["state"], "lit": row["torch"]["lit"]}
+    return result
+
+
 def interact_lever(scene, who, p):
     """Start a Blueprint interaction, or toggle a native image mechanism.
 
@@ -320,26 +352,14 @@ def layer_state(scene, who):
         if row.get('layer') == 'gm':row['layer'] = 'gm-image-layer'
     if who.role != "gm":
         result["images"] = [r for r in result["images"] if r.get("layer") != "gm-image-layer" and r.get("empty") is not True]
-        for r in result["images"]:
-            # A lever shows players its state and active image, never its graphs.
-            r.pop("blueprint", None)
-            r.pop("presenceRadius", None)
-            r.pop("sprite", None)
-            r.pop("spriteBase", None)
-            r.pop("automationVariables", None)
-            r.pop("automationMemory", None)
-            if isinstance(r.get("lever"), dict):
-                r["lever"] = {"state": r["lever"]["state"]}
-            if isinstance(r.get("torch"), dict):
-                r["torch"] = {"state": r["torch"]["state"], "lit": r["torch"]["lit"]}
+        for kind in PLAYER_FIELDS:
+            result[kind] = [player_entry(kind, row) for row in result[kind]]
         # Geometry remains necessary for visibility clipping. Secret and invisible
         # barriers have no interactive door handles until the GM reveals them.
         for w in result["walls"]:
             if w["presentation"] in ("secret", "invisible") and not w["discovered"]:
-                w.pop("name", None)
                 w.pop("asset_id", None)
                 w.pop("thickness", None)
-                w.pop("blueprint", None)
                 w.pop("blueprintAppearance", None)
                 w.pop("blueprintInteraction", None)
                 w["kind"] = "wall"
@@ -483,7 +503,8 @@ def apply(scene, who, area, action, p):
                 obj.data["door_state"] = target
                 obj.version += 1
                 obj.save()
-        result["wall"] = door_presentation(entry(obj), private=who.role == "gm", automation_enabled=automated)
+        row = door_presentation(entry(obj), private=who.role == "gm", automation_enabled=automated)
+        result["wall"] = row if who.role == "gm" else player_entry("walls", row)
     else:
         manage(who)
         if area in ("walls", "lights"):

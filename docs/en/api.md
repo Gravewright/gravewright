@@ -75,7 +75,7 @@ Additional forms:
 | `actors/tokens/maps/journals/items/clocks/clues/mindmaps.get(id, payload, options)` | Find an item in that projected collection, or `not_found` |
 | `actors.update(id, changes, options)` | Convenience overload; reads current version if `changes.version` is absent |
 | `actors.sheet(id, payload, options)` | Read a sheet; supports token context in payload |
-| `maps.layers(payload, options)` | Read authorized scene layers |
+| `maps.layers(payload, options)` | Read authorized scene layers. Only the GM receives the authored names of walls, lights, particles, shaders and images, and positional sound sources; players read audible sounds from `audio` |
 | `chat.history(payload, options)` | Read visible messages |
 | `chat.send(payload, options)` | Send `{text, sceneId?}` through native chat processing |
 | `chat.remove(id, options)` / `chat.clear(options)` | Delete one/all visible-domain messages under native moderation rules |

@@ -171,7 +171,7 @@ class BuilderElementNameTests(TestCase):
         self.assertNotIn("name", row.data)
         self.assertEqual(row.scene_id, self.scene.pk)
 
-    def test_undiscovered_secret_names_are_private_until_revealed_to_players_and_streamers(self):
+    def test_door_names_stay_private_while_revealing_restores_the_door_itself(self):
         self.doc["doors"][0].update(name="Hidden treasury entrance", presentation="secret", discovered=False)
         self.generated()
         self.scene.visibility = "players"
@@ -199,9 +199,11 @@ class BuilderElementNameTests(TestCase):
             door.save(update_fields=["data"])
             for viewer in viewers:
                 revealed = next(row for row in objects.layer_state(self.scene, viewer)["walls"] if row["id"] == str(door.pk))
-                self.assertEqual((revealed["name"], revealed["kind"]), (door.data["name"], "door"))
+                self.assertNotIn("name", revealed)
+                self.assertEqual(revealed["kind"], "door")
         door.data.update(presentation="normal", discovered=False)
         door.save(update_fields=["data"])
         for viewer in viewers:
             public = next(row for row in objects.layer_state(self.scene, viewer)["walls"] if row["id"] == str(door.pk))
-            self.assertEqual(public["name"], door.data["name"])
+            self.assertNotIn("name", public)
+            self.assertEqual(public["kind"], "door")

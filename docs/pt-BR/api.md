@@ -75,7 +75,7 @@ Formas adicionais:
 | `actors/tokens/maps/journals/items/clocks/clues/mindmaps.get(id, payload, options)` | Procura na coleção projetada ou gera `not_found` |
 | `actors.update(id, changes, options)` | Atalho que lê a versão atual se `changes.version` não foi fornecido |
 | `actors.sheet(id, payload, options)` | Lê ficha, inclusive com contexto de token no payload |
-| `maps.layers(payload, options)` | Lê camadas autorizadas da cena |
+| `maps.layers(payload, options)` | Lê camadas autorizadas da cena. Só o mestre recebe os nomes de paredes, luzes, partículas, shaders e imagens e as fontes de som posicional; jogadores leem os sons audíveis em `audio` |
 | `chat.history(payload, options)` | Lê mensagens visíveis |
 | `chat.send(payload, options)` | Envia `{text, sceneId?}` pelo processamento nativo |
 | `chat.remove(id, options)` / `chat.clear(options)` | Exclui uma/todas as mensagens conforme regras nativas de moderação |
