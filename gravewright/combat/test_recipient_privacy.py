@@ -97,3 +97,30 @@ class CombatPrivacyTests(TestCase):
         player.layers()
         self.assertEqual(len(player.frames), 2)
         self.assertNotIn('Masked villain', player.traffic())
+
+    def test_players_count_only_conditions_they_can_see(self):
+        condition = {'condition_id': 'c' * 32, 'label': 'Poisoned', 'description': '', 'kind': 'negative'}
+        public, private = {**condition, 'visible_to': 'everyone'}, {**condition, 'visible_to': 'gm'}
+        self.token.conditions = [public, private]
+        self.token.save(update_fields=['conditions'])
+        enemy = self.enemy(conditions=[private])
+        actor = Actor.objects.create(campaign=self.campaign, name='Reader', permissions={str(self.player.pk): 'read'},
+                                     data={'conditions': ['Prone', public, private]})
+        self.encounter(self.token, enemy, actor)
+        counts = lambda state: [row['conditions_count'] for row in state['combatants']]
+        self.assertEqual(counts(self.state('combat')), [2, 1, 3])
+        player = Recipient(self.campaign, self.player, self.scene)
+        for state in (player.resource('combat'), player.layers()['combat'], player.http('combat')):
+            self.assertEqual(counts(state), [1, 0, 2])
+        # A private condition added later must not even cause a frame for players.
+        enemy.conditions = [private, private]
+        enemy.save(update_fields=['conditions'])
+        player.frames.clear()
+        player.resource('combat')
+        player.layers()
+        self.assertEqual(player.frames, [])
+        enemy.conditions = [private, public]
+        enemy.save(update_fields=['conditions'])
+        self.assertEqual(counts(player.resource('combat')), [1, 1, 2])
+        player.connect()
+        self.assertEqual(counts(player.resource('combat')), [1, 1, 2])

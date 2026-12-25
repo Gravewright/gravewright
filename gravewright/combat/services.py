@@ -131,6 +131,14 @@ def combatant_name(token, actor, who, controlled):
     return '' if masked and not controlled else actor.name
 
 
+def condition_count(token, actor, who):
+    """Count only the conditions this member can see on the token itself."""
+    conditions = token.conditions if token else actor.data.get('conditions', [])
+    if who.role == 'gm':
+        return len(conditions)
+    return sum(not isinstance(row, dict) or row.get('visible_to', 'everyone') == 'everyone' for row in conditions)
+
+
 @read_scope()
 def state(who, scene_id=None):
     if not scene_id:return dict(encounterId=None,active=False,round=0,turn=0,combatants=[],version=0)
@@ -171,7 +179,7 @@ def state(who, scene_id=None):
         current=row.active and index==row.turn
         # Players receive an explicit field list; stored entries never pass through whole.
         stored=entry if gm else {key:entry[key] for key in PLAYER_ENTRY_FIELDS if key in entry}
-        rows.append({'position':len(rows)+1,'conditions_count':len(token.conditions) if token else len(actor.data.get('conditions',[])),
+        rows.append({'position':len(rows)+1,'conditions_count':condition_count(token,actor,who),
             'bars':resources,
             'bar':{'value':value,'max':maximum,'percent':value/maximum*100} if controlled and maximum>0 else None,
             'is_next':row.active and index==next_index,'has_acted':row.active and index<row.turn,
