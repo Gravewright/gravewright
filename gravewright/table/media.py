@@ -86,7 +86,9 @@ def audio_file(request,track_id):
     row=Track.objects.filter(pk=track_id).first()
     try:
         if not row:raise Http404
-        member(row.campaign_id,request.user.pk)
+        from gravewright.audio.services import deliverable
+        # The same answer for a missing and a withheld track keeps the library private.
+        if not deliverable(row,member(row.campaign_id,request.user.pk)):raise Http404
         size=row.file.size
         requested=request.headers.get('Range')
         if requested:
@@ -110,7 +112,7 @@ def audio_file(request,track_id):
         else:response=FileResponse(row.file.open('rb'),content_type=row.content_type)
         response['Accept-Ranges']='bytes';response['X-Content-Type-Options']='nosniff'
         response['Cache-Control']='private, no-store';return response
-    except (JournalError,FileNotFoundError):raise Http404 from None
+    except (MapError,JournalError,FileNotFoundError):raise Http404 from None
 
 
 @require_GET

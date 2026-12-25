@@ -172,11 +172,13 @@ class TableModuleTests(TestCase):
         from django.core.files.base import ContentFile
         from gravewright.audio.models import Track
         with tempfile.TemporaryDirectory() as temp,override_settings(MEDIA_ROOT=temp):
-            track=Track.objects.create(campaign=self.campaign,name='Audio',content_type='audio/wav')
+            track=Track.objects.create(campaign=self.campaign,name='Audio',content_type='audio/wav',duration=60)
             track.file.save('test.wav',ContentFile(b'0123456789'))
             url=f'/game/audio/{track.pk}'
             self.assertEqual(self.client.get(url,HTTP_RANGE='bytes=2-4').status_code,404)
             self.client.force_login(self.player)
+            self.assertEqual(self.client.get(url,HTTP_RANGE='bytes=2-4').status_code,404)
+            self.command('audio','play',{'sceneId':str(self.scene.pk),'trackId':str(track.pk),'loop':True})
             response=self.client.get(url,HTTP_RANGE='bytes=2-4')
             self.assertEqual(response.status_code,206)
             self.assertEqual(b''.join(response.streaming_content),b'234')

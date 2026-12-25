@@ -188,6 +188,31 @@ def state(who,scene_id=None,preview_token_id=None):
                 soundscape=soundscape_state(target) if scene_id else None,playback=playback,score=score,spatialSounds=sources,version=revision,serverTime=now,isGM=True,sceneId=scene_id)
 
 
+# A short effect may finish while its file is still being requested.
+DELIVERY_GRACE = 10
+
+
+def deliverable(row, who):
+    """Whether this member may download a track now: the GM always, others while it plays.
+
+    Listeners are entitled to the tracks of their own audio state, which already
+    includes the next track of a composition and the outgoing side of a fade.
+    """
+    if who.role == 'gm':
+        return True
+    from gravewright.maps.audience import destination
+    target = destination(who)
+    if target is None:
+        return False
+    if any(track['id'] == str(row.pk) for track in state(who, str(target.pk))['tracks']):
+        return True
+    session = Playback.objects.filter(scene=target).first()
+    earlier = time.time() - DELIVERY_GRACE
+    return any(entry.get('trackId') == str(row.pk) and entry.get('status') == 'playing' and entry.get('volume', 1) > 0
+               and project_playback(entry, row.duration, earlier)['status'] == 'playing'
+               for entry in (session.data.get('ambient', []) if session else []))
+
+
 def command(who,action,p):
     manage(who)
     if action in ('track-update','track-delete'):

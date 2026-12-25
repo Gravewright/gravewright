@@ -3,7 +3,8 @@
 import uuid
 from unittest.mock import patch
 
-from django.test import TestCase, override_settings
+from django.core.files.base import ContentFile
+from django.test import Client, TestCase, override_settings
 
 from gravewright.maps.models import SceneObject
 from gravewright.realtime.tests.recipients import Recipient
@@ -145,3 +146,100 @@ class AudioPrivacyTests(TestCase):
         self.assertEqual(state['playback']['ambient'][0]['status'], 'stopped')
         self.assertTrue(state['isGM'])
         self.assertEqual(len(Recipient(self.campaign, self.gm, self.scene).layers()['spatialSounds']), 2)
+
+
+@override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
+class AudioDeliveryTests(TestCase):
+    """The file route follows the same entitlement as the projected audio state."""
+
+    setUp = fixtures.TableModuleTests.setUp
+    command = fixtures.TableModuleTests.command
+    prepare = AudioPrivacyTests.prepare
+    source = AudioPrivacyTests.source
+
+    def track(self, name, duration=120):
+        row = Track(campaign=self.campaign, name=name, content_type='audio/wav', duration=duration)
+        row.file.save(name + '.wav', ContentFile(b'0123456789'))
+        return row
+
+    def status(self, row, user=None, **headers):
+        client = Client()
+        client.force_login(user or self.player)
+        response = client.get(f'/game/audio/{row.pk}', **headers)
+        if response.streaming:
+            self.assertTrue(b''.join(response.streaming_content))
+        return response.status_code
+
+    def audio(self, action, row, **values):
+        self.command('audio', action, {'sceneId': str(self.scene.pk), 'trackId': str(row.pk),
+                                       'version': getattr(Playback.objects.filter(scene=self.scene).first(), 'version', 1),
+                                       **values})
+
+    def test_ambience_is_downloadable_only_while_it_is_in_use(self):
+        self.prepare()
+        row = self.track('ambience')
+        self.assertEqual((self.status(row), self.status(row, self.gm)), (404, 200))
+        self.audio('play', row, loop=True)
+        self.assertEqual((self.status(row), self.status(row, HTTP_RANGE='bytes=2-4')), (200, 206))
+        self.audio('pause', row)
+        self.assertEqual(self.status(row), 200)
+        self.audio('stop', row)
+        self.assertEqual((self.status(row), self.status(row, self.gm)), (404, 200))
+
+    def test_positional_sound_follows_the_listener(self):
+        self.prepare()
+        row = self.track('waterfall')
+        self.source(row)
+        self.assertEqual(self.status(row), 200)
+        self.token.grid_x = 8
+        self.token.save(update_fields=['grid_x'])
+        self.assertEqual((self.status(row), self.status(row, self.gm)), (404, 200))
+
+    def test_object_effect_allows_a_late_request_but_not_later_replays(self):
+        from . import services
+        self.prepare()
+        row = self.track('lever', duration=1)
+        with patch('gravewright.audio.services.time.time', return_value=100):
+            services.play_effects(self.scene, [{'trackId': str(row.pk), 'volume': .8}])
+        for at, expected in ((100.5, 200), (103, 200), (130, 404)):
+            with patch('gravewright.audio.services.time.time', return_value=at):
+                self.assertEqual(self.status(row), expected)
+
+    def test_composition_allows_preload_and_outgoing_fade(self):
+        self.prepare()
+        rows = [self.track(name, duration=60) for name in ('first', 'second')]
+        lists = [Playlist.objects.create(campaign=self.campaign, name=row.name, fade=4, tracks=[
+            {'soundId': str(entry.pk), 'duration': 60, 'gain': .7} for entry in entries])
+            for row, entries in ((rows[0], rows), (rows[1], rows[1:]))]
+
+        def start(row, version, at):
+            with patch('gravewright.audio.soundtrack.time.time', return_value=at):
+                self.command('audio', 'score-start', {'sceneId': str(self.scene.pk), 'expectedVersion': version,
+                                                      'id': str(row.pk), 'kind': 'playlist', 'repeat': False})
+
+        def read(at):
+            with patch('gravewright.audio.services.time.time', return_value=at):
+                return [self.status(row) for row in rows]
+
+        start(lists[0], 0, 100)
+        self.assertEqual(read(110), [200, 404])
+        self.assertEqual(read(152), [200, 200])
+        self.assertEqual(read(170), [404, 200])
+        start(lists[0], 1, 200)
+        start(lists[1], 2, 210)
+        self.assertEqual(read(212), [200, 200])
+        self.assertEqual(read(216), [404, 200])
+
+    def test_another_scene_or_table_grants_nothing(self):
+        from gravewright.accounts.models import User
+        from gravewright.maps.models import Scene
+        self.prepare()
+        row = self.track('elsewhere')
+        other = Scene.objects.create(campaign=self.campaign, name='Prepared scene', width=10, height=10, visibility='players')
+        Playback.objects.create(scene=other, data={'ambient': [{'trackId': str(row.pk), 'status': 'playing',
+            'position': 0, 'startedAt': 0, 'volume': 1, 'loop': True}]})
+        self.assertEqual(self.status(row), 404)
+        self.audio('play', row, loop=True)
+        self.assertEqual(self.status(row), 200)
+        outsider = User.objects.create_user(email='outsider@example.test', password='a-long-password', name='Outsider')
+        self.assertEqual(self.status(row, outsider), 404)
