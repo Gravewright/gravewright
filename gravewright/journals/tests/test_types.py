@@ -162,7 +162,13 @@ class JournalTypeTests(TransactionTestCase):
             initial=await self.event(player,'journals.state');self.assertIn(quest,str(initial))
             request=str(uuid.uuid4())
             await gm.send_json_to({'type':'journals.command','payload':{'requestId':request,'action':'roll','data':{'journal_id':table}}})
-            await self.event(gm,'journals.ack');message=await self.event(gm,'chat.message');self.assertIn('Hidden result',str(message))
+            # The result and the acknowledgement travel separately and may arrive in either order.
+            received={}
+            for _ in range(20):
+                packet=await gm.receive_json_from(timeout=3);received[packet['type']]=packet['payload']
+                if packet['type']=='session.ping':await gm.send_json_to({'type':'session.pong'})
+                if {'journals.ack','chat.message'}<=received.keys():break
+            self.assertIn('journals.ack',received);self.assertIn('Hidden result',str(received.get('chat.message')))
             # A following sync consumes preceding events and must never carry a private chat result.
             await player.send_json_to({'type':'journals.sync'})
             for _ in range(30):
