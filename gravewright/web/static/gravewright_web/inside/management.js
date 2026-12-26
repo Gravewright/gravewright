@@ -534,7 +534,7 @@ function administration(root) {
       impactRequest = http.post('/api/admin/updates/impact', {}, {timeoutMs: 120000}).then(value => {
         if (impactFor !== version) return;
         impact = value.impact ?? undefined;
-        updates(release);
+        showImpact();
       }).catch(() => {
         if (impactFor !== version) return;
         impactFor = undefined;
@@ -545,6 +545,16 @@ function administration(root) {
       });
     }
     return impactRequest;
+  }
+  function showImpact() {
+    const host = root.querySelector('[data-update-impact]');
+    host.hidden = !impact;
+    if (impact) renderImpact(host, impact, {t, locale: language});
+    // The previous version is always kept when something stops working.
+    const keepOld = root.querySelector('[data-update-keep-old]'), stops = impact?.stops.length > 0;
+    if (stops) keepOld.checked = true;
+    keepOld.disabled = !!automatic.busy || stops;
+    keepOld.dataset.unavailable = String(keepOld.disabled);
   }
   /** Resolves to the version to install, or to nothing when the owner backs out. */
   async function approveUpdate() {
@@ -582,14 +592,9 @@ function administration(root) {
     installButton.dataset.unavailable = String(!automatic.supported || !!automatic.busy || !available);
     installButton.disabled = installButton.dataset.unavailable === 'true';
     const keepOld = root.querySelector('[data-update-keep-old]');
-    const stops = available && impact?.stops.length > 0;
-    if (stops) keepOld.checked = true;
-    keepOld.dataset.unavailable = String(!!automatic.busy || stops);
-    keepOld.disabled = !!automatic.busy || stops;
-    const impactHost = root.querySelector('[data-update-impact]');
-    impactHost.hidden = !available || !impact;
-    if (available && impact) renderImpact(impactHost, impact, {t, locale: language});
-    if (available) void loadImpact(); else impact = impactFor = undefined;
+    if (!available) impact = impactFor = undefined;
+    showImpact();
+    if (available) void loadImpact();
     keepOld.closest('label').hidden = !available;
     const stages = {replace:t('Replacing project files'),queued:t('Update queued'),download:t('Downloading release'),verify:t('Verifying release'),dependencies:t('Preparing dependencies'),backup:t('Backing up database and files'),migrate:t('Applying migrations'),restart:t('Restarting server'),rollback:t('Restoring previous version'),rolled_back:t('Update failed; previous version restored'),failed:t('Update failed; check the update log')};
     text(root, '[data-automatic-progress]', (stages[automatic.stage] ?? '') + (automatic.stage === 'download' && automatic.total ? ` · ${Math.floor(100 * automatic.received / automatic.total)}%` : ''));
