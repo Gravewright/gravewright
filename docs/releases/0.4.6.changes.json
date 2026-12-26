@@ -312,6 +312,7 @@
     "New version available",
     "Newer version: {version}",
     "No compatible version",
+    "No connection to GitHub.",
     "No installed module is affected.",
     "No journals in this table.",
     "No network address was found on this computer.",
