@@ -81,6 +81,9 @@ flowchart TD
   `dispatch.linked_mindmaps` adds them to any envelope that may change a linked kind;
   campaigns without links pay one small query. The browser does not read them after
   other frames, only once per minute as a safety check.
+  Audio follows the same rule, with one addition: a playlist changes track by the
+  clock, without a commit, so the browser reads the state once per track, inside the
+  five seconds in which the server announces the next one (`score-timeline.js`).
   While one socket delivers an envelope, its member's membership and scene access
   are resolved once for all projections (`gravewright/campaigns/read_scope.py`)
   instead of once per projection; nothing is shared between members or kept after

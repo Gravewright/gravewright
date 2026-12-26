@@ -1603,6 +1603,17 @@ var AudioWorkspace_native_default = widget([{ "tag": "svg", "attrs": { "ref": "r
   return { gwText: text, SoundtrackPanel: SoundtrackPanel_native_default, transformedPoint, PhWaveform, PhPlay, PhPause, PhStop, PhX, PhSpeakerHigh, PhTrash, HttpClient, BlockStateApi, props, emit, abort, http, api, root: root2, library, query, busy, error, editor, chosen, placing, position, radius, gain, loop, walls, enabled, falloff, proximity, category, preview, sourceTransform, sounds, panel, toPixels, refresh: refresh2, command: command2, register, select, edit, move, place, save, stopPreview, listen, close: close2, key };
 });
 
+// features/audio/model/score-timeline.js
+var LEAD = 4.5;
+function nextScoreRead(score) {
+  if (score?.state !== "playing") return null;
+  const tracks = (score.playbacks || []).filter((row) => row.state === "playing" && !row.loop && !row.fade);
+  if (!tracks.length) return null;
+  const last = tracks.reduce((a, b) => b.startedAt > a.startedAt ? b : a);
+  const at = last.startedAt + last.duration - (last.fadeOut || 0) - LEAD;
+  return at > score.serverTime ? at : null;
+}
+
 // native/table-modules.js
 import { getPath, mergePatch } from "/static/gravewright_web/vendor/datastar-1.0.3.js";
 import { gravewright } from "/static/gravewright_modules/frontend-api.js";
@@ -2002,10 +2013,23 @@ window.gravewrightTableMedia = { areaCommand, showHand, showAudio, mountCompendi
   unlocked = true;
   syncAudio();
 } };
+var SAFETY_CHECK = 6e4;
 var playbackTimer = setInterval(() => {
   if (scene && unlocked) void fresh("audio").then(syncAudio).catch(() => {
   });
-}, 2e3);
+}, SAFETY_CHECK);
+var scoreReading = false;
+var scoreRetryAt = 0;
+function followScore() {
+  const at = nextScoreRead(states.audio?.score), now = Date.now() / 1e3 + clockOffset;
+  if (at === null || now < at || now < scoreRetryAt || scoreReading || !scene) return;
+  scoreReading = true;
+  scoreRetryAt = now + 2;
+  void fresh("audio").then(syncAudio).catch(() => {
+  }).finally(() => {
+    scoreReading = false;
+  });
+}
 function disposeMedia() {
   if (mediaScope.signal.aborted) return;
   mediaScope.abort();
@@ -2079,7 +2103,10 @@ if (individual) {
   }));
 }
 var fadeTimer = setInterval(() => {
-  if (unlocked) syncAudio();
+  if (unlocked) {
+    syncAudio();
+    followScore();
+  }
 }, 100);
 window.addEventListener("pagehide", () => clearInterval(fadeTimer));
 window.addEventListener("gravewright:token-selection", () => {

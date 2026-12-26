@@ -84,6 +84,9 @@ flowchart TD
   ligados, por isso `dispatch.linked_mindmaps` os inclui em todo envelope que possa
   mudar um tipo ligado; campanhas sem ligações pagam uma consulta pequena. O navegador
   não os relê depois de outros quadros, só uma vez por minuto, por segurança.
+  O áudio segue a mesma regra, com um acréscimo: uma playlist troca de faixa pelo
+  relógio, sem commit, por isso o navegador lê o estado uma vez por faixa, dentro dos
+  cinco segundos em que o servidor anuncia a próxima (`score-timeline.js`).
   Enquanto um socket entrega um envelope, a participação e o acesso à cena do seu
   membro são resolvidos uma vez para todas as projeções
   (`gravewright/campaigns/read_scope.py`), e não uma vez por projeção; nada é

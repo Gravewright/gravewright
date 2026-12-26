@@ -5,6 +5,7 @@ import CardHand from '../features/cards/ui/CardHand.native.js';
 import CardPlacement from '../features/cards/ui/CardPlacement.native.js';
 import SceneCards from '../features/cards/ui/SceneCardWorkspace.native.js';
 import AudioWorkspace from '../features/audio/ui/AudioWorkspace.native.js';
+import {nextScoreRead} from '../features/audio/model/score-timeline.js';
 import {getPath,mergePatch} from '/static/gravewright_web/vendor/datastar-1.0.3.js';
 import {gravewright} from '/static/gravewright_modules/frontend-api.js';
 import {executeNative} from '/static/gravewright_modules/domain-api.js';
@@ -153,7 +154,18 @@ window.addEventListener('gravewright:selection-preview',({detail})=>{widgets.aud
 window.addEventListener('gravewright:cards-drop',({detail})=>{void cardCommand('play',{card_id:detail.cardId,...detail}).catch(console.error);});
 document.addEventListener('click',e=>{const button=e.target.closest('button');if(!button)return;if(button.dataset.dockTool==='cards'){e.stopImmediatePropagation();showHand();}if(['sound','sounds'].includes(button.dataset.dockTool)){e.stopImmediatePropagation();showAudio();}},true);
 window.gravewrightTableMedia={areaCommand,showHand,showAudio,mountCompendiums:mount=>ContentDirectory(mount,options(base(),()=>{})),mountDecks:mount=>DeckUpload(mount,options(base(),()=>{void fresh('cards').then(refresh);})),upload:async(file)=>{const body=new FormData();body.append('file',file);body.append('name',file.name);await new Client().upload('/audio',body);await fresh('audio');refresh();},setMuted(value){muted=value;syncAudio();},setVolume(value){master=value;syncAudio();},unlock(){unlocked=true;syncAudio();}};
-const playbackTimer=setInterval(()=>{if(scene&&unlocked)void fresh('audio').then(syncAudio).catch(()=>{});},2000);
+// The server sends audio after every commit that may change it, and in full after a
+// reconnection. Only two reads remain: a rare check, and the next track of a playlist,
+// which starts by the clock and therefore has no commit to announce it.
+const SAFETY_CHECK=60000;
+const playbackTimer=setInterval(()=>{if(scene&&unlocked)void fresh('audio').then(syncAudio).catch(()=>{});},SAFETY_CHECK);
+let scoreReading=false,scoreRetryAt=0;
+function followScore(){
+ const at=nextScoreRead(states.audio?.score),now=Date.now()/1000+clockOffset;
+ if(at===null||now<at||now<scoreRetryAt||scoreReading||!scene)return;
+ scoreReading=true;scoreRetryAt=now+2;
+ void fresh('audio').then(syncAudio).catch(()=>{}).finally(()=>{scoreReading=false;});
+}
 function disposeMedia(){
  if(mediaScope.signal.aborted)return;
  mediaScope.abort();unlocked=false;clearInterval(playbackTimer);clearInterval(fadeTimer);cancelAnimationFrame(handDragFrame);
@@ -182,7 +194,7 @@ if(individual){
   widgets.individual?.update({enabled:unlocked&&!muted,volume:master,channels});syncAudio();
  }));
 }
-const fadeTimer=setInterval(()=>{if(unlocked)syncAudio();},100);
+const fadeTimer=setInterval(()=>{if(unlocked){syncAudio();followScore();}},100);
 window.addEventListener('pagehide',()=>clearInterval(fadeTimer));
 
 window.addEventListener('gravewright:token-selection',()=>{if(scene&&who()){rt()?.subscribeModule('audio',scene,previewToken());void fresh('audio').then(syncAudio).catch(()=>{});}});
