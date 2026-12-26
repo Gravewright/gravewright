@@ -87,7 +87,7 @@ test('hidden layers and invisible effects consume no animation, while invisible 
     const { state } = nativeEffectState(doc);
     assert.equal(state.shaders.length, 0); assert.equal(state.particles.length, 0); assert.equal(state.lights.length, 1);
     assert.deepEqual(state.lights[0], { id: 'emission:zero', x: 350, y: 420, color: undefined, intensity: .25,
-        bright_radius: .44999999999999996, dim_radius: 3, enabled: true, animation: 'none', angle: 360, rotation: 0 });
+        bright_radius: .44999999999999996, dim_radius: 3, enabled: true, provides_vision: false, animation: 'none', angle: 360, rotation: 0 });
 });
 
 test('invisible particle and shader emission exactly uses the native tabletop calculation', () => {
