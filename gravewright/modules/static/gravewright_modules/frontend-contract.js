@@ -1,6 +1,6 @@
 // Generated from contracts/frontend.json; run scripts/generate_frontend_api.py.
 export const FRONTEND_CONTRACT = {
-  "version": "1.2.0",
+  "version": "1.3.0",
   "presentations": {
     "kinds": [
       "actor",

@@ -125,7 +125,7 @@ Comece pelo [índice da documentação](docs/README.pt-BR.md), pela [arquitetura
 
 O [guia de APIs](docs/pt-BR/api.md) distingue chamadas Python, rotas HTTP e contratos WebSocket/do navegador. O [guia de módulos](docs/pt-BR/modules.md) explica manifestos, verificação de pacotes, ciclo de vida e exemplos. O [guia de frontend](docs/pt-BR/frontend.md) apresenta os recursos estáticos, a renderização e os contratos gerados.
 
-Sistemas que usam `system.combat`, `content.compendiums` ou a API de modais de módulos exigem **VTT 0.2.1 ou superior**. São capacidades adicionais do host; o SDK de navegador permanece **1.0.0**, e uma faixa de SDK isolada não comprova suporte em versões antigas do VTT. Sistemas e seu conteúdo são distribuídos separadamente. Confira o guia de instalação e os requisitos de host de cada pacote no [Marketplace](https://github.com/Gravewright/marketplace).
+Sistemas que usam `system.combat`, `content.compendiums` ou a API de modais de módulos exigem **VTT 0.2.1 ou superior**. São capacidades adicionais do host; uma faixa de SDK isolada não comprova suporte em versões antigas do VTT. Sistemas e seu conteúdo são distribuídos separadamente. Confira o guia de instalação e os requisitos de host de cada pacote no [Marketplace](https://github.com/Gravewright/marketplace).
 
 Verificação rápida:
 

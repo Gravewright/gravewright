@@ -73,8 +73,8 @@ de instalação ou operação do aplicativo para jogar.
 
 O identificador da release é **0.4.5**, depois da **0.4.4**. O atualizador compara
 números de versão; a primeira transição do runtime antigo exige o pacote
-completo da plataforma descrito acima. O projeto continua em Alpha e o SDK de navegador
-permanece `1.0.0`; APIs opcionais exigem verificação de capacidade. Notas
+completo da plataforma descrito acima. O projeto continua em Alpha.
+APIs opcionais exigem verificação de capacidade. Notas
 históricas preservam seus identificadores.
 
 Uma instalação que informa a versão anterior numerada incorretamente como

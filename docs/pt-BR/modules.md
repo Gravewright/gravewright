@@ -11,7 +11,10 @@ A licença de módulos de terceiros está descrita na [política de licenciament
 O VTT **0.2.1** é a primeira release pública com o contrato de provedores
 `system.combat`, `content.compendiums` instaláveis, `api.ui.openModal` nativo e
 o ciclo de salvamento assíncrono ao fechar fichas documentados abaixo. São
-recursos adicionais do host; o contrato do SDK continua na versão **1.0.0**.
+recursos adicionais do host. O SDK tem um número só, o `version` de
+[contracts/frontend.json](../../gravewright/modules/contracts/frontend.json), hoje
+**1.3.0**. Até o VTT 0.4.5, o host comparava os pacotes com outro número, fixo em
+1.0.0; um pacote que também precisa instalar lá mantém uma faixa que o inclua.
 A faixa de versão do SDK sozinha não distingue o VTT 0.2.0 do 0.2.1: pacotes
 que usam esses recursos devem documentar o VTT 0.2.1 como mínimo e verificar
 APIs opcionais do navegador antes de chamá-las. O VTT 0.2.0 já introduziu

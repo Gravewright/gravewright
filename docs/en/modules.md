@@ -11,7 +11,10 @@ Third-party module licensing is described in the [licensing policy](../../LICENS
 VTT **0.2.1** is the first public release with the `system.combat` provider
 contract, installed `content.compendiums`, native `api.ui.openModal`, and the
 asynchronous sheet-save closing lifecycle documented below. These are additive
-host features; the SDK contract version remains **1.0.0**. An SDK version range
+host features. The SDK has a single number, the `version` of
+[contracts/frontend.json](../../gravewright/modules/contracts/frontend.json), now
+**1.3.0**. Hosts up to VTT 0.4.5 compared packages with a separate, fixed 1.0.0,
+so a package that must also install there keeps a range that includes it. The range
 alone does not distinguish VTT 0.2.0 from 0.2.1: packages using these features
 must document VTT 0.2.1 as their minimum and check optional browser APIs before
 calling them. VTT 0.2.0 already introduced private `context.i18n` catalogs;

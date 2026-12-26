@@ -125,7 +125,7 @@ Start with the [documentation index](docs/README.md), [architecture](docs/en/arc
 
 The [API guide](docs/en/api.md) distinguishes Python calls, HTTP routes and WebSocket/browser contracts. The [module guide](docs/en/modules.md) explains manifests, package verification, lifecycle and examples. The [frontend guide](docs/en/frontend.md) describes assets, rendering and generated contracts.
 
-Systems using `system.combat`, `content.compendiums` or the module modal API require **VTT 0.2.1 or newer**. These are additive host capabilities; the browser SDK remains **1.0.0**, and an SDK range alone does not establish support in older VTT releases. Systems and their content ship separately from the VTT. Check each package's installation guide and host requirements in the [Marketplace](https://github.com/Gravewright/marketplace).
+Systems using `system.combat`, `content.compendiums` or the module modal API require **VTT 0.2.1 or newer**. These are additive host capabilities; an SDK range alone does not establish support in older VTT releases. Systems and their content ship separately from the VTT. Check each package's installation guide and host requirements in the [Marketplace](https://github.com/Gravewright/marketplace).
 
 For a quick check:
 

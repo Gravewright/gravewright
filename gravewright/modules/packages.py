@@ -28,7 +28,9 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from jsonschema import Draft202012Validator
 
 CONTRACTS = Path(__file__).with_name("contracts")
-SDK_VERSION = (1, 0, 0)
+# One number for the whole module API: the contract the browser API is generated from.
+SDK_VERSION = tuple(map(int, json.loads(
+    (CONTRACTS / "frontend.json").read_text(encoding="utf-8"))["version"].split(".")))
 MAX_ARCHIVE = 64 * 1024 * 1024
 MAX_EXPANDED = 256 * 1024 * 1024
 MAX_FILES = 4096

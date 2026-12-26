@@ -15,7 +15,7 @@ from django.test import TestCase, override_settings
 from gravewright.accounts.models import User
 
 from .models import Package
-from .packages import ModuleFailure, canonical, host
+from .packages import SDK_VERSION, ModuleFailure, canonical, compatible, host
 
 
 class MarketplaceTests(TestCase):
@@ -103,7 +103,7 @@ class MarketplaceTests(TestCase):
             "trustedKeysConfigured": True,
             "ready": True,
             "errors": [],
-            "sdk": "1.0.0",
+            "sdk": ".".join(map(str, SDK_VERSION)),
         })
         engine.assert_not_called()
         download.assert_not_called()
@@ -427,3 +427,10 @@ class MarketplaceTests(TestCase):
         for tags in ['text', [1], [''], [' x'], ['x', 'X'], ['x'*65], [str(i) for i in range(25)]]:
             with self.subTest(tags=tags), self.assertRaises(ModuleFailure):
                 host().verify(self.release(tags=tags)[0])
+
+    def test_one_sdk_number_serves_the_browser_api_and_the_packages(self):
+        contract = json.loads((Path(__file__).with_name("contracts") / "frontend.json").read_text(encoding="utf-8"))
+        self.assertEqual(contract["version"], ".".join(map(str, SDK_VERSION)))
+        # The range every package published so far declares.
+        self.assertTrue(compatible(">=1.0.0 <2.0.0"))
+        self.assertFalse(compatible(">=2.0.0"))

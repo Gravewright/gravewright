@@ -26,6 +26,7 @@ from .marketplace import (
 from .models import ContextLease, Package
 from .packages import (
     MAX_ARCHIVE,
+    SDK_VERSION,
     MarketplaceConfigurationError,
     ModuleFailure,
     compatible,
@@ -72,7 +73,7 @@ def marketplace_status(request):
             "trustedKeysConfigured": not any(e["field"] == "keys" for e in errors),
             "ready": not errors,
             "errors": errors,
-            "sdk": "1.0.0",
+            "sdk": ".".join(map(str, SDK_VERSION)),
         }
     )
 

@@ -7,8 +7,8 @@ O Gravewright possui três interfaces relacionadas. Elas usam as mesmas verifica
 | Interface | Entrada | Marcador atual | Uso previsto |
 | --- | --- | --- | --- |
 | Python | `from api import actors, ...` | `api.API_VERSION == "1.0"` | Integrações confiáveis no servidor com Django inicializado |
-| API de domínio no navegador | `window.gravewright` ou `api` do contexto do módulo | `api.version == "1.2.0"` | Frontend nativo e extensões de navegador |
-| Operações originais de módulos | `host.call(name, payload, options)` do bloco montado | SDK `1.0.0` | Módulos de navegador instalados e ativos |
+| API de domínio no navegador | `window.gravewright` ou `api` do contexto do módulo | `api.version == "1.3.0"` | Frontend nativo e extensões de navegador |
+| Operações originais de módulos | `host.call(name, payload, options)` do bloco montado | SDK `1.3.0` | Módulos de navegador instalados e ativos |
 
 A fachada Python reexporta funções selecionadas dos serviços; não descobre plugins nem registra apps Django. As APIs do navegador fazem requisições autenticadas a esses serviços. O registro original do SDK é menor e possui schemas JSON explícitos. Não reutilize payloads entre `api.actors.update(...)` e `host.call("actor.update", ...)` sem conferir seus contratos. O projeto não distribui atualmente SDK npm, especificação OpenAPI nem verificador automático de compatibilidade entre versões. Os marcadores descrevem este checkout, sem garantir estabilidade de detalhes internos não documentados. Consulte o [licenciamento](../../LICENSING.pt-BR.md).
 
@@ -681,7 +681,7 @@ Imports e assinaturas públicas; `campaign_id`/`user_id` representam identificad
 
 | Import | Assinaturas |
 | --- | --- |
-| `api` | `API_VERSION == "1.0"`, `capabilities()`; o marcador Python é independente da API de navegador `1.2.0` e do SDK `1.0.0`. [Implementação do catálogo](../../api/__init__.py) |
+| `api` | `API_VERSION == "1.0"`, `capabilities()`; o marcador Python é independente do SDK `1.3.0`. [Implementação do catálogo](../../api/__init__.py) |
 | `api.campaigns` | `management(campaign_id, user_id)`; [resumo da campanha exclusivo do mestre](../../gravewright/campaigns/management.py) e [guia de gerenciamento](campaign-management.md) |
 | `api.actors` | `state(campaign_id, user_id)`, `command(campaign_id, user_id, action, data, request_id)`, `sheet(campaign_id, user_id, actor_id, token_id=None)` |
 | `api.tokens` | `state(campaign_id, user_id, map_id)`, `command(campaign_id, user_id, action, data, request_id)` |

@@ -45,7 +45,7 @@ O registro do navegador é gerado de `gravewright/modules/contracts/frontend.jso
 uv run --locked python scripts/generate_frontend_api.py
 ```
 
-Inclua no mesmo commit o contrato-fonte e `gravewright/modules/static/gravewright_modules/frontend-contract.js`. O contrato separado do SDK usa [contracts/registry.json](../../gravewright/modules/contracts/registry.json), [contracts/api.json](../../gravewright/modules/contracts/api.json) e os arquivos de [contracts/schemas/](../../gravewright/modules/contracts/schemas/), inclusive `manifest.json`. Veja [módulos](modules.md) e [frontend](frontend.md) antes de alterá-los.
+Inclua no mesmo commit o contrato-fonte e `gravewright/modules/static/gravewright_modules/frontend-contract.js`. O restante do contrato do SDK usa [contracts/registry.json](../../gravewright/modules/contracts/registry.json), [contracts/api.json](../../gravewright/modules/contracts/api.json) e os arquivos de [contracts/schemas/](../../gravewright/modules/contracts/schemas/), inclusive `manifest.json`. Veja [módulos](modules.md) e [frontend](frontend.md) antes de alterá-los.
 
 O frontend usa módulos JavaScript nativos. Deixe explícita a limpeza de listeners, timers, objetos de renderização e tarefas assíncronas. Alguns bundles de terceiros têm metadados próprios de build; reconstruí-los é separado de iniciar o Django. Preserve avisos de licença e atualize os [avisos de terceiros](../../THIRD_PARTY_NOTICES.pt-BR.md) ao trocar um bundle.
 
@@ -74,11 +74,9 @@ A versão atual do projeto é **0.4.5**. Os manifests da aplicação e a release
 
 A versão `0.4.5` segue a convenção `stable` de descoberta para identificadores numéricos; o projeto permanece em Alpha. Administração mostra o nome completo da versão, sem seletor de canal. Preferências de canal existentes e compatibilidade da API são preservadas. A versão `0.4.5` é maior que `0.3.10`, mas menor que a antiga `3.0.1`, numerada incorretamente. Instalações que informam `3.0.1` precisam de instalação ou migração manual após backup conjunto de código, configuração, banco e mídias; confira primeiro a compatibilidade do esquema em uma cópia descartável. Não execute código antigo contra um banco mais novo para forçar uma redução de versão. Preserve as notas históricas como histórico. Veja as [notas da 0.4.5](../releases/0.4.5.md) e o [guia de atualização](upgrading.md) para mudanças e migrações necessárias.
 
-O SDK permanece em `1.0.0`; o registro aditivo do frontend do navegador tem
-versão própria em `gravewright/modules/contracts/frontend.json`. Os novos
-domínios de relógios/pistas e as operações do PDF System exigem um host que os
-implemente, independentemente da faixa de SDK da extensão. Regenere o registro
-do frontend ao alterar o contrato-fonte e revise o diff gerado:
+O SDK tem um número só: `version` em `gravewright/modules/contracts/frontend.json`.
+A API do navegador o informa em `api.version`, e a instalação de pacotes compara
+`sdk.requires` de cada manifesto com ele. Regenere o registro do frontend ao alterar o contrato-fonte e revise o diff gerado:
 
 ```bash
 uv run --locked python scripts/generate_frontend_api.py

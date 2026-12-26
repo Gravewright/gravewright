@@ -72,8 +72,8 @@ installation or operation workflow for playing.
 
 The release identifier is **0.4.5**, following **0.4.4**. The updater compares
 version numbers; the first transition from the old installer runtime requires
-the complete platform package described above. The project remains in Alpha and the browser SDK
-remains `1.0.0`; optional APIs still need capability checks. Historical release
+the complete platform package described above. The project remains in Alpha.
+Optional APIs still need capability checks. Historical release
 notes retain their original identifiers.
 
 An installation reporting the earlier incorrectly numbered **3.0.1** considers

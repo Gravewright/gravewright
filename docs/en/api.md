@@ -7,8 +7,8 @@ Gravewright has three related interfaces. They use the same native permission ch
 | Interface | Entry point | Current marker | Intended caller |
 | --- | --- | --- | --- |
 | Python | `from api import actors, ...` | `api.API_VERSION == "1.0"` | Trusted server integrations with initialized Django |
-| Browser domain API | `window.gravewright`, or a module context's `api` | `api.version == "1.2.0"` | Native frontend code and browser extensions |
-| Original module operations | Mount block's `host.call(name, payload, options)` | SDK `1.0.0` | Installed, active browser modules |
+| Browser domain API | `window.gravewright`, or a module context's `api` | `api.version == "1.3.0"` | Native frontend code and browser extensions |
+| Original module operations | Mount block's `host.call(name, payload, options)` | SDK `1.3.0` | Installed, active browser modules |
 
 The Python facade re-exports selected service functions; it does not discover plugins or register Django applications. The browser APIs send authenticated requests to those services. The SDK registry is narrower and has explicit JSON input/output schemas. Do not interchange `api.actors.update(...)` and `host.call("actor.update", ...)` payloads without checking their respective contracts. The project does not currently ship an npm SDK, OpenAPI specification, or automatic compatibility release checker. Treat the version markers as descriptions of this checkout, not a promise covering undocumented internals. See [licensing](../../LICENSING.md) for extension licensing.
 
@@ -669,7 +669,7 @@ Public imports and signatures, with `campaign_id`/`user_id` denoting identifiers
 
 | Import | Callable signatures |
 | --- | --- |
-| `api` | `API_VERSION == "1.0"`, `capabilities()`; the Python marker is independent of browser API `1.2.0` and SDK `1.0.0`. [Catalog implementation](../../api/__init__.py) |
+| `api` | `API_VERSION == "1.0"`, `capabilities()`; the Python marker is independent of SDK `1.3.0`. [Catalog implementation](../../api/__init__.py) |
 | `api.campaigns` | `management(campaign_id, user_id)`; [GM-only campaign overview](../../gravewright/campaigns/management.py) and [management guide](campaign-management.md) |
 | `api.actors` | `state(campaign_id, user_id)`, `command(campaign_id, user_id, action, data, request_id)`, `sheet(campaign_id, user_id, actor_id, token_id=None)` |
 | `api.tokens` | `state(campaign_id, user_id, map_id)`, `command(campaign_id, user_id, action, data, request_id)` |

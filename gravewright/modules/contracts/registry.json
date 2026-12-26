@@ -1,5 +1,4 @@
 {
-  "sdk": "1.0.0",
   "operations": {
     "actor.list": {
       "input": "schemas/actor.list.input.json",
