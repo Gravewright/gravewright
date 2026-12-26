@@ -6,6 +6,7 @@ import math
 from .models import MapAsset, SceneObject, SceneState
 from .services import MapError, color, manage
 from .element_names import copy_name
+from gravewright.campaigns.read_scope import reuse
 from gravewright.journals.services import identifier
 from gravewright.administration.configuration import runtime
 
@@ -340,8 +341,13 @@ def door_presentation(row, *, private=False, automation_enabled=True):
     return row
 
 
+def environment(scene):
+    """The scene's stored lighting, fog and drawings, read once per delivery."""
+    return reuse(("scene-state", scene.pk), lambda: SceneState.objects.filter(scene=scene).first())
+
+
 def layer_state(scene, who):
-    env = SceneState.objects.filter(scene=scene).first()
+    env = environment(scene)
     result = {
         "containerId": str(scene.campaign_id),
         "blockId": str(scene.block_id),

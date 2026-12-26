@@ -27,7 +27,7 @@ from django.db import DatabaseError, connection, transaction
 from gravewright.administration.configuration import runtime
 from gravewright.campaigns.read_scope import reuse
 from gravewright.maps import sight
-from gravewright.maps.models import SceneState
+from gravewright.maps.objects import environment
 
 logger = logging.getLogger(__name__)
 
@@ -107,8 +107,8 @@ _failed = {}
 
 
 def lighting(scene):
-    return reuse(("scene-lighting", scene.pk), lambda: SceneState.objects.filter(
-        scene=scene).values_list("lighting", flat=True).first() or {})
+    state = environment(scene)
+    return (state.lighting if state else None) or {}
 
 
 def dynamic(scene):
