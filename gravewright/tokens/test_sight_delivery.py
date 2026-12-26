@@ -5,14 +5,20 @@ import uuid
 
 from channels.db import database_sync_to_async as db
 from django.conf import settings
+from django.core.files.base import ContentFile
 from django.test import Client, TestCase, TransactionTestCase, override_settings
 
+from gravewright.actors import services as actors
+from gravewright.actors.models import Asset
+from gravewright.journals.services import member
 from gravewright.maps import services as maps
+from gravewright.maps.models import MapAsset
 from gravewright.maps.services import MapError
 from gravewright.realtime import projections
 from gravewright.realtime.tests import test_sockets as sockets
+from gravewright.table import resource_links
 
-from . import services
+from . import death_markers, services
 from .test_visibility import SightScene
 
 
@@ -67,6 +73,35 @@ class SnapshotTests(SightScene, TestCase):
         self.assertEqual([row["id"] for row in frame["upserts"]["tokens"]], [str(self.unseen.pk)])
         self.assertEqual(frame["upserts"]["tokens"][0]["gridX"], 2)
         self.assertNotIn(6, [row["gridX"] for row in after["tokens"]])
+
+    def test_pictures_and_death_markers_of_unseen_tokens_are_refused(self):
+        client = Client()
+        client.force_login(self.player)
+        for token, status in ((self.unseen, 404), (self.near, 200)):
+            asset = Asset(campaign=self.campaign, actor=token.actor, kind="token")
+            asset.file.save("token.webp", ContentFile(b"picture"))
+            library = MapAsset(campaign=self.campaign, name="Mark", width=1, height=1)
+            library.file.save("mark.png", ContentFile(b"mark"))
+            token.death_marker = {**death_markers.DEFAULTS, "icon": f"asset:{library.pk}"}
+            token.save()
+            with self.subTest(seen=status == 200):
+                self.assertEqual(client.get(f"/game/actors/asset/{asset.pk}").status_code, status)
+                self.assertEqual(client.get(f"/game/map-assets/{library.pk}").status_code, status)
+        event = {"changes": [{"tokenId": str(token.pk)} for token in (self.unseen, self.near)], "origin": {"type": "gm"}}
+        self.assertEqual(death_markers.visible_changes(self.campaign.pk, self.player.pk, event)["changes"],
+                         [{"tokenId": str(self.near.pk)}])
+        with self.assertRaises(MapError) as caught:
+            death_markers.read(self.campaign.pk, self.player.pk, [str(self.unseen.pk)])
+        self.assertEqual(caught.exception.code, "not_found")
+
+    def test_search_and_sheets_do_not_reach_unseen_tokens(self):
+        found = resource_links.catalog(member(self.campaign.pk, self.player.pk), kinds=["token"], scene_id=str(self.scene.pk))
+        ids = {row["id"] for row in found["resources"]}
+        self.assertIn(str(self.near.pk), ids)
+        self.assertNotIn(str(self.unseen.pk), ids)
+        with self.assertRaises(MapError) as caught:
+            actors.sheet(self.campaign.pk, self.player.pk, str(self.unseen.actor_id), str(self.unseen.pk))
+        self.assertEqual(caught.exception.code, "not_found")
 
     def motion(self, token, x, user=None):
         return services.motion_for(self.campaign.pk, (user or self.player).pk, str(self.scene.pk),

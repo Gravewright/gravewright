@@ -23,7 +23,7 @@ from gravewright.journals.services import JournalError, identifier, member, writ
 from gravewright.maps import services as maps
 from gravewright.maps.models import MapAsset, Receipt
 
-from . import services as tokens
+from . import services as tokens, visibility
 from .models import DeathMarkerPreference, Token
 
 MAX_TOKENS = 100
@@ -146,7 +146,7 @@ def _select(who, token_ids, *, scene_id=None, trusted=False):
         pk__in=ids, scene__campaign_id=who.campaign_id)}
     rows = [found.get(str(value)) for value in ids]
     if any(row is None or not tokens.variant_visible(row, who)
-           or row.hidden and who.role != "gm" and not trusted for row in rows):
+           or not trusted and not visibility.receives(row, who) for row in rows):
         raise maps.MapError("Token not found.", "not_found")
     if not trusted:
         for scene in {row.scene_id for row in rows}:
@@ -250,9 +250,9 @@ def visible_changes(campaign_id, user_id, event):
 
 def shows_asset(campaign_id, scene_id, asset_id, who):
     """Whether a player's current scene shows this library image as a marker."""
-    rows = Token.objects.select_related("actor").filter(
+    rows = Token.objects.select_related("actor", "scene").filter(
         scene_id=scene_id, hidden=False, death_marker__icon=f"asset:{asset_id}")
-    return any(tokens.variant_visible(row, who) for row in rows)
+    return any(tokens.variant_visible(row, who) and visibility.receives(row, who) for row in rows)
 
 
 def preference(campaign_id):

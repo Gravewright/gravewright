@@ -14,6 +14,8 @@ from gravewright.journals.services import JournalError
 from gravewright.maps.services import MapError
 from gravewright.campaigns.systems import asset_content_type, asset_provider, asset_provider_for
 
+from gravewright.tokens.visibility import depicted
+
 from . import services
 from .models import Asset
 
@@ -144,9 +146,7 @@ def asset(request, asset_id):
             # Rendering a visible token authorizes its image, not the actor's sheet.
             if (
                 item.kind not in ("token", "portrait")
-                or not item.actor.tokens.filter(
-                    scene_id=scene_id, hidden=False
-                ).exists()
+                or not depicted(item.actor, scene_id, who)
             ):
                 raise Http404
         response = FileResponse(

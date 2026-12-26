@@ -318,6 +318,12 @@ def receives(token, who):
     return visible is None or token.pk in visible
 
 
+def depicted(actor, scene_id, who):
+    """Whether this member's scene shows the actor's picture."""
+    rows = actor.tokens.select_related("actor", "scene").filter(scene_id=scene_id, hidden=False)
+    return any(receives(token, who) for token in rows)
+
+
 def status(scene):
     """What the GM must know about this scene: ``active``, ``off`` or ``failed``."""
     if not runtime.TOKEN_SIGHT_ENABLED:
