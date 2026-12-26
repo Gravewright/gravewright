@@ -939,11 +939,9 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
                 self.seen_drag = {}
             # Audio and combat do not depend on the token subscription: recomputing
             # them here only repeated work (their own resources.sync delivers them).
-            await self.sight_changed()
             await self.room_tokens({"refresh_audio": False, "refresh_combat": False})
             await self.api_changed("audio")
             await self.api_changed("combat")
-            await self.token_sight_status()
         elif kind in ("actors.command", "tokens.command"):
             await self.resource_command(kind.split(".")[0], payload)
         elif kind == "token.drag":
@@ -1119,40 +1117,45 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
         with read_scope.scope():
             await self.deliver_projections(refresh, event)
 
-    async def sight_changed(self):
-        """Whether this player's visible tokens differ from the last delivery.
+    def with_sight(self, map_id, read):
+        """``read``, also noting this member's sight in the same visit to the database.
 
         A door, wall, light or movement changes what each player sees, which no
-        envelope can list: the answer is personal. Tokens and combat follow it. The
-        GM sees every token and only learns whether the protection is working.
+        envelope can list: the answer is personal. Asking for it separately would
+        wait for a second turn among all recipients' reads on a busy table.
         """
-        map_id = getattr(self, "token_map_id", None) or getattr(self, "map_layer_id", None)
-        if self.member.role == "gm":
-            await self.token_sight_status()
-            return False
-        if not map_id:
-            return False
+        def noted(*args):
+            with read_scope.scope():
+                result = read(*args)
+                who = maps.member(self.campaign_id, self.user_id)
+                scene = maps.scene(map_id, who)
+                if who.role == "gm":
+                    self.sight_status = (map_id, visibility.status(scene))
+                    return result
+                visible = visibility.allowed(scene, who)
+                previous = getattr(self, "sight", None)
+                if visible != (previous[1] if previous and previous[0] == map_id else None):
+                    self.sight_moved = True
+                self.sight = (map_id, visible)
+                return result
+        return noted
 
-        def read():
-            who = maps.member(self.campaign_id, self.user_id)
-            return visibility.allowed(maps.scene(map_id, who), who)
-        try:
-            visible = await self.read_projection(read)
-        except (maps.MapError, journals.JournalError):
-            return False
-        if visible is projection_reads.DENIED:
-            return False
-        previous = getattr(self, "sight", None)
-        self.sight = (map_id, visible)
-        return visible != (previous[1] if previous and previous[0] == map_id else None)
+    async def sight_changed(self):
+        """Whether the last read found other tokens in sight than the one before it.
+
+        Tokens and combat follow the answer. The GM sees every token and only learns
+        whether the protection is working.
+        """
+        await self.token_sight_status()
+        moved, self.sight_moved = getattr(self, "sight_moved", False), False
+        return moved
 
     async def deliver_projections(self, refresh, event):
         checked = False
-        if "maps.layers" in refresh or "tokens" in refresh:
-            if await self.sight_changed():
-                refresh = [name for name in dispatch.PROJECTIONS
-                           if name in refresh or name in ("tokens", "resources:combat")]
-        for name in refresh:
+        names = set(refresh)
+        for name in dispatch.PROJECTIONS:
+            if name not in names:
+                continue
             if name.startswith("resources:"):
                 if not checked:
                     if not await self.authorized():
@@ -1163,9 +1166,13 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
             elif name == "maps.layers":
                 async with self.projection(name):
                     await self.deliver_map_layers()
+                if await self.sight_changed():
+                    names |= {"tokens", "resources:combat"}
             elif name == "tokens":
                 async with self.projection(name):
                     await self.deliver_tokens(event)
+                if await self.sight_changed():
+                    names.add("resources:combat")
             elif name == "actors":
                 async with self.projection(name):
                     await self.deliver_actors()
@@ -1201,6 +1208,7 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
             return
         async with self.projection("tokens"):
             await self.deliver_tokens(event, self.api_changed)
+        await self.sight_changed()
         if event.get('refresh_audio', True):
             await self.room_resources({'module':'audio'})
         if event.get('refresh_combat', True):
@@ -1210,7 +1218,7 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
         if getattr(self, "token_map_id", None):
             try:
                 projection = await self.read_projection(
-                    tokens.state, self.campaign_id, self.user_id, self.token_map_id
+                    self.with_sight(self.token_map_id, tokens.state), self.campaign_id, self.user_id, self.token_map_id
                 )
                 if projection is projection_reads.DENIED:
                     return
@@ -1426,7 +1434,7 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
 
         if getattr(self, "map_layer_id", None):
             try:
-                state = await self.read_projection(read)
+                state = await self.read_projection(self.with_sight(self.map_layer_id, read))
                 if state is projection_reads.DENIED:
                     return
                 await self.emit_projection("maps.layers", state["sceneId"], state)
@@ -1642,22 +1650,21 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
 
     async def token_sight_status(self):
         """Tell the GM when players' sight is off or failing in the open scene."""
-        map_id = getattr(self, "token_map_id", None)
-        if self.member.role != "gm" or not map_id:
+        current = getattr(self, "sight_status", None)
+        previous = getattr(self, "sight_told", None)
+        if self.member.role != "gm" or not current or current == previous:
             return
-        def read():
-            return visibility.status(maps.scene(map_id, self.member))
-        try:
-            current = (map_id, await db(read)())
-        except (maps.MapError, journals.JournalError):
-            return
-        previous = getattr(self, "sight_status", None)
-        if current != (previous if previous and previous[0] == map_id else (map_id, "active")):
-            await self.emit("tokens.sight", {"mapId": map_id, "status": current[1]})
-        self.sight_status = current
+        self.sight_told = current
+        if current[1] != "active" or previous and previous[0] == current[0]:
+            await self.emit("tokens.sight", {"mapId": current[0], "status": current[1]})
 
     async def room_token_sight(self, event):
-        if event["scene_id"] == getattr(self, "token_map_id", None) and await self.authorized():
+        map_id = getattr(self, "token_map_id", None)
+        if event["scene_id"] == map_id and self.member.role == "gm" and await self.authorized():
+            try:
+                self.sight_status = (map_id, await db(lambda: visibility.status(maps.scene(map_id, self.member)))())
+            except (maps.MapError, journals.JournalError):
+                return
             await self.token_sight_status()
 
     async def room_death_marker(self, event):
