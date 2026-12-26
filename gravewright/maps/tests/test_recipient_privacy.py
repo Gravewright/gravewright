@@ -142,3 +142,25 @@ class LayerPrivacyTests(TestCase):
             self.assertNotIn(identifier, player.traffic())
         state = services.layer_state(self.campaign.pk, self.player.pk, str(self.scene.pk))
         self.assertEqual(shown(state), [[], [], []])
+
+    def test_shared_zones_omit_their_classification(self):
+        def command(action, **data):
+            return services.command(self.campaign.pk, self.gm.pk, 'objects', {
+                'mapId': str(self.scene.pk), 'area': 'zones', 'action': action, 'data': data}, uuid.uuid4())
+
+        geometry = {'shape': 'rect', 'x': 10, 'y': 10, 'width': 50, 'height': 50}
+        command('create', geometry=geometry, type='SECRET_TYPE', tags=['SECRET_TAG'], audience={'kind': 'campaign'})
+        player, gm = (Recipient(self.campaign, user, self.scene) for user in (self.player, self.gm))
+        shown, private = player.layers()['zones'][0], gm.layers()['zones'][0]
+        self.assertEqual((private['type'], private['tags']), ('SECRET_TYPE', ['SECRET_TAG']))
+        self.assertEqual(shown, {key: value for key, value in private.items() if key not in ('type', 'tags')})
+        zone = SceneObject.objects.get(pk=shown['id'])
+        zone.data['tags'] = ['SECRET_OTHER']
+        zone.version += 1
+        zone.save()
+        player.layers()
+        player.connect()
+        self.assertEqual(len(player.layers()['zones']), 1)
+        self.assertNotIn('SECRET', player.traffic())
+        state = services.layer_state(self.campaign.pk, self.player.pk, str(self.scene.pk))
+        self.assertNotIn('SECRET', json.dumps(state, default=str))

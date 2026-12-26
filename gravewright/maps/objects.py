@@ -182,6 +182,9 @@ PLAYER_FIELDS = {
     "images": ("id", "version", "asset_id", "scene_id", "src", "natural_width", "natural_height", "x", "y",
                "rotation", "scale", "z_index", "layer", "surface", "surfacePlane", "interactionEnabled"),
 }
+# A shared zone's classification (type and tags) is authoring data.
+PLAYER_ZONE_FIELDS = ("id", "version", "geometry", "vertical", "enabled", "audience", "packageProvenance")
+
 # Kinds players receive only while the object is switched on.
 PLAYER_SWITCHED = ("lights", "particles", "shaders")
 
@@ -370,8 +373,11 @@ def layer_state(scene, who):
                 w["kind"] = "wall"
     from .zones import visible as zone_visible
     from .regions import projection as region_projection
-    result['zones'] = [{**region_projection(z),'sceneId':str(scene.pk)} for z in result['zones']
-                       if zone_visible(z,who) and (who.role == 'gm' or 'region' not in z)]
+    if who.role == 'gm':
+        result['zones'] = [{**region_projection(z), 'sceneId': str(scene.pk)} for z in result['zones']]
+    else:
+        result['zones'] = [{**{key: z[key] for key in PLAYER_ZONE_FIELDS if key in z}, 'sceneId': str(scene.pk)}
+                           for z in result['zones'] if zone_visible(z, who) and 'region' not in z]
     from .markers import visible as visible_markers
     result['markers'] = visible_markers(result['markers'], who)
     from .drawings import document as drawing_document, visible as visible_drawings
