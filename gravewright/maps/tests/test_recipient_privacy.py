@@ -143,17 +143,18 @@ class LayerPrivacyTests(TestCase):
         state = services.layer_state(self.campaign.pk, self.player.pk, str(self.scene.pk))
         self.assertEqual(shown(state), [[], [], []])
 
-    def test_shared_zones_omit_their_classification(self):
-        def command(action, **data):
-            return services.command(self.campaign.pk, self.gm.pk, 'objects', {
-                'mapId': str(self.scene.pk), 'area': 'zones', 'action': action, 'data': data}, uuid.uuid4())
+    def zone(self, action, **data):
+        return services.command(self.campaign.pk, self.gm.pk, 'objects', {
+            'mapId': str(self.scene.pk), 'area': 'zones', 'action': action, 'data': data}, uuid.uuid4())
 
+    def test_shared_zones_omit_their_classification(self):
         geometry = {'shape': 'rect', 'x': 10, 'y': 10, 'width': 50, 'height': 50}
-        command('create', geometry=geometry, type='SECRET_TYPE', tags=['SECRET_TAG'], audience={'kind': 'campaign'})
+        self.zone('create', geometry=geometry, type='SECRET_TYPE', tags=['SECRET_TAG'], audience={'kind': 'campaign'})
         player, gm = (Recipient(self.campaign, user, self.scene) for user in (self.player, self.gm))
         shown, private = player.layers()['zones'][0], gm.layers()['zones'][0]
         self.assertEqual((private['type'], private['tags']), ('SECRET_TYPE', ['SECRET_TAG']))
-        self.assertEqual(shown, {key: value for key, value in private.items() if key not in ('type', 'tags')})
+        self.assertEqual(shown, {key: private[key] for key in (
+            'id', 'version', 'geometry', 'vertical', 'enabled', 'sceneId')})
         zone = SceneObject.objects.get(pk=shown['id'])
         zone.data['tags'] = ['SECRET_OTHER']
         zone.version += 1
@@ -164,6 +165,36 @@ class LayerPrivacyTests(TestCase):
         self.assertNotIn('SECRET', player.traffic())
         state = services.layer_state(self.campaign.pk, self.player.pk, str(self.scene.pk))
         self.assertNotIn('SECRET', json.dumps(state, default=str))
+
+    def test_zone_audience_and_origin_stay_with_the_gm(self):
+        data = {'geometry': {'shape': 'circle', 'x': 50, 'y': 50, 'radius': 10},
+                'audience': {'kind': 'users', 'ids': [str(self.player.pk), str(self.gm.pk)]}}
+        zone = self.zone('create', **data)['id']
+        row = SceneObject.objects.get(pk=zone)
+        row.data['packageProvenance'] = {'packageId': 'SECRET_PACKAGE', 'providerId': None}
+        row.save()
+        player, gm = (Recipient(self.campaign, user, self.scene) for user in (self.player, self.gm))
+        private = gm.layers()['zones'][0]
+        self.assertEqual(private['audience'], data['audience'])
+        self.assertEqual(private['packageProvenance']['packageId'], 'SECRET_PACKAGE')
+        self.assertEqual(len(player.layers()['zones']), 1)
+        self.assertNotIn('SECRET', player.traffic())
+        self.assertNotIn(str(self.gm.pk), json.dumps(player.layers()['zones']))
+
+    def test_zones_reach_players_only_while_enabled(self):
+        zone = self.zone('create', geometry={'shape': 'circle', 'x': 54321, 'y': 50, 'radius': 10}, enabled=False)
+        player, gm = (Recipient(self.campaign, user, self.scene) for user in (self.player, self.gm))
+        self.assertEqual(player.layers()['zones'], [])
+        self.assertFalse(gm.layers()['zones'][0]['enabled'])
+        player.connect()
+        self.assertEqual(player.layers()['zones'], [])
+        self.assertNotIn('54321', player.traffic())
+        self.assertEqual(services.layer_state(self.campaign.pk, self.player.pk, str(self.scene.pk))['zones'], [])
+        self.zone('update', zone_id=zone['id'], expected_version=1, patch={'enabled': True})
+        self.assertEqual([row['id'] for row in player.layers()['zones']], [zone['id']])
+        self.zone('update', zone_id=zone['id'], expected_version=2, patch={'enabled': False})
+        self.assertEqual(player.layers()['zones'], [])
+        self.assertEqual(len(gm.layers()['zones']), 1)
 
 
 @override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])

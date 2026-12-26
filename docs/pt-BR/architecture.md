@@ -381,7 +381,8 @@ marcadores e zonas.
 `maps/objects.py` coordena comandos de objetos e projeções de camadas. Auxiliares
 especializados tratam desenhos, efeitos, imagens, propriedade de marcadores e
 geometria de zonas. O estado é preparado para cada destinatário: imagens na camada
-do mestre e desenhos privados são filtrados; uma barreira secreta não descoberta chega aos jogadores como uma parede
+do mestre, desenhos privados e luzes, partículas, shaders e zonas desligados são
+filtrados; uma barreira secreta não descoberta chega aos jogadores como uma parede
 comum, igual em todos os campos exceto identidade, posição e versão, e uma barreira
 invisível não descoberta é omitida, salvo se também bloquear visão ou luz. O servidor
 aplica as duas. A geometria das paredes

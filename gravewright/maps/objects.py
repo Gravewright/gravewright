@@ -182,11 +182,12 @@ PLAYER_FIELDS = {
     "images": ("id", "version", "asset_id", "scene_id", "src", "natural_width", "natural_height", "x", "y",
                "rotation", "scale", "z_index", "layer", "surface", "surfacePlane", "interactionEnabled"),
 }
-# A shared zone's classification (type and tags) is authoring data.
-PLAYER_ZONE_FIELDS = ("id", "version", "geometry", "vertical", "enabled", "audience", "packageProvenance")
+# A shared zone's classification (type and tags), who else sees it and which
+# package made it are authoring data.
+PLAYER_ZONE_FIELDS = ("id", "version", "geometry", "vertical", "enabled")
 
 # Kinds players receive only while the object is switched on.
-PLAYER_SWITCHED = ("lights", "particles", "shaders")
+PLAYER_SWITCHED = ("lights", "particles", "shaders", "zones")
 
 
 def player_entry(kind, row):
@@ -377,7 +378,7 @@ def layer_state(scene, who):
         # Audible sources reach players through the audio state, which knows the listener.
         if obj.kind == "spatialSounds" and who.role != "gm":
             continue
-        # An effect that is switched off is preparation; switching it on delivers it.
+        # A switched-off effect or zone is preparation; switching it on delivers it.
         if obj.kind in PLAYER_SWITCHED and who.role != "gm" and not obj.data.get("enabled", True):
             continue
         if obj.kind in result:
