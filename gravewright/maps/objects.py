@@ -213,6 +213,18 @@ def concealed(data):
     return data.get("presentation") in ("secret", "invisible") and not data.get("discovered")
 
 
+def set_door_state(data, state):
+    """Change a door's state; opening a secret door also discovers it.
+
+    Every path that opens a live door goes through here, so players never face an
+    open passage that their board still draws as a solid wall. Closing it again
+    does not hide it: only the GM can conceal a discovered door.
+    """
+    if state == "open" and data.get("door_state") != "open" and data.get("presentation") == "secret":
+        data["discovered"] = True
+    data["door_state"] = state
+
+
 def player_wall(row):
     """Disguise an undiscovered barrier as an ordinary wall, or leave it out.
 
@@ -538,7 +550,7 @@ def apply(scene, who, area, action, p):
                 from .blueprint_runtime import record_paused
                 record_paused(scene, who, obj, obj.data["door_state"])
             else:
-                obj.data["door_state"] = target
+                set_door_state(obj.data, target)
                 obj.version += 1
                 obj.save()
         row = door_presentation(entry(obj), private=who.role == "gm", automation_enabled=automated)
@@ -597,14 +609,16 @@ def apply(scene, who, area, action, p):
                     if area == "lights":
                         from .torches import gate_edit
                         gate_edit(scene, obj, p)
-                    if (area == "walls" and obj.data.get("kind") == "door" and obj.data.get("blueprint")
+                    if (area == "walls" and obj.data.get("kind") == "door"
                             and previous_state is not None and obj.data["door_state"] != previous_state):
                         from .blueprint_runtime import automation_paused, operate, record_paused
                         target = obj.data["door_state"]
                         obj.data["door_state"] = previous_state
-                        if automation_paused(scene):
+                        if not obj.data.get("blueprint"):
+                            set_door_state(obj.data, target)
+                        elif automation_paused(scene):
                             record_paused(scene, who, obj, target)
-                            obj.data["door_state"] = target
+                            set_door_state(obj.data, target)
                         else:
                             result = operate(scene, who, obj, target, interact=False)
                     obj.version = previous_version + 1

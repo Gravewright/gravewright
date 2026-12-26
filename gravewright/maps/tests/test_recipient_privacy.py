@@ -274,6 +274,78 @@ class ConcealedBarrierTests(TestCase):
         player.connect()
         self.assertEqual(player.layers()['walls'], [disguised])
 
+    def test_opening_a_secret_door_by_any_path_discovers_it(self):
+        from gravewright.maps import blueprint_controls
+        from gravewright.maps.tests.test_blueprint_references import aim, blueprint, execution, node
+        opener = self.wall(70, kind='door')
+
+        def update(row):
+            services.command(self.campaign.pk, self.gm.pk, 'objects', {
+                'mapId': str(self.scene.pk), 'area': 'walls', 'action': 'update',
+                'data': {'wall_id': str(row.pk), 'version': row.version, 'door_state': 'open'}}, uuid.uuid4())
+
+        def control(action, **value):
+            def run(row):
+                blueprint_controls.control(self.campaign.pk, self.gm.pk, self.scene.pk, str(row.pk), {
+                    'request_id': str(uuid.uuid4()), 'expected_version': row.version, 'action': action, **value})
+            return run
+
+        def paused(row):
+            services.command(self.campaign.pk, self.gm.pk, 'objects', {'mapId': str(self.scene.pk),
+                'area': 'automation', 'action': 'pause', 'data': {'paused': True}}, uuid.uuid4())
+            update(row)
+            services.command(self.campaign.pk, self.gm.pk, 'objects', {'mapId': str(self.scene.pk),
+                'area': 'automation', 'action': 'pause', 'data': {'paused': False}}, uuid.uuid4())
+
+        def linked(row):
+            opener.refresh_from_db()
+            opener.data['blueprint'] = blueprint(aim('interact', str(row.pk), 'open'))
+            opener.save()
+            self.door(self.player, opener)
+
+        smart = {'blueprint': blueprint({'interact': (
+            [node('act', 'state', targetState='open')], [execution('event', 'act')])})}
+        paths = {
+            'gm': (lambda row: self.door(self.gm, row), {}), 'gm smart': (lambda row: self.door(self.gm, row), smart),
+            'edit': (update, {}), 'edit smart': (update, smart), 'edit paused': (paused, smart),
+            'control': (control('state', value='open'), {'interactionEnabled': True, **smart}),
+            'control interact': (control('interact'), smart), 'linked blueprint': (linked, {}),
+        }
+        for name, (path, values) in paths.items():
+            with self.subTest(path=name):
+                secret = self.wall(500, kind='door', presentation='secret', **values)
+                player = Recipient(self.campaign, self.player, self.scene)
+                shown = lambda: next(row for row in player.layers()['walls'] if row['id'] == str(secret.pk))
+                self.assertEqual(shown()['kind'], 'wall')
+                path(secret)
+                secret.refresh_from_db()
+                self.assertEqual((secret.data['door_state'], secret.data['discovered']), ('open', True))
+                self.assertEqual((shown()['kind'], shown()['door_state']), ('door', 'open'))
+                secret.delete()
+
+    def test_only_opening_a_secret_door_discovers_it(self):
+        secret = self.wall(500, kind='door', presentation='secret')
+        for state in ('locked', 'closed'):
+            services.command(self.campaign.pk, self.gm.pk, 'objects', {
+                'mapId': str(self.scene.pk), 'area': 'walls', 'action': 'update',
+                'data': {'wall_id': str(secret.pk), 'door_state': state}}, uuid.uuid4())
+            secret.refresh_from_db()
+            self.assertFalse(secret.data['discovered'])
+        self.door(self.gm, secret)
+        self.door(self.gm, secret, 'closed')
+        secret.refresh_from_db()
+        self.assertTrue(secret.data['discovered'])
+        # The GM may conceal it again, even while it stands open.
+        self.door(self.gm, secret)
+        services.command(self.campaign.pk, self.gm.pk, 'objects', {
+            'mapId': str(self.scene.pk), 'area': 'walls', 'action': 'update',
+            'data': {'wall_id': str(secret.pk), 'discovered': False}}, uuid.uuid4())
+        self.assertEqual(Recipient(self.campaign, self.player, self.scene).layers()['walls'][0]['kind'], 'wall')
+        for other in (self.wall(600, kind='door'), self.wall(650, kind='door', presentation='invisible')):
+            self.door(self.gm, other)
+            other.refresh_from_db()
+            self.assertFalse(other.data['discovered'])
+
     def test_commands_and_links_answer_like_a_common_wall(self):
         common = self.wall()
         answers = []

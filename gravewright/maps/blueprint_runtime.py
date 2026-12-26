@@ -564,7 +564,8 @@ def element_state(row):
 
 def set_element_state(row, state):
     if row.kind == "walls":
-        row.data["door_state"] = state
+        from .objects import set_door_state
+        set_door_state(row.data, state)
     else:
         row.data[element_kind(row)]["state"] = state
 
