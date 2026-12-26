@@ -389,6 +389,13 @@ aplica as duas. A geometria das paredes
 ainda é transmitida quando necessária ao recorte de visibilidade; portanto, o
 renderizador não esconde toda a geometria do mestre do cliente.
 
+Dois indícios são aceitos como limitações conhecidas. A `version` de um objeto ou
+de um combate continua avançando quando o mestre muda algo que o destinatário não
+vê, porque as atualizações e a verificação de conflitos dependem dela; ela indica
+que algo mudou, não o quê. Na vez de um combatente oculto, os jogadores continuam
+vendo o último visível como atual. Se ele for do jogador, **Próximo** permanece
+disponível e o servidor o recusa com "It is not your turn.".
+
 `realtime/scene_stream.py` valida dimensões e gerações do viewport, agenda sugestões
 de blocos com orçamentos limitados e rejeita versões de cena antigas. Amostras do
 viewport do mestre passam por Channels para preditores de pré-carregamento por

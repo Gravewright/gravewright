@@ -369,6 +369,13 @@ omitted unless it also blocks sight or light. The server enforces both. Wall
 geometry is still transmitted when needed for visibility clipping, so do not
 describe the renderer as hiding all GM geometry from the client.
 
+Two hints are accepted as known limitations. An object's or encounter's `version`
+still advances when the GM changes something the recipient cannot see, because
+updates and conflict checks depend on it; it tells that something changed, not
+what. During a concealed combatant's turn, players keep seeing the last visible
+combatant as current. If that combatant is theirs, **Next** stays available and
+the server refuses it with "It is not your turn."
+
 `realtime/scene_stream.py` validates viewport dimensions and generations, schedules
 tile hints with bounded budgets and rejects stale scene versions. GM viewport
 samples travel through Channels to per-player prefetch brokers. WebSocket messages
