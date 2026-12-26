@@ -139,12 +139,42 @@ def condition_count(token, actor, who):
     return sum(not isinstance(row, dict) or row.get('visible_to', 'everyone') == 'everyone' for row in conditions)
 
 
+def player_order(rows, sources, row):
+    """Rebuild turn order from the visible rows, as if nobody else took part.
+
+    ``sources`` gives each row's place in the stored order. While a participant the
+    member cannot see acts, the last visible one stays current; when that one
+    belongs to the previous round, the round has not visibly advanced either.
+    Returns the displayed turn and round.
+    """
+    turn, round_number = 0, row.round
+    if rows and row.active:
+        eligible = [index for index, entry in enumerate(rows)
+                    if not entry.get('defeated') or sources[index] == row.turn] or list(range(len(rows)))
+        earlier = [index for index in eligible if sources[index] <= row.turn]
+        if earlier:
+            turn = earlier[-1]
+        elif row.round > 1:
+            turn, round_number = eligible[-1], row.round - 1
+        else:
+            # Nobody visible has acted yet: the first visible participant opens combat.
+            turn = eligible[0]
+    following = next((index % len(rows) for index in range(turn + 1, turn + len(rows))
+                      if not rows[index % len(rows)].get('defeated')), None)
+    for index, entry in enumerate(rows):
+        current = row.active and index == turn
+        entry.update(position=index + 1, current=current, is_current=current,
+                     is_next=row.active and index == following, has_acted=row.active and index < turn,
+                     can_move_up=index > 0, can_move_down=index < len(rows) - 1)
+    return turn, round_number
+
+
 @read_scope()
 def state(who, scene_id=None):
     if not scene_id:return dict(encounterId=None,active=False,round=0,turn=0,combatants=[],version=0)
     target=scene(scene_id,who);row=Encounter.objects.filter(scene=target).first()
     if not row:return dict(sceneId=str(target.pk),encounterId=None,active=False,round=0,turn=0,combatants=[],version=0,config=configuration(who))
-    rows=[]
+    rows=[];sources=[]
     next_index=next(((row.turn+offset)%len(row.combatants) for offset in range(1,len(row.combatants))
                      if not row.combatants[(row.turn+offset)%len(row.combatants)].get('defeated')),None)
     # Read each participant and its images once per projection, including tokens
@@ -179,6 +209,7 @@ def state(who, scene_id=None):
         current=row.active and index==row.turn
         # Players receive an explicit field list; stored entries never pass through whole.
         stored=entry if gm else {key:entry[key] for key in PLAYER_ENTRY_FIELDS if key in entry}
+        sources.append(index)
         rows.append({'position':len(rows)+1,'conditions_count':condition_count(token,actor,who),
             'bars':resources,
             'bar':{'value':value,'max':maximum,'percent':value/maximum*100} if controlled and maximum>0 else None,
@@ -189,8 +220,10 @@ def state(who, scene_id=None):
             'canControl':controlled,'current':current,'is_current':current,
             'can_move_up':index>0,'can_move_down':index<len(row.combatants)-1})
     # Old active encounters get a stable read-only fallback until their next start.
-    display_turn=row.turn
-    if policy:
+    display_turn=row.turn;display_round=row.round
+    if who.role!='gm':
+        display_turn,display_round=player_order(rows,sources,row)
+    elif policy:
         display_turn=next((index for index,entry in enumerate(rows) if entry['is_current']),0)
         visible_ids={entry['id'] for entry in rows}
         next_id=next((identity(row.combatants[(row.turn+offset)%len(row.combatants)])
@@ -199,7 +232,7 @@ def state(who, scene_id=None):
                       and not row.combatants[(row.turn+offset)%len(row.combatants)].get('defeated')),None)
         for entry in rows:entry['is_next']=row.active and entry['id']==next_id
     encounter_id = row.config.get('_encounter_id') or (f'legacy:{target.pk}' if row.active else None)
-    return dict(sceneId=str(target.pk),encounterId=encounter_id,active=row.active,round=row.round,turn=display_turn,combatants=rows,current_name=next((c['name'] for c in rows if c['is_current']),''),next_name=next((c['name'] for c in rows if c['is_next']),''),version=row.version,config=configuration(who, row))
+    return dict(sceneId=str(target.pk),encounterId=encounter_id,active=row.active,round=display_round,turn=display_turn,combatants=rows,current_name=next((c['name'] for c in rows if c['is_current']),''),next_name=next((c['name'] for c in rows if c['is_next']),''),version=row.version,config=configuration(who, row))
 
 
 def command(who,action,p):

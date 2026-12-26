@@ -124,3 +124,101 @@ class CombatPrivacyTests(TestCase):
         self.assertEqual(counts(player.resource('combat')), [1, 1, 2])
         player.connect()
         self.assertEqual(counts(player.resource('combat')), [1, 1, 2])
+
+    def order(self, *names):
+        """Create an encounter; an upper-case name is a participant hidden from players."""
+        rows = [self.enemy(name, shown=True, hidden=name.isupper()) for name in names]
+        self.named = dict(zip((str(row.pk) for row in rows), names))
+        return self.encounter(*rows)
+
+    def shown(self, encounter, **values):
+        for key, value in values.items():
+            setattr(encounter, key, value)
+        encounter.save()
+        state = self.state('combat', self.player)
+        rows = state['combatants']
+        current = [index for index, row in enumerate(rows) if row['is_current']]
+        self.assertEqual(current, [state['turn']])
+        self.assertEqual([row['current'] for row in rows], [row['is_current'] for row in rows])
+        self.assertEqual([row['position'] for row in rows], list(range(1, len(rows) + 1)))
+        self.assertEqual([row['has_acted'] for row in rows], [index < state['turn'] for index in range(len(rows))])
+        self.assertEqual([row['can_move_up'] for row in rows], [index > 0 for index in range(len(rows))])
+        self.assertEqual([row['can_move_down'] for row in rows], [index < len(rows) - 1 for index in range(len(rows))])
+        self.assertEqual((state['current_name'], state['next_name']),
+                         (rows[state['turn']]['name'], next((row['name'] for row in rows if row['is_next']), '')))
+        return state['round'], state['current_name'], state['next_name']
+
+    def test_hidden_turns_keep_the_last_visible_participant_current(self):
+        encounter = self.order('a', 'X', 'Y', 'b', 'Z')
+        self.assertEqual([self.shown(encounter, round=2, turn=turn) for turn in range(5)], [
+            (2, 'a', 'b'), (2, 'a', 'b'), (2, 'a', 'b'), (2, 'b', 'a'), (2, 'b', 'a')])
+
+    def test_hidden_opening_turn_does_not_advance_the_visible_round(self):
+        encounter = self.order('X', 'a', 'b')
+        self.assertEqual([self.shown(encounter, round=number, turn=turn) for number in (1, 2) for turn in range(3)], [
+            (1, 'a', 'b'), (1, 'a', 'b'), (1, 'b', 'a'), (1, 'b', 'a'), (2, 'a', 'b'), (2, 'b', 'a')])
+
+    def test_defeated_participants_do_not_become_the_last_visible_turn(self):
+        encounter = self.order('a', 'b', 'X', 'c')
+        encounter.combatants[1]['defeated'] = True
+        self.assertEqual(self.shown(encounter, round=1, turn=2), (1, 'a', 'c'))
+        # The GM may still hand the turn to a defeated participant.
+        self.assertEqual(self.shown(encounter, turn=1), (1, 'b', 'c'))
+
+    def test_only_visible_participants_or_none(self):
+        encounter = self.order('a', 'X')
+        self.assertEqual(self.shown(encounter, turn=1), (1, 'a', ''))
+        encounter = self.encounter_of_hidden_only(encounter)
+        state = self.state('combat', self.player)
+        self.assertEqual((state['combatants'], state['turn'], state['current_name'], state['next_name']), ([], 0, '', ''))
+
+    def encounter_of_hidden_only(self, encounter):
+        encounter.combatants = encounter.combatants[1:]
+        encounter.turn = 0
+        encounter.save()
+        return encounter
+
+    def test_player_sees_the_same_table_as_without_hidden_participants(self):
+        """Compare each reachable state with an encounter that never had the hidden ones."""
+        encounter = self.order('X', 'a', 'Y', 'b', 'c', 'Z')
+        volatile = {'version', 'encounterId'}
+        visible = [row for row in encounter.combatants if not self.named[row['tokenId']].isupper()]
+        full, expected = list(encounter.combatants), []
+        encounter.combatants = visible
+        for number in (1, 2):
+            for turn in range(3):
+                encounter.round, encounter.turn = number, turn
+                encounter.save()
+                expected.append({key: value for key, value in self.state('combat', self.player).items() if key not in volatile})
+        encounter.combatants = full
+        seen = []
+        for number in (1, 2):
+            for turn in range(6):
+                encounter.round, encounter.turn = number, turn
+                encounter.save()
+                state = {key: value for key, value in self.state('combat', self.player).items() if key not in volatile}
+                if not seen or seen[-1] != state:
+                    seen.append(state)
+        self.assertEqual(seen, expected)
+
+    def test_hidden_turn_stays_private_in_updates_reconnection_and_http(self):
+        encounter = self.order('a', 'X', 'b')
+        player = Recipient(self.campaign, self.player, self.scene)
+        before = player.resource('combat')
+        encounter.turn = 1
+        encounter.version += 1
+        encounter.save()
+        hidden = encounter.combatants[1]['tokenId']
+        for state in (player.resource('combat'), player.layers()['combat'], player.http('combat')):
+            self.assertEqual({**state, 'version': 0}, {**before, 'version': 0})
+        player.connect()
+        self.assertEqual({**player.resource('combat'), 'version': 0}, {**before, 'version': 0})
+        self.assertNotIn(hidden, player.traffic())
+
+    def test_gm_keeps_the_real_turn_and_round(self):
+        encounter = self.order('X', 'a')
+        encounter.round = 2
+        encounter.save()
+        state = self.state('combat')
+        self.assertEqual((state['round'], state['turn'], state['current_name'], state['next_name']), (2, 0, 'X', 'a'))
+        self.assertEqual([row['can_move_down'] for row in state['combatants']], [True, False])
