@@ -10,14 +10,14 @@ from .models import HostSettings
 
 DEFAULT_PRIVACY = {
     "enabled": False,
-    "title": "Política de Privacidade",
+    "title": "Privacy Policy",
     "content": "",
     "data_controller": "",
     "dpo_contact": "",
     "contact_email": "",
-    "legal_basis": "Consentimento, execução de contrato e legítimo interesse, conforme aplicável.",
-    "retention_policy": "Os dados são mantidos pelo tempo necessário para operar o serviço e cumprir obrigações legais.",
-    "data_subject_rights": "O titular pode solicitar acesso, correção, portabilidade, revogação de consentimento e exclusão de dados.",
+    "legal_basis": "Consent, performance of a contract and legitimate interest, as applicable.",
+    "retention_policy": "Data is kept for as long as needed to operate the service and comply with legal obligations.",
+    "data_subject_rights": "Data subjects may request access, correction, portability, withdrawal of consent and deletion of their data.",
     "applicable_laws": "",
     "data_categories": "",
     "purposes": "",
@@ -29,7 +29,6 @@ DEFAULT_PRIVACY = {
 
 
 CHANNELS = {'stable','testing','dev'}
-SUPPORTED_LOCALES = ('en',)
 
 
 def fallback(name):
@@ -45,9 +44,16 @@ def fallback(name):
     return value or getattr(settings, name)
 
 
-def read():
+def localized(privacy, messages):
+    """Show untouched default texts in the reader's language; authored text never changes."""
+    return {field: messages.get(value, value) if value and value == DEFAULT_PRIVACY.get(field) else value
+            for field, value in privacy.items()}
+
+
+def read(messages=None):
     from gravewright.modules.localization import catalogs
-    supported_locales = tuple(catalogs())
+    languages = catalogs()
+    supported_locales = tuple(languages)
     row=HostSettings.objects.filter(pk=1).first() or HostSettings()
     locale=row.default_locale or fallback('DEFAULT_LOCALE')
     if locale not in supported_locales:locale='en'
@@ -55,13 +61,14 @@ def read():
     privacy['enabled']=bool(row.privacy.get('enabled', fallback('PRIVACY_ENABLED')))
     return {'app':{'app_name':row.app_name or fallback('APP_NAME'),
                    'default_locale':locale,
-                   'supported_locales':list(supported_locales)},
+                   'supported_locales':list(supported_locales),
+                   'locale_names':{key:value['name'] for key,value in languages.items()}},
             'updates':{'core_channel':row.channel,'packages_channel':row.channel if row.channels_linked else row.packages_channel,'channels_linked':row.channels_linked},
-            'privacy':privacy}
+            'privacy':localized(privacy, messages or {})}
 
 
 @transaction.atomic
-def update(user, section, data):
+def update(user, section, data, messages=None):
     if not user.is_authenticated or user.role!='owner':raise AuthError('owner_required',403)
     if not isinstance(data,dict):raise AuthError('invalid_input')
     row,_=HostSettings.objects.select_for_update().get_or_create(pk=1)
@@ -87,6 +94,7 @@ def update(user, section, data):
     elif section=='privacy':
         if set(data)-set(DEFAULT_PRIVACY) or 'updated_at' in data:raise AuthError('invalid_input')
         privacy={**deepcopy(DEFAULT_PRIVACY),**row.privacy}
+        untouched=localized(DEFAULT_PRIVACY, messages or {})
         for field,value in data.items():
             if field=='enabled':
                 if type(value) is not bool:raise AuthError('invalid_input')
@@ -97,17 +105,18 @@ def update(user, section, data):
                 if field=='contact_email' and value:
                     try:validate_email(value)
                     except ValidationError:raise AuthError('invalid_email') from None
+                if value==untouched[field]:value=DEFAULT_PRIVACY[field]
             privacy[field]=value
         privacy['title']=privacy['title'] or DEFAULT_PRIVACY['title']
         privacy['updated_at']=timezone.now().date().isoformat()
         row.privacy=privacy
     else:raise AuthError('not_found',404)
     row.save()
-    return read()
+    return read(messages)
 
 
-def public_privacy():
-    privacy=read()['privacy']
+def public_privacy(messages=None):
+    privacy=read(messages)['privacy']
     if not privacy['enabled']:return {'enabled':False}
     return privacy
 

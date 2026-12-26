@@ -284,15 +284,17 @@ def snapshot_action(request, campaign_id, snapshot_id, action):
 @require_GET
 @owner
 def preferences(request):
+    from gravewright.modules.localization import for_request
     from .preferences import read
-    return JsonResponse(read(),headers={'Cache-Control':'no-store'})
+    return JsonResponse(read(for_request(request)['messages']),headers={'Cache-Control':'no-store'})
 
 
 @require_POST
 @owner
 def update_preferences(request,section):
+    from gravewright.modules.localization import for_request
     from .preferences import update
-    result=update(request.user,section,read_json(request))
+    result=update(request.user,section,read_json(request),for_request(request)['messages'])
     audit(request,'settings.'+section)
     return JsonResponse(result,headers={'Cache-Control':'no-store'})
 
@@ -323,5 +325,6 @@ def configuration(request):
 
 @require_GET
 def public_privacy(request):
+    from gravewright.modules.localization import for_request
     from .preferences import public_privacy as read
-    return JsonResponse(read(),headers={'Cache-Control':'no-store'})
+    return JsonResponse(read(for_request(request)['messages']),headers={'Cache-Control':'no-store'})

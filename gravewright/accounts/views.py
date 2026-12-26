@@ -31,8 +31,9 @@ def gate_response(request, *, mode=None, form=None, error=None):
         mode = ('authenticated' if request.user.is_authenticated else
                 'login' if services.configured() else 'setup')
     from gravewright.administration.preferences import public_privacy
+    from gravewright.modules.localization import for_request
     context = {
-        'privacy_policy': public_privacy(),
+        'privacy_policy': public_privacy(for_request(request)['messages']),
         'mode': mode,
         'text': MESSAGES,
         'account': request.user if request.user.is_authenticated else None,

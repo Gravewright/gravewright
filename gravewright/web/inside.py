@@ -70,8 +70,9 @@ def inside_response(request, *, section='campaigns', dialog='', campaign=None, f
         if not campaign:
             fields['system'] = rulesets[0]['systemId']
     from gravewright.administration.preferences import read as host_preferences
+    from gravewright.modules.localization import for_request
     context = {
-        'privacy_policy': host_preferences()['privacy'] if section == 'privacy' else {},
+        'privacy_policy': host_preferences(for_request(request)['messages'])['privacy'] if section == 'privacy' else {},
         # Installation settings (owner only); the account form lives in Profile.
         'configuration': _configuration() if section == 'settings' else {},
         'host_app': host_preferences()['app'] if section == 'settings' else {},

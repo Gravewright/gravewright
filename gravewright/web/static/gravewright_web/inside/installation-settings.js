@@ -131,7 +131,8 @@ export function installationSettings(root) {
     try {
       if (generalChanged) {
         await http.post('/api/admin/settings/app', { app_name: form.elements.app_name.value.trim(),
-          default_locale: form.elements.default_locale.value });
+          // The saved language may belong to a package that is missing now; keep it.
+          ...(languageChanged ? { default_locale: form.elements.default_locale.value } : {}) });
         for (const field of general) field.dataset.initial = field.value;
       }
       if (Object.keys(changes).length) {
