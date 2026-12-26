@@ -137,6 +137,11 @@ class PendingChangesTests(TestCase):
         self.assertEqual((pending['sdk'], pending['missing']), ('2.0.0', []))
         self.assertEqual(pending['removed'], {'i18n.register': '0.4.7'})
 
+    def test_a_container_reads_the_same_lists(self):
+        self.publish('0.4.6', changes('0.4.6', changes=[change('first')]))
+        with patch('gravewright.administration.updates._install_format', return_value='container'):
+            self.assertEqual([row['id'] for row in self.pending()['changes']], ['first'])
+
     def test_absent_invalid_tampered_and_unreachable_lists_are_named(self):
         self.publish('0.4.6')
         self.publish('0.4.7', b'{')
