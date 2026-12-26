@@ -48,6 +48,12 @@ def main():
                 for index in range(510):
                     window.append(f'{index}: Long diagnostic message /Gravewright São Paulo/installation/data/')
                 assert int(window.details.index('end-1c').split('.')[0]) <= 500
+            for attempt in range(20):
+                window.show_settings()
+                root.update()
+                assert root.grab_current() is window.panel, attempt
+                window.dismiss()
+                root.update()
         finally:
             window.request_close()
     print('Native launcher UI, settings, translations and small-window checks passed.')

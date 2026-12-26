@@ -227,6 +227,8 @@ class Window:
         self.dismiss()
         self.panel = ttk.Frame(self.frame, padding=24, relief='ridge', borderwidth=2)
         self.panel.place(relx=.5, rely=.5, anchor='center', relwidth=1)
+        # A panel that is not on screen yet refuses the grab and would not open.
+        self.panel.update_idletasks()
         self.panel.grab_set()
         panel = self.panel
 
