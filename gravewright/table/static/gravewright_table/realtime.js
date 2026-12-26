@@ -217,7 +217,11 @@ function receive(event) {
     send('session.pong');
   } else if (type === 'table.presence') {
     mergePatch({_onlineCount: payload.members.length});
-    if (roster && typeof payload.html === 'string') roster.innerHTML = payload.html;
+    if (roster && typeof payload.html === 'string') {
+      roster.innerHTML = payload.html;
+      // One broadcast serves every member, so each page names the roles itself.
+      for (const role of roster.querySelectorAll('.game-roster__member small, .game-roster__empty')) role.textContent = t(role.textContent);
+    }
       window.dispatchEvent(new CustomEvent('gravewright:presence', {detail:payload}));
   } else if (type === 'chat.history') {
     messages.clear(); log.replaceChildren(); renderMessages(payload.messages || []);

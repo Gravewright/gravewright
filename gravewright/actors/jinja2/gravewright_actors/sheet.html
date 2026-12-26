@@ -5,7 +5,7 @@
       <span class="actor-directory__sheet-heading"><strong></strong><small></small></span>
       <div class="gw-window__controls">
         {% for action,label,glyph in [('detach','Detach','ArrowUpRight'),('minimize','Minimize','Minus'),('close','Close character sheet','X')] %}
-        <button class="gw-window__control" type="button" data-window="{{ action }}" aria-label="{{ label }}">{{ icon(glyph) }}</button>
+        <button class="gw-window__control" type="button" data-window="{{ action }}" aria-label="{{ tr(label) }}">{{ icon(glyph) }}</button>
         {% endfor %}
       </div>
     </header>

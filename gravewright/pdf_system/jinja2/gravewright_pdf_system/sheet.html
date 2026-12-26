@@ -7,15 +7,14 @@
             <button type="button" data-pdf="save">Try saving</button>
           </div>
           <nav class="pdf-sheet__tabs" role="tablist">
-            {% for id,label,glyph in [('ficha','Character
-            sheet','FilePdf'),('token','Token','UserFocus'),('notas','Notes','Notebook')]
+            {% for id,label,glyph in [('ficha','Character sheet','FilePdf'),('token','Token','UserFocus'),('notas','Notes','Notebook')]
             %}<button
               type="button"
               class="pdf-sheet__tab"
               role="tab"
               data-tab="{{ id }}"
             >
-              {{ icon(glyph) }}<span>{{ label }}</span></button
+              {{ icon(glyph) }}<span>{{ tr(label) }}</span></button
             >{% endfor %}
           </nav>
           <section class="pdf-sheet__panel" data-panel="ficha">
@@ -39,13 +38,10 @@
                 </button>
               </div>
               <div class="pdf-sheet__bar-group">
-                {% for action,label,glyph in [('out','Zoom
-                out','MagnifyingGlassMinus'),('in','Zoom
-                in','MagnifyingGlassPlus'),('fitPage','Fit','CornersIn'),('toggleSpread','Two-page
-                view','BookOpen')] %}<button
+                {% for action,label,glyph in [('out','Zoom out','MagnifyingGlassMinus'),('in','Zoom in','MagnifyingGlassPlus'),('fitPage','Fit','CornersIn'),('toggleSpread','Two-page view','BookOpen')] %}<button
                   class="pdf-sheet__btn"
                   type="button"
-                  title="{{ label }}"
+                  title="{{ tr(label) }}"
                   data-pdf="{{ action }}"
                 >
                   {{ icon(glyph) }}</button
@@ -106,7 +102,7 @@
               <div class="pdf-sheet__map-properties" data-pdf-map-properties hidden>
                 <label><span>Field name</span><input type="text" maxlength="120" required data-pdf-map-name translate="no"></label>
                 {% for key,label in [('x','Left (%)'),('y','Top (%)'),('width','Width (%)'),('height','Height (%)')] %}
-                <label><span>{{ label }}</span><input type="number" min="{{ '0' if key in ['x','y'] else '0.1' }}" max="100" step="0.1" required data-pdf-map-property="{{ key }}"></label>
+                <label><span>{{ tr(label) }}</span><input type="number" min="{{ '0' if key in ['x','y'] else '0.1' }}" max="100" step="0.1" required data-pdf-map-property="{{ key }}"></label>
                 {% endfor %}
                 <button type="button" data-pdf-map-delete>Delete field</button>
               </div>
@@ -130,9 +126,8 @@
             hidden
           >
             <div class="pdf-sheet__images">
-              {% for kind,label in [('portrait','Portrait'),('token','Token
-              image')] %}<label class="pdf-sheet__image-picker"
-                ><span>{{ label }}</span
+              {% for kind,label in [('portrait','Portrait'),('token','Token image')] %}<label class="pdf-sheet__image-picker"
+                ><span>{{ tr(label) }}</span
                 ><img alt="" data-image="{{ kind }}" hidden /><span
                   class="pdf-sheet__image-action"
                   data-image-action="{{ kind }}"
@@ -180,12 +175,9 @@
               <h3>Token bars</h3>
 
               <div class="pdf-sheet__bar-map" data-bar-choices>
-                {% for key,label in [('bar1Value','Bar 1 ·
-                Current'),('bar1Max','Bar 1 · Maximum'),('bar2Value','Bar 2 ·
-                Current'),('bar2Max','Bar 2 ·
-                Maximum'),('initiative','Initiative'),('defense','Defense')]
+                {% for key,label in [('bar1Value','Bar 1 · Current'),('bar1Max','Bar 1 · Maximum'),('bar2Value','Bar 2 · Current'),('bar2Max','Bar 2 · Maximum'),('initiative','Initiative'),('defense','Defense')]
                 %}<label class="pdf-sheet__row"
-                  ><span>{{ label }}</span
+                  ><span>{{ tr(label) }}</span
                   ><select
                     class="pdf-sheet__select"
                     data-bar="{{ key }}"
@@ -202,8 +194,8 @@
             {% for key,label in
             [('bio','Biography'),('history','History'),('notes','Notes')] %}
             <div class="pdf-sheet__field-group">
-              <h3>{{ label }}</h3>
-              <div data-note="{{ key }}" aria-label="{{ label }}"></div>
+              <h3>{{ tr(label) }}</h3>
+              <div data-note="{{ key }}" aria-label="{{ tr(label) }}"></div>
             </div>
             {% endfor %}
           </section>

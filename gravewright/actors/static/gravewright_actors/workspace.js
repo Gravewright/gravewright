@@ -94,6 +94,7 @@ window.addEventListener("click", () => menu?.remove());
 const panel = document.getElementById("actors-panel"),
   workspace = document.getElementById("table-workspace"),
   campaign = workspace.dataset.tableId;
+const translator = createTranslator();
 const typeTranslator = createTranslator(workspace.dataset.systemId || 'gravewright');
 const labels = JSON.parse(
   document.getElementById("map-text")?.textContent || "{}",
@@ -166,7 +167,7 @@ function renderActorTypeLabel(node, type) {
     ? state.actorTypes.find(entry => entry.id === type) : type;
   const label = descriptor?.label || descriptor?.id || type;
   const translated = descriptor?.labelKey && typeTranslator.has(descriptor.labelKey);
-  node.textContent = translated ? typeTranslator.t(descriptor.labelKey) : label;
+  node.textContent = translated ? typeTranslator.t(descriptor.labelKey) : translator.t(label);
   if (translated) node.setAttribute('translate', 'no');
   else node.removeAttribute('translate');
   return node;

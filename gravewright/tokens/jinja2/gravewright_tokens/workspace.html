@@ -27,7 +27,7 @@
               {% for value,label in
               [('friendly','Friendly'),('neutral','Neutral'),('hostile','Hostile'),('unknown','Unknown')]
               %}
-              <option value="{{ value }}">{{ label }}</option>
+              <option value="{{ value }}">{{ tr(label) }}</option>
               {% endfor %}
             </select></label
           >

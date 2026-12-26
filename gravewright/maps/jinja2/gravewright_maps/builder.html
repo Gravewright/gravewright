@@ -151,7 +151,7 @@
       <div class="map-builder__panel-bar">
         <nav class="map-builder__sidebar-tabs" role="tablist" aria-label="Sidebar panels">
           {% for key, label, symbol in [('library', 'Library', 'object'), ('layers', 'Layers', 'layers'), ('selection', 'Selection', 'select')] %}
-          <button type="button" id="builder-{{ key }}-tab" role="tab" aria-controls="builder-{{ key }}-panel" data-builder-sidebar-tab="{{ key }}" aria-selected="false"{% if key == 'selection' %} hidden{% endif %}>{{ builder_icon(symbol) }}<span>{{ label }}</span></button>
+          <button type="button" id="builder-{{ key }}-tab" role="tab" aria-controls="builder-{{ key }}-panel" data-builder-sidebar-tab="{{ key }}" aria-selected="false"{% if key == 'selection' %} hidden{% endif %}>{{ builder_icon(symbol) }}<span>{{ tr(label) }}</span></button>
           {% endfor %}
         </nav>
         <button type="button" class="map-builder__icon-button map-builder__library-toggle" data-builder-library-toggle aria-expanded="true" aria-controls="builder-panel-content" aria-label="Toggle panel" title="Toggle panel">{{ icon('CaretRight') }}</button>
@@ -170,7 +170,7 @@
           </div>
           <div class="map-builder__categories" data-builder-dock-tools role="group" aria-label="Asset categories">
             {% for role, label, symbol in [('floor', 'Floor', 'floor'), ('wall', 'Walls', 'wall'), ('door', 'Doors', 'door'), ('decoration', 'Objects', 'object'), ('light', 'Lights', 'light'), ('effect', 'Effects', 'particle')] %}
-            <button type="button" class="map-builder__category" data-builder-role="{{ role }}" aria-pressed="false" aria-expanded="false" aria-controls="builder-library-content" title="{{ tr(label) }}">{{ builder_icon(symbol) }}<span>{{ label }}</span>{{ icon('CaretRight') }}</button>
+            <button type="button" class="map-builder__category" data-builder-role="{{ role }}" aria-pressed="false" aria-expanded="false" aria-controls="builder-library-content" title="{{ tr(label) }}">{{ builder_icon(symbol) }}<span>{{ tr(label) }}</span>{{ icon('CaretRight') }}</button>
             {% endfor %}
             <button type="button" class="map-builder__category" data-builder-dock-tool="region" aria-pressed="false" title="Draw region">{{ icon('Rectangle') }}<span>Region</span></button>
           </div>
@@ -314,7 +314,7 @@
               {% for value, name in [('dungeon', 'Dungeon'), ('cave', 'Cave'), ('hybrid', 'Hybrid'), ('castle', 'Castle'),
                 ('temple', 'Temple'), ('catacombs', 'Catacombs'), ('labyrinth', 'Labyrinth'), ('ruins', 'Ruins'),
                 ('forest', 'Forest'), ('city', 'City'), ('world', 'World map'), ('puzzle', 'Puzzle dungeon')] %}
-              <option value="{{ value }}">{{ name }}</option>
+              <option value="{{ value }}">{{ tr(name) }}</option>
               {% endfor %}
             </select></label>
             <label>Variant<select name="variant" data-builder-dungeon-variant></select></label>

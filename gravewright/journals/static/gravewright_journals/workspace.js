@@ -97,7 +97,7 @@ function form(name, submit) {
     el.querySelector('input')?.focus();
     return el;
 }
-function create(folderId = '') { const dialog = form('create', async (el) => { const result = await commands('create', { title: el.querySelector('[name=title]').value, folder_id: folderId, journal_type: el.querySelector('[name=type]').value }); open(result.journal_id); }); dialog.querySelector('select').onchange = e => dialog.querySelector('button[type=submit]').textContent = 'Create ' + typeLabels[e.target.value].toLocaleLowerCase(); }
+function create(folderId = '') { const dialog = form('create', async (el) => { const result = await commands('create', { title: el.querySelector('[name=title]').value, folder_id: folderId, journal_type: el.querySelector('[name=type]').value }); open(result.journal_id); }); dialog.querySelector('select').onchange = e => dialog.querySelector('button[type=submit]').textContent = t('Create ' + typeLabels[e.target.value].toLowerCase()); }
 function folderForm(parent = '', existing) {
     const el = form('folder-form', async (form) => {
         await commands(existing ? 'folder-update' : 'folder-create', { folder_id: existing?.id, parent_id: parent, name: form.querySelector('[name=name]').value, color: form.querySelector('[name=color]').value });
@@ -169,7 +169,7 @@ function tree() {
         for (const j of entries.filter(j => (j.folder_id || '') === parent)) {
             const el = clone('entry');
             el.querySelector('strong').textContent = j.title;
-            el.title = typeLabels[j.type];
+            el.title = t(typeLabels[j.type]);
             el.querySelector(':scope > svg').replaceWith(icon(typeIcons[j.type]));
             show(el.querySelector('.directory-entry__grip'), state.is_gm);
             el.addEventListener('click', () => open(j.id));
@@ -370,7 +370,7 @@ class JournalWindow {
         show(this.$('[data-filter=gm]'), this.isGM);
         show(this.$('.diary-workspace__create'), this.editing);
         show(this.$('.diary-workspace'), d.type === 'diary');
-        this.$('.journal-window__identity small').textContent = typeLabels[d.type];
+        this.$('.journal-window__identity small').textContent = t(typeLabels[d.type]);
         if (d.type === 'diary') {
             this.renderIndex();
             this.renderPage();

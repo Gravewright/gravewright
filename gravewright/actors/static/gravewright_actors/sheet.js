@@ -1,6 +1,9 @@
 import { detachWindow } from '/static/gravewright_table/window-controls.js';
 import { addShowPlayers } from '/static/gravewright_table/document-presentation.js';
 import { gravewright } from '/static/gravewright_modules/frontend-api.js';
+import { createTranslator } from '/static/gravewright_modules/i18n.js';
+
+const translator = createTranslator();
 
 /** The host owns window controls; the selected system owns the whole body. */
 export function openSheet(campaign, actor, token, gm, onClose = () => {}, {presentationTicket} = {}) {
@@ -21,9 +24,9 @@ export function openSheet(campaign, actor, token, gm, onClose = () => {}, {prese
   const heading = el.querySelector('.actor-directory__sheet-heading strong');
   const error = el.querySelector('.actor-sheet__error');
   const setTitle = name => { heading.textContent = name; el.setAttribute('aria-label', name); };
-  setTitle(metadata?.name || 'Character sheet');
+  setTitle(metadata?.name || translator.t('Character sheet'));
   el.querySelector('.actor-directory__sheet-heading small').textContent = token
-    ? token.linkMode === 'snapshot' ? 'Independent copy' : 'Linked to actor'
+    ? translator.t(token.linkMode === 'snapshot' ? 'Independent copy' : 'Linked to actor')
     : metadata?.actorType || '';
   let provider, popup, closed = false, closing = false, generation = 0;
   async function lifecycle(name) {
@@ -49,7 +52,7 @@ export function openSheet(campaign, actor, token, gm, onClose = () => {}, {prese
     }
     if (provider) return;
     if (!el.dataset.sheetProvider) {
-      root.textContent = 'Character sheet unavailable.';
+      root.textContent = translator.t('Character sheet unavailable.');
       return;
     }
     try {

@@ -7,7 +7,7 @@
 <p class="installation-settings__status" role="status" aria-live="polite" hidden></p>
 {% if configuration.obsoleteEnv %}<aside class="installation-settings__notice" data-obsolete-env><strong>{{ tr('Lines you can delete from .env') }}</strong><p>{{ tr('These settings now live here or no longer do anything. Deleting them from the .env file changes nothing.') }}</p><code translate="no">{{ configuration.obsoleteEnv|join(', ') }}</code></aside>{% endif %}
 <div class="installation-settings__tabs" role="tablist" aria-label="Settings">
-{% for key, title in tabs %}<button type="button" role="tab" id="settings-tab-{{ key }}" aria-controls="settings-panel-{{ key }}" aria-selected="{{ 'true' if loop.first else 'false' }}" tabindex="{{ '0' if loop.first else '-1' }}" data-settings-tab="{{ key }}">{{ title }}</button>{% endfor %}
+{% for key, title in tabs %}<button type="button" role="tab" id="settings-tab-{{ key }}" aria-controls="settings-panel-{{ key }}" aria-selected="{{ 'true' if loop.first else 'false' }}" tabindex="{{ '0' if loop.first else '-1' }}" data-settings-tab="{{ key }}">{{ tr(title) }}</button>{% endfor %}
 </div>
 <form class="installation-settings__form" data-installation-form novalidate>
 <section class="installation-settings__panel" role="tabpanel" id="settings-panel-general" aria-labelledby="settings-tab-general" data-settings-panel="general">

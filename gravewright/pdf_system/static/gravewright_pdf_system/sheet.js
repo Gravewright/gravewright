@@ -236,8 +236,8 @@ export function mountSheet({ root: el, window: hostWindow, campaign, actorId, to
     const loading = el.querySelector(".pdf-sheet__loading");
     show(loading, v.loading || !a);
     loading.textContent = v.loading
-      ? "Opening character sheet…"
-      : v.error || "Character sheet unavailable.";
+      ? text("Opening character sheet…")
+      : text(v.error || "Character sheet unavailable.");
     show(el.querySelector(".pdf-sheet__tabs"), !!a);
     for (const p of el.querySelectorAll(".pdf-sheet > [data-panel]"))
       show(p, !!a && p.dataset.panel === tab);
