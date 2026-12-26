@@ -1,5 +1,6 @@
 // features/selection/ui/selection-workspace.js
 import { openFormModal, modalText } from "/static/gravewright_table/form-modal.js";
+import { createTranslator } from "/static/gravewright_modules/i18n.js";
 import { sceneObjects, hit, corners, centerOf, rotationCenter, transformedPoint } from "../model/objects.js";
 import { applySelection, transformMeasures } from "../model/selection-commands.js";
 import { effects, translatedCopies } from "../../effects/model/effects.js";
@@ -323,9 +324,9 @@ function createSelection(surface, board, map, gm, api, stateAPI, measurements) {
   }
   function confirmDelete() {
     dialog?.close();
-    dialog = openFormModal(modalText("Remove scene objects", "Remover objetos da cena"), [], () => execute("delete"), { key: "scene-selection-delete", submitLabel: modalText("Remove selection", "Remover sele\xE7\xE3o") });
+    dialog = openFormModal(modalText("Remove scene objects"), [], () => execute("delete"), { key: "scene-selection-delete", submitLabel: modalText("Remove selection") });
     const text = document.createElement("p");
-    text.textContent = modalText(`Remove ${chosen().length} selected object(s)?`, `Remover ${chosen().length} objeto(s) selecionado(s)?`);
+    text.textContent = createTranslator().t("Remove {count} selected object(s)?", { count: chosen().length });
     dialog.querySelector("[data-fields]").append(text);
   }
   function context(e) {
@@ -355,8 +356,8 @@ function createSelection(surface, board, map, gm, api, stateAPI, measurements) {
     if (chosen().length === 1 && (!["image", "card", "zone"].includes(o.kind) || o.kind === "zone" && o.data.region)) add(gwText("Edit"), () => editObject(o, e));
     add("Rotate selection \u221290\xB0", () => rotate(-90));
     add("Rotate selection +90\xB0", () => rotate(90));
-    if (chosen().some((o2) => o2.kind === "image" && !isGMImage(o2.data))) add(modalText("Move to GM image layer", "Mover para camada de imagens do GM"), () => void execute("hide"));
-    if (chosen().some((o2) => o2.kind === "image" && isGMImage(o2.data) && canMoveImageToGame(o2.data))) add(modalText("Move to image layer", "Mover para camada de imagens"), () => void execute("show"));
+    if (chosen().some((o2) => o2.kind === "image" && !isGMImage(o2.data))) add(modalText("Move to GM image layer"), () => void execute("hide"));
+    if (chosen().some((o2) => o2.kind === "image" && isGMImage(o2.data) && canMoveImageToGame(o2.data))) add(modalText("Move to image layer"), () => void execute("show"));
     if (chosen().some((o2) => o2.kind === "card")) add("Flip selected cards", () => void execute("flip"));
     add("Delete selection", confirmDelete);
     document.body.append(menu);

@@ -1,3 +1,7 @@
+/**
+ * Published packages are signed with these Portuguese tags, so they stay as
+ * data: the filter keeps the original tag and only its label is translated.
+ */
 const aliases = new Map([
   ['Tradução', 'Translation'],
   ['Idiomas', 'Languages'],

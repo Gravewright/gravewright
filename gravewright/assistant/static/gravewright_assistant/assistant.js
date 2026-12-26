@@ -25,13 +25,13 @@ function element(tag, className, text) {
 }
 
 const KINDS = {
-  journal: () => modalText('Journal', 'Diário'), quest: () => modalText('Quest', 'Missão'), folder: () => modalText('Folder', 'Pasta'),
-  clock: () => modalText('Clock', 'Relógio'), clue: () => modalText('Clue', 'Pista'),
-  actor: () => modalText('NPC', 'NPC'), board_entry: () => modalText('Quest board', 'Quadro de missões'),
-  map_edit: () => modalText('Map project', 'Projeto de mapa'),
-  map_scene: () => modalText('Scene', 'Cena'),
-  map_image: () => modalText('Image', 'Imagem'),
-  image_job: () => modalText('Image generation', 'Geração de imagem'),
+  journal: () => modalText('Journal'), quest: () => modalText('Quest'), folder: () => modalText('Folder'),
+  clock: () => modalText('Clock'), clue: () => modalText('Clue'),
+  actor: () => modalText('NPC'), board_entry: () => modalText('Quest board'),
+  map_edit: () => modalText('Map project'),
+  map_scene: () => modalText('Scene'),
+  map_image: () => modalText('Image'),
+  image_job: () => modalText('Image generation'),
 };
 const FIELDS = { blueprint: 'Behavior', name: 'Name', assetId: 'Image', lever: 'Initial state', torch: 'Torch',
   presenceRadius: 'Activation radius (cells)', interactionEnabled: 'Interaction', enabled: 'Enabled', filters: 'Filters',
@@ -39,7 +39,7 @@ const FIELDS = { blueprint: 'Behavior', name: 'Name', assetId: 'Image', lever: '
   paint: 'Material', artwork: 'Visible artwork' };
 
 function choiceLabel(choice) {
-  return `${choice.cliLabel} · ${choice.label || modalText('CLI default', 'padrão da CLI')}`;
+  return `${choice.cliLabel} · ${choice.label || modalText('CLI default')}`;
 }
 
 export function openAssistant({campaignId = table?.dataset.tableId, prepare, finished, selectChanges} = {}) {
@@ -48,12 +48,12 @@ export function openAssistant({campaignId = table?.dataset.tableId, prepare, fin
   modal = element('section', 'table-form-modal gm-assistant');
   const titleId = 'gm-assistant-title';
   modal.setAttribute('aria-labelledby', titleId);
-  const header = element('header'), title = element('strong', '', modalText('GM assistant', 'Assistente do mestre'));
+  const header = element('header'), title = element('strong', '', modalText('GM assistant'));
   title.id = titleId;
-  const reset = element('button', '', modalText('New conversation', 'Nova conversa'));
+  const reset = element('button', '', modalText('New conversation'));
   const close = element('button', '', '×');
   reset.type = close.type = 'button';
-  close.setAttribute('aria-label', modalText('Close', 'Fechar'));
+  close.setAttribute('aria-label', modalText('Close'));
   header.append(title, reset, close);
   const log = element('div', 'gm-assistant__log');
   log.setAttribute('role', 'log');
@@ -61,14 +61,12 @@ export function openAssistant({campaignId = table?.dataset.tableId, prepare, fin
   const form = element('form'), input = element('textarea'), footer = element('footer');
   input.rows = 3;
   input.maxLength = 8000;
-  input.placeholder = modalText('Example: create a quest called The Drowned Bell, offered by the mayor, with 300 gold as a reward.',
-    'Exemplo: crie uma missão chamada O Sino Afogado, oferecida pelo prefeito, com 300 peças de ouro de recompensa.');
-  if (prepare) input.placeholder = modalText('Example: connect the selected lever to the exit door and test the behavior.',
-    'Exemplo: conecte a alavanca selecionada à porta de saída e teste o comportamento.');
-  input.setAttribute('aria-label', modalText('Request to the assistant', 'Pedido ao assistente'));
+  input.placeholder = modalText('Example: create a quest called The Drowned Bell, offered by the mayor, with 300 gold as a reward.');
+  if (prepare) input.placeholder = modalText('Example: connect the selected lever to the exit door and test the behavior.');
+  input.setAttribute('aria-label', modalText('Request to the assistant'));
   const model = element('select', 'gm-assistant__model');
-  model.setAttribute('aria-label', modalText('Assistant and model', 'Assistente e modelo'));
-  const send = element('button', '', modalText('Send', 'Enviar'));
+  model.setAttribute('aria-label', modalText('Assistant and model'));
+  const send = element('button', '', modalText('Send'));
   send.type = 'submit';
   footer.append(model, send);
   form.append(input, footer);
@@ -79,11 +77,11 @@ export function openAssistant({campaignId = table?.dataset.tableId, prepare, fin
     const list = element('ul', 'gm-assistant__changes');
     for (const change of message.changes) {
       const item = element('li'), label = element('span');
-      const action = change.action === 'created' ? modalText('Created', 'Criado') : modalText('Changed', 'Alterado');
+      const action = change.action === 'created' ? modalText('Created') : modalText('Changed');
       label.textContent = `${action} · ${KINDS[change.kind]?.() || change.kind}: ${change.title}`;
       item.append(label);
       if (change.open && !message.undone) {
-        const button = element('button', '', modalText('Open', 'Abrir'));
+        const button = element('button', '', modalText('Open'));
         button.type = 'button';
         button.onclick = () => {
           modal.close();
@@ -100,31 +98,31 @@ export function openAssistant({campaignId = table?.dataset.tableId, prepare, fin
       let elements = list;
       if ((change.elements || []).length > 5) {
         const row = element('li'), details = element('details');
-        details.append(element('summary', '', `${modalText('Changed elements', 'Elementos alterados')}: ${change.elements.length}`));
+        details.append(element('summary', '', `${modalText('Changed elements')}: ${change.elements.length}`));
         elements = element('ul'); details.append(elements); row.append(details); list.append(row);
       }
       for (const changed of change.elements || []) {
         const label = changed.name || modalText({floors: 'Floor', walls: 'Wall', doors: 'Door', decorations: 'Object',
           lights: 'Light', particles: 'Particles', shaders: 'Shader', regions: 'Region'}[changed.kind] || 'Map element');
-        const detail = changed.action === 'created' ? modalText('Created', 'Criado')
-          : changed.fields.map(field => field === 'artwork' ? modalText('Visible artwork', 'Aparência visível') : modalText(FIELDS[field] || field)).join(', ');
+        const detail = changed.action === 'created' ? modalText('Created')
+          : changed.fields.map(field => field === 'artwork' ? modalText('Visible artwork') : modalText(FIELDS[field] || field)).join(', ');
         elements.append(element('li', '', `${label}: ${detail}`));
       }
     }
     if (!message.undone && message.changes.some(change => change.undoable !== false)) {
       if (message.changes.some(change => change.kind === 'map_scene')) {
-        list.append(element('li', '', modalText('The scene update is not undone.', 'A atualização da cena não é desfeita.')));
+        list.append(element('li', '', modalText('The scene update is not undone.')));
       }
       if (message.changes.some(change => change.kind === 'map_image')) {
-        list.append(element('li', '', modalText('Imported images remain in the library.', 'As imagens importadas permanecem na biblioteca.')));
+        list.append(element('li', '', modalText('Imported images remain in the library.')));
       }
-      const item = element('li', 'gm-assistant__undo'), button = element('button', '', modalText('Undo this request', 'Desfazer este pedido'));
+      const item = element('li', 'gm-assistant__undo'), button = element('button', '', modalText('Undo this request'));
       button.type = 'button';
       // A second click confirms; the modal stays usable with the keyboard.
       button.onclick = async () => {
         if (button.dataset.confirm !== 'true') {
           button.dataset.confirm = 'true';
-          button.textContent = modalText('Confirm undo', 'Confirmar desfazer');
+          button.textContent = modalText('Confirm undo');
           return;
         }
         button.disabled = true;
@@ -142,8 +140,8 @@ export function openAssistant({campaignId = table?.dataset.tableId, prepare, fin
   function undone(message) {
     const node = element('div', 'gm-assistant__message gm-assistant__message--undo');
     node.append(element('p', '', message.done.length
-      ? modalText('Undone: {count} change(s).', 'Desfeito: {count} mudança(s).').replace('{count}', message.done.length)
-      : modalText('Nothing was undone.', 'Nada foi desfeito.')));
+      ? modalText('Undone: {count} change(s).').replace('{count}', message.done.length)
+      : modalText('Nothing was undone.')));
     for (const skip of message.skipped || []) node.append(element('p', '', `${skip.title}: ${modalText(skip.reason)}`));
     return node;
   }
@@ -156,9 +154,7 @@ export function openAssistant({campaignId = table?.dataset.tableId, prepare, fin
     log.replaceChildren();
     const messages = [...(state.messages || [])];
     if (pending) messages.push({role: 'gm', text: pending});
-    if (!messages.length) log.append(element('p', 'gm-assistant__empty', modalText(
-      'Ask for something to prepare in this campaign. Changes appear on the table as soon as they are made.',
-      'Peça algo para preparar nesta campanha. As mudanças aparecem na mesa assim que são feitas.')));
+    if (!messages.length) log.append(element('p', 'gm-assistant__empty', modalText('Ask for something to prepare in this campaign. Changes appear on the table as soon as they are made.')));
     for (const message of messages) {
       if (message.role === 'undo') { log.append(undone(message)); continue; }
       // Fixed server messages are translated; CLI output and replies are shown as written.
@@ -168,7 +164,7 @@ export function openAssistant({campaignId = table?.dataset.tableId, prepare, fin
       log.append(node);
     }
     busy = Boolean(state.busy || pending);
-    if (busy) log.append(element('p', 'gm-assistant__message gm-assistant__message--working', modalText('Working…', 'Trabalhando…')));
+    if (busy) log.append(element('p', 'gm-assistant__message gm-assistant__message--working', modalText('Working…')));
     send.disabled = reset.disabled = input.disabled = model.disabled = busy;
     log.scrollTop = log.scrollHeight;
     clearTimeout(poll);

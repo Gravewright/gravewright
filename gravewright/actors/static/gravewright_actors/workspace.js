@@ -129,7 +129,7 @@ function form(id, title, save) {
   const footer = document.createElement('footer');
   const cancel = document.createElement('button');
   cancel.type = 'button';
-  cancel.textContent = modalText('Cancel', 'Cancelar');
+  cancel.textContent = modalText('Cancel');
   footer.append(cancel, el.querySelector('[type=submit]'));
   el.append(footer);
   let saving = false;
@@ -258,9 +258,9 @@ async function open(actor, token) {
   });
 }
 function remove(actor) {
-  const el = openFormModal(modalText('Remove character','Remover personagem'), [], () => command('actor.delete', {id:actor.id}), {key:'actor-delete:'+actor.id,submitLabel:modalText('Delete','Excluir')});
+  const el = openFormModal(modalText('Remove character'), [], () => command('actor.delete', {id:actor.id}), {key:'actor-delete:'+actor.id,submitLabel:modalText('Delete')});
   const text = document.createElement('p');
-  text.textContent = modalText('Remove ','Remover ') + actor.name + '?';
+  text.textContent = modalText('Remove ') + actor.name + '?';
   el.querySelector('[data-fields]').append(text);
 }
 function paint() {

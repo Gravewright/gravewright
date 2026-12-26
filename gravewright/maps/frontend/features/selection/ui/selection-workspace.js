@@ -1,4 +1,5 @@
 import {openFormModal,modalText} from '/static/gravewright_table/form-modal.js';
+import {createTranslator} from '/static/gravewright_modules/i18n.js';
 import {sceneObjects,hit,corners,centerOf,rotationCenter,transformedPoint} from '../model/objects.js';
 import {applySelection,transformMeasures} from '../model/selection-commands.js';
 import {effects,translatedCopies} from '../../effects/model/effects.js';
@@ -118,8 +119,8 @@ export function createSelection(surface,board,map,gm,api,stateAPI,measurements){
  async function paste(){if(!active()||!clipboard.some(inWorkspace)||busy)return;busy=true;try{for(const area of ['effects','light-selection']){const rows=translatedCopies(clipboard.filter(inWorkspace),lastPoint).filter(o=>(o.kind==='light')===(area==='light-selection'));if(rows.length)await api.command(area,'paste',{effects:rows});}await api.read();}catch(error){notice.textContent=error.message;notice.hidden=false;}finally{busy=false;}}
  function confirmDelete(){
   dialog?.close();
-  dialog=openFormModal(modalText('Remove scene objects','Remover objetos da cena'),[],()=>execute('delete'),{key:'scene-selection-delete',submitLabel:modalText('Remove selection','Remover seleção')});
-  const text=document.createElement('p');text.textContent=modalText(`Remove ${chosen().length} selected object(s)?`,`Remover ${chosen().length} objeto(s) selecionado(s)?`);
+  dialog=openFormModal(modalText('Remove scene objects'),[],()=>execute('delete'),{key:'scene-selection-delete',submitLabel:modalText('Remove selection')});
+  const text=document.createElement('p');text.textContent=createTranslator().t('Remove {count} selected object(s)?',{count:chosen().length});
   dialog.querySelector('[data-fields]').append(text);
  }
  function context(e){if(!active()||ignored(e))return;const o=pick(point(e));if(!o||o.kind==='token'&&!mixed())return;stop(e);cancel();lastPoint=point(e);if(!selected.includes(o.key))select([o.key]);menu=document.createElement('menu');menu.className='directory-context-menu gw-folder-menu';menu.style.position='fixed';menu.style.left=`${e.clientX}px`;menu.style.top=`${e.clientY}px`;
@@ -128,8 +129,8 @@ export function createSelection(surface,board,map,gm,api,stateAPI,measurements){
   if(clipboard.length)add('Paste lights and effects',()=>void paste());
   if(chosen().length===1&&(!['image','card','zone'].includes(o.kind)||o.kind==='zone'&&o.data.region))add(gwText('Edit'),()=>editObject(o,e));
   add('Rotate selection −90°',()=>rotate(-90));add('Rotate selection +90°',()=>rotate(90));
-  if(chosen().some(o=>o.kind==='image'&&!isGMImage(o.data)))add(modalText('Move to GM image layer','Mover para camada de imagens do GM'),()=>void execute('hide'));
-  if(chosen().some(o=>o.kind==='image'&&isGMImage(o.data)&&canMoveImageToGame(o.data)))add(modalText('Move to image layer','Mover para camada de imagens'),()=>void execute('show'));
+  if(chosen().some(o=>o.kind==='image'&&!isGMImage(o.data)))add(modalText('Move to GM image layer'),()=>void execute('hide'));
+  if(chosen().some(o=>o.kind==='image'&&isGMImage(o.data)&&canMoveImageToGame(o.data)))add(modalText('Move to image layer'),()=>void execute('show'));
   if(chosen().some(o=>o.kind==='card'))add('Flip selected cards',()=>void execute('flip'));
   add('Delete selection',confirmDelete);document.body.append(menu);
  }

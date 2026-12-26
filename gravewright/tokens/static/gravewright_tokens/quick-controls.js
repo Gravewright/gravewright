@@ -161,7 +161,7 @@ export function quickControls(surface, { campaign, gm, command, read, openSheet,
     form.append(name, kind, add);
     const description = element('textarea', 'token-quick-controls__description');
     description.maxLength = 4000; description.rows = 2;
-    description.placeholder = document.documentElement.lang === 'pt-BR' ? 'Descrição do efeito' : document.documentElement.lang === 'es' ? 'Descripción del efecto' : 'Effect description';
+    description.placeholder = t('Effect description');
     description.setAttribute('aria-label', description.placeholder);
     form.append(description);
     const getDuration = conditionDurationFields(form);

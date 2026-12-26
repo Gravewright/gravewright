@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { activeSystemPackage, tablePackages } from '../../gravewright/modules/static/gravewright_modules/table-packages.js';
 
 const dice = { id: 'dice', version: '1' };
@@ -37,7 +38,12 @@ test('compendium modules for another system are listed only while selected', () 
 });
 test('activation failures are explained in the interface language', async () => {
   const { activationMessage } = await import('../../gravewright/modules/static/gravewright_modules/table-packages.js');
-  assert.match(activationMessage({ code: 'system_required' }, 'pt-BR'), /exige outro sistema/);
-  assert.match(activationMessage({ code: 'incompatible_content' }, 'es'), /tipos de documento/);
-  assert.match(activationMessage({ code: 'unexpected' }, 'en'), /could not be changed/);
+  const show = (code, locale) => {
+    const messages = locale === 'en' ? {} : JSON.parse(readFileSync(new URL(`../fixtures/locales/${locale}.json`, import.meta.url), 'utf8'));
+    globalThis.window = Object.assign(new EventTarget(), { gravewrightLocale: { id: locale, messages } });
+    try { return activationMessage({ code }); } finally { delete globalThis.window; }
+  };
+  assert.match(show('system_required', 'pt-BR'), /exige outro sistema/);
+  assert.match(show('incompatible_content', 'es'), /tipos de documento/);
+  assert.match(show('unexpected', 'en'), /could not be changed/);
 });

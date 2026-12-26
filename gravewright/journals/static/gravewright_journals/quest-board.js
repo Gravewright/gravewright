@@ -3,9 +3,9 @@ import { openFormModal, modalText } from '/static/gravewright_table/form-modal.j
 import { writeReference } from '/static/gravewright_table/references.js';
 import { rpgIcon } from '/static/gravewright_web/rpg-icons.js';
 
-const label = (en, pt) => window.gravewrightLocale?.messages?.text?.[en] || modalText(en, pt);
+const label = modalText;
 const statuses = ['available','active','completed','draft','failed','archived'];
-const names = () => ({available:label('Available','Disponível'),active:label('In progress','Em andamento'),completed:label('Completed','Concluída'),draft:label('Draft','Rascunho'),failed:label('Failed','Fracassada'),archived:label('Archived','Arquivada')});
+const names = () => ({available:label('Available'),active:label('In progress'),completed:label('Completed'),draft:label('Draft'),failed:label('Failed'),archived:label('Archived')});
 const node = (tag, cls, value) => { const el=document.createElement(tag);el.className=cls||'';if(value!==undefined)el.textContent=value;return el; };
 const button = (title, fn) => {const el=node('button','journal-button',title);el.type='button';el.onclick=fn;return el;};
 
@@ -22,27 +22,27 @@ export function renderBoard(w, host, state, open) {
     }
     const header=node('header','quest-board__toolbar');
     if(editable){
-        header.append(button(label('New quest','Nova missão'),()=>{
-            openFormModal(label('New quest','Nova missão'),[{name:'title',label:label('Name','Nome'),required:true,maxlength:120}],async form=>{
+        header.append(button(label('New quest'),()=>{
+            openFormModal(label('New quest'),[{name:'title',label:label('Name'),required:true,maxlength:120}],async form=>{
                 const result=await run('board-create',{title:form.elements.title.value});
-                if(!result)throw Error(label('Could not create the quest.','Não foi possível criar a missão.'));
+                if(!result)throw Error(label('Could not create the quest.'));
                 open(result.created_quest_id);
             },{key:'board-new-quest:'+w.draft.id});
         }));
         if(w.editing){
-            const select=node('select','journal-input');select.setAttribute('aria-label',label('Link existing quest','Vincular missão existente'));
-            select.add(new Option(label('Choose a quest','Escolher missão'),''));
+            const select=node('select','journal-input');select.setAttribute('aria-label',label('Link existing quest'));
+            select.add(new Option(label('Choose a quest'),''));
             for(const quest of state.journals.filter(q=>q.type==='quest'&&q.can_open!==false&&!entries.some(e=>e.quest_id===q.id)))select.add(new Option(quest.title,quest.id));
-            const link=button(label('Link','Vincular'),()=>void run('board-add',{quest_id:select.value}));link.disabled=true;
+            const link=button(label('Link'),()=>void run('board-add',{quest_id:select.value}));link.disabled=true;
             select.onchange=()=>link.disabled=!select.value;header.append(select,link);
         }
     }
     host.append(header);
     if(!entries.length){
         const empty=node('div','quest-board__empty');empty.setAttribute('role','status');
-        empty.append(node('strong','',label('No quests yet','Nenhuma missão por aqui')));
-        if(editable)empty.append(node('p','',label('Create a quest to add it to this board.','Crie uma missão para adicioná-la a este quadro.')));
-        else empty.append(node('p','',label('Quests will appear here when available.','As missões aparecerão aqui quando estiverem disponíveis.')));
+        empty.append(node('strong','',label('No quests yet')));
+        if(editable)empty.append(node('p','',label('Create a quest to add it to this board.')));
+        else empty.append(node('p','',label('Quests will appear here when available.')));
         empty.prepend(rpgIcon('quest'));host.append(empty);return;
     }
     const wall=node('div','quest-board__wall');host.append(wall);
@@ -64,17 +64,17 @@ export function renderBoard(w, host, state, open) {
         }
         const title=button(card.title,()=>open(entry.quest_id));title.className='quest-board__title';heading.append(title);
         if(canEdit){
-            const select=node('select','journal-input quest-board__status-control');select.setAttribute('aria-label',label('Quest status','Estado da missão'));
+            const select=node('select','journal-input quest-board__status-control');select.setAttribute('aria-label',label('Quest status'));
             for(const status of statuses)select.add(new Option(labels[status],status));select.value=card.status;
             select.onchange=async()=>{select.disabled=true;const result=await run('status',{journal_id:entry.quest_id,status:select.value,version:entry.version});if(!result){select.value=card.status;select.disabled=false;}};heading.append(select);
         }else heading.append(node('small','quest-board__status-badge',labels[card.status]||card.status));
-        if(entry.pinned)body.append(node('small','',label('Pinned','Fixada')));
+        if(entry.pinned)body.append(node('small','',label('Pinned')));
         if(card.summary)body.append(node('p','quest-board__summary',card.summary));
         const facts=[card.location,card.giver].filter(Boolean);if(facts.length)body.append(node('small','quest-board__metadata',facts.join(' · ')));
         if(card.objectives.length){
             const completed=card.objectives.filter(o=>o.completed).length;
-            const progress=node('div','quest-board__progress');progress.append(node('strong','',label('Objectives','Objetivos')),node('span','',`${completed}/${card.objectives.length}`));body.append(progress);
-            const meter=node('progress','quest-board__meter');meter.max=card.objectives.length;meter.value=completed;meter.setAttribute('aria-label',label('Objectives','Objetivos'));body.append(meter);
+            const progress=node('div','quest-board__progress');progress.append(node('strong','',label('Objectives')),node('span','',`${completed}/${card.objectives.length}`));body.append(progress);
+            const meter=node('progress','quest-board__meter');meter.max=card.objectives.length;meter.value=completed;meter.setAttribute('aria-label',label('Objectives'));body.append(meter);
             const list=node('ul','quest-board__objectives');body.append(list);
             for(const objective of card.objectives){
                 const li=node('li');li.classList.toggle('quest-board__objective--done',objective.completed);
@@ -87,24 +87,24 @@ export function renderBoard(w, host, state, open) {
         for(const actor of card.assignees||[])assigned.append(button(actor.name,()=>window.gravewrightActors?.open(actor.id)));
         const actions=node('footer','quest-board__quick-actions');body.append(actions);
         if(canEdit){
-            actions.append(button(label('Assign characters','Responsáveis'),async()=>{
+            actions.append(button(label('Assign characters'),async()=>{
                 try{
                     const data=await gravewright.actors.state();const actors=data.actors.filter(a=>a.canOpen!==false);
-                    const modal=openFormModal(label('Assign characters','Responsáveis'),actors.map((a,i)=>({name:'actor_'+i,type:'checkbox',label:a.name,value:(card.assignees||[]).some(v=>v.id===a.id)})),async form=>{
+                    const modal=openFormModal(label('Assign characters'),actors.map((a,i)=>({name:'actor_'+i,type:'checkbox',label:a.name,value:(card.assignees||[]).some(v=>v.id===a.id)})),async form=>{
                         const result=await run('assign',{journal_id:entry.quest_id,version:entry.version,assignees:actors.filter((_,i)=>form.elements['actor_'+i].checked).map(a=>a.id)});
-                        if(!result)throw Error(label('Could not save the change.','Não foi possível salvar a alteração.'));
+                        if(!result)throw Error(label('Could not save the change.'));
                     },{key:'quest-assignees:'+entry.quest_id});
                     modal.classList.add('quest-assignees-modal');
                 }catch(error){w.error(error.message);}
             }));
         }
         for(const location of card.locations||[]){
-            const locate=button(label('Locate on map','Localizar no mapa'),()=>window.dispatchEvent(new CustomEvent('gravewright:locate-journal-marker',{detail:{sceneId:location.sceneId,pinId:location.pinId}})));
+            const locate=button(label('Locate on map'),()=>window.dispatchEvent(new CustomEvent('gravewright:locate-journal-marker',{detail:{sceneId:location.sceneId,pinId:location.pinId}})));
             locate.title=location.sceneName;actions.append(locate);
         }
         if(w.editing&&editable){
-            actions.append(button(entry.pinned?label('Unpin','Desafixar'):label('Pin','Fixar'),()=>void run('board-pin',{quest_id:entry.quest_id,pinned:!entry.pinned})));
-            actions.append(button(label('Unlink','Desvincular'),()=>void run('board-remove',{quest_id:entry.quest_id})));
+            actions.append(button(entry.pinned?label('Unpin'):label('Pin'),()=>void run('board-pin',{quest_id:entry.quest_id,pinned:!entry.pinned})));
+            actions.append(button(label('Unlink'),()=>void run('board-remove',{quest_id:entry.quest_id})));
         }
         const assignButton=actions.querySelector('button');
         if(canEdit&&assignButton)assignButton.prepend(rpgIcon('assignees'));

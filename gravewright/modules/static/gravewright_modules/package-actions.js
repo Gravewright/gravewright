@@ -1,4 +1,6 @@
-const label = (en, pt, es) => document.documentElement.lang.startsWith('pt') ? pt : document.documentElement.lang.startsWith('es') ? es : en;
+import { createTranslator } from './i18n.js';
+
+const label = source => createTranslator().t(source);
 
 function confirmRemoval(pkg, preview) {
   if (!preview.tables.length) return Promise.resolve(true);
@@ -14,21 +16,21 @@ function confirmRemoval(pkg, preview) {
     const scrim = document.createElement('div');
     scrim.className = 'package-removal';
     scrim.innerHTML = '<section role="dialog" aria-modal="true" aria-labelledby="package-removal-title" aria-describedby="package-removal-message"><h2 id="package-removal-title"></h2><p id="package-removal-message"></p><ul></ul><p data-system-warning hidden></p><p data-question></p><footer><button type="button" data-cancel></button><button type="button" data-remove></button></footer></section>';
-    scrim.querySelector('h2').textContent = label('Remove ', 'Remover ', 'Eliminar ') + (pkg.name || pkg.id);
+    scrim.querySelector('h2').textContent = label('Remove ') + (pkg.name || pkg.id);
     scrim.querySelector('#package-removal-message').textContent = preview.system
-      ? label('This system is used by these tables:', 'Este sistema está sendo usado nas seguintes mesas:', 'Este sistema se usa en estas mesas:')
-      : label('This module is used by these tables:', 'Este módulo está sendo usado nas seguintes mesas:', 'Este módulo se usa en estas mesas:');
+      ? label('This system is used by these tables:')
+      : label('This module is used by these tables:');
     for (const table of preview.tables) {
       const item = document.createElement('li'); item.textContent = table.name;
       scrim.querySelector('ul').append(item);
     }
     const warning = scrim.querySelector('[data-system-warning]');
     warning.hidden = !preview.resetsSystem;
-    warning.textContent = label('Tables using this system will use Gravewright PDF System.', 'As mesas que usam este sistema passarão a usar Gravewright PDF System.', 'Las mesas que usan este sistema pasarán a usar Gravewright PDF System.');
-    scrim.querySelector('[data-question]').textContent = label('Remove it anyway?', 'Deseja remover mesmo assim?', '¿Eliminar de todos modos?');
+    warning.textContent = label('Tables using this system will use Gravewright PDF System.');
+    scrim.querySelector('[data-question]').textContent = label('Remove it anyway?');
     const cancel = scrim.querySelector('[data-cancel]'), remove = scrim.querySelector('[data-remove]');
-    cancel.textContent = label('Cancel', 'Cancelar', 'Cancelar');
-    remove.textContent = label('Remove', 'Remover', 'Eliminar');
+    cancel.textContent = label('Cancel');
+    remove.textContent = label('Remove');
     function close(confirmed) { scrim.remove(); resolve(confirmed); setTimeout(() => previous?.focus(), 0); }
     cancel.onclick = () => close(false);
     remove.onclick = () => close(true);
@@ -72,10 +74,10 @@ async function awaitRestart(http) {
     try { progress = (await http.get('/api/admin/status')).updates.automatic; }
     catch { signal?.throwIfAborted(); continue; }
     if (progress.busy) continue;
-    if (progress.stage !== 'complete') throw Error(label('Module operation failed.', 'Falha ao alterar o módulo.', 'Error al modificar el módulo.'));
+    if (progress.stage !== 'complete') throw Error(label('Module operation failed.'));
     return;
   }
-  throw Error(label('The server is still restarting.', 'O servidor ainda está reiniciando.', 'El servidor sigue reiniciándose.'));
+  throw Error(label('The server is still restarting.'));
 }
 
 export async function packageAction(http, pkg, action) {

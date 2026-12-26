@@ -21,7 +21,7 @@ const panel=name=>document.querySelector(`[data-native-directory="${name}"]`);
 function notify(name,error){const node=panel(name)?.querySelector('[data-error]');if(node){node.hidden=!error;node.textContent=error?.message||'';}}
 async function refresh(name){const requestedScene=scene;const data=await gravewright[name].state({sceneId:scene});if(name==='combat'&&requestedScene!==scene)return states[name];states[name]=data;render(name);return data;}
 async function command(name,action,data){
- if(pending[name])throw Error(modalText('Wait for the current change to finish.','Aguarde a alteração atual terminar.'));
+ if(pending[name])throw Error(modalText('Wait for the current change to finish.'));
  pending[name]=true;notify(name);
  panel(name)?.querySelectorAll('button,input,select').forEach(el=>el.disabled=true);
  try{const result=await executeNative(gravewright,name,action,{sceneId:scene,...data});await refresh(name);return result;}
@@ -43,10 +43,10 @@ function alphabeticalEntries(entries,label=entry=>entry.name){
 function createItem(item,folderId=''){
  const types=states.items?.types||[];
  let created;
- const el=dialog(item?item.name:modalText('Create item','Criar item'),[
-  {name:'name',label:modalText('Name','Nome'),value:item?.name,required:true},
-  {name:'type',label:modalText('Type','Tipo'),value:item?.type||types[0]?.id||'',required:true,options:item?[{value:item.type,label:itemTypeLabel(item.type)}]:alphabeticalEntries(types,entry=>itemTypeLabel(entry.id)).map(t=>({value:t.id,label:itemTypeLabel(t.id)}))}
- ],async form=>{const result=await command('items',item?'update':'create',{id:item?.id,version:item?.version,name:form.elements.name.value,type:form.elements.type.value,...(!item?{folderId}:{})});if(!item)created=result.item||states.items.items.find(entry=>entry.id===result.id);},{key:item?'item:'+item.id:'item:create',...(!item?{submitLabel:modalText('Create item','Criar item')}:{})});
+ const el=dialog(item?item.name:modalText('Create item'),[
+  {name:'name',label:modalText('Name'),value:item?.name,required:true},
+  {name:'type',label:modalText('Type'),value:item?.type||types[0]?.id||'',required:true,options:item?[{value:item.type,label:itemTypeLabel(item.type)}]:alphabeticalEntries(types,entry=>itemTypeLabel(entry.id)).map(t=>({value:t.id,label:itemTypeLabel(t.id)}))}
+ ],async form=>{const result=await command('items',item?'update':'create',{id:item?.id,version:item?.version,name:form.elements.name.value,type:form.elements.type.value,...(!item?{folderId}:{})});if(!item)created=result.item||states.items.items.find(entry=>entry.id===result.id);},{key:item?'item:'+item.id:'item:create',...(!item?{submitLabel:modalText('Create item')}:{})});
  if(!item)el.addEventListener('close',()=>{if(created)itemSheet(created);},{once:true});
  if(item)el.querySelector('[name=type]').disabled=true;
  if(item)el.setDefaultVisible=visible=>{
@@ -54,7 +54,7 @@ function createItem(item,folderId=''){
   el.querySelector(':scope > form > footer').hidden=!visible;
  };
  if(!item&&!types.length){
-  const message=document.createElement('p');message.textContent=modalText('Enable a system that provides item types to create items.','Ative um sistema que forneça tipos de itens para criá-los.');
+  const message=document.createElement('p');message.textContent=modalText('Enable a system that provides item types to create items.');
   el.querySelector('[data-fields]').append(message);el.querySelector('[type=submit]').disabled=true;
  }
  return el;
@@ -96,16 +96,16 @@ document.addEventListener('keydown',event=>{
  event.preventDefault();const choices=[...itemMenu.querySelectorAll('button')],index=choices.indexOf(document.activeElement);
  choices[event.key==='Home'?0:event.key==='End'?choices.length-1:(index+(event.key==='ArrowDown'?1:-1)+choices.length)%choices.length]?.focus();
 });
-function confirmItemRemoval(item){const modal=dialog(modalText('Delete item','Excluir item'),[],()=>command('items','delete',{id:item.id,version:item.version}),{key:'item:delete:'+item.id,submitLabel:modalText('Delete','Excluir')});const message=document.createElement('p');message.textContent=modalText('Delete this item?','Excluir este item?')+' '+item.name;modal.querySelector('[data-fields]').append(message);}
-function folderChoices(){return [{value:'',label:modalText('No folder','Sem pasta')},...alphabeticalEntries(states.items?.folders||[]).map(folder=>({value:folder.id,label:folder.name}))];}
-function moveItem(item){return dialog(modalText('Move to folder','Mover para pasta'),[{name:'folder',label:modalText('Folder','Pasta'),value:item.folderId||'',options:folderChoices()}],form=>command('items','update',{id:item.id,version:item.version,folderId:form.elements.folder.value}),{key:'item:move:'+item.id});}
+function confirmItemRemoval(item){const modal=dialog(modalText('Delete item'),[],()=>command('items','delete',{id:item.id,version:item.version}),{key:'item:delete:'+item.id,submitLabel:modalText('Delete')});const message=document.createElement('p');message.textContent=modalText('Delete this item?')+' '+item.name;modal.querySelector('[data-fields]').append(message);}
+function folderChoices(){return [{value:'',label:modalText('No folder')},...alphabeticalEntries(states.items?.folders||[]).map(folder=>({value:folder.id,label:folder.name}))];}
+function moveItem(item){return dialog(modalText('Move to folder'),[{name:'folder',label:modalText('Folder'),value:item.folderId||'',options:folderChoices()}],form=>command('items','update',{id:item.id,version:item.version,folderId:form.elements.folder.value}),{key:'item:move:'+item.id});}
 function itemActions(item){
- const entries=[[modalText(item.canEdit?'Edit':'Open item sheet',item.canEdit?'Editar':'Abrir ficha do item'),'edit',()=>itemSheet(item)]];
- if(gm)entries.push([modalText('Duplicate','Duplicar'),'copy',()=>command('items','duplicate',{id:item.id,version:item.version,name:item.name+' '+modalText('copy','cópia')})],[modalText('Move to folder','Mover para pasta'),'move',()=>moveItem(item)],[modalText('Permissions','Permissões'),'permissions',()=>permission(item)],[modalText('Delete','Excluir'),'delete',()=>confirmItemRemoval(item),true]);
+ const entries=[[modalText(item.canEdit?'Edit':'Open item sheet'),'edit',()=>itemSheet(item)]];
+ if(gm)entries.push([modalText('Duplicate'),'copy',()=>command('items','duplicate',{id:item.id,version:item.version,name:item.name+' '+modalText('copy')})],[modalText('Move to folder'),'move',()=>moveItem(item)],[modalText('Permissions'),'permissions',()=>permission(item)],[modalText('Delete'),'delete',()=>confirmItemRemoval(item),true]);
  return entries;
 }
 function itemFolderForm(parentId='',existing){
- return dialog(modalText(existing?'Edit folder':'Create folder',existing?'Editar pasta':'Criar pasta'),[{name:'name',label:modalText('Name','Nome'),value:existing?.name,required:true},{name:'color',label:modalText('Color','Cor'),value:existing?.color||'#c9a44c',type:'color'}],async form=>{
+ return dialog(modalText(existing?'Edit folder':'Create folder'),[{name:'name',label:modalText('Name'),value:existing?.name,required:true},{name:'color',label:modalText('Color'),value:existing?.color||'#c9a44c',type:'color'}],async form=>{
   await command('items',existing?'folder-update':'folder-create',{id:existing?.id,name:form.elements.name.value,color:form.elements.color.value,parentId:existing?.parentId||parentId});
   if(!existing&&parentId){
    closedItemFolders.delete(parentId);
@@ -115,25 +115,25 @@ function itemFolderForm(parentId='',existing){
  },{key:existing?'item:folder:'+existing.id:'item:folder-create'});
 }
 function itemFolderActions(folder){return [
- [modalText('Create item','Criar item'),'create',()=>createItem(undefined,folder.id)],
- [modalText('Create subfolder','Criar subpasta'),'folder-create',()=>itemFolderForm(folder.id)],
- [modalText('Edit folder','Editar pasta'),'edit',()=>itemFolderForm('',folder)],
- [modalText('Permissions','Permissões'),'permissions',()=>openPermissions('item-folders',folder.id,{onSave:()=>refresh('items')})],
- [modalText('Delete folder','Excluir pasta'),'delete',()=>{const modal=dialog(modalText('Delete folder','Excluir pasta'),[],()=>command('items','folder-delete',{id:folder.id}),{key:'item:folder-delete:'+folder.id,submitLabel:modalText('Delete','Excluir')});const message=document.createElement('p');message.textContent=modalText('Delete this folder? Its items and subfolders will move to the directory.','Excluir esta pasta? Seus itens e subpastas serão movidos para o diretório.');modal.querySelector('[data-fields]').append(message);},true],
+ [modalText('Create item'),'create',()=>createItem(undefined,folder.id)],
+ [modalText('Create subfolder'),'folder-create',()=>itemFolderForm(folder.id)],
+ [modalText('Edit folder'),'edit',()=>itemFolderForm('',folder)],
+ [modalText('Permissions'),'permissions',()=>openPermissions('item-folders',folder.id,{onSave:()=>refresh('items')})],
+ [modalText('Delete folder'),'delete',()=>{const modal=dialog(modalText('Delete folder'),[],()=>command('items','folder-delete',{id:folder.id}),{key:'item:folder-delete:'+folder.id,submitLabel:modalText('Delete')});const message=document.createElement('p');message.textContent=modalText('Delete this folder? Its items and subfolders will move to the directory.');modal.querySelector('[data-fields]').append(message);},true],
  ];}
 function localizeItems(){
  const target=panel('items');if(!target)return;
- const heading=target.querySelector('.game-panel__title');heading?.replaceChildren(itemIcon('item'),document.createTextNode(modalText('Items','Itens')));
- const close=target.querySelector('[data-close]');close?.setAttribute('aria-label',modalText('Close','Fechar'));
- for(const [attribute,label,pt,glyph]of [['data-create','Create item','Criar item','create'],['data-folder','Create folder','Criar pasta','folder-create']])target.querySelector('['+attribute+']')?.replaceChildren(itemIcon(glyph),document.createTextNode(modalText(label,pt)));
- const search=target.querySelector('input[type=search]');if(search){search.placeholder=modalText('Search items','Pesquisar itens');search.setAttribute('aria-label',modalText('Search items','Pesquisar itens'));}
+ const heading=target.querySelector('.game-panel__title');heading?.replaceChildren(itemIcon('item'),document.createTextNode(modalText('Items')));
+ const close=target.querySelector('[data-close]');close?.setAttribute('aria-label',modalText('Close'));
+ for(const [attribute,label,glyph]of [['data-create','Create item','create'],['data-folder','Create folder','folder-create']])target.querySelector('['+attribute+']')?.replaceChildren(itemIcon(glyph),document.createTextNode(modalText(label)));
+ const search=target.querySelector('input[type=search]');if(search){search.placeholder=modalText('Search items');search.setAttribute('aria-label',modalText('Search items'));}
 }
 function localizeDirectoryTitles(){
  localizeItems();
- for(const [name,en,pt]of [['compendiums','Compendiums','Compêndios'],['combat','Combat','Combate']]){
+ for(const [name,title]of [['compendiums','Compendiums'],['combat','Combat']]){
   const target=panel(name),heading=target?.querySelector('.game-panel__title');
-  if(heading)heading.replaceChildren(...heading.children,document.createTextNode(modalText(en,pt)));
-  target?.querySelector('[data-close]')?.setAttribute('aria-label',modalText('Close','Fechar'));
+  if(heading)heading.replaceChildren(...heading.children,document.createTextNode(modalText(title)));
+  target?.querySelector('[data-close]')?.setAttribute('aria-label',modalText('Close'));
  }
 }
 function renderItems(target,state,list,query){
@@ -155,7 +155,7 @@ function renderItems(target,state,list,query){
   row.addEventListener('dragstart',event=>{if(item.canOpen===false){event.preventDefault();return;}event.dataTransfer.effectAllowed='copy';writeReference(event.dataTransfer,{type:'item',id:item.id,title:item.name});event.dataTransfer.setData('application/x-gravewright-item',JSON.stringify({id:item.id,tableId:table}));});
   const open=button('',()=>itemSheet(item));open.className='item-directory__open';open.disabled=item.canOpen===false;open.append(itemIcon(itemGlyph(item.type)));
   const info=document.createElement('span');info.className='item-directory__info';const name=document.createElement('strong'),type=document.createElement('small');name.textContent=item.name;name.title=item.name;type.textContent=itemTypeLabel(item.type);type.title=type.textContent;info.append(name,type);open.append(info);row.append(open);
-  if(item.canOpen!==false){const more=itemIconButton(modalText('Actions','Ações'),'more',()=>{});more.className='item-directory__more';more.setAttribute('aria-haspopup','menu');more.onclick=event=>showItemMenu(event,itemActions(item),more);row.append(more);row.addEventListener('contextmenu',event=>showItemMenu(event,itemActions(item),more));}
+  if(item.canOpen!==false){const more=itemIconButton(modalText('Actions'),'more',()=>{});more.className='item-directory__more';more.setAttribute('aria-haspopup','menu');more.onclick=event=>showItemMenu(event,itemActions(item),more);row.append(more);row.addEventListener('contextmenu',event=>showItemMenu(event,itemActions(item),more));}
   host.append(row);
  };
  const build=(host,parent='',ancestors=new Set())=>{
@@ -166,13 +166,13 @@ function renderItems(target,state,list,query){
    const header=document.createElement('header'),toggle=button('',()=>{});header.className='item-directory__folder-header';toggle.className='item-directory__folder-toggle';toggle.append(itemIcon('folder'));
    const title=document.createElement('span');title.className='item-directory__folder-name';title.textContent=folder.name;const count=document.createElement('small');count.textContent=String(items.filter(item=>item.folderId===folder.id).length);const caret=itemIcon('caret');caret.classList.add('item-directory__caret');toggle.append(title,count,caret);header.append(toggle);
    const content=document.createElement('div');content.className='item-directory__folder-content';content.hidden=!query&&closedItemFolders.has(folder.id);toggle.setAttribute('aria-expanded',String(!content.hidden));toggle.onclick=()=>{content.hidden=!content.hidden;toggle.setAttribute('aria-expanded',String(!content.hidden));content.hidden?closedItemFolders.add(folder.id):closedItemFolders.delete(folder.id);try{localStorage.setItem(itemFolderKey,JSON.stringify([...closedItemFolders]));}catch{}};
-   if(gm){const more=itemIconButton(modalText('Actions','Ações'),'more',()=>{});more.className='item-directory__more';more.setAttribute('aria-haspopup','menu');more.onclick=event=>showItemMenu(event,itemFolderActions(folder),more);header.append(more);header.addEventListener('contextmenu',event=>showItemMenu(event,itemFolderActions(folder),more));}
+   if(gm){const more=itemIconButton(modalText('Actions'),'more',()=>{});more.className='item-directory__more';more.setAttribute('aria-haspopup','menu');more.onclick=event=>showItemMenu(event,itemFolderActions(folder),more);header.append(more);header.addEventListener('contextmenu',event=>showItemMenu(event,itemFolderActions(folder),more));}
    build(content,folder.id,new Set([...ancestors,folder.id]));section.append(header,content);host.append(section);
   }
   for(const item of items.filter(item=>(folderMap.has(item.folderId)?item.folderId:'')===parent))addItem(host,item);
  };
  build(list);
- if(!items.length&&(!folders.length||query)){const empty=document.createElement('div');empty.className='item-directory__empty';empty.append(itemIcon(query?'search':'item'));const text=document.createElement('p');text.textContent=query?modalText('No results found.','Nenhum resultado encontrado.'):modalText('No items in this table.','Nenhum item nesta mesa.');empty.append(text);list.append(empty);}
+ if(!items.length&&(!folders.length||query)){const empty=document.createElement('div');empty.className='item-directory__empty';empty.append(itemIcon(query?'search':'item'));const text=document.createElement('p');text.textContent=query?modalText('No results found.'):modalText('No items in this table.');empty.append(text);list.append(empty);}
  if(pending.items)target.querySelectorAll('button,input,select').forEach(control=>control.disabled=true);
 }
 
@@ -215,23 +215,23 @@ combat?.addEventListener('click',async e=>{const b=e.target.closest('[data-comba
   const entry=states.combat?.combatants.find(row=>row.id===tokenId),slot=b.dataset.resourceSlot;
   if(!entry?.canControl||!['bar_1','bar_2'].includes(slot))return;
   const resource=entry.bars?.find(bar=>bar.slot===slot)||entry.bar;
-  const label=slot==='bar_2'?modalText('Bar 2','Barra 2'):modalText('Bar 1','Barra 1');
-  dialog(`${entry.name} · ${label}`,[{name:'value',label:modalText('Value (+3, -5 or 10)','Valor (+3, -5 ou 10)'),value:String(resource.value),required:true}],async form=>{
+  const label=slot==='bar_2'?modalText('Bar 2'):modalText('Bar 1');
+  dialog(`${entry.name} · ${label}`,[{name:'value',label:modalText('Value (+3, -5 or 10)'),value:String(resource.value),required:true}],async form=>{
    const raw=form.elements.value.value.trim().replace(',','.');
-   if(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw))throw Error(modalText('Enter a valid number.','Informe um número válido.'));
+   if(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw))throw Error(modalText('Enter a valid number.'));
    const response=await fetch(`/api/containers/${table}/actors/${entry.actor_id}/sheet${entry.token_id?'?tokenId='+encodeURIComponent(entry.token_id):''}`,{cache:'no-store'});
-   if(!response.ok)throw Error(modalText('Resource unavailable.','Recurso indisponível.'));
+   if(!response.ok)throw Error(modalText('Resource unavailable.'));
    const sheet=await response.json(),bar=sheet.data?.bars?.[slot];
-   if(!sheet.canEdit||!bar||!Number.isFinite(bar.value)||!(bar.max>0))throw Error(modalText('Resource unavailable.','Recurso indisponível.'));
+   if(!sheet.canEdit||!bar||!Number.isFinite(bar.value)||!(bar.max>0))throw Error(modalText('Resource unavailable.'));
    const value=/^[+-]/.test(raw)?bar.value+Number(raw):Number(raw);
-   if(!Number.isFinite(value))throw Error(modalText('Enter a valid number.','Informe um número válido.'));
+   if(!Number.isFinite(value))throw Error(modalText('Enter a valid number.'));
    bar.value=value;
    await gravewright.actors.saveSheet({actorId:entry.actor_id,tokenId:entry.token_id||undefined,name:sheet.name,version:sheet.version,sheetVersion:sheet.sheetVersion,data:sheet.data});
    await refresh('combat');
   },{key:`combat:resource:${tokenId}:${slot}`});return;
  }
- if(action==='initiative/configure'){dialog(modalText('Combat initiative','Iniciativa do combate'),[{name:'formula',label:modalText('Roll formula (leave empty for manual initiative)','Fórmula de rolagem (deixe vazio para iniciativa manual)'),value:states.combat?.config?.formula||''}],form=>command('combat','configure',{formula:form.elements.formula.value,version:states.combat?.version||0}),{key:'combat:initiative'});return;}
- if(action==='combatants/add-actor'){const r=await fetch(`/api/containers/${table}/actors`);if(!r.ok)throw Error('Unable to load actors.');const data=await r.json();dialog(modalText('Add character','Adicionar personagem'),[{name:'actor',label:modalText('Character','Personagem'),options:data.actors.map(a=>({value:a.id,label:a.name}))}],form=>command('combat','add',{actorId:form.elements.actor.value,version:states.combat?.version||0}));return;}
+ if(action==='initiative/configure'){dialog(modalText('Combat initiative'),[{name:'formula',label:modalText('Roll formula (leave empty for manual initiative)'),value:states.combat?.config?.formula||''}],form=>command('combat','configure',{formula:form.elements.formula.value,version:states.combat?.version||0}),{key:'combat:initiative'});return;}
+ if(action==='combatants/add-actor'){const r=await fetch(`/api/containers/${table}/actors`);if(!r.ok)throw Error('Unable to load actors.');const data=await r.json();dialog(modalText('Add character'),[{name:'actor',label:modalText('Character'),options:data.actors.map(a=>({value:a.id,label:a.name}))}],form=>command('combat','add',{actorId:form.elements.actor.value,version:states.combat?.version||0}));return;}
  if(action==='combatants/add-selected'){for(const id of [...(window.gravewrightTokenSelection||[])])await command('combat','add',{tokenId:id,version:states.combat?.version||0});return;}
  if(action==='token/sheet'){const token=(window.gravewrightTokenState?.tokens||[]).find(t=>t.id===b.dataset.tokenId);if(token)window.gravewrightActors.open(token.actorId,token);return;}
  if(action==='token/focus'){window.dispatchEvent(new CustomEvent('gravewright:focus-token',{detail:{id:b.dataset.tokenId}}));return;}

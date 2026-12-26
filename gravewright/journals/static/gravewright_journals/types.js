@@ -1,4 +1,5 @@
 import { renderBoard } from './quest-board.js';
+import { modalText } from '/static/gravewright_table/form-modal.js';
 // QuestSheet, QuestBoard and RollTable behavior ported from the original UI.
 import { richText, emptyDoc } from './editor.js';
 import { writeReference } from '/static/gravewright_table/references.js';
@@ -219,7 +220,7 @@ function table(w, host, state) {
             text(el, 'strong', entry.name);
             text(el, 'p', entry.result);
             show(el.querySelector('p'), !!entry.result);
-            text(el, 'small', `${entry.weight} · ${chance(entry)}${entry.drawn && !t.withReplacement ? ' · Sorteada' : !entry.active ? ' · Inativa' : ''}`);
+            text(el, 'small', [entry.weight, chance(entry), entry.drawn && !t.withReplacement ? modalText('Already drawn') : !entry.active ? modalText('Inactive entry') : ''].filter(Boolean).join(' · '));
             host.querySelector('.roll-table__results').append(el);
         }
     }

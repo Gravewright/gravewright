@@ -234,9 +234,9 @@ a {
     background: var(--surface-field);
 }
 
-/* O atributo `hidden` precisa vencer o `display` de um bloco.
+/* The `hidden` attribute must win over a block's `display`.
  *
- * A regra do agente de usuário é `[hidden] { display: none }`, e qualquer classe que declare o
- * próprio `display` — `gw-modal` é `grid` — passa por cima dela. Sem isto, esconder um diálogo pelo
- * atributo o deixa invisível e ainda ocupando a tela inteira, engolindo todo clique. */
+ * The user agent rule is `[hidden] { display: none }`, and any class that sets its own `display`
+ * (`gw-modal` is `grid`) overrides it. Without this, a dialog hidden by the attribute would stay
+ * invisible yet cover the whole screen, swallowing every click. */
 [hidden] { display: none !important; }

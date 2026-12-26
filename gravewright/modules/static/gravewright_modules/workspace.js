@@ -205,8 +205,6 @@ if (table) {
       scope.abort();
       clearTimeout(timer);
       void runtime.close();
-      const language = document.documentElement.lang;
-      const label = (en, pt, es) => language.startsWith("pt") ? pt : language.startsWith("es") ? es : en;
       if (pane) {
         const message = pane.querySelector('[role="alert"]') ?? document.createElement("p");
         message.role = "alert";
@@ -214,12 +212,8 @@ if (table) {
         message.hidden = false;
         const login = document.createElement("a");
         login.href = "/login";
-        login.textContent = label("Sign in again", "Entrar novamente", "Iniciar sesión de nuevo");
-        message.replaceChildren(document.createTextNode(label(
-          "Your session is no longer valid. Sign in again to load table modules. ",
-          "Sua sessão não é mais válida. Entre novamente para carregar os módulos da mesa. ",
-          "Tu sesión ya no es válida. Inicia sesión de nuevo para cargar los módulos de la mesa. "
-        )), login);
+        login.textContent = translator.t("Sign in again");
+        message.replaceChildren(document.createTextNode(translator.t("Your session is no longer valid. Sign in again to load table modules. ")), login);
         if (!message.isConnected) pane.append(message);
         for (const button of pane.querySelectorAll("button")) button.disabled = true;
       }
@@ -269,7 +263,7 @@ if (table) {
       await refresh();
     } catch (error) {
       if (error?.code === "authentication_required" || error?.status === 401) report(error);
-      else activationError = activationMessage(error, document.documentElement.lang);
+      else activationError = activationMessage(error);
       await refresh();
     }
   }

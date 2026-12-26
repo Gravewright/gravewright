@@ -14,7 +14,7 @@ function modal(title) {
   dialog.setAttribute('aria-labelledby', h.id);
   const close = document.createElement('button');
   close.type = 'button'; close.dataset.close = ''; close.textContent = '\u00d7';
-  close.setAttribute('aria-label', modalText('Close', 'Fechar'));
+  close.setAttribute('aria-label', modalText('Close'));
   const body = document.createElement('div'), error = document.createElement('p'), footer = document.createElement('footer');
   body.className = 'table-modal-body';
   error.hidden = true; error.setAttribute('role', 'alert');
@@ -36,7 +36,7 @@ function modal(title) {
     };
     footer.append(b); return b;
   }
-  button(modalText('Close', 'Fechar'), () => dialog.close());
+  button(modalText('Close'), () => dialog.close());
   mountModal(dialog, {canClose: () => !busy});
   return {dialog, body, button};
 }

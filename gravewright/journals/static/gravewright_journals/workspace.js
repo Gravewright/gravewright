@@ -53,7 +53,7 @@ function context(event, items, cls = 'journal-context') {
 }
 document.addEventListener('click', dismiss);
 function confirm(text, action) {
-    const el = openFormModal(modalText('Confirm deletion', 'Confirmar exclusão'), [], action, {key:'journal-confirm',submitLabel:modalText('Delete','Excluir')});
+    const el = openFormModal(modalText('Confirm deletion'), [], action, {key:'journal-confirm',submitLabel:modalText('Delete')});
     const message = document.createElement('p'); message.textContent = text;
     el.querySelector('[data-fields]').append(message);
 }
@@ -68,7 +68,7 @@ function form(name, submit) {
     let cancel = el.querySelector('[data-cancel]');
     if (!cancel) {
         cancel = document.createElement('button'); cancel.type = 'button'; cancel.dataset.cancel = '';
-        cancel.textContent = modalText('Cancel','Cancelar');
+        cancel.textContent = modalText('Cancel');
     }
     footer.append(cancel, el.querySelector('[type=submit]')); el.append(footer);
     const close = () => { if (!el.querySelector('fieldset').disabled) el.close(); };
@@ -364,7 +364,7 @@ class JournalWindow {
         show(this.$('[data-action=edit]'), d.can_edit);
         const edit = this.$('[data-action=edit]');
         edit.querySelector('svg').replaceWith(icon(this.editing ? 'Eye' : 'PencilSimple'));
-        edit.querySelector('span').textContent = this.editing ? modalText('Read', 'Ler') : modalText('Edit', 'Editar');
+        edit.querySelector('span').textContent = this.editing ? modalText('Read') : modalText('Edit');
         show(this.$('[data-action=present]'), this.isGM && !d.presentation_ticket);
         show(this.$('[data-action=gm]'), this.isGM && this.editing);
         show(this.$('[data-filter=gm]'), this.isGM);
@@ -450,7 +450,7 @@ class JournalWindow {
         if (!count && !roots.length) {
             const p = document.createElement('p');
             p.className = 'diary-workspace__empty';
-            p.textContent = search || this.filter !== 'all' ? modalText('No pages match the search.', 'Nenhuma página corresponde à pesquisa.') : modalText('This journal has no pages yet.', 'Este diário ainda não tem páginas.');
+            p.textContent = search || this.filter !== 'all' ? modalText('No pages match the search.') : modalText('This journal has no pages yet.');
             nav.append(p);
         }
         for (const b of this.el.querySelectorAll('[data-add]'))

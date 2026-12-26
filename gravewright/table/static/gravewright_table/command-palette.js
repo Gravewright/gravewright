@@ -2,14 +2,14 @@ import { gravewright } from '/static/gravewright_modules/frontend-api.js';
 import { registerEscapeClose } from '/static/gravewright_web/escape.js';
 import { modalText } from './form-modal.js';
 
-const text=(en,pt)=>window.gravewrightLocale?.messages?.text?.[en]||modalText(en,pt);
+const text=modalText;
 export function mountCommandPalette(palette, table) {
   if(!palette)return;
   const input=palette.querySelector('input'),status=palette.querySelector('[data-command-palette-status]'),list=palette.querySelector('[data-command-palette-results]');
   const key=`gravewright.search.recent.${table.dataset.profileId}.${table.dataset.tableId}`;
   let results=[],selected=0,revision=0,timer,previousFocus,busy=false;
-  const categories=[['',text('All','Todos')],['actor',text('Characters','Personagens')],['item',text('Items','Itens')],['journal',text('Journals','Diários')],['quest',text('Quests','Missões')],['quest_board',text('Quest boards','Quadros de missões')],['scene',text('Scenes','Cenas')],['compendium',text('Compendiums','Compêndios')]];
-  const filter=document.createElement('select');filter.className='command-palette-filter';filter.setAttribute('aria-label',text('Content type','Tipo de conteúdo'));
+  const categories=[['',text('All')],['actor',text('Characters')],['item',text('Items')],['journal',text('Journals')],['quest',text('Quests')],['quest_board',text('Quest boards')],['scene',text('Scenes')],['compendium',text('Compendiums')]];
+  const filter=document.createElement('select');filter.className='command-palette-filter';filter.setAttribute('aria-label',text('Content type'));
   for(const [value,label] of categories)filter.add(new Option(label,value));input.closest('label').after(filter);
   function recent(){try{const value=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(value)?value.filter(v=>v&&['actor','item','journal','scene','compendium'].includes(v.type)&&typeof v.id==='string'&&/^(?:native:)?[0-9a-f-]{36}$/i.test(v.id)).slice(0,12):[];}catch{return [];}}
   function store(refs){try{localStorage.setItem(key,JSON.stringify(refs.map(({id,type})=>({id,type}))));}catch{}}
@@ -40,22 +40,22 @@ export function mountCommandPalette(palette, table) {
       copy.append(title,category);
       if(result.snippet){const snippet=document.createElement('span');snippet.className='command-palette-snippet';snippet.textContent=result.snippet;copy.append(snippet);}
       main.append(copy);row.append(main);
-      if(result.actions?.includes('activate')){const action=document.createElement('button');action.type='button';action.className='command-palette-action';action.textContent=text('Activate','Ativar');action.setAttribute('aria-label',text('Activate for players','Ativar para jogadores')+': '+result.title);action.onclick=()=>void open(result,'activate');row.append(action);}
+      if(result.actions?.includes('activate')){const action=document.createElement('button');action.type='button';action.className='command-palette-action';action.textContent=text('Activate');action.setAttribute('aria-label',text('Activate for players')+': '+result.title);action.onclick=()=>void open(result,'activate');row.append(action);}
       list.append(row);
     }
     choose(0);
   }
   async function search(){
     const id=++revision,query=input.value.trim(),refs=recent();results=[];list.replaceChildren();input.removeAttribute('aria-activedescendant');
-    status.textContent=text('Searching…','Pesquisando…');
+    status.textContent=text('Searching…');
     try{
       // Recent titles and excerpts are always obtained from the current server projection.
       const data=await gravewright.table.search(query,{kind:filter.value,...(query.length<2?{recent:refs}: {})});
       if(id!==revision||palette.hidden)return;
       if(query.length<2){
         if(!filter.value)store(data);
-        status.textContent=data.length?text('Recent','Recentes'):text('No recent content.','Nenhum conteúdo recente.');
-      }else status.textContent=data.length?'':text('No results.','Nenhum resultado.');
+        status.textContent=data.length?text('Recent'):text('No recent content.');
+      }else status.textContent=data.length?'':text('No results.');
       results=data;render();
     }catch(error){if(id===revision)status.textContent=error.message;}
   }

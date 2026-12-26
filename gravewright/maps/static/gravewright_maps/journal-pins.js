@@ -33,7 +33,7 @@ export function journalPins(surface, board, map, gm, api) {
   function edit(pin) {
     if (!gm) return;
     modal = openFormModal(pin.label, [
-      {name: 'public', type: 'checkbox', label: modalText('Show to players', 'Exibir aos jogadores'), value: pin.public},
+      {name: 'public', type: 'checkbox', label: modalText('Show to players'), value: pin.public},
     ], form => command('update', {id: pin.id, version: pin.version,
       public: form.elements.public.checked}), {key: 'journal-marker-options'});
     modal.classList.add('journal-marker-modal');
@@ -42,7 +42,7 @@ export function journalPins(surface, board, map, gm, api) {
     checkbox.parentElement.prepend(checkbox);
     const remove = document.createElement('button'); remove.type = 'button';
     remove.dataset.removeMarker = '';
-    remove.textContent = modalText('Remove marker', 'Remover marcador');
+    remove.textContent = modalText('Remove marker');
     remove.onclick = async () => {
       remove.disabled = true;
       try { await command('delete', {id: pin.id, version: pin.version}); options.close(); }
@@ -114,7 +114,7 @@ export function journalPins(surface, board, map, gm, api) {
     status.hidden = true;
     const point = position(event);
     void Promise.resolve(window.gravewrightJournals?.flush(ref.id)).then(saved => {
-      if (saved === false) throw Error(modalText('Save the journal before creating its marker.', 'Salve o diário antes de criar seu marcador.'));
+      if (saved === false) throw Error(modalText('Save the journal before creating its marker.'));
       if (!closed) return command('create', {journalId: ref.id, pageId: ref.pageId || '', ...point, public: false});
     }).catch(fail);
   }

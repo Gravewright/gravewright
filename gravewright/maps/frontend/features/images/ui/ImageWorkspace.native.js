@@ -64,8 +64,8 @@ export default widget([{"tag": "svg", "attrs": {"ref": "root", "class": "image-w
     function layerLabel() {
         const image = props.images.find(i => i.id === selected.value);
         return ['gm', 'gm-image-layer'].includes(image?.layer)
-            ? modalText('Move to image layer', 'Mover para camada de imagens')
-            : modalText('Move to GM image layer', 'Mover para camada de imagens do GM');
+            ? modalText('Move to image layer')
+            : modalText('Move to GM image layer');
     }
     async function moveLayer() {
         const image = props.images.find(i => i.id === selected.value);

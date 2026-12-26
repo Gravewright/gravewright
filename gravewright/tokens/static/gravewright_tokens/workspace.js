@@ -416,13 +416,10 @@ export function createTokens(surface, board, map, gm, initial) {
             controller.call("openSheet", t),
           );
         if (v.selection.length === 1 && t.canControl)
-          item('Gear', document.documentElement.lang === 'pt-BR' ? 'Controles rápidos' : document.documentElement.lang === 'es' ? 'Controles rápidos' : 'Quick controls', () => quick.open(t.id));
+          item('Gear', text('Quick controls'), () => quick.open(t.id));
         if (gm) {
-          const locale = document.documentElement.lang;
-          const addLabel = window.gravewrightLocale?.messages?.text?.['Add to initiative']
-            || (locale.startsWith('pt') ? 'Adicionar à iniciativa' : locale.startsWith('es') ? 'Añadir a la iniciativa' : 'Add to initiative');
           const selectedIds = v.selection.map(token => token.id);
-          item('Sword', addLabel, async () => {
+          item('Sword', text('Add to initiative'), async () => {
             const {gravewright} = await import('/static/gravewright_modules/frontend-api.js');
             let encounter = await gravewright.combat.state({sceneId: map.id});
             for (const tokenId of new Set(selectedIds)) {
@@ -442,10 +439,7 @@ export function createTokens(surface, board, map, gm, initial) {
             item('UsersThree', 'Permissions', () => openPermissions('tokens', t.id));
           item(
             t.hidden ? "Eye" : "EyeSlash",
-            window.gravewrightLocale?.messages?.text?.[t.hidden ? 'Move to game layer' : 'Move to GM layer']
-              || (locale.startsWith('pt') ? (t.hidden ? 'Mover para camada de jogo' : 'Mover para camada GM')
-                : locale.startsWith('es') ? (t.hidden ? 'Mover a la capa de juego' : 'Mover a la capa GM')
-                : (t.hidden ? 'Move to game layer' : 'Move to GM layer')),
+            text(t.hidden ? 'Move to game layer' : 'Move to GM layer'),
             () => controller.call("command", "hidden", { hidden: !t.hidden }),
           );
           item("Eye", "Vision", () => controller.call("edit", "vision"));

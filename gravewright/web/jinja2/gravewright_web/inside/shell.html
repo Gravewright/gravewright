@@ -1,4 +1,3 @@
-{% from 'gravewright_web/inside/theme.html' import label as theme_label with context %}
 {% from 'gravewright_web/inside/macros.html' import get_button, avatars with context %}
 <main id="inside-shell" class="{{ 'gw-shell' if owner else 'player-home' }}" data-signals__ifmissing="{_compact:false,_view:'grid',_menu:'',_pending:false,_search:{{ search|tojson|forceescape }},_system:{{ system_filter|tojson|forceescape }}}" {% if owner %}data-class="{'gw-shell--compact':$_compact}"{% endif %}>
 {% if owner %}
@@ -11,14 +10,14 @@
     <button class="gw-nav__item{{ ' gw-nav__item--active' if section=='administration' else '' }}" type="button" data-on:click="@get('/inside?section=administration', {retry:'never'})">{{ icon('Gear',css='gw-nav__icon') }}<span class="gw-nav__label">Administration</span></button>
   </nav>
   <nav class="gw-nav__list gw-nav__list--secondary" aria-label="{{ campaigns.preferences }}">
-  <button class="gw-nav__item{{ ' gw-nav__item--active' if section=='theme' else '' }}" type="button" aria-label="{{ theme_label('Theme','Tema','Tema') }}" title="{{ theme_label('Theme','Tema','Tema') }}" data-on:click="@get('/inside?section=theme', {retry:'never'})">{{ icon('Eye',css='gw-nav__icon') }}<span class="gw-nav__label">{{ theme_label('Theme','Tema','Tema') }}</span></button>
+  <button class="gw-nav__item{{ ' gw-nav__item--active' if section=='theme' else '' }}" type="button" aria-label="{{ tr('Theme') }}" title="{{ tr('Theme') }}" data-on:click="@get('/inside?section=theme', {retry:'never'})">{{ icon('Eye',css='gw-nav__icon') }}<span class="gw-nav__label">{{ tr('Theme') }}</span></button>
   {% for key, glyph in [('settings','Gear'),('privacy','ShieldCheck')] %}<button class="gw-nav__item{{ ' gw-nav__item--active' if section==key else '' }}" type="button" data-on:click="@get(window.gravewrightInside.location('/inside?section={{ key }}', $_search, $_system), {retry:'never'})">{{ icon(glyph,css='gw-nav__icon') }}<span class="gw-nav__label">{{ campaigns.nav[key] }}</span></button>{% endfor %}
   </nav>
 </aside>
 <section class="gw-shell__area">
   <header class="gw-shell__topbar">
     <label class="campaign-hub__global-search">{{ icon('MagnifyingGlass') }}<span class="sr-only">{{ campaigns.globalSearch }}</span><input data-bind:_search data-on:input__debounce.200ms="@get(window.gravewrightInside.location('/inside?search='+encodeURIComponent($_search)+'&amp;system='+encodeURIComponent($_system), $_search, $_system), {retry:'never'})" type="search" placeholder="{{ campaigns.globalSearch }}" /></label>
-    <div class="campaign-hub__owner"><span class="gw-avatar" aria-hidden="true">{{ user.name[:1]|upper }}</span><span class="campaign-hub__owner-copy"><strong>{{ user.name }}</strong></span><button class="campaign-hub__profile{{ ' campaign-hub__profile--active' if section=='profile' else '' }}" type="button" data-on:click="@get('/inside?section=profile', {retry:'never'})"{% if section=='profile' %} aria-current="page"{% endif %}>{{ icon('User') }}<span>{{ theme_label('Profile','Perfil','Perfil') }}</span></button>{% include 'gravewright_web/inside/update-notification.html' %}<button class="campaign-hub__logout" type="submit" form="logout-form" data-attr:disabled="$_pending">{{ auth.signOut }}</button></div>
+    <div class="campaign-hub__owner"><span class="gw-avatar" aria-hidden="true">{{ user.name[:1]|upper }}</span><span class="campaign-hub__owner-copy"><strong>{{ user.name }}</strong></span><button class="campaign-hub__profile{{ ' campaign-hub__profile--active' if section=='profile' else '' }}" type="button" data-on:click="@get('/inside?section=profile', {retry:'never'})"{% if section=='profile' %} aria-current="page"{% endif %}>{{ icon('User') }}<span>{{ tr('Profile') }}</span></button>{% include 'gravewright_web/inside/update-notification.html' %}<button class="campaign-hub__logout" type="submit" form="logout-form" data-attr:disabled="$_pending">{{ auth.signOut }}</button></div>
   </header>
   <div class="gw-shell__content{{ ' gw-shell__content--packages' if section in ['addons','marketplace','systems','administration'] else '' }}{{ ' player-settings gw-shell__content--settings' if section=='profile' else '' }}">
   {% if section=='campaigns' %}{% include 'gravewright_web/inside/library.html' %}
@@ -33,7 +32,7 @@
 {% else %}
 <header class="player-home__header">
   <div class="player-home__brand"><span class="gw-mark" aria-hidden="true"></span><div><strong>Gravewright</strong><small>Virtual Tabletop</small></div></div>
-  <nav aria-label="{{ campaigns.navigation }}">{% for key,label in [('campaigns',campaigns.nav.campaigns),('theme',theme_label('Theme','Tema','Tema')),('profile',theme_label('Profile','Perfil','Perfil'))] %}<button type="button" class="{{ 'player-home__nav-active' if section==key else '' }}" data-on:click="@get(window.gravewrightInside.location('/inside?section={{ key }}', $_search, $_system), {retry:'never'})">{{ label }}</button>{% endfor %}</nav>
+  <nav aria-label="{{ campaigns.navigation }}">{% for key,label in [('campaigns',campaigns.nav.campaigns),('theme',tr('Theme')),('profile',tr('Profile'))] %}<button type="button" class="{{ 'player-home__nav-active' if section==key else '' }}" data-on:click="@get(window.gravewrightInside.location('/inside?section={{ key }}', $_search, $_system), {retry:'never'})">{{ label }}</button>{% endfor %}</nav>
   <div class="player-home__account"><span class="gw-avatar">{{ user.name[:1]|upper }}</span><span><strong>{{ user.name }}</strong></span><button type="submit" form="logout-form" data-attr:disabled="$_pending">{{ auth.signOut }}</button></div>
 </header>
 {% if section=='theme' %}<section class="player-home__profile">{% include 'gravewright_web/inside/theme.html' %}</section>

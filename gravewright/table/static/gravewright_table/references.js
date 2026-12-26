@@ -61,17 +61,17 @@ export function pickReference(insert, { signal: external } = {}) {
   const signal = external ? AbortSignal.any([scope.signal, external]) : scope.signal;
   signal.throwIfAborted();
   let selected, timer, requestId, submitting = false;
-  const modal = openFormModal(modalText('Insert reference', 'Inserir referência'), [
-    {name: 'query', label: modalText('Search sheets, items, journals and scenes', 'Buscar fichas, itens, diários e cenas'), type: 'search'},
+  const modal = openFormModal(modalText('Insert reference'), [
+    {name: 'query', label: modalText('Search sheets, items, journals and scenes'), type: 'search'},
   ], async () => {
     signal.throwIfAborted();
-    if (!selected) throw Error(modalText('Choose a document.', 'Selecione um documento.'));
+    if (!selected) throw Error(modalText('Choose a document.'));
     const candidate = selected, controls = [input, ...results.querySelectorAll('button')];
     const prior = controls.map(control => [control, control.disabled]);
     submitting = true; controls.forEach(control => { control.disabled = true; });
     try { await insert(candidate); signal.throwIfAborted(); }
     finally { submitting = false; if (!signal.aborted) for (const [control, disabled] of prior) control.disabled = disabled; }
-  }, {key: 'reference-picker', submitLabel: modalText('Insert', 'Inserir')});
+  }, {key: 'reference-picker', submitLabel: modalText('Insert')});
   const input = modal.querySelector('input'), results = document.createElement('div');
   results.className = 'document-reference-results';
   results.setAttribute('aria-live', 'polite');
@@ -81,18 +81,18 @@ export function pickReference(insert, { signal: external } = {}) {
     if (signal.aborted || submitting) return;
     clearTimeout(timer); selected = undefined; requestId = undefined;
     modal.querySelector('[type=submit]').disabled = true;
-    results.textContent = modalText('Type at least two characters.', 'Digite pelo menos dois caracteres.');
+    results.textContent = modalText('Type at least two characters.');
     if (input.value.trim().length < 2) return;
     timer = setTimeout(() => {
       if (signal.aborted || !modal.isConnected) return;
       const id = requestId = crypto.randomUUID(), query = input.value.slice(0, 200), realtime = window.gravewrightRealtime;
-      results.textContent = modalText('Searching…', 'Buscando…');
+      results.textContent = modalText('Searching…');
       // The campaign manager has no table socket and searches through its authorized HTTP API.
       if (typeof realtime?.search === 'function') {
         realtime.search(query).then(rows => receive({detail: {requestId: id, results: rows}}),
-          error => failed({detail: {requestId: id, message: error?.message || modalText('Search failed.', 'A busca falhou.')}}));
+          error => failed({detail: {requestId: id, message: error?.message || modalText('Search failed.')}}));
       } else if (!realtime?.tableTool?.('table.search', {query, requestId: id}))
-        results.textContent = modalText('Connect to the table to search.', 'Conecte-se à mesa para buscar.');
+        results.textContent = modalText('Connect to the table to search.');
     }, 180);
   };
   const receive = ({detail}) => {
@@ -109,7 +109,7 @@ export function pickReference(insert, { signal: external } = {}) {
       };
       results.append(button);
     }
-    if (!results.children.length) results.textContent = modalText('No results.', 'Nenhum resultado.');
+    if (!results.children.length) results.textContent = modalText('No results.');
   };
   const failed = ({detail}) => { if (!signal.aborted && modal.isConnected && detail.requestId === requestId) results.textContent = detail.message; };
   window.addEventListener('gravewright:table.search', receive, { signal });
