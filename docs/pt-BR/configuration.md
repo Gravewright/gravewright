@@ -68,6 +68,7 @@ arquivo não puder ser lido ou gravado, a tela informa o caminho dele.
 | Mesas | Pontos de restauração / mantidos por campanha | ligado / 20 | 1–500 |
 | Mesas | Dias de histórico administrativo | 180 | 1–3650 |
 | Mesa e tempo real | Tokens criados de uma vez | 50 | 1–500 |
+| Mesa e tempo real | Manter no servidor os tokens que o jogador não vê | ligado | Desligado, tokens atrás de paredes ou no escuro chegam a todos os navegadores e o mestre vê um aviso. [Como a decisão é tomada](architecture.md#quais-tokens-um-jogador-recebe) |
 | Mesa e tempo real | Marcadores por cena | 500 | 1–10000 |
 | Mesa e tempo real | Medições salvas por jogador | 50 | 1–1000 |
 | Mesa e tempo real | Comandos por segundo / rajada por conexão | 20 / 40 | 1–1000 / 1–5000 |

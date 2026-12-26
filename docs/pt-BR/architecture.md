@@ -396,6 +396,46 @@ que algo mudou, não o quê. Na vez de um combatente oculto, os jogadores contin
 vendo o último visível como atual. Se ele for do jogador, **Próximo** permanece
 disponível e o servidor o recusa com "It is not your turn.".
 
+#### Quais tokens um jogador recebe
+
+`tokens/visibility.py` é a única regra para tokens fora da visão de um jogador. Estado
+dos tokens, arraste, combate, busca, fichas de token, imagens de atores e marcadores de
+morte a consultam. Ela repete o traçado de raios do tabuleiro (`maps/sight.py`) com a
+geometria que aquele jogador recebe; `tests/modules/token-sight.test.mjs` gera, com o
+código do navegador, cenários que os testes Python precisam reproduzir.
+
+| Cena | O jogador recebe |
+| --- | --- |
+| Sem luz dinâmica, ou escuridão 0 | Todo token que o mestre não ocultou. **Em cena clara, paredes não escondem nada.** |
+| Escuridão parcial | Tokens em linha de visão, a qualquer distância; os que estão além do alcance do token aparecem esmaecidos |
+| Escuridão total | Tokens em linha de visão e dentro do alcance do token |
+
+Luzes e shaders com **Revelar visão** revelam sua área para todos. Cada participante
+sempre recebe os tokens que controla e nunca recebe os que o mestre ocultou. Quem não
+controla nenhum token na cena, inclusive o streamer, vê apenas o que essas luzes
+revelam e, na escuridão parcial, também os personagens dos jogadores. A névoa manual
+não faz parte desta regra e **ainda não protege tokens**.
+
+Durante o arraste, um token só é acompanhado enquanto sua posição salva e a arrastada
+estão ambas à vista. No combate, um participante entra na lista do jogador ao ser visto
+pela primeira vez e permanece até o combate acabar ou o mestre ocultá-lo ou removê-lo.
+Personagens de jogadores sempre aparecem. Fora da visão, um participante mantém só o
+nome (pela regra do rótulo do token), o retrato e a iniciativa.
+
+Se o cálculo falhar, o jogador recebe apenas os próprios tokens e o mestre vê um aviso;
+o erro fica no log do servidor. Paredes e polígonos de visão ficam em cache por cena,
+até 32 MB por processo do servidor, com chave nas versões das paredes e em tudo de que
+um polígono depende.
+
+**Custo conhecido sob carga alta.** Medido em 26/12/2026 em uma cena de 435 paredes com
+mestre, três jogadores e um streamer, antes e depois desta regra. Com quatro vezes a
+carga normal, a mediana para aceitar o movimento de um token subiu de 677 para 833 ms
+(cerca de 23%) e o p95 de 2.271 para 2.539 ms (12%). O atraso mediano até os dois
+jogadores que se moviam verem a nova posição do próprio token subiu de 630 para
+1.526 ms e de 546 para 2.202 ms, e os movimentos recusados, de 39% para 47%. Com um
+movimento por vez, outro jogador na mesma sala o viu em 264–306 ms, contra
+301–318 ms antes; o mestre o viu em 481–573 ms, contra 382–390 ms.
+
 `realtime/scene_stream.py` valida dimensões e gerações do viewport, agenda sugestões
 de blocos com orçamentos limitados e rejeita versões de cena antigas. Amostras do
 viewport do mestre passam por Channels para preditores de pré-carregamento por

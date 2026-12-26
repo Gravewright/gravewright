@@ -66,6 +66,7 @@ or written, the screen reports its path.
 | Tables | Campaign snapshots / snapshots kept per campaign | on / 20 | 1–500 |
 | Tables | Days of administrative history | 180 | 1–3650 |
 | Table and realtime | Tokens created at once | 50 | 1–500 |
+| Table and realtime | Keep unseen tokens on the server | on | When off, tokens behind walls or in the dark reach every browser and the GM sees a warning. [How it decides](architecture.md#which-tokens-a-player-receives) |
 | Table and realtime | Markers per scene | 500 | 1–10000 |
 | Table and realtime | Saved measurements per player | 50 | 1–1000 |
 | Table and realtime | Commands per second / burst per connection | 20 / 40 | 1–1000 / 1–5000 |

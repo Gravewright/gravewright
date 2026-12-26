@@ -376,6 +376,46 @@ what. During a concealed combatant's turn, players keep seeing the last visible
 combatant as current. If that combatant is theirs, **Next** stays available and
 the server refuses it with "It is not your turn."
 
+#### Which tokens a player receives
+
+`tokens/visibility.py` is the only rule for tokens outside a player's sight. Token
+state, dragging, combat, search, token sheets, actor pictures and death markers all
+ask it. It repeats the board's own ray casting (`maps/sight.py`) with the geometry
+that player receives; `tests/modules/token-sight.test.mjs` generates scenarios from
+the browser code that the Python tests must match.
+
+| Scene | A player receives |
+| --- | --- |
+| No dynamic light, or darkness 0 | Every token the GM did not hide. **Walls hide nothing in a bright scene.** |
+| Partial darkness | Tokens in line of sight, at any distance; those beyond the token's range look dimmed |
+| Total darkness | Tokens in line of sight and inside the token's range |
+
+Lights and shaders with **Reveal vision** uncover their area for everyone. Members
+always receive tokens they control and never receive tokens the GM hid. A member who
+controls no token in the scene, streamers included, sees only what those lights
+uncover and, in partial darkness, also the players' characters. Manual fog is not part
+of this rule and **does not protect tokens yet**.
+
+While dragged, a token is followed only as long as its saved and its dragged
+places are both in sight. In combat, a participant enters a player's list when first
+seen and stays until combat ends, the GM hides it or removes it. Player characters
+are always listed. Out of sight, a participant keeps only its name (under the token
+label rule), portrait and initiative.
+
+If the calculation fails, a player receives only their own tokens and the GM sees a
+warning; the server log has the error. Walls and sight polygons are cached per scene
+within 32 MB per server process, keyed by wall revisions and by everything a polygon
+depends on.
+
+**Known cost under heavy load.** Measured on 2026-12-26 in a 435-wall scene with a GM,
+three players and a streamer, before and after this rule. At four times the normal
+load, the median time to accept a token move rose from 677 to 833 ms (about 23%) and
+p95 from 2,271 to 2,539 ms (12%). The median delay until the two moving players saw
+their own token's new place rose from 630 to 1,526 ms and from 546 to 2,202 ms, and
+refused moves from 39% to 47%. With one move at a time, another player in the same
+room saw it after 264–306 ms, against 301–318 ms before; the GM saw it after
+481–573 ms, against 382–390 ms.
+
 `realtime/scene_stream.py` validates viewport dimensions and generations, schedules
 tile hints with bounded budgets and rejects stale scene versions. GM viewport
 samples travel through Channels to per-player prefetch brokers. WebSocket messages
