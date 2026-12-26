@@ -106,3 +106,39 @@ class LayerPrivacyTests(TestCase):
 
         self.assertNotIn(str(self.objects['lights'].pk), found(self.player))
         self.assertIn(str(self.objects['lights'].pk), found(self.gm))
+
+    def test_switched_off_effects_arrive_when_enabled_and_leave_when_disabled(self):
+        kinds = ('lights', 'particles', 'shaders')
+
+        def switch(enabled):
+            for kind in kinds:
+                row = self.objects[kind]
+                row.data['enabled'] = enabled
+                row.version += 1
+                row.save()
+
+        def shown(state):
+            return [[row['id'] for row in state[kind]] for kind in kinds]
+
+        present = [[str(self.objects[kind].pk)] for kind in kinds]
+        switch(False)
+        player = Recipient(self.campaign, self.player, self.scene)
+        self.assertEqual(shown(player.layers()), [[], [], []])
+        for (identifier,) in present:
+            self.assertNotIn(identifier, player.traffic())
+        for kind in kinds:
+            self.assertIsNone(resource_links.resolve(member(self.campaign.pk, self.player.pk),
+                                                     {'kind': 'scene-object', 'id': str(self.objects[kind].pk)}))
+        self.assertEqual(shown(Recipient(self.campaign, self.gm, self.scene).layers()), present)
+        switch(True)
+        self.assertEqual(shown(player.layers()), present)
+        switch(False)
+        self.assertEqual(shown(player.layers()), [[], [], []])
+        self.assertEqual(set(player.frames[-1]['removes']), set(kinds))
+        player.connect()
+        player.frames.clear()
+        self.assertEqual(shown(player.layers()), [[], [], []])
+        for (identifier,) in present:
+            self.assertNotIn(identifier, player.traffic())
+        state = services.layer_state(self.campaign.pk, self.player.pk, str(self.scene.pk))
+        self.assertEqual(shown(state), [[], [], []])

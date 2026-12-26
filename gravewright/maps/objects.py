@@ -182,6 +182,8 @@ PLAYER_FIELDS = {
     "images": ("id", "version", "asset_id", "scene_id", "src", "natural_width", "natural_height", "x", "y",
                "rotation", "scale", "z_index", "layer", "surface", "surfacePlane", "interactionEnabled"),
 }
+# Kinds players receive only while the object is switched on.
+PLAYER_SWITCHED = ("lights", "particles", "shaders")
 
 
 def player_entry(kind, row):
@@ -341,6 +343,9 @@ def layer_state(scene, who):
     for obj in scene.elements.all():
         # Audible sources reach players through the audio state, which knows the listener.
         if obj.kind == "spatialSounds" and who.role != "gm":
+            continue
+        # An effect that is switched off is preparation; switching it on delivers it.
+        if obj.kind in PLAYER_SWITCHED and who.role != "gm" and not obj.data.get("enabled", True):
             continue
         if obj.kind in result:
             result[obj.kind].append(entry(obj))
