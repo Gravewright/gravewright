@@ -14,7 +14,7 @@ def check_browser(base, seed, output, executable, db_snapshot):
 
     catalogs = {'en': {}}
     for locale in ('pt-BR', 'es'):
-        path = harness.ROOT / 'gravewright/modules/locale_overrides' / f'{locale}.json'
+        path = harness.ROOT / 'tests/fixtures/locales' / f'{locale}.json'
         catalogs[locale] = json.loads(path.read_text(encoding='utf-8'))
     records, errors = [], []
     with sync_playwright() as pw:

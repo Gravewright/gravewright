@@ -39,7 +39,7 @@ test('new formula names, hints and repetition labels are localized in Portuguese
     '1d100 ≤ target','Compare 1d100 with the target (≤).','Formula presets'];
   try {
     for (const locale of ['pt-BR','es']) {
-      const catalog = JSON.parse(await readFile(new URL(`../../gravewright/modules/locale_overrides/${locale}.json`, import.meta.url), 'utf8'));
+      const catalog = JSON.parse(await readFile(new URL(`../fixtures/locales/${locale}.json`, import.meta.url), 'utf8'));
       for (const key of added) {
         assert.equal(typeof catalog[key], 'string', `${locale}: ${key}`);
         assert.notEqual(catalog[key], key, `${locale}: ${key}`);

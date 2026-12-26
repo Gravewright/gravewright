@@ -185,7 +185,7 @@ Mapas, músicas, PDFs e outros uploads mantêm suas próprias licenças e titula
 
 ## Limitações atuais
 
-- Os catálogos do host incluem inglês, português do Brasil e espanhol. Inglês é o padrão quando não há preferência salva. Mudar o idioma da interface não traduz nomes, textos ou assets criados pelo usuário; sistemas instalados fornecem suas próprias traduções.
+- O host inclui o inglês. O pacote oficial Translator acrescenta português do Brasil e espanhol, e outros pacotes podem acrescentar mais idiomas. Inglês é o padrão quando não há preferência salva. Mudar o idioma da interface não traduz nomes, textos ou assets criados pelo usuário; sistemas instalados fornecem suas próprias traduções.
 - O sistema PDF nativo não fornece tipos de itens; o backend genérico de itens não representa um editor/catálogo nativo completo.
 - O carregador de extensões executa JavaScript na página principal. Instale código confiável; assinaturas não fornecem isolamento.
 - O marketplace online exige catálogo e chaves confiáveis. Hosts gerenciados instalam atualizações pela Administração mediante solicitação do proprietário. Apps Django da biblioteca de módulos são ativados para todo o servidor e exigem reinício automático; módulos de navegador continuam vinculados às mesas.

@@ -207,6 +207,8 @@ and update the corresponding catalog entries, preserving interpolation
 placeholders. Verify the affected interface in the supported languages.
 
 `en` is the default language and fallback; preserve explicit user choices.
+The core contains English only. Installer and launcher texts, needed before any
+package exists, live in `scripts/launcher/languages.py`.
 Translations belonging to an extension stay in its owning package and integrate
 with Translator. Consider `en`, `pt-BR` and `es` where available without limiting
 support for additional languages. Do not translate authored content or legal

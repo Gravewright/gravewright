@@ -34,13 +34,13 @@ class LocalizationTests(TestCase):
         with patch.object(runner, 'ROOT', project), patch.object(
             runner, '_download_default_keys', return_value=self.keyfile.read_bytes()
         ) as keys, patch('gravewright.modules.views.download', side_effect=[json.dumps([record]).encode(), raw]) as download:
-            runner.ensure_portuguese_translation(state)
+            runner.ensure_translation(state)
             package = Package.objects.get(module_id='gravewright.translator')
             self.assertTrue(package.global_enabled)
             self.assertIn('pt-BR', package.locale_catalogs)
             self.assertEqual(download.call_count, 2)
             saved = (project / '.env').read_bytes()
-            runner.ensure_portuguese_translation(state)
+            runner.ensure_translation(state)
             self.assertEqual(download.call_count, 2)
             self.assertEqual(keys.call_count, 1)
             self.assertEqual(Package.objects.count(), 1)
@@ -56,17 +56,18 @@ class LocalizationTests(TestCase):
         with patch.object(runner, '_download_default_keys', return_value=self.keyfile.read_bytes()), patch(
             'gravewright.modules.views.download', return_value=json.dumps([record]).encode()
         ) as download:
-            with self.assertRaises(runner.RunnerError):
-                runner.ensure_portuguese_translation(self.directory / 'runner-state')
+            with patch('sys.stdout', new_callable=io.StringIO) as output, self.assertLogs(runner.LOGGER, 'WARNING'):
+                runner.ensure_translation(self.directory / 'runner-state')
             self.assertEqual(download.call_count, 1)
             self.assertFalse(Package.objects.exists())
+            self.assertIn('O Translator não foi instalado. Continuando em inglês.', output.getvalue())
 
     def test_runner_does_not_install_translator_for_english(self):
         from scripts import gravewright_runner as runner
         self.enterContext(patch.object(runner, 'LANGUAGE', runner.RunnerLanguage()))
 
         with patch.object(runner, '_download_default_keys') as download:
-            runner.ensure_portuguese_translation(self.directory)
+            runner.ensure_translation(self.directory)
             download.assert_not_called()
         self.assertFalse(Package.objects.exists())
 
@@ -78,7 +79,7 @@ class LocalizationTests(TestCase):
 
     def release(self, catalogs=None, **changes):
         catalogs = catalogs if catalogs is not None else {
-            'pt-BR': {'Settings': 'Configurações', 'Campaigns': 'Campanhas', 'Save language': 'Salvar idioma'},
+            'pt-BR': {'Settings': 'Configurações', 'Campaigns': 'Campanhas', 'Save language': 'Salvar idioma', 'Profile': 'Perfil'},
             'es': {'Settings': 'Configuración', 'Campaigns': 'Campañas', 'Save language': 'Guardar idioma'},
         }
         manifest = dict(id='gravewright.translator', name='Translator', version='0.1.0',
@@ -133,60 +134,83 @@ class LocalizationTests(TestCase):
         self.assertNotContains(response, 'data-language-settings')
         self.assertContains(response, '>Profile</h1>')
 
-    def test_reviewed_portuguese_is_applied_without_changing_signed_package(self):
-        from .localization import catalogs, reviewed_portuguese, validate_catalog
+    def test_installed_catalog_is_used_as_published(self):
+        from .localization import catalogs
         from gravewright.web.localization import native_messages, translate_tree
 
-        reviewed = reviewed_portuguese()
-        validate_catalog(reviewed)
-        record, raw = self.release({
-            'pt-BR': {
-                'Settings': 'Configurações', 'Create table': 'Crie a tabela',
-                'Create group': 'Grupo cria', 'Search scenes': 'Cenas de pesquisa',
-                'Roll table': 'Tabela de patinação', 'Actor': 'Ator',
-                'Preview': 'Prévia', 'Unrelated module label': 'Texto do módulo',
-            },
-            'es': {'Create table': 'Crear mesa'},
-        })
-        host().install(record, raw)
+        host().install(*self.release({'pt-BR': {'Create table': 'Criar a tabela'}, 'es': {'Create table': 'Crear mesa'}}))
         available = catalogs()
-        messages = available['pt-BR']['messages']
-        for source, expected in {
-            'Create table': 'Criar mesa', 'Create group': 'Criar grupo',
-            'Search scenes': 'Pesquisar cenas', 'Roll table': 'Tabela de rolagem',
-            'Actor': 'Personagem', 'Type DELETE to confirm': 'Digite DELETE para confirmar',
-            'Preview': 'Prévia', 'Unrelated module label': 'Texto do módulo',
-            'Window': 'Janela', 'Turn off manual lighting': 'Desativar iluminação manual',
-        }.items():
-            self.assertEqual(messages[source], expected)
-        self.assertEqual(available['es']['messages']['Create table'], 'Crear mesa')
-        self.assertEqual(available['es']['messages']['Character sheet'], 'Ficha de personaje')
-        self.assertEqual(available['es']['messages']['New quest'], 'Nueva misión')
-        for locale, title, hint in (
-            ('pt-BR', 'Visão completa', 'Todo o mapa é visível para todos. Nada fica oculto.'),
-            ('es', 'Visión completa', 'Todo el mapa es visible para todos. Nada está oculto.'),
-        ):
-            self.assertEqual(available[locale]['messages']['Full vision'], title)
-            self.assertEqual(available[locale]['messages'][
-                'The whole map is visible to everyone. Nothing is hidden.'], hint)
         self.assertEqual(available['en']['messages'], {})
-        translated = translate_tree(native_messages(), messages)
-        self.assertEqual(translated['inside']['campaigns']['create'], 'Criar mesa')
-        self.assertEqual(translated['inside']['containers']['create']['title'], 'Criar mesa')
-        self.assertEqual(translated['inside']['containers']['dropFile'], 'Arraste uma imagem aqui ou clique para selecionar')
-        package = Package.objects.get(module_id='gravewright.translator')
-        self.assertEqual(package.locale_catalogs['pt-BR']['messages']['Create table'], 'Crie a tabela')
-        host().verify_installed(package)
-        self.assertEqual(package.locale_catalogs['es']['messages'], {'Create table': 'Crear mesa'})
-        self.client.post('/inside/language', {'locale': 'pt-BR'})
-        self.assertContains(self.client.get('/inside'), 'Criar mesa')
-        self.assertNotContains(self.client.get('/inside'), 'Crie a tabela')
-        self.user.name = 'Create table'
-        self.user.save()
-        self.assertContains(self.client.get('/inside?section=profile'), 'value="Create table"')
+        self.assertEqual(available['pt-BR']['messages'], {'Create table': 'Criar a tabela'})
+        self.assertEqual(available['es']['messages'], {'Create table': 'Crear mesa'})
+        self.assertEqual(translate_tree(native_messages(), available['es']['messages'])['inside']['campaigns']['create'],
+                         'Crear mesa')
+
+    def test_a_new_language_package_works_installed_removed_and_installed_again(self):
+        """French is unknown to the application: only its package brings it."""
+        french = {'Settings': 'Réglages', 'Create table': 'Créer une table', 'Profile': 'Profil', 'Language': 'Langue'}
+        def install():
+            host().install(*self.release({'fr': french}, id='publisher.french', name='French'))
+        self.assertEqual(self.client.post('/inside/language', {'locale': 'fr'}).status_code, 400)
+        install()
+        self.assertEqual(self.client.post('/inside/language', {'locale': 'fr'}).status_code, 302)
+        saved = self.client.post('/api/admin/settings/app', {'default_locale': 'fr'}, content_type='application/json')
+        self.assertEqual(saved.status_code, 200, saved.content)
+        self.assertContains(self.client.get('/inside'), 'Créer une table')
+        # Without the package the pages are in English and both choices are kept.
         Package.objects.update(revoked=True)
-        self.assertNotIn('pt-BR', catalogs())
-        self.assertContains(self.client.get('/inside'), 'Create table')
+        response = self.client.get('/inside')
+        self.assertContains(response, 'Create table')
+        self.assertContains(response, 'lang="en"')
+        from gravewright.administration.models import HostSettings
+        self.assertEqual(UserPreference.objects.get(user=self.user).locale, 'fr')
+        self.assertEqual(HostSettings.objects.get(pk=1).default_locale, 'fr')
+        self.assertEqual(self.client.post('/api/admin/settings/app', {'app_name': 'Table'},
+                                           content_type='application/json').status_code, 200)
+        self.assertEqual(HostSettings.objects.get(pk=1).default_locale, 'fr')
+        Package.objects.update(revoked=False)
+        self.assertContains(self.client.get('/inside'), 'Créer une table')
+
+    def test_runner_continues_in_english_without_a_connection_and_installs_later(self):
+        from scripts import gravewright_runner as runner
+        for locale, offline in (('pt-BR', 'Sem conexão. Continuando em inglês.'),
+                                ('es', 'Sin conexión. Se continúa en inglés.')):
+            with self.subTest(locale=locale), patch.object(runner, 'LANGUAGE', runner.RunnerLanguage()), \
+                    patch.object(runner, 'ROOT', self.directory), \
+                    patch('sys.stdout', new_callable=io.StringIO) as output:
+                Package.objects.all().delete()
+                runner.LANGUAGE.configure(locale)
+                state = self.directory / 'state'
+                with patch.object(runner, 'build_opener') as opener, self.assertLogs(runner.LOGGER, 'WARNING'):
+                    opener.return_value.open.side_effect = OSError('Network is unreachable')
+                    runner.ensure_translation(state)
+                self.assertIn(offline, output.getvalue())
+                with patch.object(runner, '_download_default_keys', return_value=self.keyfile.read_bytes()), \
+                        patch('gravewright.modules.views.download', side_effect=ModuleFailure('unavailable')), \
+                        self.assertLogs(runner.LOGGER, 'WARNING'):
+                    runner.ensure_translation(state)
+                self.assertEqual(output.getvalue().count(offline), 2)
+                self.assertFalse(Package.objects.exists())
+                record, raw = self.release()
+                with patch.object(runner, '_download_default_keys', return_value=self.keyfile.read_bytes()), \
+                        patch('gravewright.modules.views.download', side_effect=[json.dumps([record]).encode(), raw]):
+                    runner.ensure_translation(state)
+                self.assertIn(locale, Package.objects.get().locale_catalogs)
+
+    def test_new_installation_opens_in_the_language_chosen_in_the_launcher(self):
+        from scripts import gravewright_runner as runner
+        from gravewright.administration.models import HostSettings
+        settings_file = self.directory / 'data/launcher/settings.json'
+        settings_file.parent.mkdir(parents=True)
+        settings_file.write_text(json.dumps({'language': 'es', 'port': 3000, 'browser': True}), encoding='utf-8')
+        with patch.object(runner, 'ROOT', self.directory), patch.object(runner, 'LANGUAGE', runner.RunnerLanguage()):
+            self.assertEqual(runner.saved_preferences()['default_locale'], 'es')
+            # An installation with accounts keeps its own setting.
+            runner.keep_launcher_language()
+            self.assertFalse(HostSettings.objects.filter(default_locale='es').exists())
+            User.objects.all().delete()
+            runner.keep_launcher_language()
+            self.assertEqual(HostSettings.objects.get(pk=1).default_locale, 'es')
 
     def test_invalid_language_returns_controlled_error(self):
         self.install()

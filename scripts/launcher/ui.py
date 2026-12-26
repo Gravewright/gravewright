@@ -4,43 +4,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from scripts.launcher.core import Controller, read_settings, save_settings
-
-
-TEXT = {
-    'en': ['Your tabletop, ready to play.', 'Start VTT', 'Prepare and start', 'Stop VTT',
-           'Open VTT', 'Verify installation', 'Repair installation', 'Open logs',
-           'Settings', 'Language', 'Port', 'Open browser when ready', 'Save', 'Back',
-           'Ready to start', 'Preparing installation…', 'Starting VTT…', 'Verifying installation…',
-           'VTT is running', 'Stopping VTT…', 'Could not complete the task. See details below.',
-           'Installation verified', 'Close the launcher and stop the VTT?',
-           'Stop and close', 'Keep open', 'Wait for preparation to finish before closing.',
-           'Port must be between 1 and 65535.', 'Details', 'Settings saved',
-           'Another launcher is open for this installation.', 'Close',
-           'Updates', 'Manage updates in the VTT’s Settings.',
-           'Launcher language; VTT language is configured inside the VTT.'],
-    'pt-BR': ['Sua mesa, pronta para jogar.', 'Iniciar VTT', 'Preparar e iniciar', 'Parar VTT',
-              'Abrir VTT', 'Verificar instalação', 'Reparar instalação', 'Abrir logs',
-              'Configurações', 'Idioma', 'Porta', 'Abrir navegador quando estiver pronto', 'Salvar', 'Voltar',
-              'Pronto para iniciar', 'Preparando instalação…', 'Iniciando VTT…', 'Verificando instalação…',
-              'VTT em execução', 'Encerrando VTT…', 'Não foi possível concluir. Veja os detalhes abaixo.',
-              'Instalação verificada', 'Fechar o launcher e encerrar o VTT?',
-              'Encerrar e fechar', 'Manter aberto', 'Aguarde o preparo terminar antes de fechar.',
-              'A porta deve estar entre 1 e 65535.', 'Detalhes', 'Configurações salvas',
-              'Outro launcher está aberto para esta instalação.', 'Fechar',
-              'Atualizações', 'Gerencie as atualizações nas Configurações do VTT.',
-              'Idioma do launcher; o idioma do VTT é configurado dentro do VTT.'],
-    'es': ['Tu mesa, lista para jugar.', 'Iniciar VTT', 'Preparar e iniciar', 'Detener VTT',
-           'Abrir VTT', 'Verificar instalación', 'Reparar instalación', 'Abrir registros',
-           'Configuración', 'Idioma', 'Puerto', 'Abrir navegador cuando esté listo', 'Guardar', 'Volver',
-           'Listo para iniciar', 'Preparando instalación…', 'Iniciando VTT…', 'Verificando instalación…',
-           'VTT en ejecución', 'Deteniendo VTT…', 'No se pudo completar. Consulta los detalles.',
-           'Instalación verificada', '¿Cerrar el launcher y detener el VTT?',
-           'Detener y cerrar', 'Mantener abierto', 'Espera a que termine la preparación para cerrar.',
-           'El puerto debe estar entre 1 y 65535.', 'Detalles', 'Configuración guardada',
-           'Ya hay otro launcher abierto para esta instalación.', 'Cerrar',
-           'Actualizaciones', 'Gestiona las actualizaciones en la Configuración del VTT.',
-           'Idioma del launcher; el idioma del VTT se configura dentro del VTT.'],
-}
+from scripts.launcher.languages import LANGUAGES, LAUNCHER
 
 
 class Window:
@@ -124,7 +88,7 @@ class Window:
         self.root.after(150, self.poll)
 
     def t(self, index):
-        return TEXT[self.settings['language']][index]
+        return LAUNCHER[self.settings['language']][index]
 
     def refresh(self):
         self.subtitle.configure(text=self.t(0))
@@ -244,7 +208,7 @@ class Window:
         panel = self.overlay()
         ttk.Label(panel, text=self.t(8), font=('Helvetica', -20)).pack(anchor='w', pady=(0, 16))
         ttk.Label(panel, text=self.t(9)).pack(anchor='w')
-        language = ttk.Combobox(panel, values=list(TEXT), state='readonly')
+        language = ttk.Combobox(panel, values=LANGUAGES, state='readonly')
         language.set(self.settings['language'])
         language.pack(fill='x', pady=(4, 10))
         ttk.Label(panel, text=self.t(33), wraplength=560).pack(anchor='w', pady=(0, 12))

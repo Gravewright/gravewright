@@ -23,8 +23,11 @@ Python e Node são preparados automaticamente dentro da instalação.
 
 1. Abra **`Gravewright.app`** pelo gerenciador de arquivos.
 2. Em **Configurações** do launcher, escolha idioma, porta e abertura automática
-   do navegador. A configuração da mesa e o idioma do VTT ficam nas suas próprias
-   Configurações após o primeiro acesso.
+   do navegador. Um VTT novo abre nesse idioma: o inglês já vem incluído, e
+   português ou espanhol instala o Translator oficial. Sem conexão, o VTT abre em
+   inglês e o Translator é instalado em uma próxima inicialização. A configuração
+   da mesa e o idioma do VTT ficam nas suas próprias Configurações após o
+   primeiro acesso.
 3. Clique em **Preparar e iniciar**. A janela mostra progresso e diagnósticos.
    Aguarde a conclusão; o navegador abre quando o servidor estiver pronto.
 4. Crie a primeira conta proprietária no navegador. O endereço padrão é

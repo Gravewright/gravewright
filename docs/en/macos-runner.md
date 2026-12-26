@@ -23,8 +23,11 @@ prepared automatically inside the installation.
 
 1. Open **`Gravewright.app`** from your file manager.
 2. Use the launcher's **Settings** to choose its language, port and automatic
-   browser opening. Table configuration and VTT language are managed in their
-   own Settings after first access.
+   browser opening. A new VTT opens in that language: English is built in, and
+   Portuguese or Spanish installs the official Translator. Without a connection
+   the VTT opens in English and Translator is installed on a later start. Table
+   configuration and VTT language are managed in their own Settings after first
+   access.
 3. Click **Prepare and start**. The window shows progress and diagnostics.
    Wait until preparation finishes; the browser opens when the server is ready.
 4. Create the first owner account in the browser. The default address is

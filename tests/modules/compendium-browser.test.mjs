@@ -125,7 +125,7 @@ test('a multi-section preview shares one rendering budget across the whole docum
 test('compendium source messages have reviewed translations with identical placeholders',()=>{
   const keys=['Contents','Source','Cost','Preview shortened.'];
   for(const language of ['pt-BR','es']){
-    const messages=JSON.parse(readFileSync(new URL(`../../gravewright/modules/locale_overrides/${language}.json`,import.meta.url),'utf8'));
+    const messages=JSON.parse(readFileSync(new URL(`../fixtures/locales/${language}.json`,import.meta.url),'utf8'));
     for(const key of keys){assert.equal(typeof messages[key],'string',language+': '+key);assert.deepEqual([...messages[key].matchAll(/\{\w+\}/g)].map(m=>m[0]).sort(),[...key.matchAll(/\{\w+\}/g)].map(m=>m[0]).sort());}
   }
 });

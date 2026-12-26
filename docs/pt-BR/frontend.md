@@ -3,10 +3,13 @@
 [Índice da documentação](../README.pt-BR.md) · [English](../en/frontend.md) · [Referência da API](api.md)
 
 O gerenciador de pacotes e a janela de progresso de atualização consultam chaves
-em inglês por `createTranslator().t(...)`. As traduções em português e espanhol
-pertencem aos catálogos oficiais do Translator e aos complementos revisados do
-host, sem ramificações próprias por idioma. Ao alterar essas mensagens, mantenha
-o inventário e as revisões de autoria do Translator sincronizados. Catálogos de
+em inglês por `createTranslator().t(...)`, como todo texto da interface. O host
+contém apenas inglês: as traduções pertencem a pacotes de idioma, como o
+Translator oficial, e `config/test_english_core.py` falha quando um idioma é
+fixado no código. O texto gerado no servidor é traduzido por
+`gravewright_web/messages.js`, que tenta primeiro a mensagem exata e depois a
+mensagem com parâmetros que tem mais texto fixo. Ao alterar essas mensagens,
+mantenha o inventário e as revisões de autoria do Translator sincronizados. Catálogos de
 extensões continuam usando seus próprios namespaces de i18n.
 
 A aplicação renderiza HTML Jinja2 no servidor, usa Datastar para sinais reativos e atualizações de fragmentos e executa controladores JavaScript nos espaços interativos. O tabuleiro usa PixiJS e possui pipeline próprio de fontes/build. Não existe um build único de SPA para toda a aplicação.

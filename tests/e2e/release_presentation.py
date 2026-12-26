@@ -203,7 +203,7 @@ def main():
 
                     # The page locale and its reviewed catalog are set before module
                     # initialization, as the official translation provider does.
-                    catalog = (ROOT / "gravewright/modules/locale_overrides/pt-BR.json").read_text(encoding="utf-8")
+                    catalog = (ROOT / "tests/fixtures/locales/pt-BR.json").read_text(encoding="utf-8")
                     page.add_init_script("window.gravewrightLocale = {id: 'pt-BR', messages: " + catalog + "};" + """
                     new MutationObserver((_, observer) => {
                         if (document.documentElement) {

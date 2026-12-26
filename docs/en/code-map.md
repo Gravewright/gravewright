@@ -16,6 +16,7 @@ schema history; they are not the place to document or change current service log
 | [`scripts/gravewright_launcher.py`](../../scripts/gravewright_launcher.py), [`scripts/launcher/`](../../scripts/launcher/) | Native graphical launcher, preparation, progress, preferences and orderly Runner control. |
 | [`scripts/build_launcher.py`](../../scripts/build_launcher.py) | Platform packages built and smoke-tested by the graphical launcher Actions workflow. |
 | [`scripts/gravewright_runner.py`](../../scripts/gravewright_runner.py) | Prepares the personal configuration/database/assets and runs the local Daphne server for Gravewright Runner. |
+| [`scripts/launcher/languages.py`](../../scripts/launcher/languages.py) | English, Portuguese and Spanish texts of the launcher and the Runner, the only translations outside language packages. |
 | [`scripts/launcher/bootstrap.py`](../../scripts/launcher/bootstrap.py) | Private launcher bootstrap: tools, dependencies and frontend, without shell/batch installers or generated Runners. |
 | [`scripts/prepare_frontend.py`](../../scripts/prepare_frontend.py) | Plans frontend preparation from dependency/source/output fingerprints and records verified build outputs for the batch launcher. |
 | [`scripts/windows/create_shortcut.py`](../../scripts/windows/create_shortcut.py) | Creates the Windows icon shortcut through standard-library ctypes and Windows COM. |

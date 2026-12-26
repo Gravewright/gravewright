@@ -14,6 +14,7 @@ import uuid
 from scripts.process_control import instance_lock
 from scripts.runtime_storage import configure_runtime_storage
 from scripts.launcher import bootstrap
+from scripts.launcher.languages import LANGUAGES
 from scripts.launcher.recovery import recover_source
 
 
@@ -49,7 +50,7 @@ def read_settings(root):
 
 
 def validate_settings(value):
-    if value.get('language') not in ('en', 'pt-BR', 'es'):
+    if value.get('language') not in LANGUAGES:
         raise ValueError('Invalid language')
     port = str(value.get('port', ''))
     if not re.fullmatch(r'[0-9]{1,5}', port) or not 1 <= int(port) <= 65535:

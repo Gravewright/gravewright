@@ -312,10 +312,13 @@ Corpos de autenticação têm limite separado de 16 KiB no middleware. Importaç
 `gravewright.administration.preferences` guarda o nome da instalação, o idioma
 padrão, os canais de atualização e o conteúdo de privacidade no singleton
 `HostSettings`, editados em **Configurações → Geral** e **Privacidade**. Inglês é
-nativo; os idiomas disponíveis vêm dos pacotes de idioma compatíveis, instalados
-e ativos. O instalador nativo instala e ativa o Translator oficial quando `pt-BR`
-é escolhido. A escolha de idioma de cada usuário no Perfil tem prioridade sobre o
-idioma padrão. A retenção de pontos de restauração e de auditoria é aplicada
+nativo; os outros idiomas vêm apenas dos pacotes de idioma compatíveis e
+instalados. O instalador nativo instala o Translator oficial quando `pt-BR` ou
+`es` é escolhido; sem conexão, continua em inglês e tenta de novo na próxima
+inicialização. A escolha de idioma de cada usuário no Perfil tem prioridade sobre
+o idioma padrão. Uma escolha cujo pacote não está instalado mostra inglês e é
+mantida. Os textos de privacidade que ninguém editou acompanham o idioma de quem
+lê. A retenção de pontos de restauração e de auditoria é aplicada
 pelas operações que os criam, não por um agendador em segundo plano.
 
 ## Armazenamento do runtime dentro da instalação

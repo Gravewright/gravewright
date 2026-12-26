@@ -166,7 +166,7 @@ def required_files(notes):
         'gravewright/web/static/gravewright_web/inside/update-progress.js',
         'gravewright/web/static/gravewright_web/inside/update-notification.css',
         'gravewright/modules/static/gravewright_modules/i18n.js',
-        'gravewright/modules/locale_overrides/es.json', 'LICENSE', 'LICENSE-EXCEPTION', notes,
+        'scripts/launcher/languages.py', 'LICENSE', 'LICENSE-EXCEPTION', notes,
     }
 
 

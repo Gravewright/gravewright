@@ -179,7 +179,7 @@ Maps, music, PDFs and other uploads retain their own licenses and ownership. The
 
 ## Current limits
 
-- Host catalogs include English, Portuguese (Brazil) and Spanish. English is the default when no preference is saved. Changing the interface language does not translate authored names, text or assets; installed systems provide their own translations.
+- The host includes English. The official Translator package adds Portuguese (Brazil) and Spanish, and other packages can add more languages. English is the default when no preference is saved. Changing the interface language does not translate authored names, text or assets; installed systems provide their own translations.
 - The native PDF ruleset does not provide item types; the generic item backend should not be read as a complete native item editor/catalog.
 - The provided extension loader runs JavaScript in the main page. Install code you trust; signatures do not provide isolation.
 - Online marketplace discovery requires a catalog and trusted publisher keys. Managed hosts install core updates from Administration after the owner requests them. Django packages in Modules activate for the entire server and restart it automatically; browser modules remain table-specific.

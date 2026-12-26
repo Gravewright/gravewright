@@ -345,7 +345,7 @@ from pathlib import Path
 import json
 from gravewright.modules.models import Package
 from gravewright.accounts.models import User, UserPreference
-messages = {locale: {'name': locale, 'messages': json.loads((Path('gravewright/modules/locale_overrides') / (locale + '.json')).read_text())} for locale in ('pt-BR', 'es')}
+messages = {locale: {'name': locale, 'messages': json.loads((Path('tests/fixtures/locales') / (locale + '.json')).read_text())} for locale in ('pt-BR', 'es')}
 Package.objects.create(module_id='gravewright.translator', version='1.0.0', digest='a'*64, record={}, manifest={'sdk': {'requires': '>=1.0.0 <2.0.0'}}, locale_catalogs=messages)
 """
                     subprocess.run([sys.executable, "manage.py", "shell", "-c", seed_locales], cwd=ROOT, env=env, check=True, stdout=subprocess.DEVNULL)

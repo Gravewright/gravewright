@@ -14,6 +14,7 @@ from unittest.mock import Mock, patch
 from django.test import SimpleTestCase, override_settings
 
 from scripts import gravewright_runner as runner
+from scripts.launcher.languages import LANGUAGES, RUNNER
 from scripts.gravewright_runner import (
     DEFAULT_MARKETPLACE_URL,
     RunnerError,
@@ -30,7 +31,7 @@ class RunnerEntrypointTests(SimpleTestCase):
         self.project = self.work / 'Gravewright instalação com espaços'
         for name in ('scripts/gravewright_runner.py', 'scripts/windows/launch_runner.py',
                      'scripts/posix/runner.sh', 'config/__init__.py', 'config/env_cleanup.py',
-                     'config/options.py', 'gravewright/modules/locale_overrides/pt-BR.json'):
+                     'config/options.py', 'scripts/launcher/__init__.py', 'scripts/launcher/languages.py'):
             destination = self.project / name
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(runner.ROOT / name, destination)
@@ -39,10 +40,8 @@ class RunnerEntrypointTests(SimpleTestCase):
         env = {name: value for name, value in os.environ.items()
                if name not in {'PYTHONPATH', 'PYTHONHOME', 'PYTHON_DOTENV_DISABLED'}}
         env['PYTHONDONTWRITEBYTECODE'] = '1'
-        catalog = json.loads((self.project / 'gravewright/modules/locale_overrides/pt-BR.json')
-                             .read_text(encoding='utf-8'))
         description = 'Gravewright Runner: install data and run locally.'
-        for locale in ('en', 'pt-BR'):
+        for locale in LANGUAGES:
             with self.subTest(locale=locale):
                 config = self.project / '.env'
                 content = f'DEFAULT_LOCALE={locale}\n'
@@ -57,7 +56,7 @@ class RunnerEntrypointTests(SimpleTestCase):
                     self.assertIn('argument --port:', result.stderr)
                     self.assertIn('--no-browser', result.stderr)
                 else:
-                    self.assertIn(description if locale == 'en' else catalog[description], result.stdout)
+                    self.assertIn(RUNNER.get(locale, {}).get(description, description), result.stdout)
                     self.assertIn('--check', result.stdout)
                 self.assertEqual(config.read_text(encoding='utf-8'), content)
                 self.assertFalse((self.project / 'data/gravewright.sqlite3').exists())
@@ -103,6 +102,7 @@ class RunnerEnvironmentTests(SimpleTestCase):
             prepare_environment(directory)
             for locale, expected_port, expected_saved in (
                     ('pt-BR', 'Porta (1-65535)', 'Configuração salva.'),
+                    ('es', 'Puerto (1-65535)', 'Configuración guardada.'),
                     ('en', 'Port (1-65535)', 'Configuration saved.')):
                 answers = iter(['', locale, ''])
                 prompts = []
@@ -823,7 +823,7 @@ class RunnerLauncherStorageTests(SimpleTestCase):
         self.assertEqual(legacy.read_text(encoding='utf-8'), 'invalid foreign journal')
 
 
-class RunnerPortugueseMarketplaceTests(SimpleTestCase):
+class RunnerTranslatorMarketplaceTests(SimpleTestCase):
     # Exercise the first-install Translator branch without downloading packages
     # or touching any real database, catalog, configuration or trust store.
     def setUp(self):
@@ -852,10 +852,10 @@ class RunnerPortugueseMarketplaceTests(SimpleTestCase):
                     patch.object(runner, '_download_default_keys', return_value=RunnerDefaultKeysTests.keys), \
                     patch.object(runner.LANGUAGE, 'load_translator'), \
                     patch('django.db.transaction.atomic'):
-                package.objects.filter.return_value.order_by.return_value.first.return_value = None
+                package.objects.filter.return_value.exclude.return_value.order_by.return_value = []
                 package.objects.get.return_value = row
                 engine.return_value.install.return_value = {'id': record['id'], 'version': record['version']}
-                runner.ensure_portuguese_translation(directory)
+                runner.ensure_translation(directory)
                 host.assert_called_once()
                 engine.return_value.install.assert_called_once()
                 row.save.assert_called_once_with(update_fields=['global_enabled'])

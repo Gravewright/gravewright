@@ -47,24 +47,23 @@ DEFAULT_MARKETPLACE_PUBLIC_KEYS = {
     'gravewright-2026-10': 'GEEbh7w29FAsH+XqMhGV+nlCZhroohrJEOwoNy5g48E=',
 }
 DEFAULT_MARKETPLACE_CHOICE = '.default-marketplace-choice'
+TRANSLATOR = 'gravewright.translator'
 
 
 class RunnerLanguage:
-    """Use the project locale, with reviewed copy available before DB setup."""
+    """Use the project locale, with the installer's own texts before DB setup."""
 
     def __init__(self):
         self.locale = 'en'
         self.messages = {}
 
     def configure(self, locale):
+        from scripts.launcher.languages import RUNNER
         self.locale = locale or 'en'
-        self.messages = {}
-        if self.locale == 'pt-BR':
-            path = Path(__file__).resolve().parents[1] / 'gravewright/modules/locale_overrides/pt-BR.json'
-            self.messages = json.loads(path.read_text(encoding='utf-8'))
+        self.messages = dict(RUNNER.get(self.locale, {}))
 
     def from_project(self):
-        """The installation's language: Settings → General, an older .env, or the computer's language."""
+        """The installation's language, resolved by saved_preferences()."""
         self.configure(saved_preferences()['default_locale'])
 
     def load_translator(self):
@@ -94,8 +93,8 @@ def saved_preferences():
     """The installation name and language from Settings → General, read without starting Django.
 
     Before Settings holds them, an older .env (or what the Runner carried over
-    from it) provides them; otherwise the defaults apply and the language follows
-    this computer.
+    from it) provides them; otherwise the defaults apply and the language is the
+    one chosen in the launcher, or this computer's.
     """
     import sqlite3
     from contextlib import closing
@@ -126,13 +125,27 @@ def saved_preferences():
         return value or (env.get(key) or '').strip() or None
 
     name = name or carried('APP_NAME') or 'Gravewright'
-    if locale not in ('en', 'pt-BR'):
-        locale = carried('DEFAULT_LOCALE')
-    if locale not in ('en', 'pt-BR'):
-        import locale as system
-        language = (system.getlocale()[0] or os.environ.get('LANG', '') or '').lower()
-        locale = 'pt-BR' if language.startswith('pt') else 'en'
+    locale = locale or carried('DEFAULT_LOCALE') or launcher_language() or system_language()
     return {'app_name': name, 'default_locale': locale}
+
+
+def launcher_language():
+    """The language saved in the launcher's settings, if someone chose one."""
+    from scripts.launcher.languages import LANGUAGES
+    try:
+        value = json.loads((ROOT / 'data/launcher/settings.json').read_text(encoding='utf-8'))
+        language = value.get('language')
+    except (OSError, ValueError, AttributeError):
+        return None
+    return language if language in LANGUAGES else None
+
+
+def system_language():
+    """The installer language that matches this computer, or English."""
+    import locale as system
+    from scripts.launcher.languages import LANGUAGES
+    name = (system.getlocale()[0] or os.environ.get('LANG', '') or '').replace('_', '-').lower()
+    return next((item for item in LANGUAGES if item.lower().split('-')[0] == name.split('-')[0]), 'en')
 
 
 def tr(source, **values):
@@ -144,6 +157,10 @@ class RunnerError(Exception):
 
     def __init__(self, source, **values):
         super().__init__(tr(source, **values))
+
+
+class OfflineError(RunnerError):
+    """A download that failed because the publisher could not be reached."""
 
 
 class HTTPSOnlyRedirects(HTTPRedirectHandler):
@@ -163,7 +180,7 @@ def _download_default_keys():
     except RunnerError:
         raise
     except Exception as error:
-        raise RunnerError('Could not download the default marketplace public keys.') from error
+        raise OfflineError('Could not download the default marketplace public keys.') from error
     if (len(raw) > 1024 * 1024
             or hashlib.sha256(raw).hexdigest() != DEFAULT_MARKETPLACE_KEYS_SHA256):
         raise RunnerError('The default marketplace key file failed its integrity check.')
@@ -226,6 +243,7 @@ def configure_environment(directory, *, prompt=input):
     the database is ready.
     """
     from dotenv import dotenv_values
+    from scripts.launcher.languages import LANGUAGES
 
     user = dotenv_values(ROOT / '.env', interpolate=False)
     values = {**dotenv_values(ROOT / '.env.example', interpolate=False), **user}
@@ -235,15 +253,18 @@ def configure_environment(directory, *, prompt=input):
                'GRAVEWRIGHT_PORT': values.get('GRAVEWRIGHT_PORT') or '3000'}
     fields = (
         ('APP_NAME', 'Table name', 'text'),
-        ('DEFAULT_LOCALE', 'Language (en, pt-BR)', 'locale'),
+        ('DEFAULT_LOCALE', 'Language ({languages})', 'locale'),
         ('GRAVEWRIGHT_PORT', 'Port (1-65535)', 'port'),
     )
     print(tr('Configure: {config}\nEnter = keep current value. Ctrl+C = cancel.', config=ROOT / ".env"), flush=True)
     answers = {}
+    # A language from another installed package stays valid when kept.
+    accepted = {item.casefold(): item for item in (*LANGUAGES, current['DEFAULT_LOCALE'])}
     try:
         for key, label, kind in fields:
+            details = {'languages': ', '.join(LANGUAGES)} if kind == 'locale' else {}
             while True:
-                value = prompt(f'{tr(label)} [{current[key]}]: ').strip() or current[key]
+                value = prompt(f'{tr(label, **details)} [{current[key]}]: ').strip() or current[key]
                 if any(ord(char) < 32 for char in value):
                     print(tr('Invalid value.'), flush=True)
                     continue
@@ -257,9 +278,9 @@ def configure_environment(directory, *, prompt=input):
                         continue
                     value = str(number)
                 elif kind == 'locale':
-                    value = {'en': 'en', 'pt-br': 'pt-BR'}.get(value.casefold())
+                    value = accepted.get(value.casefold())
                     if value is None:
-                        print(tr('Use en / pt-BR.'), flush=True)
+                        print(tr('Use {languages}.', languages=' / '.join(LANGUAGES)), flush=True)
                         continue
                 elif not value:
                     print(tr('Enter a value.'), flush=True)
@@ -387,6 +408,14 @@ def ensure_default_marketplace(directory, download=None):
     )
     print(tr('Default marketplace installed. Public keys: {path}', path=result["keyPath"]), flush=True)
     return True
+
+
+def configure_marketplace(directory):
+    """Without a connection, installation continues; Settings can configure it later."""
+    try:
+        ensure_default_marketplace(directory)
+    except OfflineError:
+        print(tr('No connection. The marketplace was not configured.'), flush=True)
 
 
 def data_directory(value=None):
@@ -578,62 +607,100 @@ def configure_logging(directory):
     return log_dir / 'runner.log'
 
 
-def ensure_portuguese_translation(directory):
-    """Install and globally activate the official signed Portuguese catalogs."""
-    from django.conf import settings
-    # The Runner's language is the installation's (Settings → General, or the
-    # installer's answer that is about to be saved there).
-    if LANGUAGE.locale != 'pt-BR':
+def ensure_translation(directory):
+    """Provide the installation's language through the official signed Translator.
+
+    A language already offered by an installed package needs no network. The
+    application works in English without a package, so a failed download only
+    prints one line; the next start tries again.
+    """
+    from scripts.launcher.languages import LANGUAGES
+    locale = LANGUAGE.locale
+    if locale == 'en':
         return
-    from django.db import transaction
     from gravewright.modules.models import Package
-    from gravewright.modules.packages import ModulePackages, ModuleFailure, MAX_ARCHIVE, compatible, host
+    from gravewright.modules.packages import ModuleFailure, compatible, host
+
+    rows = Package.objects.filter(revoked=False).exclude(locale_catalogs={}).order_by('-pk')
+    row = next((row for row in rows if locale in row.locale_catalogs
+                and compatible(row.manifest['sdk']['requires'])), None)
+    if row:
+        if row.module_id == TRANSLATOR:
+            try:
+                host().verify_installed(row)
+            except (ModuleFailure, OSError, ValueError, KeyError, TypeError) as error:
+                raise RunnerError('The installed Translator is damaged.') from error
+        return
+    if locale not in LANGUAGES:
+        return
+    print(tr('Installing Translator…'), flush=True)
+    try:
+        row = install_translator(directory, locale)
+    except (RunnerError, ModuleFailure, OSError, ValueError, KeyError, TypeError) as error:
+        LOGGER.warning('Translator was not installed', exc_info=True)
+        offline = isinstance(error, OfflineError) or getattr(error, 'code', '') == 'unavailable'
+        print(tr('No connection. Continuing in English.' if offline
+                 else 'Translator was not installed. Continuing in English.'), flush=True)
+        return
+    print(tr('Translator {version} installed.', version=row.version), flush=True)
+
+
+def install_translator(directory, locale):
+    """Install the newest compatible official Translator after verifying its signature."""
+    from django.conf import settings
+    from gravewright.modules.models import Package
+    from gravewright.modules.packages import MAX_ARCHIVE, ModulePackages, compatible, host
     from gravewright.modules.views import download
     from gravewright.administration.release_metadata import version_key
 
-    try:
-        engine = host()
-        row = Package.objects.filter(module_id='gravewright.translator', revoked=False).order_by('-pk').first()
-        if row and 'pt-BR' in row.locale_catalogs and compatible(row.manifest['sdk']['requires']):
-            engine.verify_installed(row)
-        else:
-            print(tr('Installing the official Translator for pt-BR...'), flush=True)
-            raw_keys = _download_default_keys()
-            official = json.loads(raw_keys)
-            key_path = official_marketplace_keys(directory, raw_keys, settings.GRAVEWRIGHT_MARKETPLACE_KEYS_FILE)
-            engine = ModulePackages(engine.directory, official)
-            records = json.loads(download(DEFAULT_MARKETPLACE_URL, 2 * 1024 * 1024))
-            if not isinstance(records, list) or len(records) > 5000:
-                raise ValueError('Invalid official catalog')
-            candidates = []
-            for record in records:
-                if not isinstance(record, dict):
-                    raise ValueError('Invalid official catalog record')
-                if record.get('id') == 'gravewright.translator':
-                    engine.verify(record, require_compatible=False)
-                    if record.get('status') != 'revoked' and compatible(record['sdk']):
-                        candidates.append(record)
-            if not candidates:
-                raise RunnerError('The official catalog has no compatible Translator release.')
-            record = max(candidates, key=lambda item: version_key(item['version']))
-            manifest = engine.install(record, download(record['download'], MAX_ARCHIVE))
-            row = Package.objects.get(module_id=manifest['id'], version=manifest['version'])
-            if 'pt-BR' not in row.locale_catalogs:
-                raise RunnerError('The official Translator does not contain pt-BR catalogs.')
-            marketplace = {'GRAVEWRIGHT_MARKETPLACE_KEYS_FILE': key_path.as_posix()}
-            _update_dotenv(ROOT / '.env', marketplace)
-            os.environ.update(marketplace)
-            for key, value in marketplace.items():
-                setattr(settings, key, value)
-        with transaction.atomic():
-            Package.objects.filter(global_enabled=True).exclude(locale_catalogs={}).exclude(pk=row.pk).update(global_enabled=False)
-            row.global_enabled = True
-            row.save(update_fields=['global_enabled'])
-        LANGUAGE.load_translator()
-        print(tr('Translator {version} is installed and active for pt-BR.', version=row.version), flush=True)
-    except (ModuleFailure, OSError, ValueError, KeyError, TypeError) as error:
-        raise RunnerError('Could not install or verify the required pt-BR Translator. '
-                          'Check your connection, signing keys and module files, then retry.') from error
+    raw_keys = _download_default_keys()
+    key_path = official_marketplace_keys(directory, raw_keys, settings.GRAVEWRIGHT_MARKETPLACE_KEYS_FILE)
+    engine = ModulePackages(host().directory, json.loads(raw_keys))
+    records = json.loads(download(DEFAULT_MARKETPLACE_URL, 2 * 1024 * 1024))
+    if not isinstance(records, list) or len(records) > 5000:
+        raise ValueError('Invalid official catalog')
+    candidates = []
+    for record in records:
+        if not isinstance(record, dict):
+            raise ValueError('Invalid official catalog record')
+        if record.get('id') == TRANSLATOR:
+            engine.verify(record, require_compatible=False)
+            if record.get('status') != 'revoked' and compatible(record['sdk']):
+                candidates.append(record)
+    if not candidates:
+        raise ValueError('The official catalog has no compatible Translator release')
+    record = max(candidates, key=lambda item: version_key(item['version']))
+    manifest = engine.install(record, download(record['download'], MAX_ARCHIVE))
+    row = Package.objects.get(module_id=manifest['id'], version=manifest['version'])
+    if locale not in row.locale_catalogs:
+        raise ValueError(f'The official Translator does not contain {locale}')
+    marketplace = {'GRAVEWRIGHT_MARKETPLACE_KEYS_FILE': key_path.as_posix()}
+    _update_dotenv(ROOT / '.env', marketplace)
+    os.environ.update(marketplace)
+    for key, value in marketplace.items():
+        setattr(settings, key, value)
+    row.global_enabled = True
+    row.save(update_fields=['global_enabled'])
+    return row
+
+
+def keep_launcher_language():
+    """A new installation opens in the language chosen in the launcher.
+
+    Once an account exists, Settings → General alone decides it.
+    """
+    language = launcher_language()
+    if not language:
+        return
+    from gravewright.accounts.models import User
+    from gravewright.administration.models import HostSettings
+    if User.objects.exists():
+        return
+    row, _ = HostSettings.objects.get_or_create(pk=1)
+    if row.default_locale != language:
+        row.default_locale = language
+        row.save(update_fields=['default_locale'])
+        LANGUAGE.configure(language)
 
 
 def prepare_application(directory):
@@ -649,7 +716,8 @@ def prepare_application(directory):
     call_command('check', verbosity=0)
     print(tr('Preparing the database and application files...'), flush=True)
     call_command('migrate', interactive=False, verbosity=0)
-    ensure_portuguese_translation(directory)
+    keep_launcher_language()
+    ensure_translation(directory)
     LANGUAGE.load_translator()
     call_command('collectstatic', interactive=False, verbosity=0)
 
@@ -778,13 +846,13 @@ def main(argv=None):
         with instance_lock(directory):
             port = prepare_environment(directory, args.port)
             if args.configure_marketplace:
-                ensure_default_marketplace(directory)
+                configure_marketplace(directory)
             if not args.check and args.configure_default_marketplace:
                 answers = configure_environment(directory)
                 port = prepare_environment(directory, args.port)
                 # prepare_environment reads the saved language; the new answer is saved below.
                 LANGUAGE.configure(answers['default_locale'])
-                ensure_default_marketplace(directory)
+                configure_marketplace(directory)
                 prepare_application(directory)
                 from gravewright.administration.models import HostSettings
                 HostSettings.objects.update_or_create(pk=1, defaults=answers)

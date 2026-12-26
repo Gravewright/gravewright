@@ -112,6 +112,8 @@ class OverlayRuntimeTests(unittest.TestCase):
         self.write('scripts/__init__.py', '')
         shutil.copy2(ROOT / 'scripts/gravewright_runner.py', self.root / 'scripts/gravewright_runner.py')
         shutil.copy2(ROOT / 'scripts/process_control.py', self.root / 'scripts/process_control.py')
+        self.write('scripts/launcher/__init__.py', '')
+        shutil.copy2(ROOT / 'scripts/launcher/languages.py', self.root / 'scripts/launcher/languages.py')
         self.write('gravewright/__init__.py', '')
         self.write('gravewright/version.py', 'def release_label():\n    return "synthetic runtime"\n')
         self.write('gravewright/modules/__init__.py', '')

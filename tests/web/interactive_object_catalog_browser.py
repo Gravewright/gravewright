@@ -29,7 +29,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/en', '/pt-BR', '/es'):
             locale = path[1:]
             messages = {} if locale == 'en' else json.loads(
-                (ROOT / f'gravewright/modules/locale_overrides/{locale}.json').read_text(encoding='utf-8'))
+                (ROOT / f'tests/fixtures/locales/{locale}.json').read_text(encoding='utf-8'))
             config = json.dumps({'id': locale, 'messages': messages}, ensure_ascii=False)
             fixture = json.dumps(IDENTIFIERS)
             raw = f'''<!doctype html><html lang="{locale}"><head><meta charset="utf-8">

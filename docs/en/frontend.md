@@ -3,10 +3,13 @@
 [Documentation index](../README.md) · [Português](../pt-BR/frontend.md) · [API reference](api.md)
 
 The package manager and managed-update progress window read English source keys
-through `createTranslator().t(...)`. Their Portuguese and Spanish strings belong
-to the official Translator catalogs and reviewed host overrides; they do not
-maintain separate locale branches. Keep the Translator authoring inventory and
-reviewed entries synchronized when changing those messages. Extension-owned
+through `createTranslator().t(...)`, as every interface text does. The host holds
+English only: translations belong to language packages, such as the official
+Translator, and `config/test_english_core.py` fails when a language is fixed in
+the code. Server-rendered text is translated by `gravewright_web/messages.js`,
+which tries the exact message first and then the message with parameters that has
+the most fixed text. Keep the Translator authoring inventory and reviewed entries
+synchronized when changing those messages. Extension-owned
 catalogs continue to use their own i18n namespaces.
 
 The application renders Jinja2 HTML on the server, uses Datastar for reactive signals and fragment updates, and runs JavaScript controllers for interactive workspaces. The game board uses PixiJS and a separate source/build pipeline. There is no single application-wide SPA build step.

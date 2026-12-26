@@ -5,7 +5,7 @@ import { createTranslator } from '../../gravewright/modules/static/gravewright_m
 import { packageTagLabel } from '../../gravewright/web/static/gravewright_web/inside/package-tags.js';
 
 const reviewed = Object.fromEntries(['pt-BR', 'es'].map(locale => [locale,
-  JSON.parse(readFileSync(new URL(`../../gravewright/modules/locale_overrides/${locale}.json`, import.meta.url), 'utf8')),
+  JSON.parse(readFileSync(new URL(`../fixtures/locales/${locale}.json`, import.meta.url), 'utf8')),
 ]));
 const tags = Object.freeze([
   'Tradução', 'Idiomas', 'Interface', 'Dados', '3D', 'Rolagens',

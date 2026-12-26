@@ -17,6 +17,7 @@ alterar a lógica atual dos serviços.
 | [`scripts/gravewright_launcher.py`](../../scripts/gravewright_launcher.py), [`scripts/launcher/`](../../scripts/launcher/) | Launcher gráfico nativo, preparo, progresso, preferências e controle normal do Runner. |
 | [`scripts/build_launcher.py`](../../scripts/build_launcher.py) | Pacotes por plataforma, compilados e testados pelo workflow do launcher no Actions. |
 | [`scripts/gravewright_runner.py`](../../scripts/gravewright_runner.py) | Prepara configuração pessoal, banco e recursos e executa o servidor Daphne local do Gravewright Runner. |
+| [`scripts/launcher/languages.py`](../../scripts/launcher/languages.py) | Textos do launcher e do Runner em inglês, português e espanhol, as únicas traduções fora dos pacotes de idioma. |
 | [`scripts/launcher/bootstrap.py`](../../scripts/launcher/bootstrap.py) | Bootstrap Python privado do launcher: ferramentas, dependências e frontend; sem instalador shell/batch ou Runner gerado. |
 | [`scripts/prepare_frontend.py`](../../scripts/prepare_frontend.py) | Planeja a preparação do frontend por impressões das dependências, fontes e saídas e registra os resultados verificados do build para o launcher em lote. |
 | [`scripts/windows/create_shortcut.py`](../../scripts/windows/create_shortcut.py) | Cria o atalho com ícone por ctypes da biblioteca padrão e COM do Windows. |
