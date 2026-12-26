@@ -1,7 +1,7 @@
 """Native moves refresh changing state once and retain live authorization."""
 
 import uuid
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from channels.db import database_sync_to_async as db
 from django.test import TestCase, TransactionTestCase, override_settings
@@ -160,8 +160,13 @@ class TokenRefreshDeliveryTests(TransactionTestCase):
         kinds = [kind for kind, _ in deliveries]
         self.assertLess(kinds.index("maps.layers"), kinds.index("tokens.state"))
         self.assertLess(kinds.index("tokens.state"), kinds.index("resources.state"))
-        self.assertIn(("api.changed", {"domain": "tokens"}), deliveries)
-        self.assertNotIn(("api.changed", {"domain": "combat"}), deliveries)
+        # The notice follows the projection and names its scene: the page now holds it.
+        tokens = [index for index, (kind, payload) in enumerate(deliveries)
+                  if kind == "api.changed" and payload["domain"] == "tokens"]
+        self.assertEqual([deliveries[index][1] for index in tokens],
+                         [{"domain": "tokens", "sceneId": str(self.scene.pk)}])
+        self.assertGreater(tokens[0], kinds.index("tokens.state"))
+        self.assertNotIn("combat", [payload["domain"] for kind, payload in deliveries if kind == "api.changed"])
 
     async def test_direct_token_sync_keeps_audio_and_combat_refreshes(self):
         consumer = self.consumer(self.player)
@@ -187,3 +192,9 @@ class TokenRefreshDeliveryTests(TransactionTestCase):
         await consumer.room_tokens({})
         self.assertFalse(any(call.args[0] == "resources.state" for call in consumer.emit.await_args_list))
         consumer.close.assert_awaited()
+
+    async def test_a_projection_the_page_did_not_receive_is_never_named_as_held(self):
+        consumer = self.consumer(self.player)
+        consumer.emit_projection = AsyncMock(return_value=False)
+        await consumer.room_tokens({"refresh_audio": False, "refresh_combat": False})
+        self.assertEqual([call.args for call in consumer.emit.await_args_list], [("api.changed", {"domain": "tokens"})])

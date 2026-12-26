@@ -119,6 +119,7 @@ class SceneUpdatePriorityTests(TransactionTestCase):
             await socket.send_json_to({"type": "resources.sync", "payload": {
                 "module": "audio", "sceneId": str(self.scene.pk)}})
             await next_event("resources.state")
+            await next_event("api.changed")  # This subscription's notice follows its state.
             arrival = await db(SceneObject.objects.create)(scene=self.scene, kind="images",
                                                            data={"name": "Arrival", "layer": "image-layer"})
             with patch.object(TableConsumer, "deliver_resource", refresh):

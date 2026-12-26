@@ -348,11 +348,14 @@ function connect() {
 }
 window.gravewrightRealtime = {
   initialContent,
+  // What this page already received for a scene; modules get it instead of a new read.
+  projection: (domain, sceneId) => projections.read(domain, sceneId),
   subscribeModule(module,sceneId=null,previewTokenId=null){
     const subscription={sceneId,previewTokenId},previous=tableSubscriptions.get(module);
     if(previous?.sceneId===sceneId&&previous?.previewTokenId===previewTokenId)return;
     tableSubscriptions.set(module,subscription);
     projections.forgetResource(module);
+    projections.awaiting(module);
     if(contentReady())syncResource(module);
   },
   moduleCommand(module,action,data={}){
@@ -369,14 +372,14 @@ window.gravewrightRealtime = {
   },
   stopViewport() {streamRegion = undefined; send('scene.viewport.stop');},
   actorsSubscribe(refresh=false){if(!actorsSubscribed||refresh){actorsSubscribed=true;send('actors.sync');}},
-  tokensSubscribe(mapId){tokenMapId=mapId;send('tokens.sync',{mapId});},
+  tokensSubscribe(mapId){tokenMapId=mapId;projections.awaiting('tokens');send('tokens.sync',{mapId});},
   tokenDrag(payload){send('token.drag',payload);},
   resourceCommand(area,action,data){
     if(getPath('_presence')!=='seated')return Promise.reject(new Error('Connect to the table before saving.'));
     const requestId=crypto.randomUUID(),payload={action,data,requestId};
     return new Promise((resolve,reject)=>{resourceCommands.set(requestId,{area,payload,resolve,reject});if(!send(area+'.command',payload)){resourceCommands.delete(requestId);reject(new Error('Connect to the table before saving.'));}});
   },
-  mapLayers(mapId) { mapLayerId=mapId;send('maps.layers',{mapId}); },
+  mapLayers(mapId) { mapLayerId=mapId;projections.awaiting('maps.layers');send('maps.layers',{mapId}); },
   mapPing(payload) { send('maps.ping',payload); },
   mapCursor(payload) { return send('maps.cursor',payload); },
   mapsSubscribe() { if(!mapsSubscribed){mapsSubscribed = true; send('maps.sync');} },

@@ -591,3 +591,45 @@ test('a too-large close rejects queued commands instead of sending them again', 
   second.receive('table.joined', {limits});
   assert.equal(sent(second, 'maps.command').length, 0);
 });
+
+test('modules read only a projection the current subscription delivered to this page', () => {
+  const {api, latest} = table({ready: true});
+  latest().receive('table.joined', {limits: {}});
+  api.tokensSubscribe('scene');
+  assert.equal(api.projection('tokens', 'scene'), undefined);
+  latest().receive('tokens.state', {mapId: 'scene', tokens: [{id: 'hero', gridX: 1}]});
+  latest().receive('tokens.state', {mapId: 'scene', delta: true, upserts: {tokens: [{id: 'hero', gridX: 2}]},
+    teleports: [{id: 'hero', version: 2}]});
+  const read = api.projection('tokens', 'scene');
+  // The same value api.tokens.state() answers: a transport marker belongs to the board.
+  assert.deepEqual(plain(read.state), {mapId: 'scene', tokens: [{id: 'hero', gridX: 2}]});
+  read.state.tokens[0].gridX = 99;
+  assert.equal(api.projection('tokens', 'scene').state.tokens[0].gridX, 2);
+  assert.equal(api.projection('tokens', 'other'), undefined);
+
+  // Leaving a scene and coming back must wait for the new answer.
+  api.tokensSubscribe('other');
+  api.tokensSubscribe('scene');
+  assert.equal(api.projection('tokens', 'scene'), undefined);
+  latest().receive('tokens.state', {mapId: 'scene', delta: true, upserts: {tokens: [{id: 'hero', gridX: 3}]}});
+  assert.equal(api.projection('tokens', 'scene'), undefined);
+  latest().receive('tokens.state', {mapId: 'scene', tokens: []});
+  assert.deepEqual(plain(api.projection('tokens', 'scene').state.tokens), []);
+});
+
+test('a lost connection, a new subscription or lost access forget what modules may read', () => {
+  const {api, latest} = table({ready: true});
+  latest().receive('table.joined', {limits: {}});
+  const combat = round => latest().receive('resources.state', {module: 'combat', sceneId: 's', state: {round}});
+  api.subscribeModule('combat', 's');
+  combat(1);
+  assert.equal(api.projection('combat', 's').state.round, 1);
+  latest().receive('resources.state', {module: 'combat', sceneId: 's', state: {}, unavailable: true});
+  assert.equal(api.projection('combat', 's'), undefined);
+  combat(2);
+  api.subscribeModule('combat', 'other');
+  assert.equal(api.projection('combat', 's'), undefined);
+  combat(3);
+  latest().handlers.close({code: 1006});
+  assert.equal(api.projection('combat', 's'), undefined);
+});

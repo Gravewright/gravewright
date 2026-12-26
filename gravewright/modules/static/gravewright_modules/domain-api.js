@@ -107,6 +107,9 @@ const eventTypes = {
 /**
  * Project socket invalidations through authenticated reads, coalescing overlapping
  * refreshes. Reconnect re-reads collection state; this is not a mutation log.
+ * An invalidation that names the scene this page just received hands the handler a copy
+ * of that same projection. Any other scene, a presentation ticket (which grants less than
+ * the page) and a page without a current projection use the authenticated read.
  * Chat/presence/lobby events instead forward their authorized socket payloads.
  */
 export function createEvents(target, life, identity = {}, read) {
@@ -116,30 +119,40 @@ export function createEvents(target, life, identity = {}, read) {
     const domain = name === 'maps.layersChanged' ? 'maps.layers' : name.split('.')[0];
     const projected = read && (name.endsWith('.changed') && domain !== 'chat' && name !== 'tokens.deathMarker.changed' || name === 'maps.layersChanged');
     let active = true, reading = false, dirty = false;
+    const received = change => change?.sceneId && change.sceneId === identity.sceneId && !identity.presentationTicket
+      ? target.gravewrightRealtime?.projection?.(domain, change.sceneId) : undefined;
+    const deliver = value => {
+      const payload = eventTypes[name] === 'resources.state' ? { module: domain, state: value } : value;
+      handler({ ...payload, tableId: identity.tableId, ...(identity.sceneId ? { sceneId: identity.sceneId } : {}) });
+    };
+    // A change that arrives during a read is applied after it, so older data never wins.
     const refresh = async () => {
       if (!active || life.signal.aborted) return;
-      if (reading) { dirty = true; return; }
+      if (reading) { dirty = {}; return; }
       reading = true;
       try {
         const value = await read(domain);
-        if (active && !life.signal.aborted) {
-          const payload = eventTypes[name] === 'resources.state'
-            ? { module: domain, state: value } : value;
-          handler({ ...payload, tableId: identity.tableId, ...(identity.sceneId ? { sceneId: identity.sceneId } : {}) });
-        }
+        if (active && !life.signal.aborted) deliver(value);
       } catch (error) {
         if (active && !life.signal.aborted) console.error(error);
       } finally {
         reading = false;
-        if (dirty) { dirty = false; void refresh(); }
+        if (dirty) { const change = dirty; dirty = false; update(change); }
       }
+    };
+    const update = change => {
+      if (!active || life.signal.aborted) return;
+      if (reading) { dirty = change; return; }
+      const current = received(change);
+      if (!current) { void refresh(); return; }
+      try { deliver(current.state); } catch (error) { console.error(error); }
     };
     const callback = ({ detail }) => {
       if (life.signal.aborted) return;
       const payload = detail.payload;
       if (identity.tableId && payload.tableId !== identity.tableId) return;
       if (projected) {
-        if (detail.type === 'api.changed' && payload.domain === domain) void refresh();
+        if (detail.type === 'api.changed' && payload.domain === domain) update(payload);
         return;
       }
       if (detail.type !== eventTypes[name]) return;

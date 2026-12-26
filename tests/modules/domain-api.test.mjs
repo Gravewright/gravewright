@@ -234,3 +234,61 @@ test('death marker events arrive once per token, within the scope, until disposa
   stop(); send();
   assert.equal(seen.length, 2);
 });
+
+// A page that holds one current token projection, and a module reading over HTTP.
+function heldPage(identity = {tableId: 'table', sceneId: 'scene'}) {
+  const target = new EventTarget(), life = new Lifetime(), values = [], reads = [], pending = [];
+  const page = {held: undefined};
+  target.gravewrightRealtime = {projection: (domain, sceneId) =>
+    domain === 'tokens' && sceneId === 'scene' ? page.held && structuredClone(page.held) : undefined};
+  createEvents(target, life, identity, domain => { reads.push(domain); return new Promise(resolve => pending.push(resolve)); })
+    .on('tokens.changed', value => values.push(value));
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  return {life, page, values, reads, settle,
+    async answer(tokens) { pending.shift()({mapId: 'scene', tokens}); await settle(); },
+    changed(payload = {}) {
+      target.dispatchEvent(new CustomEvent('gravewright:api-event',
+        {detail: {type: 'api.changed', payload: {tableId: 'table', domain: 'tokens', ...payload}}}));
+    }};
+}
+
+test('a change this page already received reaches modules without another read', async () => {
+  const module = heldPage();
+  await module.answer([{id: 'hero', gridX: 1}]);
+  module.page.held = {state: {mapId: 'scene', tokens: [{id: 'hero', gridX: 2}]}, revision: 1};
+  module.changed({sceneId: 'scene'});
+  assert.equal(module.reads.length, 1);
+  assert.deepEqual(module.values.at(-1), {mapId: 'scene', tokens: [{id: 'hero', gridX: 2}], tableId: 'table', sceneId: 'scene'});
+  // Without a current projection, or for a scene the page does not show, the server answers.
+  module.page.held = undefined;
+  module.changed({sceneId: 'scene'});
+  assert.equal(module.reads.length, 2);
+  await module.answer([]);
+  module.page.held = {state: {mapId: 'scene', tokens: []}, revision: 2};
+  module.changed({sceneId: 'other'});
+  assert.equal(module.reads.length, 3);
+  await module.answer([]);
+  module.changed();
+  assert.equal(module.reads.length, 4);
+});
+
+test('a presentation or a module without a scene never receives the page projection', async () => {
+  for (const identity of [{tableId: 'table', sceneId: 'scene', presentationTicket: 'ticket'}, {tableId: 'table'}]) {
+    const module = heldPage(identity);
+    await module.answer([]);
+    module.page.held = {state: {mapId: 'scene', tokens: [{id: 'page-only'}]}, revision: 1};
+    module.changed({sceneId: 'scene'});
+    assert.equal(module.reads.length, 2);
+    await module.answer([]);
+    assert.equal(JSON.stringify(module.values).includes('page-only'), false);
+  }
+});
+
+test('an older read that finishes last does not replace the change received meanwhile', async () => {
+  const module = heldPage();
+  module.page.held = {state: {mapId: 'scene', tokens: [{id: 'hero', gridX: 5}]}, revision: 1};
+  module.changed({sceneId: 'scene'});
+  await module.answer([{id: 'hero', gridX: 4}]);
+  assert.equal(module.values.at(-1).tokens[0].gridX, 5);
+  assert.equal(module.reads.length, 1);
+});

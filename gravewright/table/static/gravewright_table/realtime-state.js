@@ -106,6 +106,15 @@ export function createResourceCache(storage, scope) {
 
 export function createProjectionState() {
   const states = new Map();
+  // Complete projections of the current subscriptions, by domain and scene. A subscription
+  // waits for its first whole answer here, so what an earlier one left is never read.
+  const held = new Map();
+  let revision = 0;
+  function hold(domain, sceneId, state, whole) {
+    const key = `${domain}:${sceneId}`;
+    if (state && (whole || held.has(key))) held.set(key, {state, revision: ++revision});
+    else held.delete(key);
+  }
   function merge(key, payload) {
     if (!payload.delta) {
       states.set(key, structuredClone(payload));
@@ -135,7 +144,18 @@ export function createProjectionState() {
     return result;
   }
   return {
-    clear() { states.clear(); },
+    clear() { states.clear(); held.clear(); },
+    // The page asked again for this domain: its next whole answer is the current one.
+    awaiting(domain) {
+      for (const key of held.keys()) if (key.startsWith(domain + ':')) held.delete(key);
+    },
+    // This member's newest delivered state for a scene, or undefined without a current one.
+    read(domain, sceneId) {
+      const entry = held.get(`${domain}:${sceneId}`);
+      if (!entry) return undefined;
+      const {teleports, ...state} = entry.state; // A transport marker for the board, not state.
+      return {state: structuredClone(state), revision: entry.revision};
+    },
     forgetResource(module) {
       for (const key of states.keys()) {
         if (key.startsWith(`resources.state:${module}:`)) states.delete(key);
@@ -151,8 +171,13 @@ export function createProjectionState() {
         const state = merge(key, payload.state);
         return state ? {...payload, state} : null;
       }
+      if (type === 'resources.state' && payload.module === 'combat')
+        hold('combat', payload.sceneId, payload.unavailable ? null : structuredClone(payload.state), true);
       if (!['tokens.state', 'maps.layers'].includes(type)) return payload;
-      return merge(`${type}:${type === 'tokens.state' ? payload.mapId : payload.sceneId}`, payload);
+      const domain = type === 'tokens.state' ? 'tokens' : type, sceneId = type === 'tokens.state' ? payload.mapId : payload.sceneId;
+      const key = `${type}:${sceneId}`, state = merge(key, payload);
+      hold(domain, sceneId, state && states.get(key), !payload.delta);
+      return state;
     },
   };
 }

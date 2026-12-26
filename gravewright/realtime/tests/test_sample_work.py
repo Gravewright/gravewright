@@ -168,6 +168,8 @@ class SampleWorkTests(TransactionTestCase):
                 await player.send_json_to({'type': 'resources.sync',
                                            'payload': {'module': module, 'sceneId': str(self.scene.pk)}})
                 await self.event(player, 'resources.state', lambda p, m=module: p['module'] == m)
+                # The notice of this subscription follows its state.
+                await self.event(player, 'api.changed', lambda p, m=module: p['domain'] == m)
             with patch.object(domain, 'state', states):
                 await player.send_json_to({'type': 'tokens.sync', 'payload': {'mapId': str(self.scene.pk)}})
                 await player.send_json_to({'type': 'maps.layers', 'payload': {'mapId': str(self.scene.pk)}})
