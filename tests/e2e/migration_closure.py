@@ -62,7 +62,7 @@ Membership.objects.create(campaign=c,user=owner,role='gm');Membership.objects.cr
 # The shared fixture represents users who have completed the introduction.
 from gravewright.campaigns.models import Onboarding
 from django.utils import timezone
-for membership in c.memberships.all():Onboarding.objects.create(membership=membership,dismissed=True,player_shown_at=timezone.now())
+for membership in c.memberships.all():Onboarding.objects.create(membership=membership,dismissed=True,entry_settings_dismissed=True,player_shown_at=timezone.now())
 s=Scene.objects.create(campaign=c,name='Grid',width=4096,height=4096,max_lod=3,settings={**DEFAULTS,'initialView':{'x':0,'y':0,'scale':1}})
 Broadcast.objects.create(campaign=c,scene=s)
 for lod in range(4):

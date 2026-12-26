@@ -124,6 +124,7 @@ def check(gm, player, data, output):
 
     # Native language changes verify the existing translation mechanism.
     options = preferences(player)
+    player.locator('[data-house-section=interface]').click()
     language = player.locator('[data-table-language] select')
     with player.expect_navigation(wait_until='domcontentloaded'):
         language.select_option('pt-BR')

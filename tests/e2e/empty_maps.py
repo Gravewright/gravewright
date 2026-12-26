@@ -17,6 +17,8 @@ Package.objects.create(module_id='gravewright.translator', version='1.0.0',
               'sdk':{'requires':'>=0.0.0'}},
     locale_catalogs={locale:{'name':locale,'messages':json.loads((settings.BASE_DIR/f'tests/fixtures/locales/{locale}.json').read_text(encoding='utf-8'))}
                      for locale in ('pt-BR','es')})
+from gravewright.modules.models import ModuleSet
+ModuleSet.objects.create(campaign=c, modules={'gravewright.translator':'1.0.0'})
 """
 
 

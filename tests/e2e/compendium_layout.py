@@ -46,10 +46,16 @@ def locale(page, value, campaign):
     page.reload(); page.wait_for_function('v=>window.gravewright?.i18n.locale===v', arg=value)
 
 
+def toggle_compendiums(page):
+    # The button lives in the dock's Panels menu.
+    page.locator('[data-dock-menu-toggle]').click()
+    page.locator('[data-dock-overflow] [data-native-directory-toggle=content]').click()
+
+
 def open_directory(page, base, seed):
     page.goto(base+'/game/'+seed['campaign'])
     page.wait_for_function('!!window.gravewrightActors && !!window.gravewrightItems')
-    page.locator('[data-native-directory-toggle=content]').click()
+    toggle_compendiums(page)
     panel = page.locator('#compendiums-panel')
     expect(panel).to_be_visible(); expect(panel.locator('.gw-compendiums')).to_be_visible()
     return panel
@@ -74,7 +80,7 @@ def check_window_controls(page, panel):
     resized=panel.bounding_box();assert resized['height']>box['height']+30,(box,resized)
     panel.locator('input[type=search]').fill('No matches after manual resize')
     assert abs(panel.bounding_box()['height']-resized['height'])<2
-    panel.locator('[data-close]').click();page.locator('[data-native-directory-toggle=content]').click()
+    panel.locator('[data-close]').click();toggle_compendiums(page)
     assert abs(panel.bounding_box()['height']-resized['height'])<2
     panel.locator('[data-window-action=reset]').click()
     assert panel.bounding_box()['height']<250
@@ -116,7 +122,7 @@ def main():
                 panel = open_directory(page, base, data)
                 for language in ('en','pt-BR','es'):
                     locale(page, language, data['campaign'])
-                    page.locator('[data-native-directory-toggle=content]').click(); expect(panel).to_be_visible()
+                    toggle_compendiums(page); expect(panel).to_be_visible()
                     initial = api(page, 'return await gravewright.compendiums.state();')
                     names = panel.locator('.gw-compendiums__pack-name').all_text_contents()
                     assert names == alphabetical(page, names), names
@@ -164,7 +170,7 @@ def main():
             # Every installed type and every available native pack goes through actual authorized reads/previews.
             context = browser.new_context(viewport={'width':1440,'height':900})
             context.add_cookies([{**data['sessions']['gm'],'url':base}]); page=context.new_page(); panel=open_directory(page,base,data)
-            locale(page,'en',data['campaign']);page.locator('[data-native-directory-toggle=content]').click()
+            locale(page,'en',data['campaign']);toggle_compendiums(page)
             current=api(page,'return await gravewright.compendiums.state();')
             samples=[]
             for pack in current['packs']:
@@ -216,7 +222,7 @@ def main():
             group=panel.locator(f'.gw-compendiums__pack[data-compendium-pack="{pack["id"]}"]')
             group.locator('.gw-compendiums__permissions').click();permission=page.locator('.ownership-dialog');expect(permission).to_be_visible()
             permission.locator('select').first.select_option('none');permission.locator('[type=submit]').click();expect(permission).to_have_count(0)
-            reader.reload();reader.wait_for_function('!!window.gravewrightActors');reader.locator('[data-native-directory-toggle=content]').click()
+            reader.reload();reader.wait_for_function('!!window.gravewrightActors');toggle_compendiums(reader)
             expect(reader_panel.locator(f'.gw-compendiums__pack[data-compendium-pack="{pack["id"]}"]')).to_have_count(0)
             # Native controls keep manual layout choices independent of filtering.
             check_window_controls(page,panel)

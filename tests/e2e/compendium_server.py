@@ -112,7 +112,7 @@ def main():
         campaign = Campaign.objects.create(owner=users['gm'], name='Compendium review ' + package['id'], system=package['id'])
         for name, user in users.items():
             membership = Membership.objects.create(campaign=campaign, user=user, role='gm' if name == 'gm' else 'player')
-            Onboarding.objects.create(membership=membership, dismissed=True, player_shown_at=timezone.now())
+            Onboarding.objects.create(membership=membership, dismissed=True, entry_settings_dismissed=True, player_shown_at=timezone.now())
         # Each review table turns on its system and the synthetic language package.
         ModuleSet.objects.create(campaign=campaign, modules={package['id']: package['version'],
                                                              language_manifest['id']: '0.1.0'})
@@ -145,7 +145,7 @@ def main():
     empty = Campaign.objects.create(owner=users['gm'], name='Empty compendium review', system='')
     for name, user in users.items():
         membership = Membership.objects.create(campaign=empty, user=user, role='gm' if name == 'gm' else 'player')
-        Onboarding.objects.create(membership=membership, dismissed=True, player_shown_at=timezone.now())
+        Onboarding.objects.create(membership=membership, dismissed=True, entry_settings_dismissed=True, player_shown_at=timezone.now())
     seed = {'kind': 'compendium-layout-review', 'fixture': str(fixture), 'base': f'http://127.0.0.1:{port}',
             'systems': systems, 'emptyCampaign':str(empty.pk), 'sessions':sessions}
     (fixture / 'seed.json').write_text(json.dumps(seed, ensure_ascii=False, indent=2), encoding='utf-8')

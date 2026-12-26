@@ -95,7 +95,8 @@ def serve(fixture, port):
         return record
 
     package('gravewright.translator', 'Synthetic Translator', locales={
-        'pt-BR': {'Settings': 'Configurações'}, 'es': {'Settings': 'Configuración'}})
+        locale: json.loads((ROOT / f'tests/fixtures/locales/{locale}.json').read_text(encoding='utf-8'))
+        for locale in ('pt-BR', 'es')})
     samples = [('a', 'Settings', ['Translation', 'Languages', 'PDF', 'D&D', LONG_TAG], True),
                ('b', 'Beta synthetic', ['Tradução', 'Rolagens', 'Sheets'], True),
                ('c', 'Gamma synthetic', ['Idiomas', 'Dice', 'Automation', 'Interface', 'Fichas', 'Automação', 'Dados'], False),
@@ -155,6 +156,8 @@ def check_browser(base, seed, output, executable):
 
         # Pages outside tables offer every installed language package; there is
         # no installation-wide switch, so the Translator is active from the start.
+        # The request needs a page of this site as its origin.
+        page.goto(base + '/inside')
         for active, locale in [(True, 'en'), (True, 'pt-BR'), (True, 'es')]:
             if active:
                 reply = request(page, '/inside/language', {'locale': locale, 'next': '/inside'}, True)

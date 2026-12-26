@@ -207,6 +207,9 @@ def browser_setup(browser, base, port):
     created = json_request(owner, "/api/containers", data=payload, token=token)
     assert created["status"] == 201, created
     campaign = created["body"]["id"]
+    # The prompt shown on the first visit covers the table; its own scenario tests it.
+    dismissed = json_request(owner, f"/api/containers/{campaign}/entry-preferences", data={"dismissed": True}, token=token)
+    assert dismissed["status"] == 200, dismissed
     cookie = "; ".join(f"{name}={value['value']}" for name, value in cookies.items())
     assert handshake_status(port, campaign, base) == 403  # No authenticated session.
     for origin in (None, "http://foreign.example.test", "http://127.0.0.1:1"):
