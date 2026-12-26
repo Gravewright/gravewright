@@ -7,6 +7,7 @@ Windows artifacts and unsupported installation formats are not offered.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import platform
@@ -19,6 +20,7 @@ from pathlib import Path
 
 from django.conf import settings
 
+from . import release_changes
 from .release_metadata import fetch_bytes, normalize_version, update_version_is_valid, version_key, version_label
 from .release_presentation import bounded_notes, installed_release
 from gravewright.version import release_version
@@ -117,6 +119,8 @@ class CoreUpdateService:
                               "currentVersionLabel": version_label(current)})
 
     def _present(self, result: dict) -> dict:
+        # The merged lists stay on the server; pages receive their analysis.
+        result = {key: value for key, value in result.items() if key != "pendingChanges"}
         return {**result, "installedRelease": installed_release(
             self.current_version, self.repository, result.get("releases", ()),
         )}
@@ -222,7 +226,8 @@ class CoreUpdateService:
                 raise ValueError("CORE_RELEASE_SOURCE_NOT_CONFIGURED")
             if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", self.repository):
                 raise ValueError("CORE_RELEASE_SOURCE_INVALID")
-            if _install_format() != "source":
+            # A container only discovers releases; its image is replaced outside.
+            if _install_format() not in {"source", "container"}:
                 raise ValueError("CORE_INSTALL_FORMAT_UNSUPPORTED")
             channel_order = _channel_order(channel)
             published_channels = list(channel_order)
@@ -304,6 +309,8 @@ class CoreUpdateService:
                 "releaseUrl": str(release.get("html_url") or ""),
                 "artifact": asset if comparison > 0 else None,
                 "requiresBackup": comparison > 0,
+                "pendingChanges": self._pending_changes(releases, current, available, channel_order)
+                if comparison > 0 else {},
                 "channelRisk": "critical"
                 if channel == "dev"
                 else "preview"
@@ -324,8 +331,50 @@ class CoreUpdateService:
         result['releases'] = history
         return self._present(result) if self._write(result) else self._current_status()
 
-    def _asset(self, release: dict, version: str) -> dict | None:
-        expected = f"Gravewright-{version}-django.zip".lower()
+    def pending_changes(self) -> dict:
+        """What the last check read about the releases up to the one offered."""
+        cached = self._read()
+        status = self._cached_status(cached)
+        if status["status"] != "available":
+            return {}
+        # A check stored before lists existed must not pass for "nothing changes".
+        return cached.get("pendingChanges") or {
+            "missing": [{"version": status["availableVersion"], "reason": "unpublished"}]}
+
+    def _pending_changes(self, releases, current, available, channels) -> dict:
+        """Read the lists of every release after ``current``, up to ``available``."""
+        found, missing = [], []
+        versions = {}
+        for release in releases:
+            if not isinstance(release, dict) or release.get("draft"):
+                continue
+            version = _clean_version(str(release.get("tag_name") or ""))
+            if (update_version_is_valid(version) and _channel(version) in channels
+                    and version_key(current) < version_key(version) <= version_key(available)):
+                versions[version] = release
+        for version in sorted(versions, key=version_key):
+            asset = self._asset(versions[version], version, release_changes.asset_name(version),
+                                release_changes.MAX_BYTES)
+            if asset is None:
+                missing.append({"version": version, "reason": "unpublished"})
+                continue
+            try:
+                raw = self.fetcher(asset["url"], release_changes.MAX_BYTES)
+            except Exception:
+                missing.append({"version": version, "reason": "unavailable"})
+                continue
+            try:
+                if hashlib.sha256(raw).hexdigest() != asset["sha256"].lower():
+                    raise ValueError("Checksum mismatch")
+                found.append(release_changes.parse(raw, version))
+            except ValueError:
+                missing.append({"version": version, "reason": "invalid"})
+        offered = next((row for row in found if row["version"] == available), None)
+        return {**release_changes.merge(found), "sdk": offered["sdk"] if offered else None, "missing": missing}
+
+    def _asset(self, release: dict, version: str, name: str = "", limit: int = 1024**3) -> dict | None:
+        """Describe one release file whose name, address, size and digest are sound."""
+        expected = (name or f"Gravewright-{version}-django.zip").lower()
         matches = [
             raw
             for raw in release.get("assets") or []
@@ -347,7 +396,7 @@ class CoreUpdateService:
                 not isinstance(size, int)
                 or isinstance(size, bool)
                 or size <= 0
-                or size > 1024**3
+                or size > limit
             ):
                 continue
             from urllib.parse import urlparse

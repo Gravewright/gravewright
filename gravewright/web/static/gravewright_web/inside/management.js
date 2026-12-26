@@ -1,6 +1,7 @@
 import { mountModal } from '/static/gravewright_table/modal.js';
 import { renderReleaseNotes } from './release-notes.js';
 import { createUpdateProgress } from './update-progress.js';
+import { confirmImpact, renderImpact } from './update-impact.js';
 import { createTranslator } from '/static/gravewright_modules/i18n.js';
 import { packageTagLabel } from './package-tags.js';
 import { installationSettings } from './installation-settings.js';
@@ -504,6 +505,7 @@ function privacySettings(root) {
 }
 function administration(root) {
   let report, preview, release, automatic = {};
+  let impact, impactFor, impactRequest;
   const language = document.documentElement.lang;
   const t = createTranslator().t;
   const updateProgress = createUpdateProgress(root, {
@@ -524,6 +526,35 @@ function administration(root) {
     'snapshot.create':t('Backup created'),
     'snapshot.restore':t('Backup restored')
   };
+  function loadImpact() {
+    const version = release.availableVersion;
+    if (impactFor !== version) {
+      impactFor = version;
+      impact = undefined;
+      impactRequest = http.post('/api/admin/updates/impact', {}, {timeoutMs: 120000}).then(value => {
+        if (impactFor !== version) return;
+        impact = value.impact ?? undefined;
+        updates(release);
+      }).catch(() => {
+        if (impactFor !== version) return;
+        impactFor = undefined;
+        const failure = document.createElement('p');
+        failure.textContent = t('The installed modules could not be checked.');
+        root.querySelector('[data-update-impact]').replaceChildren(failure);
+        show(root, '[data-update-impact]', true);
+      });
+    }
+    return impactRequest;
+  }
+  /** Resolves to the version to install, or to nothing when the owner backs out. */
+  async function approveUpdate() {
+    if (updateProgress.isActive()) return release.availableVersion;
+    await loadImpact();
+    const version = release.availableVersion;
+    if (impact?.stops.length && !await confirmImpact(impact, {t, locale: language,
+      currentVersion: release.currentVersion, version})) return;
+    return version;
+  }
   function updates(value) {
     release = value;
     window.dispatchEvent(new CustomEvent('gravewright:core-update-status', {detail: value}));
@@ -551,13 +582,20 @@ function administration(root) {
     installButton.dataset.unavailable = String(!automatic.supported || !!automatic.busy || !available);
     installButton.disabled = installButton.dataset.unavailable === 'true';
     const keepOld = root.querySelector('[data-update-keep-old]');
-    keepOld.dataset.unavailable = String(!!automatic.busy);
-    keepOld.disabled = !!automatic.busy;
+    const stops = available && impact?.stops.length > 0;
+    if (stops) keepOld.checked = true;
+    keepOld.dataset.unavailable = String(!!automatic.busy || stops);
+    keepOld.disabled = !!automatic.busy || stops;
+    const impactHost = root.querySelector('[data-update-impact]');
+    impactHost.hidden = !available || !impact;
+    if (available && impact) renderImpact(impactHost, impact, {t, locale: language});
+    if (available) void loadImpact(); else impact = impactFor = undefined;
     keepOld.closest('label').hidden = !available;
     const stages = {replace:t('Replacing project files'),queued:t('Update queued'),download:t('Downloading release'),verify:t('Verifying release'),dependencies:t('Preparing dependencies'),backup:t('Backing up database and files'),migrate:t('Applying migrations'),restart:t('Restarting server'),rollback:t('Restoring previous version'),rolled_back:t('Update failed; previous version restored'),failed:t('Update failed; check the update log')};
     text(root, '[data-automatic-progress]', (stages[automatic.stage] ?? '') + (automatic.stage === 'download' && automatic.total ? ` · ${Math.floor(100 * automatic.received / automatic.total)}%` : ''));
     show(root, '[data-automatic-progress]', !!stages[automatic.stage] && (!!automatic.busy || failed));
     show(root, '[data-container-update]', value.installFormat === 'container');
+    show(root, '[data-automatic-help]', value.installFormat !== 'container');
     updateProgress.update(value);
     show(root, '[data-action=view-update-progress]', !!automatic.busy || failed || updateProgress.hasProgress());
 
@@ -665,10 +703,10 @@ function administration(root) {
     const action = event.target.closest("[data-action]")?.dataset.action;
     if (action === "refresh") void run(root, async () => { await refresh(); if (!root.querySelector('[data-content=diagnostics]').hidden) await diagnostics(); });
     if (action === "diagnostics") void run(root, diagnostics);
-    if (action === 'apply-update') void run(root, async () => {
+    if (action === 'apply-update') void approveUpdate().then(version => version && run(root, async () => {
       if (updateProgress.isActive()) { updateProgress.open(); return; }
-      updateProgress.start(release.availableVersion);
-      try { automatic = await http.post('/api/admin/updates/apply', {version: release.availableVersion, keep_old: root.querySelector("[data-update-keep-old]").checked}, {timeoutMs:null}); }
+      updateProgress.start(version);
+      try { automatic = await http.post('/api/admin/updates/apply', {version, keep_old: root.querySelector("[data-update-keep-old]").checked}, {timeoutMs:null}); }
       catch (error) {
         // A lost/truncated response or server error does not prove rejection:
         // the supervisor may already have accepted the job.
@@ -677,7 +715,7 @@ function administration(root) {
         return;
       }
       updates({...release, automatic});
-    });
+    }));
     if (action === 'view-update-progress') updateProgress.open();
     if (action === "check-updates") void run(root, async () => updates(await http.post("/api/admin/updates/check", {}, { timeoutMs: null })));
     if (action === "export-diagnostics" && report) {

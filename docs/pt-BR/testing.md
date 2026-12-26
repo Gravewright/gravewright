@@ -447,6 +447,8 @@ salvamentos pendentes e falha/nova tentativa com persistência real. Também ace
 | Alteração | Cenários pertinentes |
 | --- | --- |
 | Contas e campanhas | `authentication.py`, `inside.py`, `campaign_controls.py` |
+| O que uma atualização quebra | `update_impact.py`; testes Django em `gravewright.administration.test_update_impact`; `tests/launcher/test_update_notice.py` |
+| Foco do teclado nas janelas | `window_focus.py` |
 | Alertas de atualização do VTT | `update_notification.py`; testes Django em `gravewright.administration.test_update_notifications` |
 | Progresso de atualização e reconexão após reinício | `update_progress.py` (atualizações simuladas e isoladas; não substitui arquivos da aplicação) |
 | Nome completo e notas da versão instalada | `release_presentation.py`; testes Django em `gravewright.administration.test_release_presentation` |

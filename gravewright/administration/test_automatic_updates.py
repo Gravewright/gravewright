@@ -513,6 +513,7 @@ class RequestTests(TestCase):
         from gravewright.accounts.services import AuthError
         with tempfile.TemporaryDirectory() as directory, self.settings(BASE_DIR=Path(directory)), patch.dict(os.environ, {'GRAVEWRIGHT_MANAGED_STATE':directory}), patch('gravewright.administration.automatic_updates.CoreUpdateService') as service:
             service.return_value.check.return_value = {'status':'available','availableVersion':'0.1.0-alpha.1','artifact':{'sha256':'a'*64}}
+            service.return_value.pending_changes.return_value = {}
             with self.assertRaises(AuthError):
                 request_update('0.1.0-alpha.2')
             self.assertFalse((Path(directory) / 'job.lock').exists())

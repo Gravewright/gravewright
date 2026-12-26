@@ -4,7 +4,8 @@ import tkinter as tk
 from tkinter import ttk
 
 from scripts.launcher.core import Controller, read_settings, save_settings
-from scripts.launcher.languages import LANGUAGES, LAUNCHER
+from scripts.launcher import update_notice
+from scripts.launcher.languages import LANGUAGES, LAUNCHER, UPDATE_NOTICE
 
 
 class Window:
@@ -14,6 +15,7 @@ class Window:
         self.settings = read_settings(project)
         self.state = 'idle'
         self.closing = False
+        self.notice, self.notice_checked = update_notice.read(project), 0
         self.root.title('Gravewright Launcher')
         self.root.geometry('760x620')
         self.root.minsize(620, 560)
@@ -64,6 +66,7 @@ class Window:
         self.updates.pack(side='left')
         self.update_hint = ttk.Label(updates, wraplength=380)
         self.update_hint.pack(side='left', padx=12)
+        self.update_view = ttk.Button(updates, command=self.show_update)
         self.details_label = ttk.Label(self.frame)
         self.details_label.grid(row=7, sticky='w', pady=(0, 6))
         details = ttk.Frame(self.frame)
@@ -96,7 +99,19 @@ class Window:
         for button, index in ((self.open, 4), (self.options, 8), (self.check, 5), (self.repair, 6), (self.logs, 7), (self.updates, 31)):
             button.configure(text=self.t(index))
         self.details_label.configure(text=self.t(27))
-        self.update_hint.configure(text=self.t(32))
+        if self.notice:
+            texts = UPDATE_NOTICE[self.settings['language']]
+            summary, groups = update_notice.describe(self.notice, self.settings['language'])
+            available = texts['available'].format(version=self.notice['availableVersion'])
+            self.update_hint.configure(text=f'{available}\n{summary}')
+            self.update_view.configure(text=texts['view'])
+            if groups:
+                self.update_view.pack(side='right')
+            else:
+                self.update_view.pack_forget()
+        else:
+            self.update_hint.configure(text=self.t(32))
+            self.update_view.pack_forget()
         busy = self.controller.busy
         for button in (self.options, self.check, self.repair):
             button.configure(state='disabled' if busy else 'normal')
@@ -170,6 +185,13 @@ class Window:
                     self.root.destroy()
                     return
             self.refresh()
+        self.notice_checked += 1
+        if self.notice_checked >= 25:  # Every five seconds: the VTT writes it while running.
+            self.notice_checked = 0
+            notice = update_notice.read(self.controller.root)
+            if notice != self.notice:
+                self.notice = notice
+                self.refresh()
         self.root.after(200, self.poll)
 
     def dismiss(self):
@@ -203,6 +225,32 @@ class Window:
                 controls[0].focus_set()
         self.root.after_idle(focus_controls)
         return self.panel
+
+    def show_update(self):
+        texts = UPDATE_NOTICE[self.settings['language']]
+        summary, groups = update_notice.describe(self.notice, self.settings['language'])
+        panel = self.overlay()
+        ttk.Label(panel, text=texts['available'].format(version=self.notice['availableVersion']),
+                  font=('Helvetica', -20)).pack(anchor='w', pady=(0, 6))
+        ttk.Label(panel, text=summary, wraplength=640).pack(anchor='w', pady=(0, 12))
+        ttk.Button(panel, text=self.t(30), command=self.dismiss).pack(side='bottom', anchor='e', pady=(12, 0))
+        body = ttk.Frame(panel)
+        body.pack(fill='both', expand=True)
+        view = tk.Text(body, height=15, wrap='word', bg='#182126', fg='#ddd8cc', relief='flat', padx=12, pady=10)
+        view.tag_configure('title', font=('Helvetica', -15, 'bold'), foreground='#d3b575', spacing1=8, spacing3=4)
+        view.tag_configure('note', foreground='#9aa3a5', lmargin1=14, lmargin2=14)
+        view.tag_configure('item', lmargin2=14, spacing1=4)
+        for title, rows in groups:
+            view.insert('end', f'{title}\n', 'title')
+            for text, note in rows:
+                view.insert('end', f'• {text}\n', 'item')
+                if note:
+                    view.insert('end', f'{note}\n', 'note')
+        view.configure(state='disabled')
+        scroll = ttk.Scrollbar(body, command=view.yview)
+        view.configure(yscrollcommand=scroll.set)
+        scroll.pack(side='right', fill='y')
+        view.pack(side='left', fill='both', expand=True)
 
     def show_settings(self):
         panel = self.overlay()

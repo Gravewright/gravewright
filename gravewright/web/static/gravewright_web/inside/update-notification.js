@@ -1,10 +1,11 @@
 import { HttpClient } from '/static/gravewright_modules/http-client.js';
+import { showStopped } from './update-impact.js';
 
 const http = new HttpClient();
 const POLL_MS = 5 * 60 * 1000;
 let root, latest, open = false, lastRequest = 0, pending, controller, timer, generation = 0;
 let updating = false, coreRevision = 0;
-let packageListRoot, packageListKey;
+let packageListRoot, packageListKey, stoppedChecked = false;
 
 function text(selector, value) {
   const element = root?.querySelector(selector);
@@ -109,6 +110,18 @@ async function refresh() {
   }
 }
 
+/** Name what the last update stopped. The server repeats it until it is closed. */
+async function announceStopped() {
+  if (stoppedChecked) return;
+  stoppedChecked = true;
+  try {
+    const {modules} = await http.post('/api/admin/updates/stopped', {}, {timeoutMs: 30000});
+    if (modules.length && root) showStopped(modules, () => {
+      void http.post('/api/admin/updates/stopped-seen', {}).catch(() => {});
+    });
+  } catch { stoppedChecked = false; }
+}
+
 function sync() {
   const current = document.querySelector('[data-update-notification]');
   if (root !== current) {
@@ -125,6 +138,7 @@ function sync() {
     }
     render();
     void refresh();
+    void announceStopped();
   } else render();
 }
 

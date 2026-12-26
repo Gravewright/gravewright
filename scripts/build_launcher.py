@@ -53,7 +53,7 @@ def check_package(path, executable):
             raise ValueError('Native package contains legacy terminal entry points: ' + ', '.join(legacy))
         required = {executable, 'manage.py', 'pyproject.toml',
                     'scripts/launcher/bootstrap.py', 'scripts/launcher/languages.py',
-                    'scripts/launcher/recovery.py',
+                    'scripts/launcher/recovery.py', 'scripts/launcher/update_notice.py',
                     'scripts/gravewright_runner.py'}
         if missing := required - names:
             raise ValueError('Native package is incomplete: ' + ', '.join(sorted(missing)))

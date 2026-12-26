@@ -7,6 +7,7 @@
     <dl class="administration__summary" data-update-summary></dl>
     <section class="administration__install" data-install-panel hidden>
       <div class="administration__available" data-available-release hidden><p>{{ tr('New version available') }}</p><h3 data-available-release-name></h3></div>
+      <div class="gw-update-impact" data-update-impact hidden></div>
       <p data-automatic-help></p>
       <label class="administration__rollback"><input type="checkbox" data-update-keep-old checked>{{ tr('Keep a copy of the previous version') }}</label>
       <div class="administration__install-actions"><button type="button" class="gw-button gw-button--primary" data-action="apply-update" hidden>{{ tr('Install update') }}</button><button type="button" class="gw-button" data-action="view-update-progress" hidden>{{ tr('View progress') }}</button><p data-automatic-progress role="status" hidden></p></div>

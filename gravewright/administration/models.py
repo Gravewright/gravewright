@@ -16,6 +16,8 @@ class HostSettings(models.Model):
     packages_channel = models.CharField(max_length=10, default="stable")
     channels_linked = models.BooleanField(default=True)
     privacy = models.JSONField(default=dict)
+    # "module@version" entries whose stop after an update the owner has seen.
+    stopped_seen = models.JSONField(default=list)
 
 
 class Snapshot(models.Model):

@@ -1,0 +1,83 @@
+.gw-update-impact {
+    display: grid;
+    gap: var(--space-3);
+    min-width: 0;
+}
+.gw-update-impact h3 {
+    color: var(--text);
+    font-size: var(--text-lg);
+    font-variant-numeric: tabular-nums;
+}
+.gw-update-impact p {
+    margin: var(--space-0);
+    overflow-wrap: anywhere;
+}
+.gw-update-impact__group {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: var(--size-1) solid var(--border);
+    border-left: 3px solid var(--border);
+    border-radius: var(--radius-sm);
+    min-width: 0;
+}
+.gw-update-impact__group--stops { border-left-color: var(--danger); }
+.gw-update-impact__group--may { border-left-color: var(--accent); }
+.gw-update-impact__group--changes { border-left-color: var(--info, var(--text-muted)); }
+.gw-update-impact__group h4 {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin: var(--space-0);
+    font-size: 13px;
+}
+.gw-update-impact__group ul {
+    display: grid;
+    gap: var(--space-2);
+    margin: var(--space-0);
+    padding: var(--space-0);
+    list-style: none;
+}
+.gw-update-impact__group li {
+    font-size: 13px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+.gw-update-impact__group li b { margin-right: var(--space-1); color: var(--text-muted); font-weight: 500; }
+.gw-update-impact__group small { display: block; color: var(--text-muted); font-size: 12px; }
+.gw-update-impact-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: grid;
+    place-items: center;
+    padding: var(--space-4);
+    background: rgb(0 0 0 / 60%);
+}
+.gw-update-impact-overlay[hidden] { display: none; }
+.gw-update-impact--window {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-0);
+    width: min(520px, calc(100vw - 32px));
+    max-height: calc(100dvh - 32px);
+    border: var(--size-1) solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text);
+    overflow: hidden;
+}
+.gw-update-impact--window > header h2 { margin: var(--space-0); font-size: 13px; }
+.gw-update-impact__body {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    overflow: auto;
+}
+.gw-update-impact--window > footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4) var(--space-4);
+}

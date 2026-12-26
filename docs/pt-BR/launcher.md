@@ -65,6 +65,11 @@ aberto durante a operação. Atualizações de código preservam o binário grá
 para substituí-lo, use o pacote completo da plataforma com aplicação e launcher
 fechados. Nenhum script ou comando é necessário para o uso normal.
 
+Quando o VTT encontra uma versão nova, o launcher mostra ao lado de **Atualizações**
+quantos módulos param, podem parar e mudam; **Ver mudanças** abre a lista. O VTT
+grava essa análise em `data/launcher/update.json` quando o proprietário abre as
+páginas dele.
+
 ## Compilação e validação
 
 O workflow [Graphical launcher](../../.github/workflows/launcher.yml) gera Windows

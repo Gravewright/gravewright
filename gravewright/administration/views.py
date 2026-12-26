@@ -15,7 +15,7 @@ from gravewright.accounts.views import read_json
 from gravewright.campaigns.services import get_campaign
 from gravewright.campaigns.views import authenticated
 
-from . import archives, automatic_updates
+from . import archives, automatic_updates, update_impact
 from .models import AuditEvent, HostSettings, Snapshot
 from .configuration import ConfigurationError, runtime
 from .updates import CoreUpdateService
@@ -82,7 +82,20 @@ def updates(request, action):
 
         result = CoreUpdateService().notification()
         result["packages"] = notification()
+        if result["available"]:
+            automatic_updates.impact(marketplace=True)
         return JsonResponse(result, headers={"Cache-Control": "no-store"})
+    if action == "impact":
+        return JsonResponse({"impact": automatic_updates.impact(marketplace=True)},
+                            headers={"Cache-Control": "no-store"})
+    if action in ("stopped", "stopped-seen"):
+        host, _ = HostSettings.objects.get_or_create(pk=1)
+        rows = update_impact.stopped(host.stopped_seen)
+        if action == "stopped-seen":
+            host.stopped_seen = host.stopped_seen + [f"{row['id']}@{row['version']}" for row in rows]
+            host.save(update_fields=["stopped_seen"])
+            rows = []
+        return JsonResponse({"modules": rows}, headers={"Cache-Control": "no-store"})
     if action == "apply":
         data = read_json(request)
         if (set(data) - {"version", "keep_old"} or not isinstance(data.get("version"), str)

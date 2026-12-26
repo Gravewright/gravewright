@@ -425,6 +425,8 @@ failure/retry with real persistence. It also accepts `--browser-executable`.
 | Change | Relevant scenarios |
 | --- | --- |
 | Accounts and campaigns | `authentication.py`, `inside.py`, `campaign_controls.py` |
+| What an update breaks | `update_impact.py`; Django tests in `gravewright.administration.test_update_impact`; `tests/launcher/test_update_notice.py` |
+| Keyboard focus in windows | `window_focus.py` |
 | VTT update alerts | `update_notification.py`; Django tests in `gravewright.administration.test_update_notifications` |
 | Update progress and restart reconnection | `update_progress.py` (isolated, simulated updates; never replaces application files) |
 | Installed release name and notes | `release_presentation.py`; Django tests in `gravewright.administration.test_release_presentation` |

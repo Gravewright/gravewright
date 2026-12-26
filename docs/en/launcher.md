@@ -64,6 +64,10 @@ throughout the operation. Code updates preserve the graphical binary; replacing
 it requires the complete platform package with the application and launcher
 closed. Normal use requires no scripts or commands.
 
+When the VTT finds a new version, the launcher shows beside **Updates** how many
+modules stop, may stop and change; **View changes** opens the list. The VTT writes
+that analysis to `data/launcher/update.json` when the owner opens its pages.
+
 ## Build and validation
 
 The [Graphical launcher workflow](../../.github/workflows/launcher.yml) builds

@@ -5,6 +5,7 @@ import shutil
 import subprocess
 from django.conf import settings
 from gravewright.accounts.services import AuthError
+from . import update_impact
 from .updates import CoreUpdateService
 
 
@@ -15,6 +16,29 @@ def status():
         return {'supported': False, 'reason': 'managed_start_required', 'stage': 'idle'}
     progress = read(Path(state) / 'progress.json', {'stage': 'idle'})
     return {**progress, 'supported': True, 'busy': (Path(state) / 'job.lock').exists()}
+
+
+def impact(*, marketplace=False):
+    """Analyse the update on offer and leave a copy for the native launcher."""
+    service = CoreUpdateService()
+    status, pending = service.status(), service.pending_changes()
+    if status['status'] != 'available':
+        result = None
+    else:
+        records = update_impact.marketplace_records() if marketplace else None
+        result = {'currentVersion': status['currentVersion'], 'availableVersion': status['availableVersion'],
+                  **update_impact.analyse(pending, records)}
+    publish(result)
+    return result
+
+
+def publish(value):
+    """The launcher runs outside Django and reads this file; other hosts have no folder for it."""
+    from scripts.update_supervisor import read, write
+    folder = Path(settings.BASE_DIR) / 'data/launcher'
+    target = folder / 'update.json'
+    if folder.is_dir() and read(target, {}) != (value or {}):
+        write(target, value or {})
 
 
 def request_update(version, keep_old=True):
@@ -33,9 +57,12 @@ def request_update(version, keep_old=True):
     except FileExistsError:
         raise AuthError('update_in_progress', 409) from None
     try:
-        result = CoreUpdateService().check()
+        service = CoreUpdateService()
+        result = service.check()
         if result['status'] != 'available' or result['availableVersion'] != version:
             raise AuthError('release_changed', 409)
+        # The previous version stays at hand whenever something stops working.
+        keep_old = keep_old or bool(update_impact.analyse(service.pending_changes())['stops'])
         write(folder / 'progress.json', {'stage': 'queued', 'version': version})
         write(folder / 'job.json', {'version': version, 'artifact': result['artifact'], 'keep_old': keep_old})
     except BaseException:
