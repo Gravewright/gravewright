@@ -1,10 +1,36 @@
 // Release bodies are publisher-controlled Markdown. Build DOM nodes without HTML.
-function localizedNotes(value, locale) {
+const bare = name => name.replace(/\s*\(.*\)\s*$/, '').trim().toLowerCase();
+let ownNames;
+// Every language's name in that language ("Deutsch"), so a section is recognized by
+// its title and no language needs to be known here.
+function languageOf(title) {
+  if (!ownNames) {
+    const letters = [...'abcdefghijklmnopqrstuvwxyz'];
+    ownNames = new Map(Intl.DisplayNames.supportedLocalesOf(letters.flatMap(a => letters.map(b => a + b)))
+      .map(code => [bare(new Intl.DisplayNames(code, {type: 'language'}).of(code)), code]));
+  }
+  return ownNames.get(bare(title));
+}
+
+/** The reader's language section, or the English text when there is none. */
+export function localizedNotes(value, locale = 'en') {
   const notes = String(value ?? '').replace(/\r\n?/g, '\n');
-  const boundary = /^##\s+Portugu[eê]s(?: \(Brasil\))?\s*$/mi.exec(notes);
-  if (!boundary) return notes.trim();
-  return (locale === 'pt-BR' ? notes.slice(boundary.index + boundary[0].length)
-    : notes.slice(0, boundary.index).replace(/\n---\s*$/, '')).trim();
+  const sections = [{language: 'en', start: 0, body: 0}];
+  for (const heading of notes.matchAll(/^##[ \t]+(.+?)[ \t]*$/gm)) {
+    const language = languageOf(heading[1]);
+    if (language) sections.push({language, title: heading[1].toLowerCase(), start: heading.index, body: heading.index + heading[0].length});
+  }
+  const text = (section, from) => notes.slice(from, sections[sections.indexOf(section) + 1]?.start).replace(/\n---\s*$/, '').trim();
+  const language = String(locale).split('-')[0];
+  if (language !== 'en') {
+    const own = sections.filter(section => section.language === language);
+    if (own.length) {
+      const name = new Intl.DisplayNames(locale, {type: 'language'}).of(locale).toLowerCase();
+      const section = own.find(({title}) => title === name) ?? own[0];
+      return text(section, section.body);
+    }
+  }
+  return sections.filter(section => section.language === 'en').map(section => text(section, section.start)).filter(Boolean).join('\n\n');
 }
 
 function documentationBase(value) {
