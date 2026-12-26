@@ -2,10 +2,10 @@
 
 [Documentation](../README.md) · [Português](../pt-BR/upgrading.md)
 
-This guide covers **Gravewright 0.4.5 — Alpha**. Users install and update through
+This guide covers **Gravewright 0.4.6 — Alpha**. Users install and update through
 the native application and complete Windows, Linux or macOS packages.
-`Gravewright-0.4.5-django.zip` is an internal payload for compatible managed
-updates, not a public installer. See the [release notes](../releases/0.4.5.md).
+`Gravewright-0.4.6-django.zip` is an internal payload for compatible managed
+updates, not a public installer. See the [release notes](../releases/0.4.6.md).
 
 ## Before upgrading
 
@@ -54,6 +54,9 @@ before playing.
 
 Installations already using the compatible native runtime offer **Updates** in
 the launcher and **Administration → Updates → Install update** in the VTT.
+From 0.4.6 on, that page first lists what stops working, what may stop and what
+changes, naming each module and its tables. When something stops, installing asks
+for confirmation and the copy for rollback is always kept.
 Leave **Keep a .old copy for rollback** enabled when you want recovery retained
 after success. The private supervisor downloads, verifies, prepares dependencies,
 snapshots data, migrates, replaces files and restarts. Keep the launcher open
@@ -70,24 +73,34 @@ installation or operation workflow for playing.
 
 ### Numbering and same-version packages
 
-The release identifier is **0.4.5**, following **0.4.4**. The updater compares
+The release identifier is **0.4.6**, following **0.4.5**. The updater compares
 version numbers; the first transition from the old installer runtime requires
 the complete platform package described above. The project remains in Alpha.
 Optional APIs still need capability checks. Historical release
 notes retain their original identifiers.
 
 An installation reporting the earlier incorrectly numbered **3.0.1** considers
-0.4.5 a lower version and will not receive it through automatic discovery.
+0.4.6 a lower version and will not receive it through automatic discovery.
 Back up its matching source, database and media, then use the manual installation
-procedure with the complete 0.4.5 archive and matching checksum. This corrects
+procedure with the complete 0.4.6 archive and matching checksum. This corrects
 the release numbering; do not try to downgrade the database by swapping older
 code over it. If recovery is needed, restore matching source, database and media
 together.
 
-A host already reporting **0.4.5** will not receive a reissued 0.4.5 through
+A host already reporting **0.4.6** will not receive a reissued 0.4.6 through
 version discovery. Use the manual upgrade procedure with the replacement ZIP
 and its own checksum. Do not downgrade a database by swapping older source over
 it; recovery requires matching source, database and media.
+
+## Updating from 0.4.5 to 0.4.6
+
+Back up the installation and apply the compatible update through the native
+application or Administration. The update applies additive migrations for combat,
+tokens and administration; there are no new dependencies. Tokens already in a
+running combat enter each player's list when that player next sees them. Update
+Translator to 0.1.8 for the new texts in Portuguese and Spanish. The updater of
+0.4.5 does not list what changes before installing; read the
+[release notes](../releases/0.4.6.md) first. Reload table tabs after updating.
 
 ## Updating from 0.4.4 to 0.4.5
 
@@ -202,7 +215,7 @@ selection rules.
 
 ## Verification and recovery
 
-After startup, check that Administration reports **0.4.5**. Sign in as a GM and
+After startup, check that Administration reports **0.4.6**. Sign in as a GM and
 a player using a synthetic or copied campaign. Verify the campaign manager and
 table, a mapped PDF, map upload/Universal VTT import, a clock, and a clue whose
 content remains hidden until completion. Check private journal visibility,

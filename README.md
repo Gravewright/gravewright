@@ -9,7 +9,7 @@
 
 Gravewright is a self-hosted virtual tabletop for running role-playing games in a browser. This repository contains the Django implementation: server-rendered Jinja2 pages, Datastar interactions, a JavaScript/PixiJS board and Django Channels WebSockets.
 
-The current project version is **0.4.5**, an alpha preview. The source includes campaigns, maps and scenes, independent system sheets and the bundled PDF System, tokens, chat and dice, journals and quests, progress clocks and clues, collaborative mind maps, audio, cards, combat, compendiums and installable browser modules and trusted Django apps. Game rules and document types belong to their system providers. See the [user guide](docs/en/user-guide.md) for the main workflows and current limitations, and [release identifiers](docs/en/development.md#release-identifiers) for package and tag names.
+The current project version is **0.4.6**, an alpha preview. The source includes campaigns, maps and scenes, independent system sheets and the bundled PDF System, tokens, chat and dice, journals and quests, progress clocks and clues, collaborative mind maps, audio, cards, combat, compendiums and installable browser modules and trusted Django apps. Game rules and document types belong to their system providers. See the [user guide](docs/en/user-guide.md) for the main workflows and current limitations, and [release identifiers](docs/en/development.md#release-identifiers) for package and tag names.
 
 ## Campaign preparation and play
 
@@ -28,6 +28,13 @@ The manager and table share campaign records. GM-only preparation, undiscovered
 clues and private documents are filtered on the server. A scene or document link
 does not grant permission to its target. See the guides for authorization,
 concurrent editing and backup behavior.
+
+## New in 0.4.6
+
+- Players and streamers receive only the tokens, combatants, sounds and map objects they may see or hear. Undiscovered secret doors reach them as ordinary walls.
+- Mark a token as dead from its menu or the initiative list; modules and systems can use the same API.
+- Before installing an update, the owner sees which modules stop working and in which tables.
+- Portuguese, Spanish and any other language come from packages such as Translator.
 
 ## New in 0.4.5
 
@@ -65,9 +72,9 @@ Gravewright **0.4.1** expands the [Map Builder](docs/en/map-builder.md):
   [third-party notices](THIRD_PARTY_NOTICES.md); 2-Minute Tabletop remains excluded
   while permission is pending.
 
-See the [complete 0.4.5 notes](docs/releases/0.4.5.md#english).
+See the [complete 0.4.6 notes](docs/releases/0.4.6.md#english).
 
-Download the complete platform ZIP from the [0.4.5 release](https://github.com/Gravewright/gravewright/releases/tag/v0.4.5),
+Download the complete platform ZIP from the [0.4.6 release](https://github.com/Gravewright/gravewright/releases/tag/v0.4.6),
 verify its SHA-256 and extract it into a writable folder. Open the launcher
 beside the project files and click **Prepare and start**.
 

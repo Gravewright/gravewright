@@ -2,10 +2,10 @@
 
 [Documentação](../README.pt-BR.md) · [English](../en/upgrading.md)
 
-Este guia cobre a **Gravewright 0.4.5 — Alpha**. Usuários instalam e atualizam
+Este guia cobre a **Gravewright 0.4.6 — Alpha**. Usuários instalam e atualizam
 pelo aplicativo nativo e pelos pacotes completos de Windows, Linux ou macOS.
-O `Gravewright-0.4.5-django.zip` é payload interno de atualizações compatíveis,
-não um instalador público. Veja as [notas da release](../releases/0.4.5.md).
+O `Gravewright-0.4.6-django.zip` é payload interno de atualizações compatíveis,
+não um instalador público. Veja as [notas da release](../releases/0.4.6.md).
 
 ## Antes de atualizar
 
@@ -55,6 +55,9 @@ Ao mover a instalação inteira, prepare o novo local pelo launcher antes de jog
 
 Instalações que já usam o runtime nativo compatível oferecem **Atualizações** no
 launcher e **Administração → Atualizações → Instalar atualização** no VTT.
+A partir da 0.4.6, essa página lista antes o que para de funcionar, o que pode parar
+e o que muda, com o nome de cada módulo e das mesas dele. Quando algo para, a
+instalação pede confirmação e a cópia para rollback é sempre guardada.
 Mantenha **Manter cópia .old para rollback** ativa se quiser reter a recuperação
 após o sucesso. O supervisor privado baixa, valida, prepara dependências, faz
 snapshots, aplica migrações, substitui arquivos e reinicia. Deixe o launcher aberto
@@ -71,24 +74,34 @@ de instalação ou operação do aplicativo para jogar.
 
 ### Numeração e pacotes da mesma versão
 
-O identificador da release é **0.4.5**, depois da **0.4.4**. O atualizador compara
+O identificador da release é **0.4.6**, depois da **0.4.5**. O atualizador compara
 números de versão; a primeira transição do runtime antigo exige o pacote
 completo da plataforma descrito acima. O projeto continua em Alpha.
 APIs opcionais exigem verificação de capacidade. Notas
 históricas preservam seus identificadores.
 
 Uma instalação que informa a versão anterior numerada incorretamente como
-**3.0.1** considera a 0.4.5 uma versão inferior e não a recebe pela descoberta
+**3.0.1** considera a 0.4.6 uma versão inferior e não a recebe pela descoberta
 automática. Faça backup do código, banco e mídias correspondentes, depois siga
-a instalação manual com o pacote completo da 0.4.5 e seu checksum. Isso corrige
+a instalação manual com o pacote completo da 0.4.6 e seu checksum. Isso corrige
 a numeração da release; não tente fazer downgrade do banco apenas sobrepondo
 código antigo. Se precisar recuperar a instalação, restaure juntos código,
 banco e mídias correspondentes.
 
-Um host que já informa **0.4.5** não recebe uma reedição da 0.4.5 pela descoberta
+Um host que já informa **0.4.6** não recebe uma reedição da 0.4.6 pela descoberta
 de versões. Siga a atualização manual com o ZIP substituto e seu próprio
 checksum. Não faça downgrade de um banco apenas sobrepondo código antigo;
 recuperação exige código, banco e mídias correspondentes.
+
+## Atualização da 0.4.5 para a 0.4.6
+
+Faça backup da instalação e aplique a atualização compatível pelo aplicativo
+nativo ou pela Administração. A atualização aplica migrações aditivas de combate,
+tokens e administração; não há dependências novas. Tokens de um combate em
+andamento entram na lista de cada jogador quando ele voltar a vê-los. Atualize o
+Translator para a 0.1.8 para ter os textos novos em português e espanhol. O
+atualizador da 0.4.5 não lista o que muda antes de instalar; leia antes as
+[notas da release](../releases/0.4.6.md). Recarregue as abas da mesa.
 
 ## Atualização da 0.4.4 para a 0.4.5
 
@@ -206,7 +219,7 @@ para as regras detalhadas de seleção.
 
 ## Verificação e recuperação
 
-Depois de iniciar, confira se a Administração informa **0.4.5**. Entre como mestre
+Depois de iniciar, confira se a Administração informa **0.4.6**. Entre como mestre
 e jogador em uma campanha sintética ou copiada. Verifique gestor e mesa, PDF
 mapeado, upload de mapa/importação Universal VTT, relógio e pista cujo conteúdo
 continua oculto até completar. Confira visibilidade de diários privados,
