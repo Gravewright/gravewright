@@ -244,6 +244,26 @@ class BootstrapTests(unittest.TestCase):
                 boot.extract(archive, target)
             self.assertFalse(list(target.iterdir()))
 
+    def test_windows_waits_for_a_held_directory_and_other_failures_stay_immediate(self):
+        denied = PermissionError(13, 'Access is denied')
+        with patch.object(boot.os, 'name', 'nt'), patch.object(boot.time, 'sleep') as sleep:
+            source = Mock(); source.rename.side_effect = [denied, denied, None]
+            boot._rename(source, 'destination')
+            self.assertEqual((source.rename.call_count, sleep.call_count), (3, 2))
+            source = Mock(); source.rename.side_effect = denied
+            with patch.object(boot.time, 'monotonic', side_effect=[0, 5, 14, 15]), self.assertRaises(PermissionError):
+                boot._rename(source, 'destination')
+            self.assertEqual(source.rename.call_count, 3)
+            source = Mock(); source.rename.side_effect = FileNotFoundError()
+            with self.assertRaises(FileNotFoundError):
+                boot._rename(source, 'destination')
+            source.rename.assert_called_once()
+        with patch.object(boot.os, 'name', 'posix'), patch.object(boot.time, 'sleep') as sleep:
+            source = Mock(); source.rename.side_effect = denied
+            with self.assertRaises(PermissionError):
+                boot._rename(source, 'destination')
+            source.rename.assert_called_once(); sleep.assert_not_called()
+
     def test_publish_failure_restores_previous_runtime(self):
         destination = self.directory / 'tool'; destination.mkdir(); (destination / 'old').write_text('good')
         stage = self.directory / 'new'; stage.mkdir(); (stage / 'new').write_text('replacement')

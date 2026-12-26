@@ -331,6 +331,22 @@ def _trusted_cache(root, expected):
         return False
 
 
+def _rename(source, destination, patience=15):
+    """Move a directory, waiting while Windows still holds its new files.
+
+    Another program, such as an antivirus, can keep a file that was just
+    extracted open for a moment. Windows then refuses to move its directory.
+    """
+    deadline = time.monotonic() + patience
+    while True:
+        try:
+            return source.rename(destination)
+        except PermissionError:
+            if os.name != 'nt' or time.monotonic() >= deadline:
+                raise
+            time.sleep(.25)
+
+
 def _publish(stage, destination):
     destination.parent.mkdir(parents=True, exist_ok=True)
     if destination.is_symlink():
@@ -338,12 +354,12 @@ def _publish(stage, destination):
     backup = destination.with_name(destination.name + '.previous-' + uuid.uuid4().hex)
     existed = destination.exists()
     if existed:
-        destination.rename(backup)
+        _rename(destination, backup)
     try:
-        stage.rename(destination)
+        _rename(stage, destination)
     except BaseException:
         if existed:
-            backup.rename(destination)
+            _rename(backup, destination)
         raise
     if existed:
         shutil.rmtree(backup)
