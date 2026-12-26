@@ -285,6 +285,19 @@ def allowed(scene, who):
         scene, who, lambda: seen(scene, who, scene_tokens(scene)), lambda: _own(scene, who, scene_tokens(scene))))
 
 
+def receives(token, who):
+    """Whether this member's board holds the token right now."""
+    from . import services
+    if who.role == "gm":
+        return True
+    if token.hidden:
+        return False
+    if services.control(token, who):
+        return True
+    visible = allowed(token.scene, who)
+    return visible is None or token.pk in visible
+
+
 def status(scene):
     """What the GM must know about this scene: ``active``, ``off`` or ``failed``."""
     if not runtime.TOKEN_SIGHT_ENABLED:

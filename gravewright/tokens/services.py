@@ -18,6 +18,7 @@ from gravewright.maps import services as maps
 from gravewright.maps.models import Receipt, SceneState
 from gravewright.maps.objects import boolean, choice, number
 
+from . import visibility
 from .models import Token
 from gravewright.administration.configuration import runtime
 
@@ -47,7 +48,7 @@ def get(value, who):
     if not t or not variant_visible(t, who):
         raise maps.MapError("Token not found.", "not_found")
     maps.scene(t.scene_id, who)
-    if t.hidden and who.role != "gm":
+    if not visibility.receives(t, who):
         raise maps.MapError("Token not found.", "not_found")
     return t
 
@@ -177,10 +178,12 @@ def project(t, who):
 
 @read_scope()
 def rows(scene, who):
+    visible = visibility.allowed(scene, who)
     return [
         project(t, who)
-        for t in scene.tokens.select_related("actor").prefetch_related("actor__assets")
+        for t in visibility.scene_tokens(scene)
         if (not t.hidden or who.role == "gm") and variant_visible(t, who)
+        and (visible is None or t.pk in visible)
     ]
 
 
@@ -227,7 +230,7 @@ def vision(scene, who):
                 "radius": t.vision_range * cell,
                 "elevation": t.elevation,
             }
-            for t in scene.tokens.select_related("actor")
+            for t in visibility.scene_tokens(scene)
             if t.vision_enabled and not t.hidden and control(t, who)
         ]
         if who.role != "gm"
