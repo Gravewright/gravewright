@@ -36,6 +36,8 @@ export function mountWindowFrame(element) {
         [...button.attributes].some(attr => attr.name.startsWith('data-') && attr.value === action))
         || (action === 'close' ? element.querySelector('[data-close],.gw-table-modal__close,.directory-dialog__close,.house-menu__close') || [...element.querySelectorAll('header button')].find(button => /^(close|fechar|cerrar)\b/i.test(button.getAttribute('aria-label') || '')) : null);
     const originals = actions.map(native);
+    // Moving a focused button into the frame's controls drops its focus.
+    const focused = doc.activeElement;
     const host = header.querySelector('.gw-window__controls') || doc.createElement('span');
     host.classList.add('gw-frame__controls'); header.append(host);
     const backdrop = element.closest('.house-menu-scrim,.gw-table-modal,.module-catalog__browser');
@@ -46,6 +48,7 @@ export function mountWindowFrame(element) {
         button.textContent = glyphs[index]; button.dataset.frameAction = action; if (action === 'close' && !originals[index]) button.dataset.frameGeneratedClose = ''; host.append(button);
         return button;
     });
+    if (originals.includes(focused)) focused.focus({ preventScroll: true });
     const isMinimized = () => element.hasAttribute('data-window-minimized') || [...element.classList].some(name => name.endsWith('--minimized')) || (element.classList.contains('dice-tray') && element.querySelector('form')?.hidden);
     function translate() {
         buttons.forEach((button, index) => {
@@ -121,7 +124,14 @@ export function mountWindowFrame(element) {
         }
     };
     host.addEventListener('click', click, true);
-    const dispose = () => { element.removeEventListener('gravewright:window-dispose', dispose); observer.disconnect(); stopLanguage(); host.removeEventListener('click', click, true); delete header._gravewrightFrameTemplate; if (generatedHeader) delete element._gravewrightFrameTemplate; generated.forEach(button => button.remove()); originals.filter(Boolean).forEach(button => button.removeAttribute('data-frame-action')); frames.delete(element); };
+    // Detaching a window or bringing it back moves it to another document, which
+    // drops its focus. Leave the focus alone when that page is already in use.
+    const refocus = () => {
+        const page = element.ownerDocument;
+        if (element.isConnected && page.activeElement === page.body) buttons[1].focus({ preventScroll: true });
+    };
+    element.addEventListener('gravewright:window-document', refocus);
+    const dispose = () => { element.removeEventListener('gravewright:window-dispose', dispose); element.removeEventListener('gravewright:window-document', refocus); observer.disconnect(); stopLanguage(); host.removeEventListener('click', click, true); delete header._gravewrightFrameTemplate; if (generatedHeader) delete element._gravewrightFrameTemplate; generated.forEach(button => button.remove()); originals.filter(Boolean).forEach(button => button.removeAttribute('data-frame-action')); frames.delete(element); };
     frames.set(element, dispose); element.addEventListener('gravewright:window-dispose', dispose);
 }
 
