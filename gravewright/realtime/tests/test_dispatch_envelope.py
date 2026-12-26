@@ -45,7 +45,7 @@ class DispatchEnvelopeTests(TransactionTestCase):
     def test_one_envelope_per_commit(self):
         sent, notified = self.commit("audio", "play")
         self.assertEqual(sent, [{"type": "room.changes", "resource": "audio", "action": "play",
-                                 "refresh": ["resources:audio"], "revision": 1}])
+                                 "refresh": ["resources:audio"], "state_only": True, "revision": 1}])
         self.assertEqual(notified, 1)
 
     def test_rollback_sends_nothing(self):
@@ -103,3 +103,33 @@ class DispatchEnvelopeTests(TransactionTestCase):
         await consumer.room_changes(envelope)
         self.assertEqual(consumer.emit.await_args_list, [])
         consumer.close.assert_awaited()
+
+    async def notices(self, consumer, envelope):
+        consumer.emit.reset_mock()
+        await consumer.room_changes(envelope)
+        return {call.args[1]["domain"]: call.args[1] for call in consumer.emit.await_args_list
+                if call.args[0] == "api.changed"}
+
+    async def test_only_commits_confined_to_their_projections_may_be_skipped(self):
+        consumer = self.subscribed(self.gm)
+        [move], _ = await db(self.commit)("tokens", "move")
+        notice = (await self.notices(consumer, move))["tokens"]
+        self.assertEqual(notice, {"domain": "tokens", "sceneId": str(self.scene.pk), "stateOnly": True})
+        # A sheet edit may change what a module reads besides the tokens.
+        [sheet], _ = await db(self.commit)("actors", "sheet.save")
+        self.assertNotIn("stateOnly", (await self.notices(consumer, sheet))["tokens"])
+        # A lost envelope could have been any commit.
+        await db(self.commit)("actors", "sheet.save")
+        [move], _ = await db(self.commit)("tokens", "move")
+        self.assertNotIn("stateOnly", (await self.notices(consumer, move))["tokens"])
+
+    def test_folding_a_wider_commit_removes_the_mark(self):
+        [move], _ = self.commit("tokens", "move")
+        [again], _ = self.commit("tokens", "move")
+        [sheet], _ = self.commit("actors", "sheet.save")
+        consumer = self.subscribed(self.gm)
+        consumer.last_queued = move
+        self.assertTrue(consumer.merge_changes(again))
+        self.assertTrue(move["state_only"])
+        self.assertTrue(consumer.merge_changes(sheet))
+        self.assertNotIn("state_only", move)

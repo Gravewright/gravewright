@@ -38,6 +38,10 @@ PROJECTIONS = (
     'resources:clues', 'resources:mindmaps', 'resources:audio', 'resources:combat',
 )
 SHARED_RESOURCES = ('items', 'combat', 'cards', 'audio', 'compendiums')
+# Commits that change nothing beyond the projections they refresh. A recipient whose
+# projection stayed the same has nothing to read again. Any other commit may also change
+# data that modules read separately, such as an actor's sheet, and always notifies.
+STATE_ONLY = frozenset({('tokens', 'move'), ('tokens', 'teleport'), ('maps', 'objects')})
 PLAYBACK = frozenset({'play', 'pause', 'stop', 'seek', 'volume'})
 
 
@@ -177,6 +181,8 @@ def changed(campaign_id, user_id, resource, action, request_id, result=None):
     if refresh:
         # The counter commits or rolls back with the change it numbers.
         envelope = {'type': 'room.changes', 'resource': resource, 'action': action, 'refresh': refresh}
+        if (resource, action) in STATE_ONLY or resource in ('combat', 'cards', 'audio'):
+            envelope['state_only'] = True
         number = next_revision(campaign_id)
         if number is not None:
             envelope['revision'] = number

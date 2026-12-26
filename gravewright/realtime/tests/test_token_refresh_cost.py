@@ -54,7 +54,7 @@ class TokenRefreshDispatchTests(TestCase):
                 result = {"mapId": scene, "teleports": [marker]} if action == "teleport" else None
                 events = self.notifications("tokens", action, result)
                 self.assertEqual(events, [{"type": "room.changes", "resource": "tokens", "action": action,
-                    "refresh": ["maps.layers", "tokens", "resources:audio"],
+                    "refresh": ["maps.layers", "tokens", "resources:audio"], "state_only": True,
                     **({"mapId": scene, "teleports": [marker]} if action == "teleport" else {})}])
 
     def test_other_token_and_actor_commands_keep_actor_and_combat_notifications(self):
@@ -71,7 +71,8 @@ class TokenRefreshDispatchTests(TestCase):
     def test_map_only_changes_keep_their_independent_audio_refresh(self):
         self.assertEqual(self.notifications("maps", "objects"), [{"type": "room.changes", "resource": "maps",
                                                                    "action": "objects",
-                                                                   "refresh": ["maps.layers", "resources:audio"]}])
+                                                                   "refresh": ["maps.layers", "resources:audio"],
+                                                                   "state_only": True}])
 
 
 @override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"],

@@ -488,6 +488,8 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
         queued["refresh"] = sorted(dict.fromkeys(names), key=lambda name: order.get(name, len(order)))
         queued.setdefault("first_revision", queued["revision"])
         queued["revision"] = event["revision"]
+        if not event.get("state_only"):
+            queued.pop("state_only", None)
         return True
 
     def queue_peer_sample(self, event):
@@ -1065,14 +1067,16 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
                 },
             )
 
-    async def notify_api(self, domain, scene_id=None):
+    async def notify_api(self, domain, scene_id=None, state_only=False):
         # No documents cross this invalidation boundary. ``scene_id`` names the scene
         # whose projection this socket was just brought up to date with, so the page can
         # share what it already holds. Without it, the browser reads a fresh projection
         # using its own authorized API context.
+        # ``state_only`` lets a module that already has that projection skip the notice.
         # Envelope deliveries authorize before calling this.
         if getattr(self, 'api_watching', False):
-            await self.emit('api.changed', {'domain': domain, **({'sceneId': scene_id} if scene_id else {})})
+            await self.emit('api.changed', {'domain': domain, **({'sceneId': scene_id} if scene_id else {}),
+                                            **({'stateOnly': True} if scene_id and state_only else {})})
 
     async def api_changed(self, domain, scene_id=None):
         # Single-event deliveries recheck access before each notification.
@@ -1104,6 +1108,7 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
                 # The channel layer dropped an envelope: refresh every projection.
                 # Unchanged projections send nothing (see emit_projection).
                 refresh = list(dispatch.PROJECTIONS)
+                event = {**event, "state_only": False}  # Nor is it known what changed.
         if not refresh or not await self.authorized():
             return
         await self.deliver_changes(refresh, event)
@@ -1151,6 +1156,7 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
         return moved
 
     async def deliver_projections(self, refresh, event):
+        notify = functools.partial(self.notify_api, state_only=True) if event.get("state_only") else None
         checked = False
         names = set(refresh)
         for name in dispatch.PROJECTIONS:
@@ -1162,15 +1168,15 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
                         return
                     checked = True
                 async with self.projection(name):
-                    await self.deliver_resource(name.split(":", 1)[1])
+                    await self.deliver_resource(name.split(":", 1)[1], notify)
             elif name == "maps.layers":
                 async with self.projection(name):
-                    await self.deliver_map_layers()
+                    await self.deliver_map_layers(notify)
                 if await self.sight_changed():
                     names |= {"tokens", "resources:combat"}
             elif name == "tokens":
                 async with self.projection(name):
-                    await self.deliver_tokens(event)
+                    await self.deliver_tokens(event, notify)
                 if await self.sight_changed():
                     names.add("resources:combat")
             elif name == "actors":

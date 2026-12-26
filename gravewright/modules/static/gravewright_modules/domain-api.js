@@ -118,7 +118,7 @@ export function createEvents(target, life, identity = {}, read) {
     if (!(name in eventTypes) || typeof handler !== 'function') throw new ModuleError('invalid_data');
     const domain = name === 'maps.layersChanged' ? 'maps.layers' : name.split('.')[0];
     const projected = read && (name.endsWith('.changed') && domain !== 'chat' && name !== 'tokens.deathMarker.changed' || name === 'maps.layersChanged');
-    let active = true, reading = false, dirty = false;
+    let active = true, reading = false, dirty = false, seen;
     const received = change => change?.sceneId && change.sceneId === identity.sceneId && !identity.presentationTicket
       ? target.gravewrightRealtime?.projection?.(domain, change.sceneId) : undefined;
     const deliver = value => {
@@ -132,7 +132,7 @@ export function createEvents(target, life, identity = {}, read) {
       reading = true;
       try {
         const value = await read(domain);
-        if (active && !life.signal.aborted) deliver(value);
+        if (active && !life.signal.aborted) { seen = undefined; deliver(value); }
       } catch (error) {
         if (active && !life.signal.aborted) console.error(error);
       } finally {
@@ -145,6 +145,9 @@ export function createEvents(target, life, identity = {}, read) {
       if (reading) { dirty = change; return; }
       const current = received(change);
       if (!current) { void refresh(); return; }
+      // This commit changed nothing else, and this handler already has that projection.
+      if (change.stateOnly && current.revision === seen) return;
+      seen = current.revision;
       try { deliver(current.state); } catch (error) { console.error(error); }
     };
     const callback = ({ detail }) => {

@@ -104,11 +104,11 @@ class SceneUpdatePriorityTests(TransactionTestCase):
                     return message
             self.fail(f"Missing socket event: {kinds}")
 
-        async def refresh(consumer, area):
+        async def refresh(consumer, area, notify=None):
             if area == "audio":
                 refreshing.set()
                 await resume.wait()
-            await original(consumer, area)
+            await original(consumer, area, notify)
 
         try:
             self.assertTrue((await socket.connect(timeout=5))[0])

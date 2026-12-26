@@ -292,3 +292,21 @@ test('an older read that finishes last does not replace the change received mean
   assert.equal(module.values.at(-1).tokens[0].gridX, 5);
   assert.equal(module.reads.length, 1);
 });
+
+test('a commit that changed nothing this member sees does not call modules again', async () => {
+  const module = heldPage();
+  await module.answer([{id: 'hero', gridX: 1}]);
+  module.page.held = {state: {mapId: 'scene', tokens: [{id: 'hero', gridX: 1}]}, revision: 7};
+  // The first notice replaces what was read over HTTP, which may be older or newer.
+  module.changed({sceneId: 'scene', stateOnly: true});
+  assert.equal(module.values.length, 2);
+  module.changed({sceneId: 'scene', stateOnly: true});
+  assert.equal(module.values.length, 2);
+  // An actor edit leaves the tokens equal, but modules may read the sheet after it.
+  module.changed({sceneId: 'scene'});
+  assert.equal(module.values.length, 3);
+  module.page.held = {state: {mapId: 'scene', tokens: []}, revision: 8};
+  module.changed({sceneId: 'scene', stateOnly: true});
+  assert.deepEqual(module.values.at(-1).tokens, []);
+  assert.equal(module.reads.length, 1);
+});
