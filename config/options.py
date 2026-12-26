@@ -43,6 +43,8 @@ OPTIONS = (
            unit='days'),
     # Table and realtime.
     Option('TOKEN_CREATE_MANY_MAX', 'board', 'int', 'Tokens created at once', '', 1, 500),
+    Option('TOKEN_SIGHT_ENABLED', 'board', 'bool', 'Keep unseen tokens on the server',
+           'When off, tokens behind walls or in the dark reach every player\'s browser.'),
     Option('BOARD_MARKERS_MAX_PER_SCENE', 'board', 'int', 'Markers per scene', '', 1, 10_000),
     Option('BOARD_MEASUREMENTS_MAX_PER_USER', 'board', 'int', 'Saved measurements per player', '', 1, 1000),
     Option('WS_COMMANDS_PER_SECOND', 'board', 'int', 'Commands per second per connection',

@@ -36,7 +36,7 @@ from gravewright.dice import services as dice
 from gravewright.dice.engine import RollError, evaluate
 from gravewright.journals import services as journals
 from gravewright.maps import services as maps
-from gravewright.tokens import death_markers, services as tokens
+from gravewright.tokens import death_markers, services as tokens, visibility
 
 from . import access, dispatch, metrics, projection_reads, projections, services
 from .errors import database_busy
@@ -942,6 +942,7 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
             await self.room_tokens({"refresh_audio": False, "refresh_combat": False})
             await self.api_changed("audio")
             await self.api_changed("combat")
+            await self.token_sight_status()
         elif kind in ("actors.command", "tokens.command"):
             await self.resource_command(kind.split(".")[0], payload)
         elif kind == "token.drag":
@@ -1604,6 +1605,26 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
             except maps.MapError:return False
         if await db(visible)():
             await self.emit(event['event'],{k:v for k,v in event.items() if k not in ('type','event')})
+
+    async def token_sight_status(self):
+        """Tell the GM when players' sight is off or failing in the open scene."""
+        map_id = getattr(self, "token_map_id", None)
+        if self.member.role != "gm" or not map_id:
+            return
+        def read():
+            return visibility.status(maps.scene(map_id, self.member))
+        try:
+            current = (map_id, await db(read)())
+        except (maps.MapError, journals.JournalError):
+            return
+        previous = getattr(self, "sight_status", None)
+        if current != (previous if previous and previous[0] == map_id else (map_id, "active")):
+            await self.emit("tokens.sight", {"mapId": map_id, "status": current[1]})
+        self.sight_status = current
+
+    async def room_token_sight(self, event):
+        if event["scene_id"] == getattr(self, "token_map_id", None) and await self.authorized():
+            await self.token_sight_status()
 
     async def room_death_marker(self, event):
         # Each member learns only about tokens they can read at delivery time.

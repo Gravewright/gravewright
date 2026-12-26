@@ -233,7 +233,7 @@ function receive(event) {
   } else if (['scene.viewport.ready','scene.gm_prefetch.hint'].includes(type)) {
     if (streamRegion && payload.region?.generation === streamRegion.generation && payload.region?.mapId === streamRegion.mapId)
       window.dispatchEvent(new CustomEvent('gravewright:'+type,{detail:payload}));
-  } else if (['actors.state','tokens.state','token.drag','handout.presented','modules.updated'].includes(type)) {
+  } else if (['actors.state','tokens.state','tokens.sight','token.drag','handout.presented','modules.updated'].includes(type)) {
     if(type==='actors.state')contentStates.set('actors',payload);
     window.dispatchEvent(new CustomEvent('gravewright:'+type,{detail:payload}));
   } else if (['actors.ack','tokens.ack','actors.error','tokens.error'].includes(type)) {

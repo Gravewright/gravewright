@@ -28,6 +28,19 @@ export function createTokens(surface, board, map, gm, initial) {
   conditionTip.setAttribute('role', 'tooltip');
   conditionTip.hidden = true;
   surface.append(svg, status, conditionTip);
+  const sightNotice = document.createElement('p');
+  sightNotice.className = 'game-notice game-notice--danger token-workspace__sight';
+  sightNotice.setAttribute('role', 'alert');
+  sightNotice.hidden = true;
+  if (gm) surface.append(sightNotice);
+  // Sent only to the GM, while players' sight is off or cannot be calculated.
+  const sightStatus = ({ detail }) => {
+    if (detail.mapId !== map.id) return;
+    sightNotice.textContent = detail.status === 'off' ? text('Players receive tokens they cannot see: the protection is off in Settings.')
+      : detail.status === 'failed' ? text('Could not calculate what players see. They receive only their own tokens.') : '';
+    sightNotice.hidden = !sightNotice.textContent;
+  };
+  window.addEventListener('gravewright:tokens.sight', sightStatus);
   let activeBadge;
   const hideConditionTip = () => { conditionTip.hidden = true; activeBadge = undefined; };
   const showConditionTip = event => {
@@ -948,6 +961,7 @@ export function createTokens(surface, board, map, gm, initial) {
         ["gravewright:focus-token", focusToken],
         ["gravewright:token.drag", motion],
         ["gravewright:tokens.state", snapshot],
+        ["gravewright:tokens.sight", sightStatus],
         ["gravewright:map-layers", layers],
         ["gravewright:map-viewport", viewport],
         ["click", click],
@@ -958,6 +972,7 @@ export function createTokens(surface, board, map, gm, initial) {
       svg.remove();
       conditionTip.remove();
       status.remove();
+      sightNotice.remove();
       editor?.remove();
       confirmation?.remove();
       menu?.remove();
