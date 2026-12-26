@@ -1,5 +1,6 @@
 """Delivered packages have native GUI entry points and no terminal installers."""
 
+import json
 from pathlib import Path
 import tempfile
 from unittest import TestCase
@@ -36,8 +37,12 @@ class InstallerArchiveTests(TestCase):
             (root / 'uv.lock').write_text('[[package]]\nname = "gravewright-vtt"\nversion = "0.2.1"\n', encoding='utf-8')
             (root / 'gravewright/maps/frontend/package.json').write_text('{"version":"0.2.1"}', encoding='utf-8')
             (root / 'gravewright/maps/frontend/package-lock.json').write_text('{"version":"0.2.1","packages":{"":{"version":"0.2.1"}}}', encoding='utf-8')
+            self.write_list(root)
             with patch.object(build_release, 'git_files', return_value=names):
                 result = build_release.build(root)
+            published = Path(result['changes'])
+            self.assertEqual(published.name, 'Gravewright-0.2.1-changes.json')
+            self.assertEqual(published.read_bytes(), (root / 'docs/releases/0.2.1.changes.json').read_bytes())
             self.assertEqual(Path(result['archive']).name, 'Gravewright-0.2.1-django.zip')
             with zipfile.ZipFile(result['archive']) as archive:
                 archived = set(archive.namelist())
@@ -57,6 +62,40 @@ class InstallerArchiveTests(TestCase):
                             build_release.build(root, check=True)
                     (root / name).write_text('fixture\n', encoding='utf-8')
 
+    def write_list(self, root, *, sdk='1.1.0', methods=('t', 'register'), previous='0.2.0', **values):
+        contracts = root / 'gravewright/modules/contracts'
+        contracts.mkdir(parents=True, exist_ok=True)
+        (contracts / 'frontend.json').write_text(json.dumps({'version': sdk, 'reads': {'i18n': list(methods)}}), encoding='utf-8')
+        (contracts / 'released.json').write_text(json.dumps(
+            {'version': previous, 'sdk': '1.1.0', 'api': ['i18n.register', 'i18n.t']}), encoding='utf-8')
+        folder = root / 'docs/releases'
+        folder.mkdir(parents=True, exist_ok=True)
+        for version in ('0.1.9', '0.2.0'):
+            (folder / f'{version}.md').write_text('notes', encoding='utf-8')
+        (folder / '0.2.1.changes.json').write_text(json.dumps(
+            {'format': 1, 'version': '0.2.1', 'sdk': sdk, 'changes': [], **values}), encoding='utf-8')
+
+    def test_a_release_needs_a_valid_list_of_changes_and_the_right_sdk_number(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            with self.assertRaisesRegex(ValueError, 'Missing list of changes'):
+                build_release.release_list(root, '0.2.1')
+            self.write_list(root)
+            build_release.release_list(root, '0.2.1')
+            removed = {'api': {'removed': ['i18n.register']}}
+            self.write_list(root, sdk='2.0.0', methods=('t',), **removed)
+            build_release.release_list(root, '0.2.1')
+            for error, values in (
+                    ('needs SDK 2.0.0', {'sdk': '1.2.0', 'methods': ('t',), **removed}),
+                    ('missing from api.removed', {'sdk': '2.0.0', 'methods': ('t',)}),
+                    ('released.json describes 0.1.9', {'previous': '0.1.9'}),
+                    ('English text is required', {'changes': [
+                        {'id': 'a', 'area': 'game', 'severity': 'changes', 'text': {'pt-BR': 'x'}}]})):
+                with self.subTest(error=error):
+                    self.write_list(root, **values)
+                    with self.assertRaisesRegex(ValueError, error):
+                        build_release.release_list(root, '0.2.1')
+
     def test_native_archives_require_gui_and_source_on_every_platform(self):
         for executable in ('Gravewright.exe', 'Gravewright.AppImage',
                            'Gravewright.app/Contents/MacOS/Gravewright'):
@@ -64,6 +103,7 @@ class InstallerArchiveTests(TestCase):
                 target = Path(directory) / 'native.zip'
                 required = {executable, 'manage.py', 'pyproject.toml',
                             'scripts/launcher/bootstrap.py', 'scripts/launcher/languages.py',
+                            'scripts/launcher/update_notice.py',
                             'scripts/launcher/recovery.py', 'scripts/gravewright_runner.py'}
                 with zipfile.ZipFile(target, 'w') as archive:
                     for name in required:

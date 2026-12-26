@@ -76,12 +76,44 @@ Version `0.4.5` follows the `stable` update-discovery convention for numeric ver
 
 The SDK has one number: `version` in `gravewright/modules/contracts/frontend.json`.
 The browser API reports it as `api.version` and package installation compares each
-manifest's `sdk.requires` with it. Regenerate the frontend registry after changing its source
+manifest's `sdk.requires` with it. When an API that modules use is removed or
+stops working as documented, the major number changes (`1.x` to `2.0.0`), and
+packages that declare `<2.0.0` stop. An addition raises the minor number. Regenerate the frontend registry after changing its source
 contract, then review the generated diff:
 
 ```bash
 uv run --locked python scripts/generate_frontend_api.py
 git diff -- gravewright/modules/static/gravewright_modules/frontend-contract.js
+```
+
+### List of changes
+
+Each release has `docs/releases/<version>.changes.json`, published as
+`Gravewright-<version>-changes.json` beside the update payload:
+
+| Field | Content |
+| --- | --- |
+| `format`, `version`, `sdk` | `1`, the release and the SDK number it brings |
+| `changes[]` | Fixed `id`; `area` (`modules`, `campaign`, `game`, `settings`); `severity` (`breaks`, `changes`); `text` by language, English required, up to 400 characters each |
+| `api.removed`, `api.changed` | Module API names such as `maps.layers` |
+| `texts` | English interface texts the release adds; installed language packages are compared with them |
+
+The file may have up to 256 KiB. Before installing, the VTT verifies its SHA-256,
+joins the lists of skipped versions and compares them with the installed
+packages. A break in the module API is shown through the modules it reaches.
+Texts are displayed as plain text. Code that reaches an API by a computed name is
+not recognized.
+
+`scripts/build_release.py` refuses a release without the file. It also compares the
+module contract with `gravewright/modules/contracts/released.json`, the API of the
+previous release, and refuses a removed API that is not listed or a break without
+a new major SDK number. Prepare both files with:
+
+```bash
+# Right after publishing a release, record its module API.
+uv run --locked python scripts/release_changes.py baseline 0.4.6
+# Fill `texts` from two Translator packages.
+uv run --locked python scripts/release_changes.py texts 0.4.7 translator-old.zip translator-new.zip
 ```
 
 ## Build a release archive

@@ -22,7 +22,8 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from gravewright.administration.release_metadata import normalize_version, update_version_is_valid
+from gravewright.administration import release_changes
+from gravewright.administration.release_metadata import normalize_version, update_version_is_valid, version_key
 from scripts.project_files import source_files
 
 
@@ -74,6 +75,30 @@ def metadata(root):
     if not (root / notes).is_file() or not (root / notes).read_text(encoding='utf-8').strip():
         raise ValueError(f'Missing release notes: {notes}')
     return version, notes
+
+
+def release_list(root, version):
+    """Validate the list of changes and the SDK number against the previous release."""
+    name = f'docs/releases/{version}.changes.json'
+    path = root / name
+    if not path.is_file():
+        raise ValueError(f'Missing list of changes: {name}')
+    raw = path.read_bytes()
+    try:
+        release = release_changes.parse(raw, version)
+        contracts = root / 'gravewright/modules/contracts'
+        contract = json.loads((contracts / 'frontend.json').read_text(encoding='utf-8'))
+        baseline = json.loads((contracts / 'released.json').read_text(encoding='utf-8'))
+        published = [item.stem for item in (root / 'docs/releases').glob('*.md')
+                     if update_version_is_valid(item.stem) and version_key(item.stem) < version_key(version)]
+        previous = max(published, key=version_key, default=baseline['version'])
+        if baseline['version'] != previous:
+            raise ValueError(f"contracts/released.json describes {baseline['version']}, not {previous}; "
+                             'run scripts/release_changes.py baseline')
+        release_changes.check_sdk(release, contract, baseline)
+    except ValueError as error:
+        raise ValueError(f'{name}: {error}') from error
+    return raw
 
 
 def git_files(root, *, untracked=False):
@@ -145,6 +170,11 @@ def selection(root, output, *, include_untracked=False):
 
 def required_files(notes):
     return {
+        notes.removesuffix('.md') + '.changes.json', 'gravewright/modules/contracts/released.json',
+        'gravewright/administration/release_changes.py', 'gravewright/administration/update_impact.py',
+        'gravewright/web/static/gravewright_web/inside/update-impact.js',
+        'gravewright/web/static/gravewright_web/inside/update-impact.css',
+        'scripts/launcher/update_notice.py',
         'pyproject.toml', 'uv.lock', 'main.py', 'manage.py', '.env.example', 'AGENTS.md',
         'scripts/posix/mac_build.py', 'scripts/prepare_frontend.py', 'scripts/runtime_storage.py',
         'scripts/process_control.py', 'scripts/gravewright_runner.py',
@@ -196,6 +226,7 @@ def build(root=ROOT, *, output_dir=None, include_untracked=False, check=False):
     if output == root:
         raise ValueError('Output directory must differ from the source root')
     version, notes = metadata(root)
+    changes = release_list(root, version)
     names, extra, expanded = selection(root, output, include_untracked=include_untracked)
     missing = required_files(notes) - set(names)
     if missing:
@@ -235,8 +266,12 @@ def build(root=ROOT, *, output_dir=None, include_untracked=False, check=False):
         with temporary.open('rb') as stream:
             digest = hashlib.file_digest(stream, 'sha256').hexdigest()
         temporary.replace(target)
+        listed = output / release_changes.asset_name(version)
+        # Published byte for byte: the updater compares the digest of this file.
+        atomic_text(listed, changes.decode('utf-8'))
         atomic_text(target.with_suffix('.zip.sha256'), f'{digest}  {target.name}\n')
-        return {**report, 'archive': str(target), 'bytes': target.stat().st_size,
+        return {**report, 'changes': str(listed), 'changes_sha256': hashlib.sha256(listed.read_bytes()).hexdigest(),
+                'archive': str(target), 'bytes': target.stat().st_size,
                 'sha256': digest, 'integrity': 'verified'}
     finally:
         temporary.unlink(missing_ok=True)
