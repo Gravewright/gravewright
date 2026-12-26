@@ -164,6 +164,8 @@ RUNNER = {
             'Exibir o endereço sem abrir o navegador.',
         'Prepare and check the installation, then exit.':
             'Preparar e verificar a instalação e encerrar.',
+        'Could not check for updates. See {log}':
+            'Não foi possível verificar se há atualizações. Consulte {log}',
         'Ask personal settings and configure the official marketplace automatically, then exit.':
             'Configurar a instalação e o marketplace oficial automaticamente e encerrar.',
         'The configured marketplace public keys could not be read or are invalid.':
@@ -264,6 +266,8 @@ RUNNER = {
             'Mostrar la dirección sin abrir un navegador.',
         'Prepare and check the installation, then exit.':
             'Preparar y comprobar la instalación; después, salir.',
+        'Could not check for updates. See {log}':
+            'No se pudo comprobar si hay actualizaciones. Consulta {log}',
         'Ask personal settings and configure the official marketplace automatically, then exit.':
             'Solicitar la configuración personal y configurar el Marketplace oficial automáticamente; luego salir.',
         'The configured marketplace public keys could not be read or are invalid.':
@@ -344,8 +348,12 @@ UPDATE_NOTICE = {
         'no_compatible': 'No compatible version',
         'newer': 'Newer version: {version}',
         'no_newer': 'No newer version',
-        'offline': 'Marketplace unavailable',
+        'no_marketplace': 'Marketplace unavailable',
         'unpublished': 'Version {version} did not publish the list of changes.',
+        'offline': 'No connection to GitHub.',
+        'failed': 'Could not check for updates.',
+        'current': 'No newer version available.',
+        'checking': 'Checking for updates…',
         'unavailable': 'The list of changes of version {version} could not be downloaded.',
         'invalid': 'The list of changes of version {version} is invalid.',
         'available': 'Version {version} available',
@@ -376,8 +384,12 @@ UPDATE_NOTICE = {
         'no_compatible': 'Nenhuma versão compatível',
         'newer': 'Versão mais nova: {version}',
         'no_newer': 'Nenhuma versão mais nova',
-        'offline': 'Marketplace indisponível',
+        'no_marketplace': 'Marketplace indisponível',
         'unpublished': 'A versão {version} não publicou a lista de mudanças.',
+        'offline': 'Sem conexão com o GitHub.',
+        'failed': 'Não foi possível verificar se há atualizações.',
+        'current': 'Nenhuma versão mais nova disponível.',
+        'checking': 'Verificando atualizações…',
         'unavailable': 'Não foi possível baixar a lista de mudanças da versão {version}.',
         'invalid': 'A lista de mudanças da versão {version} é inválida.',
         'available': 'Versão {version} disponível',
@@ -408,8 +420,12 @@ UPDATE_NOTICE = {
         'no_compatible': 'Ninguna versión compatible',
         'newer': 'Versión más reciente: {version}',
         'no_newer': 'Ninguna versión más reciente',
-        'offline': 'Marketplace no disponible',
+        'no_marketplace': 'Marketplace no disponible',
         'unpublished': 'La versión {version} no publicó la lista de cambios.',
+        'offline': 'Sin conexión con GitHub.',
+        'failed': 'No se pudo comprobar si hay actualizaciones.',
+        'current': 'No hay ninguna versión más reciente.',
+        'checking': 'Buscando actualizaciones…',
         'unavailable': 'No se pudo descargar la lista de cambios de la versión {version}.',
         'invalid': 'La lista de cambios de la versión {version} no es válida.',
         'available': 'Versión {version} disponible',

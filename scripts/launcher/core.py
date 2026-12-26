@@ -115,6 +115,8 @@ class Controller:
         self.url = None
         self.failure = None
         self._lock = None
+        self.checking = False
+        self.check_process = None
 
     def acquire(self):
         self._lock = instance_lock(self.directory / 'window.lock')
@@ -123,6 +125,9 @@ class Controller:
     def close(self):
         if self.busy:
             raise RuntimeError('Wait for the running task to finish')
+        process = self.check_process
+        if process and process.poll() is None:
+            process.terminate()
         if self._lock:
             self._lock.__exit__(None, None, None)
             self._lock = None
@@ -144,7 +149,7 @@ class Controller:
             return
         self.events.put_nowait((kind, value))
 
-    def execute(self, runtime, arguments, log):
+    def spawn(self, runtime, arguments):
         command = [str(runtime.python), '-X', 'utf8',
                    str(self.root / 'scripts/gravewright_runner.py'),
                    '--data-dir', str(self.root / 'data'), *map(str, arguments)]
@@ -158,10 +163,37 @@ class Controller:
             startup.wShowWindow = subprocess.SW_HIDE
             options = {'creationflags': subprocess.CREATE_NEW_CONSOLE, 'startupinfo': startup}
         with system_libraries():
-            process = subprocess.Popen(command, cwd=self.root, env=env, stdin=subprocess.DEVNULL,
-                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                       text=True, encoding='utf-8', errors='replace', **options)
-        with process:
+            return subprocess.Popen(command, cwd=self.root, env=env, stdin=subprocess.DEVNULL,
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                    text=True, encoding='utf-8', errors='replace', **options)
+
+    def check_updates(self):
+        """Ask the installed VTT code for the analysis; it runs beside any other task."""
+        if self.checking or not self.prepared:
+            return False
+        self.checking = True
+
+        def work():
+            failure = None
+            try:
+                runtime = bootstrap.load_prepared(self.root, external_environment())
+                self.check_process = self.spawn(runtime, ['--check-updates'])
+                with self.check_process as process:
+                    output = process.stdout.read()
+                    if process.wait():
+                        failure = output.strip() or f'Process exited with code {process.returncode}.'
+            except Exception as error:
+                failure = str(error)
+            finally:
+                self.check_process = None
+                self.checking = False
+                self.emit('updates', failure)
+
+        threading.Thread(target=work, daemon=True).start()
+        return True
+
+    def execute(self, runtime, arguments, log):
+        with self.spawn(runtime, arguments) as process:
             for line in process.stdout:
                 log.write(line)
                 log.flush()

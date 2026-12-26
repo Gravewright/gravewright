@@ -16,6 +16,7 @@ class Window:
         self.state = 'idle'
         self.closing = False
         self.notice, self.notice_checked = update_notice.read(project), 0
+        self.check_failed = False
         self.root.title('Gravewright Launcher')
         self.root.geometry('760x620')
         self.root.minsize(620, 560)
@@ -88,6 +89,7 @@ class Window:
                 button.configure(state='disabled')
             self.root.protocol('WM_DELETE_WINDOW', self.root.destroy)
             return
+        self.check_updates()
         self.root.after(150, self.poll)
 
     def t(self, index):
@@ -99,25 +101,27 @@ class Window:
         for button, index in ((self.open, 4), (self.options, 8), (self.check, 5), (self.repair, 6), (self.logs, 7), (self.updates, 31)):
             button.configure(text=self.t(index))
         self.details_label.configure(text=self.t(27))
-        if self.notice:
-            texts = UPDATE_NOTICE[self.settings['language']]
-            summary, groups = update_notice.describe(self.notice, self.settings['language'])
-            available = texts['available'].format(version=self.notice['availableVersion'])
-            self.update_hint.configure(text=f'{available}\n{summary}')
-            self.update_view.configure(text=texts['view'])
-            if groups:
-                self.update_view.pack(side='right')
-            else:
-                self.update_view.pack_forget()
+        texts = UPDATE_NOTICE[self.settings['language']]
+        if self.controller.checking:
+            self.update_hint.configure(text=texts['checking'])
+        elif self.check_failed:
+            self.update_hint.configure(text=texts['failed'])
+        elif self.notice:
+            self.update_hint.configure(text=update_notice.headline(self.notice, self.settings['language']))
         else:
             self.update_hint.configure(text=self.t(32))
+        if not self.check_failed and self.notice and self.notice['status'] == 'available' and (
+                update_notice.describe(self.notice, self.settings['language'])[1]):
+            self.update_view.configure(text=texts['view'])
+            self.update_view.pack(side='right')
+        else:
             self.update_view.pack_forget()
         busy = self.controller.busy
         for button in (self.options, self.check, self.repair):
             button.configure(state='disabled' if busy else 'normal')
         self.primary.configure(state='disabled' if busy and (not self.controller.url or self.state == 'stopping') else 'normal')
         self.open.configure(state='normal' if self.controller.url and self.state != 'stopping' else 'disabled')
-        self.updates.configure(state=self.open.cget('state'))
+        self.updates.configure(state='disabled' if self.controller.checking or (busy and not self.controller.url) else 'normal')
         states = {'idle': 14, 'preparing': 15, 'starting': 16, 'checking': 17, 'ready': 18,
                   'stopping': 19, 'error': 20, 'checked': 21}
         self.status.configure(text=self.t(states.get(self.state, 14)))
@@ -150,6 +154,16 @@ class Window:
     def open_updates(self):
         if self.controller.url:
             self.controller.open_external(self.controller.url + '/inside?section=administration&tab=updates')
+        if not self.check_updates() and not self.controller.busy:
+            # The analysis needs the prepared installation and its database.
+            self.begin('check')
+
+    def check_updates(self):
+        started = self.controller.check_updates()
+        if started:
+            self.check_failed = False
+            self.refresh()
+        return started
 
     def poll(self):
         self.controller.heartbeat()
@@ -174,9 +188,15 @@ class Window:
                 self.progress.configure(mode='determinate', value=7)
                 if self.settings['browser']:
                     self.open_url()
+                self.check_updates()
             elif kind == 'error':
                 self.state = 'error'
                 self.append(value)
+            elif kind == 'updates':
+                self.check_failed = bool(value)
+                if value:
+                    self.append(value)
+                self.notice = update_notice.read(self.controller.root)
             elif kind == 'done':
                 self.progress.stop()
                 self.state = 'error' if self.controller.failure else 'idle' if value == 'start' else 'checked'
@@ -184,6 +204,8 @@ class Window:
                     self.controller.close()
                     self.root.destroy()
                     return
+                if value != 'start' and not self.controller.failure:
+                    self.check_updates()
             self.refresh()
         self.notice_checked += 1
         if self.notice_checked >= 25:  # Every five seconds: the VTT writes it while running.

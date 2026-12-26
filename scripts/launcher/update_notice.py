@@ -16,13 +16,24 @@ def read(root):
             return None
         value = json.loads(path.read_text(encoding='utf-8'))
         installed = tomllib.loads((root / 'pyproject.toml').read_text(encoding='utf-8'))['project']['version']
-        if value.get('currentVersion') != installed or not isinstance(value.get('availableVersion'), str):
+        if value.get('currentVersion') != installed or value.get('status') not in (
+                'available', 'current', 'ahead-of-channel', 'failed'):
             return None
-        describe(value, 'en')
+        if value['status'] == 'available':
+            describe(value, 'en')
     except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError):
         # Without a readable analysis the launcher keeps its ordinary screen.
         return None
     return value
+
+
+def headline(value, language):
+    """One line about the last check, or two when a version is available."""
+    texts = UPDATE_NOTICE[language]
+    if value['status'] == 'available':
+        summary, _ = describe(value, language)
+        return f"{texts['available'].format(version=value['availableVersion'])}\n{summary}"
+    return texts['current' if value['status'] != 'failed' else 'offline' if value.get('offline') else 'failed']
 
 
 def describe(value, language):
@@ -47,7 +58,7 @@ def describe(value, language):
 
     def note(item, group):
         if 'newer' not in item:
-            return texts['offline']
+            return texts['no_marketplace']
         found, none = ('compatible', 'no_compatible') if group == 'stops' else ('newer', 'no_newer')
         return texts[found].format(version=item['newer']) if item['newer'] else texts[none]
 
@@ -58,7 +69,7 @@ def describe(value, language):
         return sentence(item), note(item, group)
 
     groups = [(texts[name], [row(item, name) for item in value[name]]) for name in GROUPS if value[name]]
-    missing = [texts[item['reason']].format(version=item['version']) for item in value['missing']]
+    missing = list(dict.fromkeys(texts[item['reason']].format(version=item['version']) for item in value['missing']))
     totals = [texts[name + '_total'].format(count=len(value[name])) for name in GROUPS if value[name]]
     summary = ' · '.join(totals) or ('' if missing else texts['unaffected'])
     return '\n'.join(filter(None, [summary, *missing])), groups

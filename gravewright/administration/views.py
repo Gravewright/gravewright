@@ -82,8 +82,7 @@ def updates(request, action):
 
         result = CoreUpdateService().notification()
         result["packages"] = notification()
-        if result["available"]:
-            automatic_updates.impact(marketplace=True)
+        automatic_updates.impact(marketplace=True)
         return JsonResponse(result, headers={"Cache-Control": "no-store"})
     if action == "impact":
         return JsonResponse({"impact": automatic_updates.impact(marketplace=True)},

@@ -22,12 +22,16 @@ def impact(*, marketplace=False):
     """Analyse the update on offer and leave a copy for the native launcher."""
     service = CoreUpdateService()
     status, pending = service.status(), service.pending_changes()
+    base = {'status': status['status'], 'currentVersion': status['currentVersion']}
+    if status['status'] == 'failed':
+        base['offline'] = bool(status.get('offline'))
     if status['status'] != 'available':
-        result = None
-    else:
-        records = update_impact.marketplace_records() if marketplace else None
-        result = {'currentVersion': status['currentVersion'], 'availableVersion': status['availableVersion'],
-                  **update_impact.analyse(pending, records)}
+        if status['status'] in ('failed', 'current', 'ahead-of-channel'):
+            publish(base)
+        return None
+    records = update_impact.marketplace_records() if marketplace else None
+    result = {**base, 'availableVersion': status['availableVersion'],
+              **update_impact.analyse(pending, records)}
     publish(result)
     return result
 
@@ -37,8 +41,8 @@ def publish(value):
     from scripts.update_supervisor import read, write
     folder = Path(settings.BASE_DIR) / 'data/launcher'
     target = folder / 'update.json'
-    if folder.is_dir() and read(target, {}) != (value or {}):
-        write(target, value or {})
+    if folder.is_dir() and read(target) != value:
+        write(target, value)
 
 
 def request_update(version, keep_old=True):

@@ -17,6 +17,7 @@ import threading
 import time
 import uuid
 from pathlib import Path
+from urllib.error import HTTPError
 
 from django.conf import settings
 
@@ -51,6 +52,11 @@ def _channel_order(selected: str) -> tuple[str, ...]:
         "testing": ("testing", "stable"),
         "dev": ("dev", "testing", "stable"),
     }.get(selected, ("stable",))
+
+
+def _offline(error: Exception) -> bool:
+    """Whether the address could not be reached, unlike an error it answered."""
+    return isinstance(error, OSError) and not isinstance(error, HTTPError)
 
 
 def _install_format() -> str:
@@ -327,6 +333,7 @@ class CoreUpdateService:
                 "channel": channel,
                 "installFormat": _install_format(),
                 "errorKey": str(exc),
+                "offline": _offline(exc),
             }
         result['releases'] = history
         return self._present(result) if self._write(result) else self._current_status()
@@ -360,8 +367,8 @@ class CoreUpdateService:
                 continue
             try:
                 raw = self.fetcher(asset["url"], release_changes.MAX_BYTES)
-            except Exception:
-                missing.append({"version": version, "reason": "unavailable"})
+            except Exception as error:
+                missing.append({"version": version, "reason": "offline" if _offline(error) else "unavailable"})
                 continue
             try:
                 if hashlib.sha256(raw).hexdigest() != asset["sha256"].lower():

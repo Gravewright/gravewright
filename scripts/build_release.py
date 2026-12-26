@@ -175,6 +175,7 @@ def required_files(notes):
         'gravewright/web/static/gravewright_web/inside/update-impact.js',
         'gravewright/web/static/gravewright_web/inside/update-impact.css',
         'scripts/launcher/update_notice.py',
+        'gravewright/administration/management/commands/check_updates.py',
         'pyproject.toml', 'uv.lock', 'main.py', 'manage.py', '.env.example', 'AGENTS.md',
         'scripts/posix/mac_build.py', 'scripts/prepare_frontend.py', 'scripts/runtime_storage.py',
         'scripts/process_control.py', 'scripts/gravewright_runner.py',

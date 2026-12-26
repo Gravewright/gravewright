@@ -9,6 +9,7 @@ const GROUPS = [
 const AREAS = {modules: 'Modules', campaign: 'Campaign', game: 'Game', settings: 'Settings'};
 const MISSING = {
   unpublished: 'Version {version} did not publish the list of changes.',
+  offline: 'No connection to GitHub.',
   unavailable: 'The list of changes of version {version} could not be downloaded.',
   invalid: 'The list of changes of version {version} is invalid.',
 };
@@ -53,7 +54,7 @@ export function describeImpact(impact, {t, locale}) {
       ? {label: t(AREAS[item.area]), text: localized(item.text, locale)}
       : {text: `${sentence(item, t)} ${tablesText(item.tables, t)}`, note: newer(item, key, t)}),
   })).filter(group => group.items.length);
-  const missing = impact.missing.map(({version, reason}) => t(MISSING[reason] ?? MISSING.unpublished, {version}));
+  const missing = [...new Set(impact.missing.map(({version, reason}) => t(MISSING[reason] ?? MISSING.unpublished, {version})))];
   const summary = groups.length ? groups.map(group => group.total).join(' · ')
     : missing.length ? '' : t('No installed module is affected.');
   return {summary, groups, missing};

@@ -1,5 +1,6 @@
 """What an update breaks is read from published lists and the installed packages."""
 import hashlib
+import io
 import json
 from pathlib import Path
 import tempfile
@@ -137,6 +138,15 @@ class PendingChangesTests(TestCase):
         self.assertEqual((pending['sdk'], pending['missing']), ('2.0.0', []))
         self.assertEqual(pending['removed'], {'i18n.register': '0.4.7'})
 
+    def test_an_unreachable_github_differs_from_an_error_it_answers(self):
+        from urllib.error import HTTPError, URLError
+        for error, offline in ((URLError('no route'), True), (TimeoutError(), True),
+                               (HTTPError('https://api.github.com', 403, 'limit', None, None), False)):
+            def fail(*_):
+                raise error
+            result = CoreUpdateService(fetcher=fail, cache_path=self.cache, current_version='0.4.5').check()
+            self.assertEqual((result['status'], result['offline']), ('failed', offline))
+
     def test_a_container_reads_the_same_lists(self):
         self.publish('0.4.6', changes('0.4.6', changes=[change('first')]))
         with patch('gravewright.administration.updates._install_format', return_value='container'):
@@ -150,7 +160,7 @@ class PendingChangesTests(TestCase):
         self.files[next(url for url in self.files if '0.4.9' in url)] = None
         pending = self.pending()
         self.assertEqual({row['version']: row['reason'] for row in pending['missing']}, {
-            '0.4.6': 'unpublished', '0.4.7': 'invalid', '0.4.8': 'invalid', '0.4.9': 'unavailable'})
+            '0.4.6': 'unpublished', '0.4.7': 'invalid', '0.4.8': 'invalid', '0.4.9': 'offline'})
         self.assertIsNone(pending['sdk'])
 
     def test_a_check_stored_by_an_older_host_does_not_claim_that_nothing_changes(self):
@@ -261,5 +271,27 @@ class UpdateImpactTests(TestCase):
             publish({'availableVersion': '0.4.7'})
             target = Path(root) / 'data/launcher/update.json'
             self.assertEqual(json.loads(target.read_text()), {'availableVersion': '0.4.7'})
-            publish(None)
-            self.assertEqual(json.loads(target.read_text()), {})
+            publish({'status': 'current'})
+            self.assertEqual(json.loads(target.read_text()), {'status': 'current'})
+
+    def test_the_command_writes_for_the_launcher_what_the_page_shows(self):
+        from django.core.management import call_command
+        self.install('dice', tables=('Mesa',))
+        release = {'status': 'available', 'currentVersion': '0.4.6', 'availableVersion': '0.4.7'}
+        with tempfile.TemporaryDirectory() as root, self.settings(BASE_DIR=Path(root)), \
+                patch('gravewright.administration.management.commands.check_updates.CoreUpdateService') as checked, \
+                patch('gravewright.administration.automatic_updates.CoreUpdateService') as service, \
+                patch('gravewright.administration.update_impact.marketplace_records', return_value=[]):
+            (Path(root) / 'data/launcher').mkdir(parents=True)
+            target = Path(root) / 'data/launcher/update.json'
+            checked.return_value.check.return_value = release
+            service.return_value.status.return_value = release
+            service.return_value.pending_changes.return_value = self.pending('2.0.0')
+            call_command('check_updates', verbosity=0, stdout=io.StringIO())
+            self.assertEqual(json.loads(target.read_text()), {
+                **release, **update_impact.analyse(self.pending('2.0.0'), [])})
+            service.return_value.pending_changes.return_value = {}
+            for status in ({'status': 'failed', 'offline': True}, {'status': 'failed', 'offline': False}, {'status': 'current'}):
+                service.return_value.status.return_value = {'currentVersion': '0.4.6', **status}
+                call_command('check_updates', verbosity=0, stdout=io.StringIO())
+                self.assertEqual(json.loads(target.read_text()), {'currentVersion': '0.4.6', **status})

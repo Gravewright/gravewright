@@ -740,6 +740,27 @@ def prepare_supervised_application(supervisor, directory):
                        '-X', 'utf8', '-c', preparation, str(directory))
 
 
+def check_updates(directory):
+    """Analyse a new release for the launcher, beside a running VTT or without it.
+
+    It only reads the installation, so it does not take the data lock. The
+    interpreter is the one the updater selected, which has every dependency.
+    """
+    import subprocess
+    port = prepare_environment(directory, None)
+    from scripts.update_supervisor import Supervisor
+    state = directory / 'updates'
+    supervisor = Supervisor(ROOT, state, os.environ['GRAVEWRIGHT_DATABASE'],
+                            os.environ['GRAVEWRIGHT_MEDIA_ROOT'], '127.0.0.1', port)
+    try:
+        supervisor.command(supervisor.active, supervisor.python(supervisor.active),
+                           '-X', 'utf8', 'manage.py', 'check_updates', timeout=180)
+    except (OSError, subprocess.SubprocessError):
+        print(tr('Could not check for updates. See {log}', log=state / 'update.log'), file=sys.stderr, flush=True)
+        return 1
+    return 0
+
+
 def finish_asyncio(loop):
     """Finish remaining HTTP middleware work before interpreter thread shutdown.
 
@@ -835,6 +856,7 @@ def main(argv=None):
     parser.add_argument('--launcher-session', help=argparse.SUPPRESS)
     parser.add_argument('--configure-marketplace', action='store_true', help=argparse.SUPPRESS)
     parser.add_argument('--check', action='store_true', help=tr('Prepare and check the installation, then exit.'))
+    parser.add_argument('--check-updates', action='store_true', help=argparse.SUPPRESS)
     parser.add_argument('--configure-default-marketplace', action='store_true',
                         help=tr('Ask personal settings and configure the official marketplace automatically, then exit.'))
     args = parser.parse_args(argv)
@@ -843,6 +865,8 @@ def main(argv=None):
     launcher_session = LauncherSession(args.launcher_session)
     try:
         directory = data_directory(args.data_dir)
+        if args.check_updates:
+            return check_updates(directory)
         with instance_lock(directory):
             port = prepare_environment(directory, args.port)
             if args.configure_marketplace:

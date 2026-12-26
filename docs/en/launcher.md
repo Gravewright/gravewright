@@ -64,9 +64,16 @@ throughout the operation. Code updates preserve the graphical binary; replacing
 it requires the complete platform package with the application and launcher
 closed. Normal use requires no scripts or commands.
 
-When the VTT finds a new version, the launcher shows beside **Updates** how many
-modules stop, may stop and change; **View changes** opens the list. The VTT writes
-that analysis to `data/launcher/update.json` when the owner opens its pages.
+The launcher checks for a new version when it opens, when the VTT starts and when
+**Updates** is pressed, with the VTT running or stopped. It shows beside the button
+how many modules stop, may stop and change; **View changes** opens the list. On an
+installation that was never prepared, **Updates** prepares it first. The analysis
+is the one Administration shows: the launcher runs `manage.py check_updates`, which
+writes it to `data/launcher/update.json`.
+
+This part of the launcher belongs to the native binary. A code update preserves the
+installed binary, so an earlier launcher shows it only after the complete platform
+package replaces it.
 
 ## Build and validation
 
