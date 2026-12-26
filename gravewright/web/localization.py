@@ -59,7 +59,13 @@ class StaticText(HTMLParser):
         super().__init__(convert_charrefs=False)
         self.parts, self.strings, self.protected = [], set(), 0
 
+    # A label beside its icon: "{{ icon('Eye') }}Visibility".
+    after_icon = re.compile(r'((?:\s*\{\{\s*icon\([^{}]*\)\s*\}\})+)([^{}]+)')
+
     def literal(self, value):
+        beside = self.after_icon.fullmatch(value)
+        if beside:
+            return beside[1] + self.literal(beside[2])
         text = unescape(value.strip())
         if not re.search(r'[A-Za-zÀ-ÿ]', text) or '{' in text or '}' in text:
             return value

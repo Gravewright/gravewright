@@ -212,6 +212,14 @@ class LocalizationTests(TestCase):
             runner.keep_launcher_language()
             self.assertEqual(HostSettings.objects.get(pk=1).default_locale, 'es')
 
+    def test_label_beside_an_icon_is_translated(self):
+        env = Environment(extensions=[LocalizationExtension], autoescape=True)
+        env.globals.update(tr=tr, icon=lambda *_, **__: '*')
+        template = env.from_string(env.preprocess(
+            "<strong>{{ icon('RpgJournal','duotone') }}Journals</strong><p>{{ icon('X') }}{{ name }} by {{ author }}</p>", 'test.html'))
+        self.assertEqual(template.render(name='Journals', author='A', language={'messages': {'Journals': 'Journaux', 'by': '!'}}),
+                         '<strong>*Journaux</strong><p>*Journals by A</p>')
+
     def test_invalid_language_returns_controlled_error(self):
         self.install()
         self.assertEqual(self.client.post('/inside/language', {'locale':'de'}).status_code,400)
