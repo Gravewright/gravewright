@@ -40,8 +40,11 @@ class TokenTeleportTests(TransactionTestCase):
     def recipient(self, role):
         recipient = SimpleNamespace(campaign_id=self.campaign.pk, user_id=self.users[role].pk,
             token_map_id=str(self.scene.pk), authorized=AsyncMock(return_value=True), emit=AsyncMock(),
-            api_changed=AsyncMock(), room_resources=AsyncMock())
+            api_changed=AsyncMock(), room_resources=AsyncMock(), member=SimpleNamespace(role=role))
         recipient.deliver_tokens = partial(TableConsumer.deliver_tokens, recipient)
+        recipient.with_sight = partial(TableConsumer.with_sight, recipient)
+        recipient.sight_changed = partial(TableConsumer.sight_changed, recipient)
+        recipient.token_sight_status = partial(TableConsumer.token_sight_status, recipient)
         recipient.read_projection = partial(TableConsumer.read_projection, recipient)
         recipient.notify_api = partial(TableConsumer.notify_api, recipient)
         recipient.emit_projection = partial(TableConsumer.emit_projection, recipient)

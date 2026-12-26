@@ -4,6 +4,7 @@ import asyncio
 import gc
 import threading
 import weakref
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from django.test import SimpleTestCase, TransactionTestCase, override_settings
@@ -196,6 +197,8 @@ class ConsumerProjectionReadTests(SimpleTestCase):
         consumer.authorized = AsyncMock(return_value=True)
         consumer.emit_projection = AsyncMock()
         consumer.notify_api = AsyncMock()
+        consumer.member = SimpleNamespace(role='player')
+        consumer.with_sight = lambda map_id, read: read
         return consumer
 
     async def test_revoked_access_during_read_prevents_delivery(self):
