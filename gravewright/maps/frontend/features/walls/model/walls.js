@@ -2,7 +2,7 @@ import { text as gwText } from '../../../shared/config/i18n/text.js';
 const solid = { movement: 'block', vision: 'block', light: 'block', sound: 'block' };
 export const wallPresets = [
     { id: 'normal', get name() { return gwText('Wall'); }, color: '#d6b578', get description() { return gwText('Blocks movement, vision, light, and sound.'); }, presentation: 'normal', behavior: { ...solid } },
-    { id: 'secret', get name() { return gwText('Secret'); }, color: '#b58ce0', get description() { return gwText('Hides what is behind it but allows tokens to pass.'); }, presentation: 'secret', behavior: { ...solid, movement: 'pass', sound: 'pass' } },
+    { id: 'secret', get name() { return gwText('Secret'); }, color: '#b58ce0', get description() { return gwText('Hides what is behind it. Players can pass only after it is revealed to them.'); }, presentation: 'secret', behavior: { ...solid, movement: 'pass', sound: 'pass' } },
     { id: 'elevation', get name() { return gwText('Elevation'); }, color: '#d8a373', get description() { return gwText('Blocks only within the configured height range.'); }, presentation: 'normal', behavior: { ...solid }, vertical: { bottom: 0, top: 3 } },
     { id: 'window', get name() { return gwText('Window'); }, color: '#86d0e6', get description() { return gwText('Allows vision and light through; blocks tokens and attenuates sound.'); }, presentation: 'window', behavior: { movement: 'block', vision: 'pass', light: 'pass', sound: 'attenuate' } },
     { id: 'bars', get name() { return gwText('Fence'); }, color: '#a7bccb', get description() { return gwText('Blocks tokens; allows vision, light, and sound through.'); }, presentation: 'bars', behavior: { movement: 'block', vision: 'pass', light: 'pass', sound: 'pass' } },

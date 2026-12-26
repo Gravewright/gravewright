@@ -47,7 +47,7 @@ var wallPresets = [
   { id: "secret", get name() {
     return text("Secret");
   }, color: "#b58ce0", get description() {
-    return text("Hides what is behind it but allows tokens to pass.");
+    return text("Hides what is behind it. Players can pass only after it is revealed to them.");
   }, presentation: "secret", behavior: { ...solid, movement: "pass", sound: "pass" } },
   { id: "elevation", get name() {
     return text("Elevation");
