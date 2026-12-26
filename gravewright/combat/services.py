@@ -9,10 +9,10 @@ from gravewright.campaigns.variants import resolve as variant_policy
 from gravewright.campaigns.read_scope import scope as read_scope
 from gravewright.table.domain import manage, version, identifier, MapError, number, boolean
 from gravewright.maps.services import scene
-from gravewright.tokens import death_markers, services as tokens
+from gravewright.tokens import death_markers, services as tokens, visibility
 from gravewright.tokens.models import Token
 from gravewright.dice.engine import evaluate
-from .models import Encounter
+from .models import Encounter, Sighting
 from gravewright.actors import services as actors
 from gravewright.actors.models import Actor
 from gravewright.dice.grammar.errors import RollError
@@ -147,12 +147,54 @@ def combatant_name(token, actor, who, controlled):
     return '' if masked and not controlled else actor.name
 
 
+def unseen_row(entry, token, who):
+    """A listed participant out of sight: who it is and when it acts, nothing else."""
+    actor = token.actor
+    return {'tokenId': entry['tokenId'], 'initiative': entry.get('initiative'), 'defeated': False, 'hidden': False,
+            'id': entry['tokenId'], 'token_id': entry['tokenId'],
+            'actor_id': str(actor.pk) if actors.access(actor, who) else None,
+            'portrait_url': actors.image_url(actor, 'token') or actors.image_url(actor, 'portrait'),
+            'name': combatant_name(token, actor, who, False),
+            'conditions_count': 0, 'bars': [], 'bar': None, 'death_marker': None, 'canControl': False}
+
+
 def condition_count(token, actor, who):
     """Count only the conditions this member can see on the token itself."""
     conditions = token.conditions if token else actor.data.get('conditions', [])
     if who.role == 'gm':
         return len(conditions)
     return sum(not isinstance(row, dict) or row.get('visible_to', 'everyone') == 'everyone' for row in conditions)
+
+
+def sightings(who, target, row, participants):
+    """Which token participants this player's board shows, and which the tracker lists.
+
+    A participant enters the tracker when first seen and stays until combat ends or
+    the GM removes it. Player characters are always listed. ``None`` instead of the
+    first set means the scene hides nobody from this member.
+    """
+    visible = visibility.allowed(target, who)
+    if who.role == 'gm' or not visibility.dynamic(target):
+        return visible, set()
+    # Participants in plain sight are remembered even without darkness, because the
+    # GM may turn the lights off later in the same combat.
+    shown = {token.pk for entry, token in participants
+             if token and not token.hidden and not entry.get('hidden') and (visible is None or token.pk in visible)}
+    known = set(row.sightings.filter(user_id=who.user_id).values_list('token_id', flat=True))
+    if shown - known:
+        Sighting.objects.bulk_create([Sighting(encounter=row, user_id=who.user_id, token_id=pk)
+                                      for pk in shown - known], ignore_conflicts=True)
+    return visible, known | shown
+
+
+def lists(token, who):
+    """Whether this member's tracker names a token their board may not show."""
+    row = Encounter.objects.filter(scene_id=token.scene_id).first()
+    entry = next((entry for entry in row.combatants if entry.get('tokenId') == str(token.pk)), None) if row else None
+    if not entry or entry.get('hidden') or token.hidden or not tokens.variant_visible(token, who):
+        return False
+    return (visibility.player_character(token.actor, who)
+            or row.sightings.filter(user_id=who.user_id, token=token).exists())
 
 
 def player_order(rows, sources, row):
@@ -205,11 +247,17 @@ def state(who, scene_id=None):
     actor_rows = {actor.pk: actor for actor in Actor.objects.filter(pk__in=actor_ids, campaign_id=who.campaign_id)
                   .prefetch_related('assets')}
     policy=variant_policy(who.campaign)
+    visible, listed = sightings(who, target, row, participants)
     for index, (entry, token) in enumerate(participants):
         actor = token.actor if token else actor_rows.get(uuid.UUID(str(entry['actorId']))) if entry.get('actorId') else None
         if not actor:continue
         if policy and not policy.matches(tokens.data(token) if token else actor.data):continue
         if who.role!='gm' and (entry.get('hidden') or (token.hidden if token else not actors.access(actor,who))):continue
+        if token and visible is not None and token.pk not in visible:
+            if token.pk not in listed and not visibility.player_character(actor, who):continue
+            sources.append(index)
+            rows.append(unseen_row(entry, token, who))
+            continue
         data=tokens.presentation(token) if token else {}
         controlled=tokens.control(token,who) if token else actors.access(actor,who,True)
         source_bars=(data if token else actor.data).get('bars',{})
@@ -295,6 +343,7 @@ def command(who,action,p):
             row.combatants.append(dict(**entry,initiative=None,defeated=False,hidden=False))
     elif action=='remove':
         row.combatants=[c for c in row.combatants if identity(c)!=p.get('tokenId',p.get('actorId'))];row.turn=min(row.turn,max(0,len(row.combatants)-1))
+        if p.get('tokenId'):row.sightings.filter(token_id=p['tokenId']).delete()
     elif action=='configure':
         formula=p.get('formula','')
         if not isinstance(formula,str) or len(formula)>120:raise MapError('Invalid initiative formula.')
@@ -361,6 +410,7 @@ def command(who,action,p):
     elif action=='stop':
         row.active=False;row.round=0;row.turn=0;row.history=[];row.combatants=[]
         row.config.pop('_encounter_id', None)
+        row.sightings.all().delete()
     elif action=='next':
         if not any(available(c) and not c.get('defeated') for c in row.combatants):raise MapError('No undefeated combatants.')
         if not row.active or not row.combatants:raise MapError('Combat has not started.')

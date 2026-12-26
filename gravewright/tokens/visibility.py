@@ -319,9 +319,10 @@ def receives(token, who):
 
 
 def depicted(actor, scene_id, who):
-    """Whether this member's scene shows the actor's picture."""
+    """Whether this member's board or combat tracker shows the actor's picture."""
+    from gravewright.combat.services import lists
     rows = actor.tokens.select_related("actor", "scene").filter(scene_id=scene_id, hidden=False)
-    return any(receives(token, who) for token in rows)
+    return any(receives(token, who) or lists(token, who) for token in rows)
 
 
 def status(scene):

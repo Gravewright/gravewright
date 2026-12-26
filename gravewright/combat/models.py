@@ -12,6 +12,17 @@ class Encounter(models.Model):
     version = models.PositiveIntegerField(default=1)
 
 
+class Sighting(models.Model):
+    """A participant this member's board has shown, so the tracker keeps listing it."""
+    encounter = models.ForeignKey(Encounter, related_name='sightings', on_delete=models.CASCADE)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='+', on_delete=models.CASCADE)
+    token = models.ForeignKey('gravewright_tokens.Token', related_name='+', on_delete=models.CASCADE)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['encounter', 'user', 'token'],
+                                                name='combat_unique_sighting')]
+
+
 class InitiativeBatchReceipt(models.Model):
     """Private batch outcomes are isolated from cross-domain command receipts."""
     campaign = models.ForeignKey('gravewright_campaigns.Campaign', on_delete=models.CASCADE)
