@@ -146,11 +146,12 @@ def snapshot():
     import django
     django.setup()
     from django.apps import apps
-    # Autosaved builder projects are expected to change; scenes and navigation are not.
+    # Autosaved builder projects and their receipts are expected to change; scenes
+    # and navigation are not.
     print(json.dumps({
         model._meta.label: list(model.objects.order_by('pk').values())
         for model in apps.get_app_config('gravewright_maps').get_models()
-        if model._meta.label != 'gravewright_maps.MapBuilderProject'
+        if model._meta.label not in ('gravewright_maps.MapBuilderProject', 'gravewright_maps.Receipt')
     }, default=str, sort_keys=True))
 
 
@@ -410,7 +411,7 @@ def check_browser(base, seed, output, executable, db_snapshot):
         expect(page.locator('[data-builder-paper]')).to_have_attribute('fill', '#344955')
         form.locator('[name=grid]').uncheck(); expect(page.locator('[data-builder-grid]')).to_be_hidden()
         form.locator('[name=grid]').check()
-        form.locator('[name=columns]').fill('201')
+        form.locator('[name=columns]').fill(str(int(form.locator('[name=columns]').get_attribute('max')) + 1))
         form.locator('[name=columns]').press('Tab')
         assert not form.locator('[name=columns]').evaluate('el=>el.checkValidity()')
         expect(page.locator('[data-builder-paper]')).to_have_attribute('width', '12')
@@ -499,6 +500,7 @@ def check_browser(base, seed, output, executable, db_snapshot):
         records.append({'case': 'browser-forward-camera-lifetime', 'pageShows': page.evaluate('builderPageShows')})
         page.go_back(); returned_game(page)
         page.goto(builder)
+        page.locator('[data-builder-menu-toggle]').focus(); page.keyboard.press('Enter')
         page.locator('.map-builder__back').focus(); page.keyboard.press('Enter')
         returned_game(page)
         assert db_snapshot() == baseline, 'Explicit return changed map state'
@@ -571,27 +573,25 @@ def check_browser(base, seed, output, executable, db_snapshot):
                 expect(page.locator('[data-builder-assets-panel]')).to_be_visible()
                 expect(settings).to_be_focused()
                 library = page.locator('[data-builder-library-toggle]')
-                if width <= 900:
-                    # Narrow layouts fold the side panel under the canvas.
-                    canvas_height = page.locator('[data-builder-viewport]').bounding_box()['height']
-                    library.focus(); page.keyboard.press('Enter')
-                    expect(library).to_have_attribute('aria-expanded', 'false')
-                    expect(page.locator('#builder-panel-content')).to_be_hidden()
-                    expect(page.locator('[data-builder-sidebar-tab=library][role=tab]')).to_be_visible()
-                    assert page.locator('[data-builder-viewport]').bounding_box()['height'] > canvas_height
-                    page.keyboard.press('Enter')
-                    expect(library).to_have_attribute('aria-expanded', 'true')
-                else:
-                    expect(library).to_be_hidden()
+                # The panel sits under the canvas in narrow layouts and beside it in wide ones;
+                # folding it leaves the focus on the control that brings it back.
+                side = 'height' if width <= 900 else 'width'
+                canvas_size = page.locator('[data-builder-viewport]').bounding_box()[side]
+                library.focus(); page.keyboard.press('Enter')
+                expect(library).to_have_attribute('aria-expanded', 'false')
+                expect(page.locator('#builder-panel-content')).to_be_hidden()
+                assert page.locator('[data-builder-viewport]').bounding_box()[side] > canvas_size
+                page.keyboard.press('Enter')
+                expect(library).to_have_attribute('aria-expanded', 'true')
                 expect(page.locator('[data-builder-quick-tool=select]')).to_be_visible()
                 page.locator('[data-builder-role=wall]').click()
                 expect(page.locator('[data-builder-role=wall]')).to_have_attribute('aria-expanded', 'true')
-                expect(page.locator('[data-builder-assets]')).to_be_visible()
+                expect(page.locator('#builder-library-content')).to_be_visible()
                 library_metrics = root.evaluate(MEASURE)
                 assert not library_metrics['tiny'] and not library_metrics['overflow'], (locale, width, library_metrics)
                 page.screenshot(path=str(output / f'builder-{locale}-{width}-library.png'), full_page=True)
                 records.append({'case': 'panel-keyboard', 'locale': locale, 'width': width,
-                                'settingsReturnFocus': True, 'collapsedPanelExpandsCanvas': width <= 900})
+                                'settingsReturnFocus': True, 'collapsedPanelExpandsCanvas': True})
             ctx.close()
 
         # Preserve the existing upload workflow, including the selected folder,
