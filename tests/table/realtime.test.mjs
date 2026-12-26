@@ -69,6 +69,9 @@ function table({storage = null, ready = false} = {}) {
   const window = {addEventListener() {}, dispatchEvent: event => events.push(event)};
   const context = {
     window,
+    createTranslator: () => ({t: value => value}),
+    // No message counts as a new roll here, so nothing tries to play audio.
+    createRollSoundTracker: () => () => false,
     indexedResourceStorage: () => storage,
     document: {getElementById: id => ({'table-workspace': root, 'chat-log': log})[id] || null,
       querySelector: () => null, addEventListener() {}, createElement: element},
