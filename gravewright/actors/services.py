@@ -229,6 +229,19 @@ def save_sheet(who, data):
     return {"sheetVersion": target.sheet_version, "version": row.version}
 
 
+def _touched(action, data, result):
+    """What one committed command changed, or None when it may reach any sheet."""
+    if action == "asset.delete":
+        return None
+    if action != "sheet.save":
+        return {"actors": [result.get("id") or data["id"]] if action.startswith("actor.") else []}
+    if not data.get("tokenId"):
+        return {"actors": [data["actorId"]]}
+    from gravewright.tokens.models import Token
+    token = Token.objects.get(pk=data["tokenId"])
+    return {"actors": [token.actor_id]} if token.linked else {"tokens": [token.pk]}
+
+
 @transaction.atomic
 def command(campaign, user, action, data, request_id):
     """Run one actor mutation under the campaign lock, replaying known request IDs."""
@@ -349,5 +362,5 @@ def command(campaign, user, action, data, request_id):
         campaign_id=campaign, user_id=user, request_id=request_id, result=result
     )
     from gravewright.realtime.dispatch import changed
-    changed(campaign,user,'actors',action,request_id,result)
+    changed(campaign, user, 'actors', action, request_id, result, about=_touched(action, data, result))
     return result

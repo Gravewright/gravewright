@@ -8,9 +8,12 @@ from django.conf import settings
 from django.core.files.base import ContentFile
 from django.test import Client, TestCase, TransactionTestCase, override_settings
 
+from gravewright.accounts.models import User
 from gravewright.actors import services as actors
-from gravewright.actors.models import Asset
+from gravewright.actors.models import Actor, Asset
 from gravewright.audio.models import Playback, Track
+from gravewright.campaigns import streamer
+from gravewright.campaigns.models import Membership
 from gravewright.journals.services import member
 from gravewright.maps import services as maps
 from gravewright.maps.models import MapAsset
@@ -18,8 +21,10 @@ from gravewright.maps.services import MapError
 from gravewright.realtime import projections
 from gravewright.realtime.tests import test_sockets as sockets
 from gravewright.table import resource_links
+from gravewright.table.tests import test_modules as fixtures
 
 from . import death_markers, services
+from .models import Token
 from .test_visibility import SightScene
 
 
@@ -193,6 +198,148 @@ class SocketTests(SightScene, TransactionTestCase):
         self.assertIn("tokens", [f["payload"].get("domain") for f in received[self.gm.pk]])
         # A movement the player does see still notifies the modules.
         self.assertIn("tokens", moves[self.player.pk])
+
+    async def audience(self):
+        """The GM, a player with a token, one elsewhere, one without a token and a streamer."""
+        def create():
+            people = {"gm": self.gm, "seer": self.player}
+            for name in ("far", "bare"):
+                people[name] = User.objects.create_user(email=f"{name}@example.test", name=name, password="password-long-enough")
+                Membership.objects.create(campaign=self.campaign, user=people[name], role="player")
+            streamer.issue(self.gm, self.campaign.pk)
+            people["streamer"] = Membership.objects.get(campaign=self.campaign, role="streamer").user
+            for name in ("far", "bare", "streamer"):
+                client = Client()
+                client.force_login(people[name])
+                cookie = settings.SESSION_COOKIE_NAME
+                self.cookies[people[name].pk] = f"{cookie}={client.cookies[cookie].value}".encode()
+            actor = Actor.objects.create(campaign=self.campaign, name="Far", data=fixtures.normalize({}),
+                                         permissions={str(people["far"].pk): "owner"})
+            Token.objects.create(scene=self.scene, actor=actor, grid_x=1, grid_y=3, vision_enabled=True)
+            return people
+        people, joined = await db(create)(), {}
+        for name, user in people.items():
+            joined[name], _ = await self.joined(user)
+            await joined[name].send_json_to({"type": "actors.sync", "payload": {}})
+            await joined[name].send_json_to({"type": "resources.sync", "payload": {
+                "module": "audio", "sceneId": str(self.scene.pk)}})
+            await joined[name].send_json_to({"type": "api.watch", "payload": {}})
+        await self.gathered(joined, .8)
+        return joined
+
+    async def gathered(self, joined, seconds=.5):
+        """What every member received meanwhile, except the periodic presence roster."""
+        frames = await asyncio.gather(*(self.collect(socket, seconds) for socket in joined.values()))
+        return {name: [frame for frame in rows if frame["type"] != "table.presence"]
+                for name, rows in zip(joined, frames, strict=True)}
+
+    async def unseen_life(self, x, hidden=False):
+        """Run every kind of change on a token; answers what each member received for each."""
+        joined, received = await self.audience(), {}
+
+        async def step(name, call):
+            result = await db(call)()
+            received[name] = await self.gathered(joined)
+            return result
+
+        def token():
+            return Token.objects.select_related("actor").get(pk=self.subject)
+
+        def sheet():
+            row = token()
+            source = row.actor if row.linked else row
+            return actors.command(self.campaign.pk, self.gm.pk, "sheet.save", {
+                "tokenId": str(row.pk), "actorId": str(row.actor_id), "name": row.actor.name, "version": row.actor.version,
+                "sheetVersion": source.sheet_version, "data": services.data(row)}, uuid.uuid4())
+
+        def mark(value):
+            return death_markers.apply(member(self.campaign.pk, self.gm.pk), [token()],
+                                       dict(death_markers.DEFAULTS) if value else None, uuid.uuid4())
+
+        try:
+            actor = await step("actor", lambda: actors.command(
+                self.campaign.pk, self.gm.pk, "actor.create", {"name": "Lurker", "data": {}}, uuid.uuid4())["id"])
+            created = await step("place", lambda: self.token_command("place", {"actorId": actor, "gridX": x, "gridY": 1}))
+            self.subject = created["createdIds"][0]
+            select = {"tokenIds": [self.subject]}
+            if hidden:
+                await db(self.token_command)("hidden", {**select, "hidden": True})
+                await self.gathered(joined)
+            await step("move", lambda: self.token_command("move", {
+                "id": self.subject, "gridX": x, "gridY": 2, "expectedVersion": token().version}))
+            await step("configure", lambda: self.token_command("configure", {
+                **select, "values": {"rotation": 90}, "expectedVersion": token().version}))
+            await step("vision", lambda: self.token_command("vision", {**select, "enabled": True, "range": 3}))
+            await step("sheet", sheet)
+            await step("dead", lambda: mark(True))
+            await step("alive", lambda: mark(False))
+            await step("condition", lambda: self.token_command("condition-add", {
+                **select, "label": "Prone", "kind": "negative", "visibility": "everyone"}))
+            await step("condition-gone", lambda: self.token_command("condition-remove", {
+                **select, "conditionId": token().conditions[0]["condition_id"]}))
+            copies = await step("duplicate", lambda: self.token_command("duplicate", select))
+            await step("remove", lambda: self.token_command("remove", {"tokenIds": copies["createdIds"]}))
+            await step("actor-delete", lambda: actors.command(
+                self.campaign.pk, self.gm.pk, "actor.delete", {"id": actor}, uuid.uuid4()))
+        finally:
+            for socket in joined.values():
+                await socket.disconnect()
+        return received
+
+    def assert_silent(self, received):
+        for name, by_member in received.items():
+            for who, frames in by_member.items():
+                with self.subTest(change=name, member=who):
+                    if who == "gm":
+                        self.assertIn("api.changed", [frame["type"] for frame in frames])
+                    else:
+                        self.assertEqual(frames, [])
+
+    async def test_nothing_that_happens_behind_a_wall_reaches_players_or_modules(self):
+        self.assert_silent(await self.unseen_life(5))
+
+    async def test_nothing_that_happens_to_a_hidden_token_reaches_players_or_modules(self):
+        received = await self.unseen_life(2, hidden=True)
+        del received["place"]  # In sight until the GM hides it.
+        self.assert_silent(received)
+
+    async def test_changes_to_a_token_in_sight_still_reach_players_and_modules(self):
+        for name, by_member in (await self.unseen_life(0)).items():
+            if name == "actor":
+                continue
+            with self.subTest(change=name):
+                domains = [frame["payload"]["domain"] for frame in by_member["seer"] if frame["type"] == "api.changed"]
+                self.assertIn("tokens", domains)
+
+    async def test_placing_an_unseen_copy_leaves_the_visible_token_as_it_was(self):
+        near = await db(self.enemy)(2)
+        socket, _ = await self.joined(self.player)
+        try:
+            await socket.send_json_to({"type": "api.watch", "payload": {}})
+            await self.collect(socket, .3)
+            await db(self.token_command)("place", {"actorId": str(near.actor_id), "gridX": 6, "gridY": 1})
+            self.assertEqual(await self.collect(socket), [])
+            await db(self.token_command)("duplicate", {"tokenIds": [str(near.pk)]})
+            self.assertEqual(await self.collect(socket), [])
+        finally:
+            await socket.disconnect()
+
+    async def test_folding_keeps_what_each_commit_touched(self):
+        from gravewright.realtime.consumers import TableConsumer
+        def folded(*extras):
+            consumer = TableConsumer()
+            events = [{"type": "room.changes", "refresh": ["tokens"], "revision": number, **extra}
+                      for number, extra in enumerate(extras, 1)]
+            consumer.last_queued = events[0]
+            for event in events[1:]:
+                self.assertTrue(consumer.merge_changes(event))
+            return {key: events[0].get(key) for key in ("about", "state_only")}
+        one, two = {"about": {"tokens": ["a"]}}, {"about": {"tokens": ["b"], "actors": ["c"]}}
+        self.assertEqual(folded(one, two), {"about": {"tokens": ["a", "b"], "actors": ["c"]}, "state_only": None})
+        self.assertEqual(folded({"state_only": True}, one), {"about": {"tokens": ["a"], "actors": []}, "state_only": None})
+        self.assertEqual(folded({"state_only": True}, {"state_only": True}), {"about": None, "state_only": True})
+        self.assertEqual(folded(one, {}), {"about": None, "state_only": None})
+        self.assertEqual(folded({}, one), {"about": None, "state_only": None})
 
     async def test_a_door_reveals_and_removes_the_token_behind_it(self):
         socket, first = await self.joined(self.player)

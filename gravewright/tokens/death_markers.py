@@ -226,7 +226,8 @@ def apply(who, rows, value, request_id):
     changes = [{"tokenId": str(row.pk), "sceneId": str(row.scene_id),
                 "state": project(value, who.campaign_id)} for row in rows]
     from gravewright.realtime.dispatch import changed, send
-    changed(who.campaign_id, who.user_id, "tokens", "death-marker", request_id)
+    changed(who.campaign_id, who.user_id, "tokens", "death-marker", request_id,
+            about={"tokens": [row.pk for row in rows]})
     event = {"type": "room.death_marker", "changes": changes, "origin": _origin.get() or {"type": "gm"}}
     transaction.on_commit(lambda: send(who.campaign_id, event), robust=True)
     return [change["tokenId"] for change in changes]

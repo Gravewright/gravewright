@@ -488,6 +488,14 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
         queued["refresh"] = sorted(dict.fromkeys(names), key=lambda name: order.get(name, len(order)))
         queued.setdefault("first_revision", queued["revision"])
         queued["revision"] = event["revision"]
+        abouts = [value.get("about") for value in (queued, event)]
+        if all(value.get("state_only") or about is not None
+               for value, about in zip((queued, event), abouts, strict=True)):
+            if any(about is not None for about in abouts):
+                queued["about"] = {kind: sorted({entry for about in abouts if about for entry in about.get(kind, ())})
+                                   for kind in ("tokens", "actors")}
+        else:
+            queued.pop("about", None)
         if not event.get("state_only"):
             queued.pop("state_only", None)
         return True
@@ -1075,22 +1083,45 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
                 },
             )
 
-    async def notify_api(self, domain, scene_id=None, state_only=False, unchanged=False):
+    async def notify_api(self, domain, scene_id=None, sent=None, state_only=False):
         # No documents cross this invalidation boundary. ``scene_id`` names the scene
         # whose projection this socket was just brought up to date with, so the page can
         # share what it already holds. Without it, the browser reads a fresh projection
         # using its own authorized API context.
         # ``state_only`` lets a module that already has that projection skip the notice.
-        # A commit that brought this player nothing new is not announced either: the notice
-        # alone would tell that something unseen moved. The GM sees every change.
-        # Envelope deliveries authorize before calling this.
-        if state_only and unchanged and self.member.role != 'gm':
-            return
+        # ``sent`` is what emit_projection answered, or None for a projection this page
+        # does not follow. Envelope deliveries authorize before calling this.
         if getattr(self, 'api_watching', False):
             await self.emit('api.changed', {'domain': domain, **({'sceneId': scene_id} if scene_id else {}),
                                             **({'stateOnly': True} if scene_id and state_only else {})})
 
-    async def api_changed(self, domain, scene_id=None, unchanged=False):
+    def notice(self, event):
+        """How one envelope notifies modules, without revealing what a player cannot see.
+
+        A commit that brought a player nothing new is not announced: the notice alone
+        would tell that something unseen changed. It still is when the commit touched a
+        token or actor this player can read, whose sheet travels apart from the
+        projections. The GM sees every change.
+        """
+        state_only, about = bool(event.get('state_only')), event.get('about')
+        if self.member.role == 'gm' or not state_only and about is None:
+            return functools.partial(self.notify_api, state_only=state_only)
+        concerned = None
+
+        async def notify(domain, scene_id=None, sent=None):
+            nonlocal concerned
+            if sent == projections.UNCHANGED and state_only:
+                return
+            if sent in (None, projections.UNCHANGED) and about is not None:
+                if concerned is None:
+                    concerned = (getattr(self, 'api_watching', False)
+                                 and await db(tokens.concerns)(self.campaign_id, self.user_id, about))
+                if not concerned:
+                    return
+            await self.notify_api(domain, scene_id, state_only=state_only)
+        return notify
+
+    async def api_changed(self, domain, scene_id=None, sent=None):
         # Single-event deliveries recheck access before each notification.
         if getattr(self, 'api_watching', False) and await self.authorized():
             await self.notify_api(domain, scene_id)
@@ -1120,7 +1151,7 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
                 # The channel layer dropped an envelope: refresh every projection.
                 # Unchanged projections send nothing (see emit_projection).
                 refresh = list(dispatch.PROJECTIONS)
-                event = {**event, "state_only": False}  # Nor is it known what changed.
+                event = {**event, "state_only": False, "about": None}  # Nor is it known what changed.
         if not refresh or not await self.authorized():
             return
         await self.deliver_changes(refresh, event)
@@ -1168,7 +1199,7 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
         return moved
 
     async def deliver_projections(self, refresh, event):
-        notify = functools.partial(self.notify_api, state_only=True) if event.get("state_only") else None
+        notify = self.notice(event)
         checked = False
         names = set(refresh)
         for name in dispatch.PROJECTIONS:
@@ -1193,7 +1224,7 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
                     names.add("resources:combat")
             elif name == "actors":
                 async with self.projection(name):
-                    await self.deliver_actors()
+                    await self.deliver_actors(notify)
             elif name == "journals":
                 async with self.projection(name):
                     await self.deliver_journals()
@@ -1209,15 +1240,16 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
             await self.deliver_actors(self.api_changed, recheck=True)
 
     async def deliver_actors(self, notify=None, recheck=False):
-        await (notify or self.notify_api)('actors')
+        sent = None
         if getattr(self, "actors_subscribed", False) and (not recheck or await self.authorized()):
             try:
-                await self.emit_projection(
+                sent = await self.emit_projection(
                     "actors.state", None,
                     await db(actors.state)(self.campaign_id, self.user_id),
                 )
             except journals.JournalError:
                 pass
+        await (notify or self.notify_api)('actors', sent=sent)
 
     async def room_tokens(self, event):
         # Board updates must not wait for spatial audio or combat projections.
@@ -1252,7 +1284,8 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
                 self.forget_projections("tokens.state")
                 await self.emit("tokens.state", {"mapId": self.token_map_id, "tokens": []})
                 self.token_map_id = None
-        await (notify or self.notify_api)('tokens', held, unchanged=sent == projections.UNCHANGED)
+                sent = True
+        await (notify or self.notify_api)('tokens', held, sent)
 
     async def end_drag(self, phase):
         packet = getattr(self, "drag_packet", None)
@@ -1465,7 +1498,7 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
             except maps.MapError, journals.JournalError:
                 self.forget_projections("maps.layers")
                 self.map_layer_id = None
-        await (notify or self.notify_api)('maps.layers', held, unchanged=sent == projections.UNCHANGED)
+        await (notify or self.notify_api)('maps.layers', held, sent)
 
     async def room_maps(self, event):
         if await self.authorized():
@@ -1630,14 +1663,14 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
 
     async def deliver_resource(self, area, notify=None, recheck=False):
         # The notice follows the projection, so a module reads what the page received.
-        held, unchanged = await self.send_resource(area, recheck) or (None, False)
-        await (notify or self.notify_api)(area, held, unchanged=unchanged)
+        held, sent = await self.send_resource(area, recheck) or (None, None)
+        await (notify or self.notify_api)(area, held, sent)
 
     async def send_resource(self, area, recheck):
         """Send one subscribed resource.
 
-        Answers the scene of a combat state the page now holds, and whether the browser
-        already had this state.
+        Answers the scene of a combat state the page now holds and what emit_projection
+        answered, or None when this page does not follow the resource.
         """
         from gravewright.table import domain
         if area not in getattr(self,'table_modules',{}) or (recheck and not await self.authorized()):return
@@ -1651,13 +1684,15 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
             sent=await self.emit_projection('resources.state',(area,scene_id),{'module':area,'sceneId':scene_id,'state':value})
             if not sent:
                 await self.emit('resources.state',{'module':area,'sceneId':scene_id,'state':{},'unavailable':True,'code':'too_large'})
+                return None, True
             else:
-                return (scene_id if area=='combat' else None), sent==projections.UNCHANGED
+                return (scene_id if area=='combat' else None), sent
         except (maps.MapError,journals.JournalError):
             if area in ('audio','combat') and not await self.authorized():
                 return
             self.forget_projections('resources.state',(area,scene_id))
             await self.emit('resources.state',{'module':area,'sceneId':scene_id,'state':{},'unavailable':True})
+            return None, True
 
     async def room_lobby(self, event):
         if getattr(self, 'lobby_subscribed', False) and settings.LOBBY_READY_CHECK_ENABLED and await self.authorized():

@@ -9,11 +9,12 @@ from django.conf import settings
 from django.db import transaction
 
 from gravewright.actors import services as actors
+from gravewright.actors.models import Actor
 from gravewright.campaigns.models import Campaign
 from gravewright.campaigns.variants import resolve as variant_policy
 from gravewright.campaigns.read_scope import scope as read_scope
 from gravewright.campaigns.systems import resolve_system_id
-from gravewright.journals.services import identifier, member
+from gravewright.journals.services import JournalError, identifier, member
 from gravewright.maps import services as maps
 from gravewright.maps.models import Receipt, SceneState
 from gravewright.maps.objects import boolean, choice, number
@@ -51,6 +52,26 @@ def get(value, who):
     if not visibility.receives(t, who):
         raise maps.MapError("Token not found.", "not_found")
     return t
+
+
+@read_scope()
+def concerns(campaign, user, about):
+    """Whether this member can read any of the tokens or actors one commit touched."""
+    try:
+        who = member(campaign, user)
+        found = Token.objects.select_related("actor", "scene").filter(
+            pk__in=about.get("tokens", ()), scene__campaign_id=campaign)
+        for t in found:
+            if variant_visible(t, who) and visibility.receives(t, who):
+                try:
+                    maps.scene(t.scene_id, who)
+                    return True
+                except maps.MapError:
+                    continue
+        return any(actors.access(row, who) for row in Actor.objects.filter(
+            pk__in=about.get("actors", ()), campaign_id=campaign))
+    except (maps.MapError, JournalError):
+        return False
 
 
 def data(t):
@@ -146,7 +167,9 @@ def project(t, who):
         "actorId": str(t.actor_id),
         "actorType": t.actor.type,
         "systemId": resolve_system_id(who.campaign.system),
-        "linkMode": "linked" if t.linked else "snapshot",
+        # Placing a second token of an actor unlinks the first. Only who can open the
+        # sheet may notice, or an unseen token would announce itself on a visible one.
+        "linkMode": "linked" if t.linked and actors.access(t.actor, who) else "snapshot",
         "gridX": t.grid_x,
         "gridY": t.grid_y,
         "cells": config["size"],
@@ -381,7 +404,7 @@ def _write_command(campaign, user, action, raw, request_id):
                 if isinstance(t.snapshot.get('token'), dict):
                     t.snapshot["token"]["name"] = actor.name
                 t.linked = False
-                t.version += 1
+                # What the board shows is the same, so the version players receive stays.
                 t.save()
         snapshot = deepcopy(actor.data)
         if isinstance(snapshot.get('token'), dict):
@@ -543,7 +566,11 @@ def _write_command(campaign, user, action, raw, request_id):
         campaign_id=campaign, user_id=user, request_id=request_id, result=receipt_result
     )
     from gravewright.realtime.dispatch import changed
-    changed(campaign,user,'tokens',action,request_id,{"mapId": str(scene.pk), **receipt_result})
+    touched = [change["id"] for change in presence_changes] + created + [str(pk) for pk in world.teleported]
+    if action not in ("place", "move", "duplicate"):  # Copying leaves the original as it was.
+        touched += map(str, ids)
+    changed(campaign, user, 'tokens', action, request_id, {"mapId": str(scene.pk), **receipt_result},
+            about={"tokens": touched})
     return receipt_result
 
 

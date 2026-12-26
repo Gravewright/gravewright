@@ -161,12 +161,16 @@ def next_revision(campaign_id):
         return revision(campaign_id)
 
 
-def changed(campaign_id, user_id, resource, action, request_id, result=None):
+def changed(campaign_id, user_id, resource, action, request_id, result=None, about=None):
     """Schedule one refresh envelope and trusted extension callbacks after commit.
 
     Each commit becomes a single ``room.changes`` event listing the projections to
     refresh, so a socket delivers each projection once. Handouts and chat messages
     keep their own events.
+
+    ``about`` names the tokens and actors this commit touched, when it touched nothing
+    else that members read separately. A member who can read none of them, and whose
+    projections stayed the same, is not told that anything happened.
     """
     from gravewright.table.events import Change, resource_changed
     change = Change(UUID(str(campaign_id)), UUID(str(user_id)), resource, action, UUID(str(request_id)))
@@ -183,6 +187,8 @@ def changed(campaign_id, user_id, resource, action, request_id, result=None):
         envelope = {'type': 'room.changes', 'resource': resource, 'action': action, 'refresh': refresh}
         if (resource, action) in STATE_ONLY or resource in ('combat', 'cards', 'audio'):
             envelope['state_only'] = True
+        if about is not None:
+            envelope['about'] = {kind: sorted({str(value) for value in ids}) for kind, ids in about.items()}
         number = next_revision(campaign_id)
         if number is not None:
             envelope['revision'] = number

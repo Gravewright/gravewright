@@ -36,7 +36,8 @@ class PublicApiTests(TestCase):
                 self.assertEqual(changes,[])
             self.assertEqual([{key: value for key, value in c.args[1].items() if key != 'revision'} for c in send.call_args_list], [
                 {'type': 'room.changes', 'resource': 'actors', 'action': 'actor.create',
-                 'refresh': ['maps.layers', 'tokens', 'actors', 'resources:audio', 'resources:combat']},
+                 'refresh': ['maps.layers', 'tokens', 'actors', 'resources:audio', 'resources:combat'],
+                 'about': {'actors': [result['id']]}},
             ])
             self.assertEqual(changes[0][1].request_id,request)
             send.reset_mock()
