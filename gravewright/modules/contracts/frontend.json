@@ -50,7 +50,9 @@
       "setVision": "vision",
       "configure": "configure",
       "addCondition": "condition-add",
-      "removeCondition": "condition-remove"
+      "removeCondition": "condition-remove",
+      "setDeathMarker": "death-marker-set",
+      "clearDeathMarker": "death-marker-clear"
     },
     "maps": {
       "update": "update",
@@ -207,6 +209,7 @@
     "journals": ["resources", "resolve"],
     "actors": ["sheet"],
     "maps": ["layers"],
+    "tokens": ["deathMarkers"],
     "ownership": ["read"]
   },
   "services": {

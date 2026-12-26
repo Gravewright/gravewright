@@ -8,6 +8,7 @@ from gravewright.actors.models import Actor
 from gravewright.realtime.tests.recipients import Recipient
 from gravewright.table.tests import test_modules as fixtures
 from gravewright.tokens import services as tokens
+from gravewright.tokens.death_markers import DEFAULTS
 from gravewright.tokens.models import Token
 from gravewright.maps.services import member
 
@@ -160,7 +161,8 @@ class CombatPrivacyTests(TestCase):
 
     def test_defeated_participants_do_not_become_the_last_visible_turn(self):
         encounter = self.order('a', 'b', 'X', 'c')
-        encounter.combatants[1]['defeated'] = True
+        # A token's defeat is its death marker, not a flag in the encounter.
+        Token.objects.filter(pk=encounter.combatants[1]['tokenId']).update(death_marker=dict(DEFAULTS))
         self.assertEqual(self.shown(encounter, round=1, turn=2), (1, 'a', 'c'))
         # The GM may still hand the turn to a defeated participant.
         self.assertEqual(self.shown(encounter, turn=1), (1, 'b', 'c'))

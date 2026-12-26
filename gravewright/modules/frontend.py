@@ -4,6 +4,7 @@ Only the explicit registry is callable. Identity is always derived from the
 session; a module additionally passes the existing activation/lease checks.
 """
 import json
+from contextlib import nullcontext
 from pathlib import Path
 from uuid import UUID
 
@@ -94,6 +95,17 @@ def invoke(campaign_id, user_id, domain, method, payload, request_id=None, scene
                 return ownership.command(campaign_id, user_id, p.get('kind'), p.get('id'),
                                          p, UUID(str(request_id)))
             raise ModuleFailure('unavailable')
+        if domain == 'tokens' and method in ('deathMarkers', 'setDeathMarker', 'clearDeathMarker'):
+            allowed = {'tokenIds', 'sceneId', 'mapId'} | ({'options'} if method == 'setDeathMarker' else set())
+            if set(p) - allowed:
+                raise ModuleFailure('invalid_data')
+            args = (campaign_id, user_id, p.get('tokenIds'))
+            if method == 'deathMarkers':
+                return tokens.death_marker.get(*args, scene_id=scene_id)
+            rid = UUID(str(request_id))
+            if method == 'clearDeathMarker':
+                return tokens.death_marker.clear(*args, request_id=rid, scene_id=scene_id)
+            return tokens.death_marker.set(*args, p.get('options'), request_id=rid, scene_id=scene_id)
         if domain in CONTRACT['domains']:
             if method == 'state':
                 if domain in RESOURCE_DOMAINS:
@@ -148,11 +160,22 @@ def invoke(campaign_id, user_id, domain, method, payload, request_id=None, scene
         code = {'forbidden': 'permission_denied', 'not_a_member': 'permission_denied',
                 'gm_required': 'permission_denied', 'owner_required': 'permission_denied',
                 'blocked': 'permission_denied', 'invalid_input': 'invalid_data'}.get(code, code)
-        if code not in ('not_found', 'permission_denied', 'conflict', 'invalid_data', 'unavailable'):
+        if code not in ('not_found', 'permission_denied', 'conflict', 'invalid_data', 'unavailable', 'stale_context'):
             code = 'invalid_data'
         raise ModuleFailure(code, str(error)) from None
     except (ValueError, TypeError, KeyError):
         raise ModuleFailure('invalid_data') from None
+
+
+def caller(table_id, module_id):
+    """Attribute writes to the mounted package; this describes them, it grants nothing."""
+    if module_id is None:
+        return nullcontext()
+    from gravewright.campaigns.models import Campaign
+    from gravewright.campaigns.systems import resolve_system_id
+    from gravewright.tokens.death_markers import acting_as
+    system = Campaign.objects.filter(pk=table_id).values_list('system', flat=True).first()
+    return acting_as('system' if module_id == resolve_system_id(system) else 'module', module_id)
 
 
 @require_POST
@@ -180,8 +203,9 @@ def call(request, table_id, module_id=None):
         from .views import identity
         _, _, scene = identity(request, table_id, module_id, data)
     try:
-        value = invoke(table_id, request.user.pk, data.get('domain'), data.get('method'),
-                       data.get('payload', {}), data.get('requestId'), scene)
+        with caller(table_id, module_id):
+            value = invoke(table_id, request.user.pk, data.get('domain'), data.get('method'),
+                           data.get('payload', {}), data.get('requestId'), scene)
     except ModuleFailure as error:
         failure = {'error': error.code}
         if error.message != error.code:

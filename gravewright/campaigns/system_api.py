@@ -74,4 +74,6 @@ def call(campaign_id, user_id, operation, payload, request_id=None, *, scene_id=
         request_id = identifier(request_id)
     elif request_id is not None:
         request_id = identifier(request_id)
-    return callback["handler"](who.campaign_id, who.user_id, deepcopy(payload), request_id, scene_id)
+    from gravewright.tokens.death_markers import acting_as
+    with acting_as("system"):
+        return callback["handler"](who.campaign_id, who.user_id, deepcopy(payload), request_id, scene_id)

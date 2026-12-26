@@ -28,8 +28,19 @@ class Token(models.Model):
     vision_range = models.FloatField(default=0)
     conditions = models.JSONField(default=list)
     appearance = models.JSONField(default=dict)
+    # Null while unmarked. The combat tracker derives "defeated" from this field.
+    death_marker = models.JSONField(null=True, blank=True, default=None)
     version = models.PositiveIntegerField(default=1)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["created_at", "id"]
+
+
+class DeathMarkerPreference(models.Model):
+    """The icon a campaign's markers use unless a caller chose another one."""
+    campaign = models.OneToOneField(
+        "gravewright_campaigns.Campaign", primary_key=True, on_delete=models.CASCADE,
+        related_name="+",
+    )
+    icon = models.CharField(max_length=120)

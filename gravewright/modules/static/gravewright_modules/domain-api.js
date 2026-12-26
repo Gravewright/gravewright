@@ -45,6 +45,14 @@ export function createDomainApi(call, { events, ui, i18n, files, context = {} } 
     };
   }
   api.actors.sheet = (id, payload = {}, options) => request('actors', 'sheet', { ...payload, id }, options);
+  // One token ID or several; the server applies a call to every token or to none.
+  const markers = (method, tokenIds, payload, options) => request('tokens', method,
+    { ...payload, tokenIds: typeof tokenIds === 'string' ? [tokenIds] : tokenIds }, options);
+  api.tokens.deathMarker = Object.freeze({
+    get: async (tokenIds, options) => (await markers('deathMarkers', tokenIds, {}, options)).markers,
+    set: (tokenIds, marker = {}, options) => markers('setDeathMarker', tokenIds, { options: marker }, options),
+    clear: (tokenIds, options) => markers('clearDeathMarker', tokenIds, {}, options),
+  });
   api.maps.layers = (payload = {}, options) => request('maps', 'layers', payload, options);
   const systemCall = api.system.call;
   api.system.call = (operation, data = {}, options) => typeof operation === 'string'
@@ -88,6 +96,7 @@ export function executeNative(api, domain, action, payload, options) {
 
 const eventTypes = {
   'actors.changed': 'actors.state', 'tokens.changed': 'tokens.state',
+  'tokens.deathMarker.changed': 'tokens.deathMarker.changed',
   'maps.changed': 'maps.state', 'maps.layersChanged': 'maps.layers',
   'journals.changed': 'journals.state', 'chat.changed': 'chat.history',
   'chat.message': 'chat.message', 'table.presence': 'table.presence',
@@ -105,7 +114,7 @@ export function createEvents(target, life, identity = {}, read) {
     life.check();
     if (!(name in eventTypes) || typeof handler !== 'function') throw new ModuleError('invalid_data');
     const domain = name === 'maps.layersChanged' ? 'maps.layers' : name.split('.')[0];
-    const projected = read && (name.endsWith('.changed') && domain !== 'chat' || name === 'maps.layersChanged');
+    const projected = read && (name.endsWith('.changed') && domain !== 'chat' && name !== 'tokens.deathMarker.changed' || name === 'maps.layersChanged');
     let active = true, reading = false, dirty = false;
     const refresh = async () => {
       if (!active || life.signal.aborted) return;
@@ -134,6 +143,16 @@ export function createEvents(target, life, identity = {}, read) {
         return;
       }
       if (detail.type !== eventTypes[name]) return;
+      if (name === 'tokens.deathMarker.changed') {
+        // One commit may mark several tokens; handlers receive them one by one.
+        for (const change of payload.changes) {
+          if (!active || life.signal.aborted) return;
+          if (identity.sceneId && change.sceneId !== identity.sceneId) continue;
+          try { handler(structuredClone({ ...change, origin: payload.origin, tableId: payload.tableId })); }
+          catch (error) { console.error(error); }
+        }
+        return;
+      }
       const scene = payload.sceneId ?? payload.mapId;
       if (identity.sceneId && scene && scene !== identity.sceneId) return;
       if (detail.type === 'resources.state' && name !== payload.module + '.changed') return;

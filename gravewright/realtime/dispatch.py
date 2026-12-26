@@ -47,7 +47,10 @@ def refreshes(campaign_id, resource, action, result):
     through these generic resources, never through system-specific branches.
     """
     names = set()
-    if resource in ('actors', 'tokens'):
+    if resource == 'tokens' and action == 'death-marker':
+        # Only the token's appearance and its turn in combat change.
+        names = {'tokens', 'resources:combat'}
+    elif resource in ('actors', 'tokens'):
         # Presence handlers may change artwork and lights in the same operation.
         names = {'maps.layers', 'tokens', 'resources:audio'}
         if resource != 'tokens' or action not in ('move', 'teleport'):

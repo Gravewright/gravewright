@@ -220,6 +220,8 @@ def export_campaign(campaign, selected=None, *, include_files=True, snapshot=Fal
         if resource is None and selected['settings']:
             from gravewright.dice.preferences import export_palette
             payload['diceTrayFaces'] = export_palette(campaign)
+            from gravewright.tokens.death_markers import campaign_icon
+            payload['deathMarkerIcon'] = campaign_icon(campaign.pk)
         if resource is None:
             payload['preparation'] = preparation_archives.export_metadata(campaign, selected)
         if resource is not None:payload['resource']={'model':resource[0],'id':resource[1]}
@@ -342,6 +344,15 @@ def read_archive(raw):
         if 'diceTrayFaces' in payload:
             from gravewright.dice.preferences import validate_faces
             validate_faces(payload['diceTrayFaces'])
+        if 'deathMarkerIcon' in payload:
+            from gravewright.tokens.death_markers import valid_preference
+            if not valid_preference(payload['deathMarkerIcon']):
+                raise ValueError()
+        for record in payload['records']:
+            if record['model'] == 'gravewright_tokens.token':
+                from gravewright.tokens.death_markers import valid_archived
+                if not valid_archived(record['fields'].get('death_marker')):
+                    raise ValueError()
         preparation_archives.validate_payload(payload)
         mindmap_archives.validate_limit(payload['records'])
         if set(payload["files"].values()) != set(blobs):
@@ -819,6 +830,10 @@ def _import_validated_campaign(payload, blobs, user, title="", *, target=None, m
             if 'diceTrayFaces' in payload:
                 from gravewright.dice.preferences import import_palette
                 import_palette(campaign, payload['diceTrayFaces'], merge=merge)
+            from gravewright.tokens.death_markers import import_archived
+            import_archived(campaign, None if merge else payload.get('deathMarkerIcon'),
+                [model_ids[(record['model'], str(record['pk']))] for record in payload['records']
+                 if record['model'] == 'gravewright_combat.encounter'])
             journal_archives.import_documents(payload, model_ids, inert_ids, paths, identifiers,
                 snapshot=bool(target and not merge))
             preparation_archives.import_dashboards(payload, campaign, user, model_ids, inert_ids,

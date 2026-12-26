@@ -199,3 +199,38 @@ test('module API retains its own identity during interleaved calls and cancels s
   await assert.rejects(b.items.state({}, {signal:controller.signal}),{code:'cancelled'});
   await second.close();
 });
+
+test('death markers take one token or several and keep marker options apart from call options', async () => {
+  const calls = [];
+  const api = createDomainApi(async (...args) => { calls.push(args); return { markers: { foe: null }, changed: [] }; });
+  const options = { requestId: 'logical-death' };
+  assert.deepEqual(await api.tokens.deathMarker.get('foe'), { foe: null });
+  await api.tokens.deathMarker.set(['foe', 'ally'], { label: 'Ruined', scale: .5 }, options);
+  await api.tokens.deathMarker.set('foe');
+  await api.tokens.deathMarker.clear('foe', options);
+  assert.deepEqual(calls.map(call => call.slice(0, 3)), [
+    ['tokens', 'deathMarkers', { tokenIds: ['foe'] }],
+    ['tokens', 'setDeathMarker', { tokenIds: ['foe', 'ally'], options: { label: 'Ruined', scale: .5 } }],
+    ['tokens', 'setDeathMarker', { tokenIds: ['foe'], options: {} }],
+    ['tokens', 'clearDeathMarker', { tokenIds: ['foe'] }],
+  ]);
+  assert.equal(calls[1][3], options);
+  assert.ok(Object.isFrozen(api.tokens.deathMarker));
+  assert.ok(api.capabilities().reads.tokens.includes('deathMarkers'));
+});
+
+test('death marker events arrive once per token, within the scope, until disposal', () => {
+  const target = new EventTarget(), life = new Lifetime(), seen = [];
+  const events = createEvents(target, life, { tableId: 'table', sceneId: 'scene' }, () => assert.fail('no state read'));
+  const stop = events.on('tokens.deathMarker.changed', event => seen.push(event));
+  const send = (tableId = 'table') => target.dispatchEvent(new CustomEvent('gravewright:api-event', { detail: {
+    type: 'tokens.deathMarker.changed', payload: { tableId, origin: { type: 'gm' }, changes: [
+      { tokenId: 'a', sceneId: 'scene', state: { label: null } }, { tokenId: 'b', sceneId: 'scene', state: null },
+      { tokenId: 'c', sceneId: 'other', state: null }] } } }));
+  send(); send('elsewhere');
+  assert.deepEqual(seen, [
+    { tokenId: 'a', sceneId: 'scene', state: { label: null }, origin: { type: 'gm' }, tableId: 'table' },
+    { tokenId: 'b', sceneId: 'scene', state: null, origin: { type: 'gm' }, tableId: 'table' }]);
+  stop(); send();
+  assert.equal(seen.length, 2);
+});

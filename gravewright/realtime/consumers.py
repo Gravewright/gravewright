@@ -36,7 +36,7 @@ from gravewright.dice import services as dice
 from gravewright.dice.engine import RollError, evaluate
 from gravewright.journals import services as journals
 from gravewright.maps import services as maps
-from gravewright.tokens import services as tokens
+from gravewright.tokens import death_markers, services as tokens
 
 from . import access, dispatch, metrics, projection_reads, projections, services
 from .errors import database_busy
@@ -1604,6 +1604,16 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
             except maps.MapError:return False
         if await db(visible)():
             await self.emit(event['event'],{k:v for k,v in event.items() if k not in ('type','event')})
+
+    async def room_death_marker(self, event):
+        # Each member learns only about tokens they can read at delivery time.
+        if await self.authorized():
+            try:
+                payload = await db(death_markers.visible_changes)(self.campaign_id, self.user_id, event)
+            except (maps.MapError, journals.JournalError):
+                return
+            if payload:
+                await self.emit('tokens.deathMarker.changed', payload)
 
     async def room_presence(self, event):
         if await self.authorized():

@@ -9,7 +9,7 @@ from gravewright.campaigns.variants import resolve as variant_policy
 from gravewright.campaigns.read_scope import scope as read_scope
 from gravewright.table.domain import manage, version, identifier, MapError, number, boolean
 from gravewright.maps.services import scene
-from gravewright.tokens import services as tokens
+from gravewright.tokens import death_markers, services as tokens
 from gravewright.tokens.models import Token
 from gravewright.dice.engine import evaluate
 from .models import Encounter
@@ -117,6 +117,22 @@ def variant_combatants(who, target, entries):
 
 
 
+def read_defeats(entries, markers):
+    """Fill each token's "defeated" from its death marker, the only record of it.
+
+    A participant without a token has no marker, so its own entry keeps the flag.
+    """
+    for entry in entries:
+        if entry.get('tokenId'):
+            entry['defeated'] = markers.get(str(entry['tokenId'])) is not None
+
+
+def without_token_defeats(entries):
+    """Entries as stored: a token's derived flag never becomes a second record."""
+    return [{key:value for key,value in entry.items() if key!='defeated'} if entry.get('tokenId') else entry
+            for entry in entries]
+
+
 # Stored combatant fields players may read; anything else stays with the GM.
 PLAYER_ENTRY_FIELDS = ('tokenId', 'actorId', 'initiative', 'defeated', 'hidden')
 
@@ -175,13 +191,14 @@ def state(who, scene_id=None):
     target=scene(scene_id,who);row=Encounter.objects.filter(scene=target).first()
     if not row:return dict(sceneId=str(target.pk),encounterId=None,active=False,round=0,turn=0,combatants=[],version=0,config=configuration(who))
     rows=[];sources=[]
-    next_index=next(((row.turn+offset)%len(row.combatants) for offset in range(1,len(row.combatants))
-                     if not row.combatants[(row.turn+offset)%len(row.combatants)].get('defeated')),None)
     # Read each participant and its images once per projection, including tokens
     # sharing an actor. Recipient filtering below remains independent of this batch.
     token_ids = [entry['tokenId'] for entry in row.combatants if entry.get('tokenId')]
     token_rows = {token.pk: token for token in Token.objects.filter(pk__in=token_ids, scene=target)
                   .select_related('actor').prefetch_related('actor__assets')}
+    read_defeats(row.combatants, {str(pk): token.death_marker for pk, token in token_rows.items()})
+    next_index=next(((row.turn+offset)%len(row.combatants) for offset in range(1,len(row.combatants))
+                     if not row.combatants[(row.turn+offset)%len(row.combatants)].get('defeated')),None)
     participants = [(entry, token_rows.get(uuid.UUID(str(entry['tokenId']))) if entry.get('tokenId') else None)
                     for entry in row.combatants]
     actor_ids = [entry['actorId'] for entry, token in participants if token is None and entry.get('actorId')]
@@ -217,6 +234,9 @@ def state(who, scene_id=None):
             **stored,'id':identity(entry),'token_id':entry.get('tokenId'),'actor_id':str(actor.pk),
             'portrait_url':actors.image_url(actor,'token') or actors.image_url(actor,'portrait'),
             'name':(data.get('token',{}).get('name') or actor.name) if gm else combatant_name(token,actor,who,controlled),
+            'death_marker':death_markers.project(
+                token.death_marker if token else death_markers.DEFAULTS if entry.get('defeated') else None,
+                who.campaign_id),
             'canControl':controlled,'current':current,'is_current':current,
             'can_move_up':index>0,'can_move_down':index<len(row.combatants)-1})
     # Old active encounters get a stable read-only fallback until their next start.
@@ -239,6 +259,9 @@ def command(who,action,p):
     target=scene(p.get('sceneId'),who)
     row,created=Encounter.objects.get_or_create(scene=target)
     if not created:version(row,p)
+    token_ids=[entry['tokenId'] for entry in row.combatants if entry.get('tokenId')]
+    read_defeats(row.combatants, {str(pk): marker for pk, marker in
+        Token.objects.filter(pk__in=token_ids).values_list('pk','death_marker')})
     config = configuration(who, row)
     allowed_ids=variant_combatants(who,target,row.combatants)
     available=lambda entry: identity(entry) in allowed_ids
@@ -310,8 +333,14 @@ def command(who,action,p):
     elif action=='toggle':
         entry=next((c for c in row.combatants if identity(c)==p.get('tokenId',p.get('actorId'))),None)
         if not entry:raise MapError('Combatant not found.')
-        for field in ('hidden','defeated'):
-            if field in p:entry[field]=boolean(p[field])
+        if 'hidden' in p:entry['hidden']=boolean(p['hidden'])
+        if 'defeated' in p:
+            defeated=boolean(p['defeated'])
+            # Marking an already marked token keeps the mark the GM or a module gave it.
+            if entry.get('tokenId') and defeated!=entry['defeated']:
+                death_markers.apply(who,[tokens.get(entry['tokenId'],who)],
+                    dict(death_markers.DEFAULTS) if defeated else None,uuid.uuid4())
+            entry['defeated']=defeated
     elif action in ('order-up','order-down','set-turn'):
         index=next((i for i,c in enumerate(row.combatants) if identity(c)==p.get('tokenId',p.get('actorId'))),None)
         if index is None:raise MapError('Combatant not found.')
@@ -373,6 +402,7 @@ def command(who,action,p):
             phase('start',skipped)
             phase('end',skipped)
         phase('start',row.combatants[row.turn],boundary=boundary,periodic=action=='next')
+    row.combatants=without_token_defeats(row.combatants)
     row.version+=1;row.save()
     return state(who,str(target.pk))
 

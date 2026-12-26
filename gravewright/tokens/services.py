@@ -137,6 +137,8 @@ def project(t, who):
         if gm or style["bars"][k]["visibility"] == "everyone"
         or style["bars"][k]["visibility"] == "owner" and own
     }
+    # Imported here: the marker service builds on this module's token access rules.
+    from .death_markers import project as death_marker
     return {
         "id": str(t.pk),
         "mapId": str(t.scene_id),
@@ -166,6 +168,7 @@ def project(t, who):
         "nameDisplay": style["nameDisplay"],
         "showTurnIndicator": style["showTurnIndicator"],
         **({"appearance": style} if gm else {}),
+        "deathMarker": death_marker(t.death_marker, who.campaign_id),
         "conditions": [
             deepcopy(c) for c in t.conditions if gm or c["visible_to"] == "everyone"
         ],
@@ -444,6 +447,7 @@ def _write_command(campaign, user, action, raw, request_id):
                 t.snapshot = snapshot
                 t.version = 1
                 t.sheet_version = 1
+                t.death_marker = None  # A copy is a new creature.
                 cell, ox, oy, w, h = geometry(scene)
                 size = presentation(t)["token"]["size"]
                 t.grid_x = min(t.grid_x + 1, max(0, (w - ox) / cell - size))

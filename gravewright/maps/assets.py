@@ -16,6 +16,7 @@ from gravewright.campaigns.models import Campaign
 from gravewright.journals.services import JournalError, identifier
 
 from . import services, library_services
+from gravewright.tokens.death_markers import shows_asset as shows_marker
 from .library_services import visible_door_art, active_scene
 from .models import AssetFolder, Broadcast, MapAsset, SceneObject, SceneState
 
@@ -120,6 +121,7 @@ def file(request, asset_id):
                 .exclude(data__layer__in=["gm", "gm-image-layer"])
                 .exists()
                 or str(asset.pk) in visible_door_art(active, asset.pk)
+                or shows_marker(asset.campaign_id, active, asset.pk, member)
             ):
                 raise Http404
         response = FileResponse(asset.file.open("rb"), content_type="image/png")
