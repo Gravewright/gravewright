@@ -157,6 +157,14 @@ function quest(w, host, state, upload) {
 const board = renderBoard;
 function table(w, host, state) {
     const t = w.draft.roll_table, editing = w.editing;
+    // A player's copy of a GM-only table has no entries to show or edit.
+    const hidden = !t.entries;
+    show(host.querySelector('[data-table-gm]'), hidden);
+    if (hidden) {
+        for (const el of host.querySelectorAll('.roll-table > :not([data-table-gm])'))
+            el.remove();
+        return;
+    }
     for (const el of host.querySelectorAll('[data-table-edit]'))
         show(el, editing);
     show(host.querySelector('[data-replacement-label]'), !editing);

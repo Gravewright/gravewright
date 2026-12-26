@@ -107,6 +107,47 @@ class JournalTypeTests(TransactionTestCase):
         payload=self.payload(jid);payload['data']['withReplacement']=True;payload['data']['resultVisibility']='public';self.command('update',payload)
         self.command('roll',{'journal_id':jid});self.assertEqual(len(chat.history(self.campaign.pk,self.player.pk)),1)
 
+    GM_TABLE = {'withReplacement':False,'resultVisibility':'gm','entries':[
+        {'id':'entry-a','name':'Ambush','result':'Six wolves','weight':7}, {'id':'entry-b','name':'Relic','result':'A crown','weight':90}]}
+
+    def test_gm_result_table_shows_players_only_its_title(self):
+        jid=self.create_type('roll_table');self.save(jid,self.GM_TABLE)
+        with patch('gravewright.journals.types.secrets.randbelow',return_value=0):self.command('roll',{'journal_id':jid})
+        view=services.state(self.campaign.pk,self.player.pk)['journals'][0]
+        self.assertEqual((view['title'],view['roll_table']),('roll_table',{'resultVisibility':'gm'}))
+        for secret in ['Ambush','Six wolves','Relic','A crown','entry-','weight','drawn','withReplacement']:self.assertNotIn(secret,str(view))
+        gm=services.state(self.campaign.pk,self.gm.pk)['journals'][0]['roll_table']
+        self.assertEqual(([row['name'] for row in gm['entries']],[row['drawn'] for row in gm['entries']],gm['totalWeight']),(['Ambush','Relic'],[True,False],90))
+        # Making the result public shows the entries again; hiding it removes them.
+        self.save(jid,{**self.GM_TABLE,'resultVisibility':'public'})
+        self.assertIn('Ambush',str(services.state(self.campaign.pk,self.player.pk)))
+        self.save(jid,self.GM_TABLE);self.assertNotIn('Ambush',str(services.state(self.campaign.pk,self.player.pk)))
+
+    def test_player_editor_of_a_gm_result_table_keeps_its_entries(self):
+        jid=self.create_type('roll_table');self.save(jid,self.GM_TABLE)
+        self.command('access',{'journal_id':jid,'target_user_id':str(self.player.pk),'access_level':'owner'})
+        stored=Journal.objects.get(pk=jid).data
+        view=services.state(self.campaign.pk,self.player.pk)['journals'][0];self.assertTrue(view['can_edit'])
+        for data in [view['roll_table'],{'resultVisibility':'public','entries':[{'id':'entry-a','name':'Guess','weight':1}]}]:
+            payload=self.payload(jid);payload.update(title='Renamed',data=data);self.command('update',payload,self.player)
+            row=Journal.objects.get(pk=jid);self.assertEqual((row.title,row.data),('Renamed',stored))
+
+    async def test_gm_result_table_stays_hidden_in_updates_and_reconnection(self):
+        table=await db(self.create_type)('roll_table');await db(self.save)(table,{**self.GM_TABLE,'resultVisibility':'public'})
+        player=self.socket(self.player);self.assertTrue((await player.connect())[0]);await self.event(player,'chat.history')
+        try:
+            await player.send_json_to({'type':'journals.sync'});self.assertIn('Ambush',str(await self.event(player,'journals.state')))
+            gm=self.socket(self.gm);self.assertTrue((await gm.connect())[0]);await self.event(gm,'chat.history')
+            payload=await db(self.payload)(table);payload.update(data=self.GM_TABLE,visibility='shared')
+            for action,data in [('update',payload),('roll',{'journal_id':table})]:
+                await gm.send_json_to({'type':'journals.command','payload':{'requestId':str(uuid.uuid4()),'action':action,'data':data}})
+                await self.event(gm,'journals.ack');packet=await self.event(player,'journals.state')
+                self.assertIn(table,str(packet));self.assertNotIn('Ambush',str(packet));self.assertNotIn('entry-',str(packet))
+            again=self.socket(self.player);self.assertTrue((await again.connect())[0]);await self.event(again,'chat.history')
+            await again.send_json_to({'type':'journals.sync'});packet=await self.event(again,'journals.state')
+            self.assertIn(table,str(packet));self.assertNotIn('Ambush',str(packet));self.assertNotIn('entry-',str(packet))
+        finally:await self.finish()
+
     async def test_websocket_private_draw_and_live_board_revoke(self):
         board=await db(self.create_type)('quest_board');quest=await db(self.create_type)('quest');table=await db(self.create_type)('roll_table')
         await db(self.save)(board,{})

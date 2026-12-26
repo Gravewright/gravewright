@@ -139,10 +139,10 @@ def project(journal, who, clean):
                             'sort_order': link.sort_order, 'card': card})
         return {'board_entries': entries, 'board_display_entries': [e for e in entries if e['card']['status'] in shapes.PLAYER_VISIBLE_STATUSES]}
     if journal.type == 'roll_table':
-        total = sum(e['weight'] for e in clean['entries'] if e['active'] and (clean['withReplacement'] or not e['drawn']))
         if clean['resultVisibility'] == 'gm' and not gm:
-            for entry in clean['entries']:
-                entry['result'] = ''
+            # Entries, weights and what was drawn describe what the GM prepared.
+            return {'roll_table': {'resultVisibility': 'gm'}}
+        total = sum(e['weight'] for e in clean['entries'] if e['active'] and (clean['withReplacement'] or not e['drawn']))
         return {'roll_table': {**clean, 'totalWeight': total}}
     return {}
 
@@ -180,12 +180,10 @@ def clean_type(raw, clean, journal, who):
                 if len(clean[key]) > 64:
                     raise JournalError('Use up to 64 entries.')
     if journal.type == 'roll_table' and not gm:
-        clean['resultVisibility'] = existing['resultVisibility']
         if existing['resultVisibility'] == 'gm':
-            originals = {e['id']: e for e in existing['entries']}
-            # An editor without GM access cannot erase or forge a hidden result.
-            for entry in clean['entries']:
-                entry['result'] = originals.get(entry['id'], {}).get('result', '')
+            # This editor receives no entries, so saving the title keeps them all.
+            return existing
+        clean['resultVisibility'] = existing['resultVisibility']
     return clean
 
 
