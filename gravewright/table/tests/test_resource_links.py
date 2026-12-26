@@ -128,8 +128,15 @@ class ResourceLinkTests(TestCase):
         resolver = links.Resolver(self.who(self.player))
         for row in objects + [ordinary]:
             self.assertIsNotNone(resolver.resolve({'kind': 'scene-object', 'id': str(row.pk)}))
-        for row in [secret, barrier]:
+        hidden = SceneObject.objects.create(scene=self.scene, kind='walls', data=wall({'x1': 0, 'y1': 50, 'x2': 100, 'y2': 50,
+            'presentation': 'invisible', 'behavior': {'vision': 'pass', 'light': 'pass', 'sound': 'pass'}}))
+        for row in [secret, hidden]:
             self.assertIsNone(resolver.resolve({'kind': 'scene-object', 'id': str(row.pk)}))
+        # Refusing only the secret barrier would tell it apart from the common wall.
+        resolved = [resolver.resolve({'kind': 'scene-object', 'id': str(row.pk)}) for row in (barrier, ordinary)]
+        self.assertEqual(*[{key: value for key, value in row.items() if str(value) not in (str(barrier.pk), str(ordinary.pk))}
+                           for row in resolved])
+        self.assertNotIn('PRIVATE_DOOR', str(resolved))
         self.assertEqual(resolver.resolve({'kind': 'token', 'id': str(token.pk)})['label'], 'Tokens')
         self.assertIsNone(resolver.resolve({'kind': 'token', 'id': str(hidden_token.pk)}))
         self.assertIsNotNone(self.resolve('scene', self.scene, self.player))

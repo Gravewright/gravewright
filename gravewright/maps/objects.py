@@ -201,6 +201,36 @@ def player_entry(kind, row):
     return result
 
 
+# Every wall field a player reads besides identity, position and elevation range.
+PLAIN_WALL = {"kind": "wall", "presentation": "normal", "door_state": "closed", "discovered": False,
+              **{f"{channel}_behavior": "block" for channel in ("movement", "vision", "light", "sound")},
+              "blocks_light": 1, "blocks_sight": 1}
+
+
+def concealed(data):
+    """Whether players have not discovered this secret or invisible barrier yet."""
+    return data.get("presentation") in ("secret", "invisible") and not data.get("discovered")
+
+
+def player_wall(row):
+    """Disguise an undiscovered barrier as an ordinary wall, or leave it out.
+
+    A secret barrier must equal a common wall field by field: any remaining
+    behavior or state would mark it. The server still applies the real one. An
+    invisible barrier only stops movement, which the server refuses by itself; one
+    that also blocks sight or light stays as a common wall, because removing it
+    would uncover the area behind it.
+    """
+    if not concealed(row):
+        return player_entry("walls", row)
+    if row["presentation"] == "invisible":
+        opened = row.get("kind") == "door" and row.get("door_state") == "open"
+        if opened or row.get("vision_behavior") == row.get("light_behavior") == "pass":
+            return None
+    placement = ("id", "version", "x1", "y1", "x2", "y2", "vertical_bottom", "vertical_top")
+    return player_entry("walls", {**{key: row[key] for key in placement if key in row}, **PLAIN_WALL})
+
+
 def interact_lever(scene, who, p):
     """Start a Blueprint interaction, or toggle a native image mechanism.
 
@@ -361,16 +391,9 @@ def layer_state(scene, who):
     if who.role != "gm":
         result["images"] = [r for r in result["images"] if r.get("layer") != "gm-image-layer" and r.get("empty") is not True]
         for kind in PLAYER_FIELDS:
-            result[kind] = [player_entry(kind, row) for row in result[kind]]
-        # Geometry remains necessary for visibility clipping. Secret and invisible
-        # barriers have no interactive door handles until the GM reveals them.
-        for w in result["walls"]:
-            if w["presentation"] in ("secret", "invisible") and not w["discovered"]:
-                w.pop("asset_id", None)
-                w.pop("thickness", None)
-                w.pop("blueprintAppearance", None)
-                w.pop("blueprintInteraction", None)
-                w["kind"] = "wall"
+            if kind != "walls":
+                result[kind] = [player_entry(kind, row) for row in result[kind]]
+        result["walls"] = [row for row in map(player_wall, result["walls"]) if row is not None]
     from .zones import visible as zone_visible
     from .regions import projection as region_projection
     if who.role == 'gm':
@@ -471,9 +494,21 @@ def apply(scene, who, area, action, p):
         return automation_command(scene, action, p)
     if area == "walls" and action == "door":
         obj = get_object(scene, p.get("wall_id"), "walls")
+        target = choice(p.get("door_state"), {"open", "closed", "locked"})
+
+        def refused():
+            error = MapError("This door cannot be operated.")
+            if obj.data.get("blueprint") is not None:
+                # The GM's automation log also shows attempts refused before any graph ran.
+                error.automation_run = {"requested": target, "stateBefore": obj.data["door_state"],
+                                        "stateAfter": obj.data["door_state"], "events": [], "message": str(error)}
+            return error
+
+        if who.role != "gm" and (obj.data["kind"] != "door" or concealed(obj.data)):
+            # A common wall and an undiscovered door give players the same answer.
+            raise refused()
         from .blueprint_actions import require_interaction
         require_interaction(obj, who)
-        target = choice(p.get("door_state"), {"open", "closed", "locked"})
         if obj.data["kind"] != "door":
             raise MapError("Choose a door.")
         from .door_reach import require_door_reach
@@ -490,17 +525,8 @@ def apply(scene, who, area, action, p):
         if who.role != "gm" and (
             obj.data["door_state"] == "locked" and not locked_interaction
             or target == "locked" and not automated
-            or (
-                obj.data["presentation"] in ("secret", "invisible")
-                and not obj.data["discovered"]
-            )
         ):
-            error = MapError("This door cannot be operated.")
-            if obj.data.get("blueprint") is not None:
-                # The GM's automation log also shows attempts refused before any graph ran.
-                error.automation_run = {"requested": target, "stateBefore": obj.data["door_state"],
-                                        "stateAfter": obj.data["door_state"], "events": [], "message": str(error)}
-            raise error
+            raise refused()
         if automated:
             from .blueprint_runtime import operate
             result = operate(scene, who, obj, target)
@@ -515,7 +541,9 @@ def apply(scene, who, area, action, p):
                 obj.version += 1
                 obj.save()
         row = door_presentation(entry(obj), private=who.role == "gm", automation_enabled=automated)
-        result["wall"] = row if who.role == "gm" else player_entry("walls", row)
+        row = row if who.role == "gm" else player_wall(row)
+        if row is not None:
+            result["wall"] = row
     else:
         manage(who)
         if area in ("walls", "lights"):

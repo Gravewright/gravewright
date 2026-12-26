@@ -50,7 +50,7 @@ supports these 37 types:
 
 Native scene objects include walls/doors, lights, images and controllers,
 particles, shaders, markers, journal pins, spatial sounds and zones. Each follows
-its own native projection: GM layers, secret barriers, private pages, unrevealed
+its own native projection: GM layers, invisible barriers, private pages, unrevealed
 clues and cards unavailable to the viewer do not become discoverable links.
 Internal package files without a native campaign entity are not separate link
 targets. Chat search follows the native recent-history window; an existing link

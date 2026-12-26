@@ -961,7 +961,9 @@ and accepts pasted code; it does not contact an AI service.
 
 Walls and doors use the game's **Configure wall/door** window for presentation,
 movement, vision, light and sound blocking, elevation limits and secret-door
-discovery. For a door, use **Selection** to open that window; double-clicking
+discovery. Until it is discovered, a secret door or wall looks and behaves like an
+ordinary wall on players' screens, even when it is open or allows movement. For a
+door, use **Selection** to open that window; double-clicking
 still opens its separate **Smart object** behavior editor. Physical barrier
 settings and behavior graphs belong to the same object and can be edited
 independently.

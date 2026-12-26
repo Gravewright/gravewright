@@ -362,7 +362,9 @@ stores typed objects such as walls, lights, images, markers and zones.
 `maps/objects.py` coordinates object commands and layer projections. Specialized
 helpers cover drawings/effects/images, marker ownership and zone geometry. State is
 projected for the recipient: GM-layer images and private drawings are filtered;
-undiscovered secret/invisible barriers lose interactive door presentation. Wall
+an undiscovered secret barrier reaches players as an ordinary wall, equal in every
+field but identity, position and version, and an undiscovered invisible barrier is
+omitted unless it also blocks sight or light. The server enforces both. Wall
 geometry is still transmitted when needed for visibility clipping, so do not
 describe the renderer as hiding all GM geometry from the client.
 

@@ -330,10 +330,6 @@ class Resolver:
             projected["spatialSounds"] = spatial_state(target, self.who)
         for kind in ("walls", "lights", "particles", "images", "shaders", "markers", "journalPins", "spatialSounds", "zones"):
             for row in projected.get(kind, []):
-                # Undiscovered barriers have geometry for clipping, not discoverable links.
-                if (self.who.role != "gm" and kind == "walls"
-                        and row.get("presentation") in {"secret", "invisible"} and not row.get("discovered")):
-                    continue
                 self._add("scene-object", row["id"], row.get("name") or row.get("label"),
                           scene_id=identifier, fallback=_OBJECT_LABELS[kind], description_key=_OBJECT_LABELS[kind])
         for row in projected.get("drawings", {}).get("rows", []):

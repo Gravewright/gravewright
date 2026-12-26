@@ -50,7 +50,7 @@ O catálogo contempla estes 37 tipos:
 
 Objetos de cena incluem paredes/portas, luzes, imagens e controladores,
 partículas, shaders, marcadores, pinos de diário, sons espaciais e zonas. Cada
-tipo segue sua projeção nativa: camadas do mestre, barreiras secretas, páginas
+tipo segue sua projeção nativa: camadas do mestre, barreiras invisíveis, páginas
 privadas, pistas não reveladas e cartas indisponíveis para o leitor não passam
 a aparecer no catálogo. Arquivos internos de pacotes sem entidade nativa da
 campanha não são destinos separados. A busca do chat segue a janela recente
