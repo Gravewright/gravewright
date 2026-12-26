@@ -576,7 +576,10 @@ def preview(campaign, user, map_id, positions, previous):
 
 @read_scope()
 def motion_for(campaign, user, map_id, positions):
-    """A preview carries only coordinates, never another recipient's sheet projection."""
+    """A preview carries only coordinates, never another recipient's sheet projection.
+
+    Players follow a token only while its saved and its dragged places are in sight.
+    """
     who = member(campaign, user)
     scene = maps.scene(map_id, who)
     queryset = scene.tokens.filter(pk__in=[p["id"] for p in positions])
@@ -586,4 +589,5 @@ def motion_for(campaign, user, map_id, positions):
     versions = ({str(token.pk): token.version for token in queryset.select_related('actor')
                  if policy.matches(data(token))} if policy else
                 {str(pk): version for pk, version in queryset.values_list('pk', 'version')})
-    return [p for p in positions if versions.get(p["id"]) == p["version"]]
+    current = [p for p in positions if versions.get(p["id"]) == p["version"]]
+    return visibility.followed(scene, who, current) if current else current

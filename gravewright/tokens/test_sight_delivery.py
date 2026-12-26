@@ -68,6 +68,18 @@ class SnapshotTests(SightScene, TestCase):
         self.assertEqual(frame["upserts"]["tokens"][0]["gridX"], 2)
         self.assertNotIn(6, [row["gridX"] for row in after["tokens"]])
 
+    def motion(self, token, x, user=None):
+        return services.motion_for(self.campaign.pk, (user or self.player).pk, str(self.scene.pk),
+                                   [{"id": str(token.pk), "gridX": x, "gridY": 1, "version": token.version}])
+
+    def test_a_drag_is_followed_only_while_both_places_are_in_sight(self):
+        self.assertEqual(len(self.motion(self.near, 1.5)), 1)
+        self.assertEqual(self.motion(self.near, 5), [])
+        self.assertEqual(self.motion(self.unseen, 2), [], "Its saved place is still out of sight")
+        self.assertEqual(self.motion(self.unseen, 6), [])
+        self.assertEqual(len(self.motion(self.token, 5)), 1, "The member's own token always moves")
+        self.assertEqual(len(self.motion(self.unseen, 6, self.gm)), 1)
+
 
 @override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"],
                    CHANNEL_LAYERS={"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}},

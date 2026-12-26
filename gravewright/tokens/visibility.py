@@ -197,6 +197,9 @@ class _View:
                 x, y, _ = self.square(token)
                 observers.append(({"x": x, "y": y, "elevation": token.elevation},
                                   token.vision_range * cell if shade == 1 else 0))
+        # Given to members without a token of their own; nobody else, and never in the dark.
+        self.free = set() if self.own or shade == 1 else {
+            token.pk for token in self.others if player_character(token.actor, who)}
         unlimited = math.hypot(width, height) * 2
         self.sources = [("sight", source, reach or unlimited) for source, reach in observers]
         self.sources += [("light", source, reach) for source, reach in shared_lights(
@@ -235,10 +238,7 @@ def seen(scene, who, tokens):
         return None
     view = _View(scene, who, shade, tokens)
     uncovered = view.uncovers([view.square(token) for token in view.others])
-    visible = view.own | {token.pk for token, shown in zip(view.others, uncovered, strict=True) if shown}
-    if shade < 1 and not view.own:
-        visible |= {token.pk for token in view.others if player_character(token.actor, who)}
-    return visible
+    return view.own | view.free | {token.pk for token, shown in zip(view.others, uncovered, strict=True) if shown}
 
 
 def _own(scene, who, tokens):
@@ -283,6 +283,26 @@ def allowed(scene, who):
         return None
     return reuse(("token-sight", scene.pk, who.user_id), lambda: _guard(
         scene, who, lambda: seen(scene, who, scene_tokens(scene)), lambda: _own(scene, who, scene_tokens(scene))))
+
+
+def followed(scene, who, positions):
+    """The dragged ``positions`` this member may watch: own tokens, and others while
+    both their saved and their dragged places are uncovered."""
+    if who.role == "gm" or not runtime.TOKEN_SIGHT_ENABLED or not (shade := darkness(scene)):
+        return positions
+    tokens = scene_tokens(scene)
+
+    def compute():
+        view = _View(scene, who, shade, tokens)
+        others = {str(token.pk): token for token in view.others}
+        accepted = {str(value) for value in view.own | view.free}
+        moved = [p for p in positions if p["id"] in others and p["id"] not in accepted]
+        shown = view.uncovers([view.square(others[p["id"]]) for p in moved]
+                              + [view.square(others[p["id"]], p["gridX"], p["gridY"]) for p in moved])
+        return accepted | {p["id"] for p, saved, dragged in
+                           zip(moved, shown[:len(moved)], shown[len(moved):], strict=True) if saved and dragged}
+    accepted = _guard(scene, who, compute, lambda: {str(value) for value in _own(scene, who, tokens)})
+    return [p for p in positions if p["id"] in accepted]
 
 
 def receives(token, who):
