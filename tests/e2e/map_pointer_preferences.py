@@ -18,7 +18,7 @@ archive_data=BytesIO()
 with ZipFile(archive_data,'w') as archive:
     archive.writestr('manifest.json',json.dumps(manifest))
     archive.writestr('main.js','export default {start(){},stop(){}};')
-    archive.writestr('locales/pt-BR.json',json.dumps({'Close':'Fechar'}))
+    archive.writestr('locales/pt-BR.json',(settings.BASE_DIR/'tests/fixtures/locales/pt-BR.json').read_text(encoding='utf-8'))
 host().install_local(archive_data.getvalue(),expected_type='module')
 language_client=Client();language_client.force_login(owner)
 # Installed language packages are turned on per table by its GM.

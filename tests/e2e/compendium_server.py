@@ -79,20 +79,8 @@ def main():
         sessions[name] = {'name': settings.SESSION_COOKIE_NAME,
                           'value': client.cookies[settings.SESSION_COOKIE_NAME].value}
     # A synthetic declarative language module exercises the real locale endpoint.
-    translations = {
-        'pt-BR': {'Compendiums':'Compêndios','Create compendium':'Criar compêndio','Search compendiums':'Pesquisar compêndios',
-                  'Content type':'Tipo de conteúdo','Compendium':'Compêndio','All types':'Todos os tipos',
-                  'All compendiums':'Todos os compêndios','Characters':'Personagens','Items':'Itens','Journals':'Diários',
-                  'Scenes':'Cenas','Decks':'Baralhos','Permissions':'Permissões','Import':'Importar','Preview':'Prévia',
-                  'Close':'Fechar','No matching content.':'Nenhum conteúdo encontrado.','No description.':'Sem descrição.',
-                  'Empty package.':'Pacote vazio.','Name':'Nome','Loading…':'Carregando…','Cancel':'Cancelar'},
-        'es': {'Compendiums':'Compendios','Create compendium':'Crear compendio','Search compendiums':'Buscar compendios',
-               'Content type':'Tipo de contenido','Compendium':'Compendio','All types':'Todos los tipos',
-               'All compendiums':'Todos los compendios','Characters':'Personajes','Items':'Objetos','Journals':'Diarios',
-               'Scenes':'Escenas','Decks':'Barajas','Permissions':'Permisos','Import':'Importar','Preview':'Vista previa',
-               'Close':'Cerrar','No matching content.':'Ningún contenido encontrado.','No description.':'Sin descripción.',
-               'Empty package.':'Paquete vacío.','Name':'Nombre','Loading…':'Cargando…','Cancel':'Cancelar'},
-    }
+    translations = {locale: json.loads((ROOT / f'tests/fixtures/locales/{locale}.json').read_text(encoding='utf-8'))
+                    for locale in ('pt-BR', 'es')}
     language_manifest = {'id':'example.compendium-languages','version':'0.1.0','name':'Synthetic review languages',
                         'description':'Disposable browser review','author':'Gravewright tests','license':'MIT',
                         'entry':'main.js','sdk':{'requires':'>=1.0.0 <2.0.0','tested':'1.0.0'},

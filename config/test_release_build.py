@@ -63,8 +63,8 @@ class InstallerArchiveTests(TestCase):
             with self.subTest(executable=executable), tempfile.TemporaryDirectory() as directory:
                 target = Path(directory) / 'native.zip'
                 required = {executable, 'manage.py', 'pyproject.toml',
-                            'scripts/launcher/bootstrap.py', 'scripts/launcher/recovery.py',
-                            'scripts/gravewright_runner.py'}
+                            'scripts/launcher/bootstrap.py', 'scripts/launcher/languages.py',
+                            'scripts/launcher/recovery.py', 'scripts/gravewright_runner.py'}
                 with zipfile.ZipFile(target, 'w') as archive:
                     for name in required:
                         archive.writestr(name, b'fixture')

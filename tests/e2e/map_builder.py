@@ -91,8 +91,8 @@ def serve(fixture, port):
         sessions[role] = {'name': settings.SESSION_COOKIE_NAME,
                           'value': client.cookies[settings.SESSION_COOKIE_NAME].value}
 
-    # The fixture package activates the host's reviewed pt-BR/es catalogs via
-    # the same public package path as a real Translator installation.
+    # The fixture package brings small pt-BR/es catalogs through the same public
+    # package path as a real Translator installation.
     manifest = {
         'id': 'gravewright.translator', 'version': '0.1.0',
         'name': 'Synthetic builder languages', 'description': 'Disposable browser fixture',
@@ -105,14 +105,9 @@ def serve(fixture, port):
     with ZipFile(source, 'w') as archive:
         archive.writestr('manifest.json', json.dumps(manifest))
         archive.writestr('main.js', 'export default {start(){},register(){},stop(){}};')
-        common = {
-            'pt-BR': {'Map Builder': 'Map Builder', 'Folder': 'Pasta', 'Width': 'Largura',
-                      'Height': 'Altura', 'Background': 'Fundo'},
-            'es': {'Map Builder': 'Map Builder', 'Folder': 'Carpeta', 'Width': 'Anchura',
-                   'Height': 'Altura', 'Background': 'Fondo'},
-        }
         for locale in manifest['locales']:
-            archive.writestr(f'locales/{locale}.json', json.dumps(common[locale]))
+            archive.writestr(f'locales/{locale}.json',
+                             (ROOT / f'tests/fixtures/locales/{locale}.json').read_text(encoding='utf-8'))
     host().install_local(source.getvalue(), expected_type='module')
     # Installed language packages are turned on per table by its GM.
     client = Client(); client.force_login(users['gm'])
