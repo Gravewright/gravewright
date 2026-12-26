@@ -217,58 +217,6 @@ class SocketLaneTests(TransactionTestCase):
         finally:
             await self.finish()
 
-    async def gm_sample(self, generation):
-        """Publish a GM camera sample to the table group, as the GM's socket does."""
-        await get_channel_layer().group_send(f'table.{self.campaign.pk.hex}', {
-            'type': 'room.gm_sample', 'user_id': str(self.gm.pk), 'version': self.scene.version,
-            'signals': {}, 'region': {'mapId': str(self.scene.pk), 'lod': 0, 'firstColumn': 0, 'firstRow': 0,
-                                      'lastColumn': 0, 'lastRow': 0, 'generation': generation}})
-
-    async def test_gm_samples_reach_a_busy_recipient(self):
-        seen = []
-
-        async def sample(consumer, event):
-            seen.append((consumer.user_id, event['region']['generation']))
-        try:
-            player = await self.joined(self.player)
-            with patch('gravewright.maps.services.command', side_effect=self.gate.wrap(lambda *a: {})), \
-                    patch.object(TableConsumer, 'room_gm_sample', sample):
-                await player.send_json_to(self.command('maps.command'))
-                self.assertTrue(await self.gate.wait())
-                await self.gm_sample(1)
-                for _ in range(100):
-                    if (self.player.pk, 1) in seen:
-                        break
-                    await asyncio.sleep(.02)
-                self.assertIn((self.player.pk, 1), seen)
-                self.assertFalse(self.gate.opened.is_set())
-                self.gate.opened.set()
-                await self.event(player, 'maps.ack')
-        finally:
-            await self.finish()
-
-    async def test_only_the_newest_gm_sample_waits(self):
-        seen, entered, opened = [], asyncio.Event(), asyncio.Event()
-
-        async def sample(consumer, event):
-            seen.append(event['region']['generation'])
-            if len(seen) == 1:
-                entered.set()
-                await opened.wait()
-        try:
-            player = await self.joined(self.player)
-            with patch.object(TableConsumer, 'room_gm_sample', sample):
-                await self.gm_sample(1)
-                await asyncio.wait_for(entered.wait(), 3)
-                for generation in (2, 3, 4):
-                    await self.gm_sample(generation)
-                await asyncio.sleep(.1)
-                opened.set()
-                await self.collect(player, .3, set())
-            self.assertEqual(seen, [1, 4])
-        finally:
-            await self.finish()
-
     async def publish(self, event):
         await get_channel_layer().group_send(f'table.{self.campaign.pk.hex}', event)
 

@@ -95,10 +95,8 @@ INVALID_FRAME = 4400
 # thread, so they never wait behind commands. A newer sample replaces an unprocessed
 # one with the same key; drag streams have one key each, so an end or cancel is never
 # replaced by another stream's update. Slots run in order of their latest arrival.
-# Peer samples include the GM camera samples (room.gm_sample): the GM's board renews
-# its viewport every second, so on the command lane they queued ahead of commands.
 EPHEMERAL_TYPES = frozenset({'maps.cursor', 'scene.viewport', 'scene.viewport.stop', 'token.drag'})
-PEER_EPHEMERAL_EVENTS = frozenset({'room.map_cursor', 'room.token_drag', 'room.gm_sample'})
+PEER_EPHEMERAL_EVENTS = frozenset({'room.map_cursor', 'room.token_drag'})
 EPHEMERAL_SLOTS = 8
 PEER_SLOTS = 512
 # Ordered frames waiting for the command lane; a client beyond this is closed (4429).

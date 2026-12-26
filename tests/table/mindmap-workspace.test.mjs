@@ -42,7 +42,7 @@ function workspace() {
 
 test('pointer, drag, camera and liveness frames do not reload mind maps', async () => {
   const table = workspace();
-  for (const type of ['maps.cursor', 'token.drag', 'scene.viewport.ready', 'scene.gm_prefetch.hint',
+  for (const type of ['maps.cursor', 'token.drag', 'scene.viewport.ready',
     'session.ping', 'table.presence', 'maps.ping']) {
     table.frame(type);
     await table.advance(200);

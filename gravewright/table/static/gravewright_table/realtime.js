@@ -230,7 +230,7 @@ function receive(event) {
       pending = undefined;
       mergePatch({_chatPending: false, _chatError: ''});
     }
-  } else if (['scene.viewport.ready','scene.gm_prefetch.hint'].includes(type)) {
+  } else if (type === 'scene.viewport.ready') {
     if (streamRegion && payload.region?.generation === streamRegion.generation && payload.region?.mapId === streamRegion.mapId)
       window.dispatchEvent(new CustomEvent('gravewright:'+type,{detail:payload}));
   } else if (['actors.state','tokens.state','tokens.sight','token.drag','handout.presented','modules.updated'].includes(type)) {

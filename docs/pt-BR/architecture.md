@@ -51,8 +51,7 @@ flowchart TD
   e enviada sob uma trava própria, o que mantém em ordem a atualização e a mudança
   de inscrição de uma mesma projeção. Amostras em que só o valor mais novo importa (cursor,
   viewport e arrasto de token, enviadas pelo próprio socket ou repassadas de
-  outro, e as amostras de câmera do mestre que guiam a pré-carga) rodam numa
-  terceira faixa com thread própria: uma amostra mais nova substitui outra ainda
+  outro) rodam numa terceira faixa com thread própria: uma amostra mais nova substitui outra ainda
   não processada, e cada stream de arrasto mantém o seu fim ou cancelamento.
   Enquanto as entregas esperam, leituras repetidas de presença e lobby se juntam à
   que já está na fila, e envelopes de commit consecutivos viram uma só entrega com
@@ -175,7 +174,7 @@ serviços. Veja a [etapa 6 da direção do tempo real](realtime-direction.md#eta
 
 As amostras reaproveitam a resposta a "este membro pode ver esta cena" pela mesma
 regra (`SceneStreamMixin.scene_answer` em `scene_stream.py`): cursores repassados, a
-identidade do ponteiro de quem envia, as amostras de câmera do mestre e a drenagem de
+identidade do ponteiro de quem envia e a drenagem de
 tiles reaproveitam uma resposta por no máximo `AUTHORIZATION_TTL`, enquanto a época de
 acesso não muda e até o socket receber o próximo evento do servidor que não seja
 amostra, presença ou leitura do lobby. Mudanças de cena são anunciadas após o commit,
@@ -437,10 +436,11 @@ movimento por vez, outro jogador na mesma sala o viu em 264–306 ms, contra
 301–318 ms antes; o mestre o viu em 481–573 ms, contra 382–390 ms.
 
 `realtime/scene_stream.py` valida dimensões e gerações do viewport, agenda sugestões
-de blocos com orçamentos limitados e rejeita versões de cena antigas. Amostras do
-viewport do mestre passam por Channels para preditores de pré-carregamento por
-jogador. WebSocket agenda o carregamento; os bytes das imagens continuam em recursos
-HTTP autenticados.
+de blocos com orçamentos limitados e rejeita versões de cena antigas. Cada
+viewport fica entre o próprio socket e o servidor: nada derivado da câmera do mestre
+(região, blocos, velocidade ou tempo olhando) chega a outro membro, porque revelaria o
+que o mestre está preparando. WebSocket agenda o carregamento; os bytes das imagens
+continuam em recursos HTTP autenticados.
 
 ### Diários e materiais apresentados
 

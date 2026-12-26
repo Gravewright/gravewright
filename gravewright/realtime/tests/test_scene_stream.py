@@ -1,12 +1,11 @@
 import asyncio
 from unittest.mock import patch
 
-from channels.db import database_sync_to_async as db
+from channels.layers import get_channel_layer
 from django.test import TransactionTestCase, override_settings
 
 from gravewright.maps.models import Broadcast, Scene
 from gravewright.maps.services import DEFAULTS
-from gravewright.realtime.gm_guided_prefetch import GmGuidedPrefetchBroker
 
 from . import test_sockets as fixtures
 
@@ -80,97 +79,43 @@ class StreamTests(TransactionTestCase):
         finally:
             await self.finish()
 
-    async def test_gm_hint_uses_recipient_lod_and_cannot_reveal_private_scene(self):
-        now = [1000]
-        observations = asyncio.Queue()
+    async def test_gm_camera_reaches_no_player(self):
+        """Where the GM looks, and for how long, stays with the GM's own socket."""
+        gm, player = self.socket(self.gm), self.socket(self.player)
+        try:
+            for socket in (gm, player):
+                self.assertTrue((await socket.connect())[0])
+                await self.event(socket, "table.joined")
+            # The GM settles on the chunks next to the ones the player sees.
+            await self.viewport(player, firstColumn=0, lastColumn=1)
+            own = await self.event(player, "scene.viewport.ready")
+            self.assertEqual(own["region"]["lastColumn"], 1)
+            layer, shared = get_channel_layer(), []
+            send = layer.group_send
 
-        def broker(**kwargs):
-            result = GmGuidedPrefetchBroker(**kwargs, clock_ms=lambda: now[0])
-            observe = result.observe_gm_viewport
+            async def group_send(group, event):
+                shared.append(event)
+                await send(group, event)
 
-            def sample(**values):
-                hints = observe(**values)
-                observations.put_nowait(now[0])
-                return hints
-
-            result.observe_gm_viewport = sample
-            return result
-
-        with (
-            patch(
-                "gravewright.realtime.scene_stream.GmGuidedPrefetchBroker",
-                side_effect=broker,
-            ),
-            patch(
-                "gravewright.realtime.scene_stream.time",
-                side_effect=lambda: now[0] / 1000,
-            ),
-        ):
-            gm, player = self.socket(self.gm), self.socket(self.player)
-            try:
-                for socket in (gm, player):
-                    self.assertTrue((await socket.connect())[0])
-                    await self.event(socket, "table.joined")
-                # Player sees base chunks 2..3; GM is adjacent at base chunk 4.
-                await self.viewport(
-                    player, lod=1, firstColumn=1, firstRow=1, lastColumn=1, lastRow=1
-                )
-                await self.event(player, "scene.viewport.ready")
-                await self.viewport(
-                    gm, firstColumn=4, firstRow=2, lastColumn=4, lastRow=3
-                )
-                await self.event(gm, "scene.viewport.ready")
-                await asyncio.wait_for(observations.get(), timeout=3)
-                # Automatic admission requires sustained evidence, not a toggle.
-                for _ in range(6):
+            # Nothing about the camera may leave the GM's socket, even before it adds
+            # up to anything a player would be sent.
+            with patch.object(layer, "group_send", group_send):
+                for generation in range(1, 6):
+                    await self.viewport(gm, generation=generation, firstColumn=2, lastColumn=2 + generation % 2,
+                                        camera_speed=1, camera_deceleration=1, interaction_count=2)
+                    await self.event(gm, "scene.viewport.ready")
                     await asyncio.sleep(0.21)
-                    now[0] += 2000
-                    await self.viewport(
-                        gm, firstColumn=4, firstRow=2, lastColumn=4, lastRow=3
-                    )
-                    # Do not advance the fake clock while a sample is in flight.
-                    await asyncio.wait_for(observations.get(), timeout=3)
-                hint = await self.event(player, "scene.gm_prefetch.hint")
-                self.assertEqual(hint["region"]["lod"], 1)
-                self.assertEqual(hint["region"]["firstColumn"], 2)
-                self.assertEqual(hint["materialization"], "blob_only")
-                self.assertEqual(hint["policy"], "utility_per_byte")
-                self.assertNotIn("user_id", hint)
-                # Revoke map access; both direct viewports and queued GM samples are filtered.
-                await db(Scene.objects.filter(pk=self.scene.pk).update)(visibility="gm")
-                await self.viewport(player)
-                await self.event(player, "scene.viewport.error")
-                await asyncio.sleep(0.25)
-                now[0] += 16000
-                await self.viewport(
-                    gm, firstColumn=4, firstRow=2, lastColumn=4, lastRow=3
-                )
-                await player.send_json_to({"type": "chat.sync"})
-                while True:
-                    message = await player.receive_json_from(timeout=2)
-                    self.assertNotEqual(message["type"], "scene.gm_prefetch.hint")
-                    if message["type"] == "chat.history":
-                        break
-                    if message["type"] == "session.ping":
-                        await player.send_json_to({"type": "session.pong"})
-                # A barrier drains pending channel messages; any hint is a failure.
-                for _ in range(4):
-                    msg = await player.receive_json_from(timeout=2)
-                    self.assertNotEqual(msg["type"], "scene.gm_prefetch.hint")
-                    if msg["type"] == "session.ping":
-                        await player.send_json_to({"type": "session.pong"})
-            finally:
-                await self.finish()
-
-    @override_settings(
-        GRAVEWRIGHT_GM_PREFETCH_ENABLED=False,
-        GRAVEWRIGHT_GM_HINT_POLICY="invalid-old-setting",
-        GRAVEWRIGHT_GM_HINT_MAX_DISTANCE_CHUNKS=0,
-    )
-    def test_automatic_prefetch_ignores_obsolete_deployment_settings(self):
-        from gravewright.realtime.scene_stream import SceneStreamMixin
-
-        stream = SceneStreamMixin()
-        stream.init_stream()
-        self.assertEqual(stream.prefetch_broker.policy, "utility_per_byte")
-        self.assertEqual(stream.prefetch_broker.max_distance_chunks, 1)
+            for name in ("firstColumn", "region", "camera"):
+                self.assertNotIn(name, str(shared))
+            await player.send_json_to({"type": "chat.sync"})
+            while True:
+                message = await player.receive_json_from(timeout=2)
+                if message["type"] == "session.ping":
+                    await player.send_json_to({"type": "session.pong"})
+                self.assertFalse(message["type"].startswith("scene."), message)
+                for name in ("camera", "dwell", "prefetch", "firstColumn", "tiles"):
+                    self.assertNotIn(name, str(message))
+                if message["type"] == "chat.history":
+                    break
+        finally:
+            await self.finish()

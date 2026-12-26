@@ -8,7 +8,7 @@ import { mountMindmaps } from './mindmaps.js';
 // prefetch hints. Peers send them several times per second, so reloading on each one
 // turned every cursor movement into a mind map read.
 const TRANSIENT_FRAMES = new Set(['table.presence', 'table.ping', 'session.ping', 'maps.cursor', 'maps.ping',
-  'token.drag', 'scene.viewport.ready', 'scene.viewport.error', 'scene.gm_prefetch.hint']);
+  'token.drag', 'scene.viewport.ready', 'scene.viewport.error']);
 const workspace = document.querySelector('#table-workspace'), toggle = workspace?.querySelector('[data-mindmaps-open]');
 if (toggle && workspace.dataset.management !== 'true') {
   const scope = new AbortController(), { signal } = scope, translator = createTranslator(), t = key => translator.t(key);

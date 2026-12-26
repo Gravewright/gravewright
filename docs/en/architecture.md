@@ -49,8 +49,8 @@ flowchart TD
   own, so commands never wait behind them; each projection is read and sent under
   its own lock, which keeps a refresh and a subscription change of the same
   projection in order. Samples where only the newest value matters (cursor,
-  viewport and token drag, whether sent by this socket or relayed from another,
-  and the GM camera samples that guide prefetch) run in a third lane with a
+  viewport and token drag, whether sent by this socket or relayed from another)
+  run in a third lane with a
   thread of its own: a newer sample replaces an unprocessed one, and each drag
   stream keeps its own end or cancel. While deliveries wait, repeated presence
   and lobby reads collapse into the queued one, and consecutive commit envelopes
@@ -167,7 +167,7 @@ services. See [stage 6 of the realtime direction](realtime-direction.md#stage-6-
 
 Samples reuse the answer to "may this member see this scene" under the same rule
 (`SceneStreamMixin.scene_answer` in `scene_stream.py`): relayed cursors, the sender's
-pointer identity, GM camera samples and the tile drain reuse an answer for at most
+pointer identity and the tile drain reuse an answer for at most
 `AUTHORIZATION_TTL`, while the access epoch is unchanged and until the socket receives
 its next server event other than samples, presence and lobby reads. Scene changes are
 announced after commit, so an answer read before the announcement is never stored
@@ -417,9 +417,11 @@ room saw it after 264–306 ms, against 301–318 ms before; the GM saw it after
 481–573 ms, against 382–390 ms.
 
 `realtime/scene_stream.py` validates viewport dimensions and generations, schedules
-tile hints with bounded budgets and rejects stale scene versions. GM viewport
-samples travel through Channels to per-player prefetch brokers. WebSocket messages
-schedule loading; the actual raster bytes remain authenticated HTTP resources.
+tile hints with bounded budgets and rejects stale scene versions. Each
+viewport stays between its own socket and the server: nothing derived from the GM's
+camera (region, tiles, speed or time spent looking) reaches another member, because it
+would reveal what the GM is preparing. WebSocket messages schedule loading; the actual
+raster bytes remain authenticated HTTP resources.
 
 ### Journals and handouts
 

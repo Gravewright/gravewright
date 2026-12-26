@@ -58,7 +58,7 @@ Paths below are relative to `gravewright/`.
 | [`cards/`](../../gravewright/cards) | `Deck`, `Card`, `CardAsset`, `DeckDefinition` | `services.py` | Controls deck lifecycle, draws, ownership and visibility; card file routes live in `table/media.py`. |
 | [`audio/`](../../gravewright/audio) | `Track`, `Playlist`, `Playback` | `services.py`, `transport.py` | `metadata.py` inspects audio; `soundtrack.py` schedules music; `geometry.py` calculates attenuation through walls. |
 | [`compendiums/`](../../gravewright/compendiums) | `Pack`, `Entry`, `EntryAsset`, `ContentAccess` | `services.py`, `catalog.py` | `graph.py` selects portable dependencies; `assets.py` copies/restores linked files; `signals.py` cleans owned files. |
-| [`realtime/`](../../gravewright/realtime) | `PresenceConnection` | `consumers.py`, `services.py`, `dispatch.py` | `routing.py`, `security.py`, `scene_stream.py`, `gm_guided_prefetch.py` own sockets, origin checks and viewport scheduling. |
+| [`realtime/`](../../gravewright/realtime) | `PresenceConnection` | `consumers.py`, `services.py`, `dispatch.py` | `routing.py`, `security.py`, `scene_stream.py` own sockets, origin checks and viewport scheduling. |
 | [`administration/`](../../gravewright/administration) | `HostSettings`, `Snapshot`, `AuditEvent` | `views.py`, `archives.py`, `preparation_archives.py`, `mindmap_archives.py` | Campaign files, copies, snapshots, preparation/history and typed graph-reference remapping; `preferences.py` owns settings; `updates.py` and `release_metadata.py` discover and validate releases. |
 | [`modules/`](../../gravewright/modules) | Package/catalog state | `packages.py`, `operations.py`, `contracts/` | Extension installation, marketplace and transport contracts; inspect this app when changing package capabilities or generated API declarations. |
 
@@ -96,9 +96,9 @@ Paths below are relative to `gravewright/`.
 1. The socket receives `scene.viewport`.
 2. `scene_stream.py:resolve` checks scene access, LOD, coordinates, generation and
    configured viewport bounds.
-3. `SceneStreamMixin` feeds `maps/render_scheduler.py` and, when appropriate,
-   exchanges GM samples through Channels.
-4. The consumer emits tile-ready/prefetch hints. The browser downloads raster bytes
+3. `SceneStreamMixin` feeds `maps/render_scheduler.py` with the socket's own viewport
+   only.
+4. The consumer emits tile-ready hints. The browser downloads raster bytes
    from the authenticated tile route in `maps/views.py`.
 
 ### A new chat roll

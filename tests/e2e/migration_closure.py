@@ -117,7 +117,7 @@ print(json.dumps(result))
                             [{"name": data["cookie"], "value": data[role], "url": base}]
                         )
                         ctx.add_init_script(
-                            "window.streamEvents=[];window.sockets=[];const Native=window.WebSocket;window.WebSocket=class extends Native{constructor(...args){super(...args);window.sockets.push(this)}};for(const kind of ['scene.viewport.ready','scene.gm_prefetch.hint'])window.addEventListener('gravewright:'+kind,e=>window.streamEvents.push({kind,...e.detail}));"
+                            "window.streamEvents=[];window.sockets=[];const Native=window.WebSocket;window.WebSocket=class extends Native{constructor(...args){super(...args);window.sockets.push(this)}};for(const kind of ['scene.viewport.ready'])window.addEventListener('gravewright:'+kind,e=>window.streamEvents.push({kind,...e.detail}));"
                         )
                         page = ctx.new_page()
                         pages.append(page)

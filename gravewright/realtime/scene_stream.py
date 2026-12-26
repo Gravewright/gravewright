@@ -1,4 +1,7 @@
-"""Per-socket scheduling; Channels transports GM samples across ASGI workers.
+"""Per-socket scheduling of the tiles around each socket's own viewport.
+
+A viewport stays between its socket and the server: where the GM looks says what is
+being prepared, so nothing derived from it reaches another member.
 
 Tiles remain authenticated HTTP resources. WebSocket batches schedule their loading,
 not a second copy of the raster or of the scene's private object layers.
@@ -20,7 +23,6 @@ from gravewright.maps.render_priority import RenderPriority
 from gravewright.maps.render_scheduler import RenderPriorityScheduler, SchedulerBudget
 
 from . import access
-from .gm_guided_prefetch import GmGuidedPrefetchBroker
 from .metrics import database_sync_to_async as db
 
 
@@ -47,16 +49,6 @@ def viewport(row, payload):
     return {k: payload[k] for k in fields} | {"mapId": str(row.pk)}, columns, rows
 
 
-def base_region(region):
-    scale = 2 ** region["lod"]
-    return dict(
-        cx0=region["firstColumn"] * scale,
-        cy0=region["firstRow"] * scale,
-        cx1=(region["lastColumn"] + 1) * scale - 1,
-        cy1=(region["lastRow"] + 1) * scale - 1,
-    )
-
-
 logger = logging.getLogger(__name__)
 
 
@@ -74,7 +66,7 @@ class SceneStreamMixin:
     async def scene_answer(self, key, read):
         """``read()`` on the database thread, or a recent answer for ``key``.
 
-        Cursor, camera and tile samples arrive many times per second and each one
+        Cursor and tile samples arrive many times per second and each one
         resolved the member and scene again. An answer is reused for at most
         ``scene_answer_ttl`` seconds, while this process's access epoch is unchanged
         and until the socket receives its next server event (TableConsumer.__call__
@@ -121,12 +113,6 @@ class SceneStreamMixin:
         self.render_scheduler = RenderPriorityScheduler()
         self.stream_region = None
         self.stream_task = None
-        # Automatic per-player prediction; no deployment toggle or policy selection.
-        # Confidence/momentum control admission; real tile bytes control ordering.
-        self.prefetch_broker = GmGuidedPrefetchBroker(
-            policy="utility_per_byte",
-            viewport_ttl_ms=15_000,
-        )
 
     async def stop_stream(self, wait=True):
         self.stream_region = None
@@ -156,16 +142,6 @@ class SceneStreamMixin:
             self.remember_scene_answer(("scene", str(self.user_id), str(row.pk)),
                                        (row, who), epoch, generation, read_at)
             region, columns, rows = viewport(row, payload)
-            signals = {
-                k: payload.get(k, 0)
-                for k in ("camera_speed", "camera_deceleration", "interaction_count")
-            }
-            if any(
-                type(v) not in (int, float) or not math.isfinite(v) or not 0 <= v <= 1e6
-                for v in signals.values()
-            ):
-                raise maps.MapError("Invalid camera sample.")
-            signals["interaction_count"] = min(3, int(signals["interaction_count"]))
             previous = self.stream_region
             if previous and region["generation"] < previous["generation"]:
                 return
@@ -228,113 +204,11 @@ class SceneStreamMixin:
                             expires_at_ms=now + 10_000,
                         )
                 self.start_stream_drain()
-            if who.role == "gm":
-                # The recipient owns its predictor. No process-global broker: Redis
-                # group delivery also works when GM and player land on different workers.
-                await self.channel_layer.group_send(
-                    self.group,
-                    {
-                        "type": "room.gm_sample",
-                        "region": region,
-                        "user_id": str(self.user_id),
-                        "version": row.version,
-                        "signals": signals,
-                    },
-                )
-            else:
-                self.prefetch_broker.record_player_viewport(
-                    user_id=str(self.user_id),
-                    scene_id=str(row.pk),
-                    **base_region(region),
-                )
         except (maps.MapError, JournalError, ValueError, TypeError) as error:
             await self.emit(
                 "scene.viewport.error",
                 {"code": getattr(error, "code", "invalid_input")},
             )
-
-    async def room_gm_sample(self, event):
-        """Turn a GM camera sample into prefetch hints for this recipient.
-
-        Runs on the socket's sample lane, next to its own viewport samples: only each
-        GM's newest sample waits there, never behind commands, and the drain task it
-        starts runs on that lane's thread.
-        """
-        region = self.stream_region
-        sample = event["region"]
-        if (
-            not region
-            or sample["mapId"] != region["mapId"]
-            or monotonic() - getattr(self, "stream_seen", 0) > 15
-        ):
-            return
-        if not await self.authorized() or self.member.role == "gm":
-            return
-        try:
-            row, _ = await self.visible_scene(self.user_id, region["mapId"])
-            _, columns, rows = viewport(row, region)
-            # Recheck sender too: queued samples must not survive a role revocation.
-            seen, sender = await self.visible_scene(event["user_id"], sample["mapId"])
-            viewport(seen, sample)
-            if sender.role != "gm" or event["version"] != row.version:
-                return
-        except maps.MapError, JournalError, ValueError, TypeError:
-            return
-        hints = self.prefetch_broker.observe_gm_viewport(
-            gm_user_id=event["user_id"],
-            scene_id=region["mapId"],
-            **base_region(sample),
-            **event["signals"],
-        )
-        now = int(time() * 1000)
-        scale = 2 ** region["lod"]
-        for hint in hints:
-            target = dict(
-                region,
-                firstColumn=min(columns - 1, hint.cx0 // scale),
-                firstRow=min(rows - 1, hint.cy0 // scale),
-                lastColumn=min(columns - 1, hint.cx1 // scale),
-                lastRow=min(rows - 1, hint.cy1 // scale),
-            )
-            from gravewright.maps.prefetch import candidates
-
-            planned = await db(candidates)(
-                region["mapId"], target, hint.utility, hint.policy
-            )
-            payload = {
-                "tiles": planned,
-                "confidence": hint.confidence,
-                "momentum": hint.momentum,
-                "utility": hint.utility,
-                "dwell_ms": hint.dwell_ms,
-                "distance_chunks": hint.distance_chunks,
-                "revisit_count": hint.revisit_count,
-                "interaction_count": hint.interaction_count,
-                "camera_speed": hint.camera_speed,
-                "camera_deceleration": hint.camera_deceleration,
-                "recency_score": hint.recency_score,
-                "state": "candidate",
-                "source": "gm_hint",
-                "region": target,
-                "expires_at_ms": hint.expires_at_ms,
-                "score": hint.score,
-                "policy": hint.policy,
-                "materialization": "blob_only",
-            }
-            self.render_scheduler.enqueue(
-                key="gm-hint",
-                payload=payload,
-                priority=RenderPriority.BACKGROUND,
-                now_ms=now,
-                kind="gm-hint",
-                scene_id=region["mapId"],
-                scene_epoch=row.version,
-                viewport_generation=region["generation"],
-                byte_size=len(json.dumps(payload)),
-                expires_at_ms=hint.expires_at_ms,
-            )
-        if hints:
-            self.start_stream_drain()
 
     def start_stream_drain(self):
         if not self.stream_task or self.stream_task.done():
@@ -372,10 +246,7 @@ class SceneStreamMixin:
                         or item.viewport_generation != region["generation"]
                     ):
                         continue
-                    if item.kind == "gm-hint":
-                        await self.emit("scene.gm_prefetch.hint", item.payload)
-                    else:
-                        tiles.append(item.payload)
+                    tiles.append(item.payload)
                 if tiles:
                     await self.emit(
                         "scene.viewport.ready", {"region": region, "tiles": tiles}

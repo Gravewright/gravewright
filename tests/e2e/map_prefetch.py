@@ -1,4 +1,4 @@
-"""Real GM/player sockets: scheduled viewport, speculative HTTP and blob reuse."""
+"""Real GM/player sockets: each page loads only the tiles around its own viewport."""
 
 import json
 import os
@@ -104,7 +104,7 @@ print(json.dumps(result))
                             [{"name": data["cookie"], "value": data[role], "url": base}]
                         )
                         ctx.add_init_script(
-                            "window.streamEvents=[];window.sockets=[];const Native=window.WebSocket;window.WebSocket=class extends Native{constructor(...args){super(...args);window.sockets.push(this)}};for(const kind of ['scene.viewport.ready','scene.gm_prefetch.hint'])window.addEventListener('gravewright:'+kind,e=>window.streamEvents.push({kind,...e.detail}));"
+                            "window.streamEvents=[];window.sockets=[];const Native=window.WebSocket;window.WebSocket=class extends Native{constructor(...args){super(...args);window.sockets.push(this)}};for(const kind of ['scene.viewport.ready'])window.addEventListener('gravewright:'+kind,e=>window.streamEvents.push({kind,...e.detail}));"
                         )
                         page = ctx.new_page()
                         pages.append(page)
@@ -126,34 +126,32 @@ print(json.dumps(result))
                             "streamEvents.some(e=>e.kind==='scene.viewport.ready')"
                         )
                     gm, player = pages
+                    for page in pages:
+                        # The welcome window covers the board on the first visit.
+                        welcome = page.locator("[role=dialog]:has([name=interfaceMode])")
+                        if welcome.count():
+                            welcome.get_by_role("button", name="Close").first.click()
+                            welcome.wait_for(state="detached")
                     player.wait_for_timeout(1000)
                     gm.mouse.move(1200, 400)
                     gm.mouse.down(button="right")
                     gm.mouse.move(176, 400, steps=8)
                     gm.mouse.up(button="right")
-                    player.wait_for_function(
-                        "streamEvents.some(e=>e.kind==='scene.gm_prefetch.hint' && e.region.lastColumn >= 4)",
-                        timeout=20000,
+                    gm.wait_for_function(
+                        "streamEvents.some(e=>e.region.lastColumn >= 4)", timeout=20000
                     )
-                    assert player.evaluate(
-                        "streamEvents.filter(e=>e.kind==='scene.gm_prefetch.hint').every(e=>e.policy==='utility_per_byte')"
-                    )
-                    player.wait_for_timeout(1000)
-                    warmed = [url for url in requests if "/tiles/0/4/" in url]
-                    assert warmed, ("No speculative tile requested", requests)
-                    counts = {url: requests.count(url) for url in warmed}
+                    # The GM keeps looking there; the player's page must not learn it.
+                    player.wait_for_timeout(8000)
+                    ahead = [url for url in requests if "/tiles/0/4/" in url]
+                    assert not ahead, ("The GM's camera reached the player", ahead)
+                    assert player.evaluate("streamEvents.every(e=>e.region.lastColumn < 4)")
                     player.mouse.move(1200, 400)
                     player.mouse.down(button="right")
                     player.mouse.move(176, 400, steps=8)
                     player.mouse.up(button="right")
                     player.wait_for_timeout(1500)
-                    assert all(
-                        requests.count(url) == count for url, count in counts.items()
-                    ), "Prefetched bytes were fetched again"
-                    stats = player.evaluate("gravewrightMaps.board.streamingStats()")
-                    assert stats["metrics"]["gm_hint_bytes_used"] > 0, stats
-                    assert stats["metrics"]["gm_hint_promoted_to_visible"] > 0, stats
-                    assert stats["gmHintBuckets"], stats
+                    ahead = [url for url in requests if "/tiles/0/4/" in url]
+                    assert ahead, ("The player's own view loaded no tile", requests)
                     assert not errors, errors
                     # Reconnection recreates the server subscription from the board heartbeat.
                     before = player.evaluate(
@@ -167,7 +165,7 @@ print(json.dumps(result))
                         arg=before,
                     )
                     report = {
-                        "prefetched_tiles_reused": len(warmed),
+                        "tiles_loaded_by_own_view": len(ahead),
                         "errors": errors,
                         "reconnected": True,
                         "telemetry": player.evaluate(

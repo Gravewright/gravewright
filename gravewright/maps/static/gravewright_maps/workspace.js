@@ -975,9 +975,6 @@ window.addEventListener("gravewright:map-layers", (e) =>
 window.addEventListener('gravewright:scene.viewport.ready', ({detail}) => {
   board?.prioritize(detail.region, detail.tiles);
 });
-window.addEventListener('gravewright:scene.gm_prefetch.hint', ({detail}) => {
-  if (!state.is_gm && detail.expires_at_ms > Date.now()) board?.hint(detail);
-});
 
 window.addEventListener('gravewright:open-scene', ({detail}) => {
   const map=state.maps.find(row=>row.id===detail.id);

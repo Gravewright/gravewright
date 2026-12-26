@@ -15,8 +15,7 @@ from gravewright.journals import presentations
 from gravewright.journals import services as journals
 from gravewright.journals.models import Asset, Journal
 from gravewright.maps import services as maps
-from gravewright.maps.models import Broadcast, Scene, Tile
-from gravewright.maps.prefetch import candidates
+from gravewright.maps.models import Broadcast, Scene
 
 from . import test_sockets as fixtures
 
@@ -206,26 +205,6 @@ class ClosureTests(TransactionTestCase):
         self.assertEqual(self.scene.elements.get(pk=emitter["id"]).data["x"], 60)
         with self.assertRaises(maps.MapError):
             self.command("shaders", "create", {"source": "x" * 32001})
-
-    def test_prefetch_orders_real_bytes_and_bounds_budget(self):
-        Tile.objects.create(
-            scene=self.scene, lod=0, x=0, y=0, file="unused", byte_size=1000
-        )
-        Tile.objects.create(
-            scene=self.scene, lod=0, x=1, y=0, file="unused", byte_size=10
-        )
-        region = {
-            "lod": 0,
-            "firstColumn": 0,
-            "lastColumn": 1,
-            "firstRow": 0,
-            "lastRow": 0,
-        }
-        values = candidates(self.scene.pk, region, 0.8, "utility_per_byte")
-        self.assertEqual([v["x"] for v in values], [1, 0])
-        self.assertGreater(
-            values[0]["priority_per_byte"], values[1]["priority_per_byte"]
-        )
 
     async def test_targeted_presentation_and_whisper_delivery(self):
         journal = await db(Journal.objects.create)(
