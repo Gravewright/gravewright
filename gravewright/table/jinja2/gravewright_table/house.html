@@ -23,6 +23,12 @@
       {% if campaign.description %}<p><span>{{ tr('Description') }}</span><strong>{{ campaign.description }}</strong></p>{% endif %}
       {% if member_role=='player' %}<p><button type="button" data-campaign-help>{{ tr('Getting started') }}</button></p>{% endif %}
       {% if owner %}<p class="house-menu__table-actions"><button type="button" data-streamer-link>{{ tr('Create streamer link') }}</button><button type="button" data-streamer-revoke>{{ tr('Revoke streamer link') }}</button></p>{% endif %}
+      {% if death_marker %}<section class="house-menu__preference-group death-marker-settings" data-death-marker-settings>
+        <label for="table-death-marker">{{ tr('Death marker') }}</label>
+        <div class="death-marker-settings__choice"><img data-death-marker-preview alt="" width="48" height="48">
+        <select id="table-death-marker" data-death-marker-choice>{% for choice in death_marker.choices %}<option value="{{ choice.icon }}" data-url="{{ choice.url }}" {{ 'selected' if choice.icon==death_marker.icon else '' }}>{{ tr(choice.name) }}</option>{% endfor %}</select></div>
+        <p role="alert" data-death-marker-error hidden>{{ tr('Could not save the change.') }}</p>
+      </section>{% endif %}
     </div>
     <section id="house-system" role="tabpanel" aria-labelledby="house-tab-system" class="house-menu__system" data-table-system data-show="$_houseSection==='system'" style="display:none">
       <div class="house-menu__system-heading">{{ icon('BookOpen') }}<div><h2 translate="no">{{ table_system.title or tr('No system selected') }}</h2><p class="house-menu__system-status">{{ icon('Lock') }}{{ tr('Read-only') }}</p></div></div>
