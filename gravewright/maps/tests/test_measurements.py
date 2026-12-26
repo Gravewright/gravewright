@@ -60,6 +60,45 @@ class MeasurementTests(TestCase):
             with self.assertRaises((services.MapError, JournalError)):
                 self.command(user, [self.marker(audience='gm')])
 
+    def test_title_is_shared_only_while_its_author_displays_it(self):
+        from gravewright.realtime.tests.recipients import Recipient
+        marker = self.marker(title='SECRET_TITLE', titleEnabled=False)
+        self.command(self.gm, [marker])
+        viewers = [Recipient(self.campaign, user, self.scene) for user in (self.player, self.streamer)]
+        for viewer in viewers:
+            row = viewer.layers()['markers'][0]
+            self.assertEqual((row['id'], row['titleEnabled']), (marker['id'], False))
+            self.assertEqual({key: row[key] for key in ('kind', 'origin', 'length', 'color', 'points')},
+                             {key: marker[key] for key in ('kind', 'origin', 'length', 'color', 'points')})
+            self.assertNotIn('SECRET_TITLE', viewer.traffic())
+        self.assertEqual(self.state(self.gm)[0]['title'], 'SECRET_TITLE')
+        # A peer's own acknowledgement carries every shared measurement.
+        self.assertNotIn('SECRET_TITLE', str(self.command(self.player, [self.marker()])))
+        self.command(self.gm, [{**marker, 'expected_version': 1, 'titleEnabled': True}])
+        for viewer in viewers:
+            row = next(row for row in viewer.layers()['markers'] if row['id'] == marker['id'])
+            self.assertEqual(row['title'], 'SECRET_TITLE')
+        self.command(self.gm, [{**marker, 'expected_version': 2, 'titleEnabled': False}])
+        for viewer in viewers:
+            viewer.frames.clear()
+            viewer.layers()
+            viewer.connect()
+            state = viewer.layers()
+            self.assertNotIn('title', next(row for row in state['markers'] if row['id'] == marker['id']))
+            self.assertNotIn('SECRET_TITLE', viewer.traffic())
+
+    def test_author_keeps_a_title_that_is_not_displayed(self):
+        marker = self.marker(title='Mine', titleEnabled=False)
+        self.command(self.player, [marker])
+        self.assertEqual([self.state(user)[0].get('title') for user in (self.player, self.gm, self.other)],
+                         ['Mine', 'Mine', None])
+        # Rewriting the whole list without the withheld title must not erase it.
+        layers = objects.layer_state(self.scene, services.member(self.campaign.pk, self.other.pk))
+        services.command(self.campaign.pk, self.other.pk, 'objects', {
+            'mapId': str(self.scene.pk), 'area': 'markers', 'action': 'replace',
+            'data': {'expected_version': layers['version'], 'rows': layers['markers']}}, str(uuid.uuid4()))
+        self.assertEqual(SceneObject.objects.get(pk=marker['id']).data['title'], 'Mine')
+
     def test_paths_titles_and_delete_are_shared_without_overwriting_peer_work(self):
         first, second = self.marker(), self.marker()
         self.command(self.player, [first]); self.command(self.other, [second])

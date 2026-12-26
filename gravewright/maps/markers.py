@@ -43,9 +43,23 @@ def clean(row, who, previous=None):
     return data
 
 
+# Shared measurement fields. A title joins them only while its author displays it.
+SHARED_FIELDS = ('id', 'version', 'kind', 'origin', 'length', 'width', 'direction', 'angle', 'color', 'points',
+                 'owner', 'audience', 'titleEnabled')
+
+
 def visible(rows, who):
-    return [{**row, 'canEdit': who.role == 'gm' or who.role == 'player' and row.get('owner') == str(who.user_id)}
-            for row in rows if who.role == 'gm' or row.get('audience', 'campaign') == 'campaign']
+    """Project measurements; a title that is not displayed stays with its author and the GM."""
+    result = []
+    for row in rows:
+        if who.role != 'gm':
+            if row.get('audience', 'campaign') != 'campaign':
+                continue
+            if row.get('owner') != str(who.user_id):
+                fields = SHARED_FIELDS + (('title',) if row.get('titleEnabled') is True else ())
+                row = {key: row[key] for key in fields if key in row}
+        result.append({**row, 'canEdit': who.role == 'gm' or who.role == 'player' and row.get('owner') == str(who.user_id)})
+    return result
 
 
 def receipt(payload):
