@@ -77,6 +77,10 @@ flowchart TD
   `gravewright.realtime.tests.test_dispatch_dependencies` suite compares real
   projections before and after commands to keep this table complete. Modules
   therefore receive `api.changed` hints only for domains a commit can change.
+  Mind maps show each recipient's own label and access for linked resources, so
+  `dispatch.linked_mindmaps` adds them to any envelope that may change a linked kind;
+  campaigns without links pay one small query. The browser does not read them after
+  other frames, only once per minute as a safety check.
   While one socket delivers an envelope, its member's membership and scene access
   are resolved once for all projections (`gravewright/campaigns/read_scope.py`)
   instead of once per projection; nothing is shared between members or kept after

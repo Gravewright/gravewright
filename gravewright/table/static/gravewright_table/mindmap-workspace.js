@@ -4,11 +4,10 @@ import { afterContentReady } from './content-state.js';
 import { mountModal } from './modal.js';
 import { mountMindmaps } from './mindmaps.js';
 
-// Frames that carry no table state: liveness, pointer, drag and camera samples and their
-// prefetch hints. Peers send them several times per second, so reloading on each one
-// turned every cursor movement into a mind map read.
-const TRANSIENT_FRAMES = new Set(['table.presence', 'table.ping', 'session.ping', 'maps.cursor', 'maps.ping',
-  'token.drag', 'scene.viewport.ready', 'scene.viewport.error']);
+// The server sends this projection again whenever a commit may change it, including the
+// labels and access of linked resources, and in full after every reconnection. This rare
+// read only covers a change no commit announces, such as a renamed session plan.
+const SAFETY_CHECK = 60000;
 const workspace = document.querySelector('#table-workspace'), toggle = workspace?.querySelector('[data-mindmaps-open]');
 if (toggle && workspace.dataset.management !== 'true') {
   const scope = new AbortController(), { signal } = scope, translator = createTranslator(), t = key => translator.t(key);
@@ -51,21 +50,19 @@ if (toggle && workspace.dataset.management !== 'true') {
   toggle.addEventListener('click', showDirectory, { signal });
   window.addEventListener('gravewright:resources', ({ detail }) => {
     if (detail.module === 'mindmaps') { if (detail.unavailable) receive({ mindmaps: [], canManage: false }); else receive(detail.state); }
-    else schedule();
   }, { signal });
-  for (const event of ['gravewright:journals', 'gravewright:actors.state', 'gravewright:ownership-changed']) window.addEventListener(event, schedule, { signal });
-  for (const event of ['gravewright:maps', 'gravewright:map-layers', 'gravewright:tokens', 'gravewright:module-scene']) window.addEventListener(event, schedule, { signal });
-  window.addEventListener('gravewright:api-event', ({ detail }) => {
-    if (!TRANSIENT_FRAMES.has(detail?.type)) schedule();
-  }, { signal });
-  window.addEventListener('gravewright:connected', () => { window.gravewrightRealtime?.subscribeModule('mindmaps', null); void refresh(); }, { signal });
+  // Scene access and deleted messages change linked rows without a resource commit.
+  window.addEventListener('gravewright:maps', schedule, { signal });
+  window.addEventListener('gravewright:api-event', ({ detail }) => { if (detail?.type === 'chat.moderated') schedule(); }, { signal });
+  window.addEventListener('gravewright:connected', () => window.gravewrightRealtime?.subscribeModule('mindmaps', null), { signal });
+  const safety = setInterval(() => void refresh(), SAFETY_CHECK);
   const offLocale = translator.onChange(() => { toggle.setAttribute('aria-label', t('Mind maps')); toggle.title = t('Mind maps'); });
   function destroy() {
     if (signal.aborted) return;
-    scope.abort(); clearTimeout(timer); widget.destroy(); panel?.close(true); offLocale(); host.remove();
+    scope.abort(); clearTimeout(timer); clearInterval(safety); widget.destroy(); panel?.close(true); offLocale(); host.remove();
     if (window.gravewrightMindMaps === facade) { delete window.gravewrightMindMaps; delete window.gravewrightMindmaps; }
   }
   window.addEventListener('gravewright:access-revoked', destroy, { signal });
   window.addEventListener('pagehide', destroy, { once: true });
-  afterContentReady(() => { if (!signal.aborted) { window.gravewrightRealtime?.subscribeModule('mindmaps', null); void refresh(); } });
+  afterContentReady(() => { if (!signal.aborted) window.gravewrightRealtime?.subscribeModule('mindmaps', null); });
 }

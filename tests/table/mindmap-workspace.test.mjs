@@ -10,12 +10,13 @@ const source = readFileSync(new URL('../../gravewright/table/static/gravewright_
 function workspace() {
   const listeners = new Map(), timers = new Map();
   let now = 0, next = 0, reads = 0;
+  const intervals = [], subscriptions = [], shown = [];
   const node = () => ({dataset: {}, hidden: false, addEventListener() {}, setAttribute() {}, append() {}});
   const toggle = node();
   const root = {...node(), dataset: {tableId: 'table-1', management: 'false'}, querySelector: () => toggle};
   const window = {
     addEventListener(type, handler) { listeners.set(type, [...(listeners.get(type) || []), handler]); },
-    gravewrightRealtime: {subscribeModule() {}},
+    gravewrightRealtime: {subscribeModule: (...args) => subscriptions.push(args)},
   };
   const context = {
     window, crypto: {randomUUID: () => 'id'},
@@ -23,10 +24,11 @@ function workspace() {
     AbortController, Promise, Set, Array,
     setTimeout: (fn, ms) => { timers.set(++next, {fn, at: now + ms}); return next; },
     clearTimeout: handle => timers.delete(handle),
+    setInterval: (fn, ms) => intervals.push({fn, ms}), clearInterval: () => { intervals.length = 0; },
     gravewright: {forTable: () => ({mindmaps: {state: async () => { reads++; return {mindmaps: [], canManage: true}; }}})},
     createTranslator: () => ({t: key => key, onChange: () => () => {}}),
     afterContentReady() {}, mountModal() {},
-    mountMindmaps: () => ({update() {}, open() {}, destroy() {}}),
+    mountMindmaps: () => ({update: value => shown.push(value), open() {}, destroy() {}}),
   };
   runInNewContext(source, context);
   return {
@@ -36,6 +38,8 @@ function workspace() {
       for (const [handle, timer] of [...timers]) if (timer.at <= now) { timers.delete(handle); timer.fn(); }
       await new Promise(resolve => setImmediate(resolve));
     },
+    emit(type, detail) { for (const handler of listeners.get(type) || []) handler({detail}); },
+    intervals, subscriptions, shown,
     get reads() { return reads; },
   };
 }
@@ -50,15 +54,33 @@ test('pointer, drag, camera and liveness frames do not reload mind maps', async 
   assert.equal(table.reads, 0);
 });
 
-test('frames that carry table state still reload mind maps once per burst', async () => {
+test('table state never reloads mind maps: the server sends the projections that changed', async () => {
   const table = workspace();
-  table.frame('maps.cursor');
-  table.frame('api.changed');
-  table.frame('maps.cursor');
-  table.frame('tokens.state');
+  for (const type of ['tokens.state', 'maps.layers', 'actors.state', 'journals.state', 'resources.state', 'api.changed'])
+    table.frame(type);
+  table.emit('gravewright:tokens', {});
+  table.emit('gravewright:resources', {module: 'audio', state: {}});
+  await table.advance(200);
+  assert.equal(table.reads, 0);
+  table.emit('gravewright:resources', {module: 'mindmaps', state: {mindmaps: [{id: 'plan'}], canManage: true}});
+  assert.equal(table.shown.at(-1).mindmaps[0].id, 'plan');
+  assert.equal(table.reads, 0);
+});
+
+test('scene access and deleted messages still reload mind maps once per burst', async () => {
+  const table = workspace();
+  table.emit('gravewright:maps', {});
+  table.frame('chat.moderated');
   await table.advance(200);
   assert.equal(table.reads, 1);
-  table.frame('actors.state');
-  await table.advance(200);
-  assert.equal(table.reads, 2);
+});
+
+test('a reconnection subscribes again and one check per minute reads the mind maps', async () => {
+  const table = workspace();
+  table.emit('gravewright:connected');
+  assert.deepEqual(table.subscriptions.map(row => [...row]), [['mindmaps', null]]);
+  assert.deepEqual(table.intervals.map(row => row.ms), [60000]);
+  table.intervals[0].fn();
+  await table.advance(0);
+  assert.equal(table.reads, 1);
 });

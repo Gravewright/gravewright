@@ -1,6 +1,7 @@
 """Post-commit invalidations shared by HTTP, sockets and Python extensions."""
 import logging
 from copy import deepcopy
+from functools import lru_cache
 from uuid import UUID
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
@@ -40,12 +41,40 @@ SHARED_RESOURCES = ('items', 'combat', 'cards', 'audio', 'compendiums')
 PLAYBACK = frozenset({'play', 'pause', 'stop', 'seek', 'volume'})
 
 
+@lru_cache(maxsize=1024)
+def _link_providers(mindmap_id, version, updated_at):
+    """Resource directories one saved mind map links to; the key names its revision."""
+    from gravewright.table.models import MindMap
+    from gravewright.table.resource_links import RESOURCE_KINDS
+    document = MindMap.objects.filter(pk=mindmap_id).values_list('document', flat=True).first() or {}
+    return frozenset(RESOURCE_KINDS[link['kind']]['provider'] for node in document.get('nodes', [])
+                     for link in node.get('links', []) if link.get('kind') in RESOURCE_KINDS)
+
+
+def linked_mindmaps(campaign_id, resource, action):
+    """Whether this commit may change what a mind map shows of its linked resources.
+
+    Links carry each recipient's own label and availability. Campaigns whose mind maps
+    link nothing pay one small query; a token's movement only matters to links whose
+    visibility depends on where the tokens are.
+    """
+    if resource in ('chat', 'dice', 'library'):
+        return False
+    from gravewright.table.models import MindMap
+    providers = frozenset().union(*(_link_providers(*row) for row in MindMap.objects.filter(
+        campaign_id=campaign_id).values_list('pk', 'version', 'updated_at')))
+    if resource == 'tokens' and action in ('move', 'teleport'):
+        return not providers.isdisjoint(('scene', 'audio'))
+    return bool(providers)
+
+
 def refreshes(campaign_id, resource, action, result):
     """Projections that may change when ``resource``/``action`` commits.
 
     What a player sees through doors, walls and lights is personal, so it is not
     listed here: each socket adds tokens and combat when its own sight changed
-    (``sight_changed`` in gravewright/realtime/consumers.py).
+    (``sight_changed`` in gravewright/realtime/consumers.py). Mind maps that link a
+    changed resource are added after the commit (``linked_mindmaps``).
 
     The table is declarative and lives in the core: system packages extend data
     through these generic resources, never through system-specific branches.
@@ -154,8 +183,16 @@ def changed(campaign_id, user_id, resource, action, request_id, result=None):
         if resource == 'tokens' and result.get('teleports'):
             envelope.update(mapId=result['mapId'], teleports=result['teleports'])
         events.append(envelope)
+
+    def publish(event):
+        # Read after commit, so a write never holds the database lock for this question.
+        if (event['type'] == 'room.changes' and 'resources:mindmaps' not in event['refresh']
+                and linked_mindmaps(campaign_id, resource, action)):
+            names = {*event['refresh'], 'resources:mindmaps'}
+            event['refresh'] = [name for name in PROJECTIONS if name in names]
+        send(campaign_id, event)
     for event in events:
-        transaction.on_commit(lambda value=event: send(campaign_id, value), robust=True)
+        transaction.on_commit(lambda value=event: publish(value), robust=True)
 
     def notify_extensions():
         for receiver, response in resource_changed.send_robust(sender=resource, change=change):

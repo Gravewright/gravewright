@@ -80,6 +80,10 @@ flowchart TD
   suíte `gravewright.realtime.tests.test_dispatch_dependencies` compara projeções
   reais antes e depois dos comandos para manter essa tabela completa. Assim, os
   módulos só recebem avisos `api.changed` dos domínios que um commit pode alterar.
+  Os mapas mentais mostram a cada pessoa o próprio rótulo e acesso dos recursos
+  ligados, por isso `dispatch.linked_mindmaps` os inclui em todo envelope que possa
+  mudar um tipo ligado; campanhas sem ligações pagam uma consulta pequena. O navegador
+  não os relê depois de outros quadros, só uma vez por minuto, por segurança.
   Enquanto um socket entrega um envelope, a participação e o acesso à cena do seu
   membro são resolvidos uma vez para todas as projeções
   (`gravewright/campaigns/read_scope.py`), e não uma vez por projeção; nada é

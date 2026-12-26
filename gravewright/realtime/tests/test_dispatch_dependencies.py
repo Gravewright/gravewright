@@ -158,3 +158,49 @@ class DispatchDependencyTests(TransactionTestCase):
         self.run_command('tokens/hidden', lambda: token_services.command(
             self.campaign.pk, self.gm.pk, 'hidden', {'mapId': str(self.scene.pk), 'tokenIds': [str(self.hidden.pk)],
                                                      'hidden': False}, str(uuid.uuid4())))
+
+    def link(self, *references):
+        from gravewright.table.models import MindMap
+        MindMap.objects.all().delete()
+        return MindMap.objects.create(campaign=self.campaign, name='Plan', visibility='players', document={
+            'nodes': [{'id': str(uuid.uuid4()), 'parentId': None, 'label': 'Topic', 'links': list(references)}],
+            'edges': []})
+
+    def move(self, token, x):
+        token.refresh_from_db()
+        return lambda: token_services.command(self.campaign.pk, self.gm.pk, 'move', {
+            'mapId': str(self.scene.pk), 'id': str(token.pk), 'gridX': x, 'gridY': 0,
+            'expectedVersion': token.version}, str(uuid.uuid4()))
+
+    def test_mind_maps_follow_the_resources_they_link(self):
+        """The panel no longer reads after every frame, so the envelope must list it."""
+        item = {'kind': 'item', 'id': str(self.item.pk)}
+        self.link(item)
+        changed, refresh = self.run_command('items/rename-linked', self.resource('items', 'update', {
+            'id': str(self.item.pk), 'name': 'Silk rope', 'version': self.item.version}))
+        self.assertIn('resources:mindmaps', changed)
+        # Movement cannot change a linked item, nor can any commit without links.
+        self.assertNotIn('resources:mindmaps', self.run_command('tokens/move-item-link', self.move(self.token, 4))[1])
+        self.link()
+        self.assertNotIn('resources:mindmaps', self.run_command('items/no-links', self.resource('items', 'update', {
+            'id': str(self.item.pk), 'name': 'Rope', 'version': self.version(Item, self.item.pk)}))[1])
+        # A saved document replaces what was remembered about its links.
+        row = self.link()
+        row.document['nodes'][0]['links'] = [item]
+        row.version += 1
+        row.save()
+        self.assertIn('resources:mindmaps', self.run_command('items/link-added', self.resource('items', 'update', {
+            'id': str(self.item.pk), 'name': 'Old rope', 'version': self.version(Item, self.item.pk)}))[1])
+
+    def test_a_linked_token_leaving_sight_refreshes_the_mind_map(self):
+        from gravewright.maps.models import SceneObject
+        enemy = Token.objects.create(scene=self.scene, actor=Actor.objects.create(
+            campaign=self.campaign, name='Guard', data={}, permissions={'default': 'none'}), grid_x=2)
+        SceneObject.objects.create(scene=self.scene, kind='walls', data={
+            'x1': 256, 'y1': -500, 'x2': 256, 'y2': 1500, 'blocks_sight': True, 'blocks_light': True,
+            'movement_behavior': 'block'})
+        Scene.objects.filter(pk=self.scene.pk).update(
+            settings={**self.scene.settings, 'dynamicLighting': True, 'gridSize': 64})
+        self.link({'kind': 'token', 'id': str(enemy.pk)})
+        _, refresh = self.run_command('tokens/move-token-link', self.move(enemy, 6))
+        self.assertIn('resources:mindmaps', refresh)
