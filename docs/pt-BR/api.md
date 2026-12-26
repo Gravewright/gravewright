@@ -50,7 +50,7 @@ Todo domínio abaixo possui `state(payload = {}, options)` e os métodos listado
 | Domínio | Métodos de comando |
 | --- | --- |
 | `actors` | `create`, `update`, `delete`, `setPermissions`, `saveSheet`, `createFolder`, `updateFolder`, `deleteFolder`, `deleteAsset` |
-| `tokens` | `place`, `move`, `remove`, `duplicate`, `setHidden`, `setVision`, `configure`, `addCondition`, `removeCondition` |
+| `tokens` | `place`, `move`, `remove`, `duplicate`, `setHidden`, `setVision`, `configure`, `addCondition`, `removeCondition`, `setDeathMarker`, `clearDeathMarker` |
 | `maps` | `update`, `move`, `delete`, `activate`, `navigate`, `updateObjects`, `createFolder`, `updateFolder`, `deleteFolder`, `exportUniversalVtt` |
 | `journals` | `resources`, `resolve`, `create`, `update`, `delete`, `move`, `setAccess`, `present`, `createFolder`, `updateFolder`, `moveFolder`, `deleteFolder`, `setStatus`, `setObjective`, `assignCharacters`, `createBoardQuest`, `addQuest`, `removeQuest`, `pinQuest`, `reorderQuests`, `roll`, `reset`, `setPrerequisites`, `restoreRevision`, `restoreDeleted`, `purgeDeleted` |
 | `items` | `create`, `update`, `delete`, `duplicate`, `setPermissions`, `createFolder`, `updateFolder`, `deleteFolder` |
@@ -167,6 +167,47 @@ await table.actors.update(current.id, {
 Mutações geram um UUID `requestId` quando ele não é fornecido. Comandos que usam recibos nativos deduplicam tentativas com o mesmo ID; reutilize-o apenas ao repetir o mesmo comando lógico. Uma nova alteração exige novo ID. `version`/`expectedVersion` desatualizada ainda pode gerar `conflict`. Não presuma idempotência em todos os endpoints: alterações da sala de espera e moderação do chat possuem outras assinaturas de serviço.
 
 `options.signal` cancela operações pendentes. Um contexto descartado resulta em `stale_context`; cancelamento explícito resulta em `cancelled` nas operações com escopo do módulo. Trate `error.code`, não textos traduzidos. Falhas autorizadas dos serviços nativos também podem fornecer uma mensagem em `error.message`; exiba-a como texto pelo Translator. Adaptadores HTTP globais também podem expor erros de transporte/autenticação dos endpoints.
+
+### Marcadores de morte
+
+`api.tokens.deathMarker` mostra uma marca sobre tokens da cena. O núcleo nunca decide que alguém morreu: isso é do mestre, do sistema ou de um módulo, com qualquer regra. O marcador é o único registro da derrota de um token; por isso o combate informa esse token como `defeated` e pula seu turno. Ele fica até ser removido, inclusive depois do fim do combate.
+
+| Chamada | Resultado |
+| --- | --- |
+| `get(tokenIds)` | `{[tokenId]: estado ou null}` dos tokens que quem chama pode ver |
+| `set(tokenIds, options?)` | `{markers, changed}`; `changed` lista os tokens alterados por esta chamada |
+| `clear(tokenIds)` | `{markers, changed}` |
+
+`tokenIds` é um ID ou de 1 a 100 IDs. A chamada vale para todos os tokens ou para nenhum. `set` substitui o estado inteiro: uma opção omitida volta ao padrão. Repetir uma chamada não altera nem anuncia nada. Nenhuma versão é enviada: vale a última chamada.
+
+| Opção | Aceita | Padrão |
+| --- | --- | --- |
+| `icon` | `"icon:<id>"` do [catálogo de ícones](../../gravewright/web/static/gravewright_web/vendor/rpg-icons/catalog.json), `"icon:phosphor/skull-bold"` ou `"asset:<id>"` da biblioteca de mapas da campanha. URLs são recusadas. | A marca que o mestre escolheu para a campanha |
+| `scale` | 0,2 a 1, em relação ao token | `0.6` |
+| `grayscale` | `true` ou `false`; `false` também mantém o brilho do token | `true` |
+| `label` | 1 a 80 caracteres, exibidos como escritos | "Morto" no idioma de cada leitor; o estado guarda `null` |
+
+O estado tem `icon`, `iconUrl`, `scale`, `grayscale` e `label`; as linhas de `tokens.state()` o trazem como `deathMarker`. Jogadores podem lê-lo nos tokens que veem e nunca alterá-lo. Imagens da biblioteca usadas como marca só podem ser lidas por jogadores enquanto um token visível na cena deles as mostrar. Os erros são `invalid_data`, `not_found` (token inexistente, oculto ou de outra campanha), `permission_denied` e `stale_context` (módulo inativo ou outra cena).
+
+`tokens.deathMarker.changed` executa uma vez por token alterado com `{tokenId, sceneId, state, origin, tableId}`; `state` é `null` depois de um `clear`. `origin.type` é `gm`, `system` ou `module`; o mestre também recebe `moduleId`. A origem é informativa: código no navegador do mestre pode usar a sessão dele. O evento só chega a quem pode ler o token, não é reenviado após uma reconexão e não executa quando o mestre troca a marca da campanha. Consulte `get` ou `tokens.state()` para o estado atual.
+
+Um módulo age com a permissão de quem o executa no navegador; portanto, precisa estar ativo na mesa e montado pelo mestre. Os métodos do catálogo por trás destes atalhos são `deathMarkers`, `setDeathMarker` e `clearDeathMarker`.
+
+```javascript
+await api.tokens.deathMarker.set([tokenId], { label: 'Destruído', scale: 0.5 });
+api.events.on('tokens.deathMarker.changed', ({ tokenId, state }) => console.log(tokenId, state));
+```
+
+Em Python, use `api.tokens.death_marker` com `get`, `set` e `clear`. Um sistema passa `system_id` para agir quando a ação de um jogador causou a morte; ele precisa ser o sistema ativo da campanha, e nenhuma rota do navegador aceita esse argumento. O resultado dessa chamada pode incluir tokens ocultos para o jogador: não o devolva ao navegador sem filtrar.
+
+```python
+from api import tokens
+
+tokens.death_marker.set(campaign_id, user_id, [token_id], {"label": "Destruído"},
+                        request_id=request_id, system_id="example.system")
+```
+
+[example.wound-death](../examples/example.wound-death/main.js) é um módulo completo com uma regra própria. É somente código-fonte: nada o instala nem ativa.
 
 ### Descoberta de capacidades e domínios adicionais
 
@@ -558,7 +599,7 @@ maps.layersChanged   journals.changed     items.changed
 combat.changed       cards.changed        audio.changed
 compendiums.changed  chat.changed         chat.message
 table.presence       table.lobbyChanged   clocks.changed   clues.changed
-mindmaps.changed
+mindmaps.changed     tokens.deathMarker.changed
 ```
 
 Assinaturas de mudanças em coleções fazem leitura HTTP autorizada inicialmente, após invalidações correspondentes do socket e na reconexão. Invalidações concorrentes são agrupadas; não representam todas as mutações intermediárias. Callbacks de ator/token/mapa/documento recebem o estado projetado e a identidade da mesa/cena; callbacks de item/combate/cartas/áudio/compêndio/relógio/pista/mapa mental recebem `{module, state, tableId, sceneId?}`. `chat.changed`, `chat.message`, presença e sala de espera encaminham payloads do socket sem ler automaticamente o estado inicial. Consulte esse estado separadamente quando necessário. `chat.changed` traz o histórico visível completo quando ele difere do último que o socket enviou, após uma troca de escopo do chat e após uma mensagem ao vivo; uma atualização de cena que não o altera não envia nada.

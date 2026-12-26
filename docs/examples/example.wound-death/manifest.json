@@ -1,0 +1,10 @@
+{
+  "id": "example.wound-death",
+  "name": "Death by wounds",
+  "version": "1.0.0",
+  "sdk": { "requires": ">=1.0.0 <2.0.0", "tested": "1.0.0" },
+  "entry": "main.js",
+  "description": "Marks a token as dead while it has three conditions named Wound.",
+  "author": "Gravewright contributors",
+  "license": "MIT"
+}

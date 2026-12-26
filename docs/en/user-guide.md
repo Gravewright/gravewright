@@ -167,6 +167,10 @@ for page destinations, unavailable references and player editing.
 
 Browser audio may require a user interaction before playback. If the table stops updating, check connection status and reconnect; refreshing a page reloads authorized state. Module activation changes may require clients to load the new module set before issuing extension calls.
 
+### Mark a token as dead
+
+The GM right-clicks a token and chooses **Mark as dead**, or uses the same action in the initiative list. The token turns grey under a mark, its turn is skipped, and the mark stays after combat ends until **Remove death marker**. Choose the campaign's mark under **Settings > Table > Death marker**.
+
 ## Preserve content
 
 Campaign export/import, cloning and snapshots are built-in features available to authorized users. Full campaign archives include preparation, clocks, clues, mind maps, PDF mapping templates and journal history/trash with their retained files. Portable exports remove user-specific permissions and omit chat; snapshots also preserve access/chat for restoration. Resource-only compendium exports omit preparation and history. These files are not full instance backups. Before restoring a snapshot or replacing campaign contents, use the recovery procedures in [deployment](deployment.md).

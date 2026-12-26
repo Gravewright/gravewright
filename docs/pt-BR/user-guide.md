@@ -173,6 +173,10 @@ pelos jogadores.
 
 Áudio no navegador pode exigir uma interação antes de tocar. Se a mesa parar de atualizar, confira a conexão e reconecte; atualizar a página recarrega o estado autorizado. Mudanças nos módulos ativos podem exigir que clientes carreguem o novo conjunto antes de chamar extensões.
 
+### Marcar um token como morto
+
+O mestre clica com o botão direito no token e escolhe **Marcar como morto**, ou usa a mesma ação na lista de iniciativa. O token fica cinza sob uma marca, seu turno é pulado e a marca permanece depois do combate, até **Remover marcador de morte**. Escolha a marca da campanha em **Configurações > Mesa > Marcador de morte**.
+
 ## Preservar conteúdo
 
 Exportação/importação, clonagem e snapshots são recursos nativos disponíveis a usuários autorizados. Arquivos completos de campanha incluem preparação, relógios, pistas, mapas mentais, modelos de mapeamento PDF e histórico/lixeira dos diários com seus arquivos retidos. Exportações portáteis removem permissões de usuários e omitem chat; snapshots também preservam acesso/chat para restauração. Exportações de recursos para compêndios omitem preparação e histórico. Esses arquivos não são backups completos da instância. Antes de restaurar snapshot ou substituir conteúdo, siga os procedimentos de [implantação](deployment.md).
