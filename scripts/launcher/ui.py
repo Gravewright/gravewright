@@ -109,7 +109,7 @@ class Window:
         elif self.notice:
             self.update_hint.configure(text=update_notice.headline(self.notice, self.settings['language']))
         else:
-            self.update_hint.configure(text=self.t(32))
+            self.update_hint.configure(text='')
         if not self.check_failed and self.notice and self.notice['status'] == 'available' and (
                 update_notice.describe(self.notice, self.settings['language'])[1]):
             self.update_view.configure(text=texts['view'])
@@ -283,7 +283,7 @@ class Window:
         language = ttk.Combobox(panel, values=LANGUAGES, state='readonly')
         language.set(self.settings['language'])
         language.pack(fill='x', pady=(4, 10))
-        ttk.Label(panel, text=self.t(33), wraplength=560).pack(anchor='w', pady=(0, 12))
+        ttk.Label(panel, text=self.t(32), wraplength=560).pack(anchor='w', pady=(0, 12))
         ttk.Label(panel, text=self.t(10)).pack(anchor='w')
         port = ttk.Entry(panel)
         port.insert(0, str(self.settings['port']))

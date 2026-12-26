@@ -41,7 +41,6 @@ LAUNCHER = {
         'Another launcher is open for this installation.',
         'Close',
         'Updates',
-        'Manage updates in the VTT’s Settings.',
         'Language of the launcher and of a new VTT.',
     ],
     'pt-BR': [
@@ -77,7 +76,6 @@ LAUNCHER = {
         'Outro launcher está aberto para esta instalação.',
         'Fechar',
         'Atualizações',
-        'Gerencie as atualizações nas Configurações do VTT.',
         'Idioma do launcher e de um VTT novo.',
     ],
     'es': [
@@ -113,7 +111,6 @@ LAUNCHER = {
         'Ya hay otro launcher abierto para esta instalación.',
         'Cerrar',
         'Actualizaciones',
-        'Gestiona las actualizaciones en la Configuración del VTT.',
         'Idioma del launcher y de un VTT nuevo.',
     ],
 }
