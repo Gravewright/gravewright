@@ -1,11 +1,16 @@
 """Unseen tokens never leave the server, whichever path a member uses to ask."""
+import asyncio
 import json
 import uuid
 
-from django.test import Client, TestCase
+from channels.db import database_sync_to_async as db
+from django.conf import settings
+from django.test import Client, TestCase, TransactionTestCase, override_settings
 
+from gravewright.maps import services as maps
 from gravewright.maps.services import MapError
 from gravewright.realtime import projections
+from gravewright.realtime.tests import test_sockets as sockets
 
 from . import services
 from .test_visibility import SightScene
@@ -62,3 +67,96 @@ class SnapshotTests(SightScene, TestCase):
         self.assertEqual([row["id"] for row in frame["upserts"]["tokens"]], [str(self.unseen.pk)])
         self.assertEqual(frame["upserts"]["tokens"][0]["gridX"], 2)
         self.assertNotIn(6, [row["gridX"] for row in after["tokens"]])
+
+
+@override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"],
+                   CHANNEL_LAYERS={"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}},
+                   ALLOWED_HOSTS=["testserver"])
+class SocketTests(SightScene, TransactionTestCase):
+    """What crosses a real socket when doors, lights and tokens change."""
+    socket = sockets.SocketTests.socket
+
+    def setUp(self):
+        super().setUp()
+        self.cookies, self.sockets = {}, []
+        for user in (self.gm, self.player):
+            client = Client()
+            client.force_login(user)
+            name = settings.SESSION_COOKIE_NAME
+            self.cookies[user.pk] = f"{name}={client.cookies[name].value}".encode()
+        self.door = self.wall(3, kind="door")
+        self.unseen = self.enemy(5)
+
+    async def joined(self, user):
+        socket = self.socket(user)
+        self.assertTrue((await socket.connect(timeout=5))[0])
+        for kind, payload in (("maps.layers", {"mapId": str(self.scene.pk)}), ("tokens.sync", {"mapId": str(self.scene.pk)}),
+                              ("resources.sync", {"module": "combat", "sceneId": str(self.scene.pk)})):
+            await socket.send_json_to({"type": kind, "payload": payload})
+        return socket, await self.collect(socket)
+
+    async def collect(self, socket, seconds=.8):
+        frames, end = [], asyncio.get_running_loop().time() + seconds
+        while asyncio.get_running_loop().time() < end:
+            if await socket.receive_nothing(timeout=.05, interval=.01):
+                continue
+            message = await socket.receive_json_from(timeout=1)
+            if message["type"] == "session.ping":
+                await socket.send_json_to({"type": "session.pong"})
+            else:
+                frames.append(message)
+        return frames
+
+    def map_command(self, area, action, **data):
+        return maps.command(self.campaign.pk, self.gm.pk, "objects", {
+            "mapId": str(self.scene.pk), "area": area, "action": action, "data": data}, uuid.uuid4())
+
+    def token_command(self, action, data, user=None):
+        return services.command(self.campaign.pk, (user or self.gm).pk, action,
+                                {"mapId": str(self.scene.pk), **data}, uuid.uuid4())
+
+    def holds(self, frames, token):
+        return str(token.pk) in json.dumps(frames)
+
+    async def test_a_door_reveals_and_removes_the_token_behind_it(self):
+        socket, first = await self.joined(self.player)
+        try:
+            self.assertFalse(self.holds(first, self.unseen))
+            await db(self.map_command)("walls", "door", wall_id=str(self.door.pk), door_state="open")
+            opened = [f["payload"] for f in await self.collect(socket) if f["type"] == "tokens.state"]
+            self.assertEqual([row["id"] for row in opened[0]["upserts"]["tokens"]], [str(self.unseen.pk)])
+            await db(self.map_command)("walls", "door", wall_id=str(self.door.pk), door_state="closed")
+            closed = [f["payload"] for f in await self.collect(socket) if f["type"] == "tokens.state"]
+            self.assertEqual(closed[0]["removes"]["tokens"], [str(self.unseen.pk)])
+            await db(self.token_command)("move", {"id": str(self.unseen.pk), "gridX": 6, "gridY": 1,
+                                                  "expectedVersion": self.unseen.version})
+            self.assertFalse(self.holds(await self.collect(socket), self.unseen))
+        finally:
+            await socket.disconnect()
+
+    async def test_scene_darkness_and_reconnection_follow_the_same_rule(self):
+        socket, _ = await self.joined(self.player)
+        try:
+            await db(self.map_command)("lighting", "update", mode="dynamic", darkness=1, lights_out=False,
+                                      remember_exploration=False, restrict_gm_movement=False)
+            self.assertTrue(self.holds(await self.collect(socket), self.unseen))
+            await db(self.map_command)("lighting", "update", mode="dynamic", darkness=1, lights_out=True,
+                                      remember_exploration=False, restrict_gm_movement=False)
+            removed = [f["payload"] for f in await self.collect(socket) if f["type"] == "tokens.state"]
+            self.assertEqual(removed[0]["removes"]["tokens"], [str(self.unseen.pk)])
+        finally:
+            await socket.disconnect()
+        socket, again = await self.joined(self.player)
+        await socket.disconnect()
+        self.assertFalse(self.holds(again, self.unseen))
+        self.assertTrue(self.holds(again, self.token))
+
+    async def test_the_gm_is_warned_while_the_protection_is_off_and_players_are_not(self):
+        with override_settings(TOKEN_SIGHT_ENABLED=False):
+            for user, expected in ((self.gm, ["off"]), (self.player, [])):
+                socket, frames = await self.joined(user)
+                await socket.disconnect()
+                self.assertEqual([f["payload"]["status"] for f in frames if f["type"] == "tokens.sight"], expected)
+        socket, frames = await self.joined(self.gm)
+        await socket.disconnect()
+        self.assertNotIn("tokens.sight", [f["type"] for f in frames])

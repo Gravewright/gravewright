@@ -43,6 +43,10 @@ PLAYBACK = frozenset({'play', 'pause', 'stop', 'seek', 'volume'})
 def refreshes(campaign_id, resource, action, result):
     """Projections that may change when ``resource``/``action`` commits.
 
+    What a player sees through doors, walls and lights is personal, so it is not
+    listed here: each socket adds tokens and combat when its own sight changed
+    (``sight_changed`` in gravewright/realtime/consumers.py).
+
     The table is declarative and lives in the core: system packages extend data
     through these generic resources, never through system-specific branches.
     """

@@ -939,6 +939,7 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
                 self.seen_drag = {}
             # Audio and combat do not depend on the token subscription: recomputing
             # them here only repeated work (their own resources.sync delivers them).
+            await self.sight_changed()
             await self.room_tokens({"refresh_audio": False, "refresh_combat": False})
             await self.api_changed("audio")
             await self.api_changed("combat")
@@ -1118,8 +1119,39 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
         with read_scope.scope():
             await self.deliver_projections(refresh, event)
 
+    async def sight_changed(self):
+        """Whether this player's visible tokens differ from the last delivery.
+
+        A door, wall, light or movement changes what each player sees, which no
+        envelope can list: the answer is personal. Tokens and combat follow it. The
+        GM sees every token and only learns whether the protection is working.
+        """
+        map_id = getattr(self, "token_map_id", None) or getattr(self, "map_layer_id", None)
+        if self.member.role == "gm":
+            await self.token_sight_status()
+            return False
+        if not map_id:
+            return False
+
+        def read():
+            who = maps.member(self.campaign_id, self.user_id)
+            return visibility.allowed(maps.scene(map_id, who), who)
+        try:
+            visible = await self.read_projection(read)
+        except (maps.MapError, journals.JournalError):
+            return False
+        if visible is projection_reads.DENIED:
+            return False
+        previous = getattr(self, "sight", None)
+        self.sight = (map_id, visible)
+        return visible != (previous[1] if previous and previous[0] == map_id else None)
+
     async def deliver_projections(self, refresh, event):
         checked = False
+        if "maps.layers" in refresh or "tokens" in refresh:
+            if await self.sight_changed():
+                refresh = [name for name in dispatch.PROJECTIONS
+                           if name in refresh or name in ("tokens", "resources:combat")]
         for name in refresh:
             if name.startswith("resources:"):
                 if not checked:
@@ -1379,6 +1411,8 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
             return
         async with self.projection("maps.layers"):
             await self.deliver_map_layers(self.api_changed)
+        if await self.sight_changed():
+            await self.room_tokens({'refresh_audio': False})
         if event.get('refresh_audio', True):
             await self.room_resources({'module':'audio'})
 
