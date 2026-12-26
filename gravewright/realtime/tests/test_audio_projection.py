@@ -1,8 +1,10 @@
 """Audio transport deltas retain clocks, playback and recipient-specific catalogs."""
 
 import uuid
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 from asgiref.sync import async_to_sync
+from django.db.models import F
 from django.test import TestCase, override_settings
 from gravewright.audio.models import Track, Playlist, Playback
 from gravewright.campaigns.models import Membership
@@ -48,6 +50,26 @@ class AudioResourceDeltaTests(TestCase):
         self.assertNotIn('playlists', second['state'])
         self.assertNotIn('upserts', second['state'])
         self.assertEqual(projections.apply(before, second['state']), after)
+
+    def test_a_player_is_not_sent_a_clock_that_moved_alone(self):
+        sound = Track.objects.create(campaign=self.campaign, name='Rain', duration=60, loop=True)
+        playing = {'trackId': str(sound.pk), 'status': 'playing', 'position': 0, 'startedAt': 100,
+                   'loop': True, 'volume': .7, 'playId': 'one'}
+        row = Playback.objects.create(scene=self.scene, data={'ambient': [playing]})
+        for user, role, frames in ((self.player, 'player', 1), (self.gm, 'gm', 2)):
+            with self.subTest(role=role):
+                consumer = self.consumer()
+                consumer.member = SimpleNamespace(role=role)
+                _, before = self.deliver(consumer, user, at=100)
+                self.deliver(consumer, user, at=103)
+                self.assertEqual(consumer.emit.await_count, frames)
+                Playback.objects.filter(pk=row.pk).update(
+                    version=F('version') + 1, data={'ambient': [{**playing, 'startedAt': 90}]})
+                frame, after = self.deliver(consumer, user, at=106)
+                self.assertEqual(consumer.emit.await_count, frames + 1)
+                self.assertEqual(frame['state']['serverTime'], 106)
+                if role == 'player':  # The delta starts from the state the browser kept.
+                    self.assertEqual(projections.apply(before, frame['state']), after)
 
     def test_source_change_removes_player_tracks_without_exposing_gm_library(self):
         self.scene.visibility = 'players'

@@ -11,6 +11,7 @@ from django.test import Client, TransactionTestCase, override_settings
 from django.db import transaction
 
 from gravewright.accounts.models import User
+from gravewright.audio.models import Playback, Track
 from gravewright.campaigns.models import Campaign, Membership
 from gravewright.maps.models import Broadcast, Scene, SceneObject
 from gravewright.realtime.consumers import TableConsumer
@@ -122,6 +123,10 @@ class SceneUpdatePriorityTests(TransactionTestCase):
             await next_event("api.changed")  # This subscription's notice follows its state.
             arrival = await db(SceneObject.objects.create)(scene=self.scene, kind="images",
                                                            data={"name": "Arrival", "layer": "image-layer"})
+            sound = await db(Track.objects.create)(campaign=self.campaign, name="Rain", duration=60, loop=True)
+            await db(Playback.objects.create)(scene=self.scene, data={"ambient": [{
+                "trackId": str(sound.pk), "status": "playing", "position": 0, "startedAt": 0,
+                "loop": True, "volume": .5, "playId": "one"}]})
             with patch.object(TableConsumer, "deliver_resource", refresh):
                 await db(changed)(self.campaign.pk, self.gm.pk, "maps", "objects", uuid.uuid4())
                 await asyncio.wait_for(refreshing.wait(), timeout=3)

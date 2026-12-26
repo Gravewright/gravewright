@@ -10,6 +10,7 @@ from django.test import Client, TestCase, TransactionTestCase, override_settings
 
 from gravewright.actors import services as actors
 from gravewright.actors.models import Asset
+from gravewright.audio.models import Playback, Track
 from gravewright.journals.services import member
 from gravewright.maps import services as maps
 from gravewright.maps.models import MapAsset
@@ -164,6 +165,34 @@ class SocketTests(SightScene, TransactionTestCase):
 
     def holds(self, frames, token):
         return str(token.pk) in json.dumps(frames)
+
+    async def test_an_unseen_movement_reaches_the_player_in_no_form(self):
+        sound = await db(Track.objects.create)(campaign=self.campaign, name="Rain", duration=60, loop=True)
+        playing = {"trackId": str(sound.pk), "status": "playing", "position": 0, "startedAt": 0,
+                   "loop": True, "volume": .5, "playId": "one"}
+        await db(Playback.objects.create)(scene=self.scene, data={"ambient": [playing]})
+        moves, received = {}, {}
+        for user in (self.gm, self.player):
+            socket, _ = await self.joined(user)
+            try:
+                await socket.send_json_to({"type": "api.watch", "payload": {}})
+                await socket.send_json_to({"type": "resources.sync", "payload": {
+                    "module": "audio", "sceneId": str(self.scene.pk)}})
+                await self.collect(socket)
+                await db(self.unseen.refresh_from_db)()
+                await db(self.token_command)("move", {"id": str(self.unseen.pk), "gridX": 5, "gridY": self.unseen.grid_y + 1,
+                                                      "expectedVersion": self.unseen.version})
+                received[user.pk] = await self.collect(socket)
+                await db(self.token.refresh_from_db)()
+                await db(self.token_command)("move", {"id": str(self.token.pk), "gridX": 1, "gridY": self.token.grid_y + 1,
+                                                      "expectedVersion": self.token.version})
+                moves[user.pk] = [f["payload"]["domain"] for f in await self.collect(socket) if f["type"] == "api.changed"]
+            finally:
+                await socket.disconnect()
+        self.assertEqual(received[self.player.pk], [])
+        self.assertIn("tokens", [f["payload"].get("domain") for f in received[self.gm.pk]])
+        # A movement the player does see still notifies the modules.
+        self.assertIn("tokens", moves[self.player.pk])
 
     async def test_a_door_reveals_and_removes_the_token_behind_it(self):
         socket, first = await self.joined(self.player)

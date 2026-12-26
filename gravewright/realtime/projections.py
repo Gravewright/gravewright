@@ -13,6 +13,25 @@ import json
 DELTA_KEYS = {"tokens.state": "mapId", "maps.layers": "sceneId"}
 
 
+# What emit_projection answers when the browser already has the projection. It is true:
+# the browser is up to date.
+UNCHANGED = "unchanged"
+
+
+def without_clocks(audio):
+    """An audio projection without the values that advance by themselves.
+
+    Every playback command also raises a version, so two projections that are equal
+    here differ only in when they were read.
+    """
+    score, playback = audio.get("score") or {}, audio.get("playback") or {}
+    return {**{key: value for key, value in audio.items() if key != "serverTime"},
+            "score": {key: value for key, value in score.items() if key not in ("serverTime", "position")},
+            "playback": {**playback, "ambient": [
+                {key: value for key, value in row.items() if key not in ("position", "startedAt")}
+                for row in playback.get("ambient", [])]}}
+
+
 def canonical(value):
     return json.dumps(value, sort_keys=True, separators=(",", ":"), default=str)
 

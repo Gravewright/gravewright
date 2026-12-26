@@ -695,6 +695,8 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
     async def emit_projection(self, kind, key, payload):
         """Send only what this socket does not have yet; False when it was too large.
 
+        Answers projections.UNCHANGED, which is true, when there was nothing to send.
+
         An identical projection sends nothing. Tokens, map layers and audio send
         deltas computed from the recipient's own complete projection; the first
         projection after a subscription, scene change or resync is sent whole.
@@ -728,6 +730,12 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
                 changes = projections.delta(kind, old_state, state, identity='sceneId',
                                             previous_fields=old_fields, current_fields=fields)
                 frame = {**payload, 'state': changes} if changes else None
+                if (frame and getattr(getattr(self, 'member', None), 'role', None) not in (None, 'gm')
+                        and projections.without_clocks(old_state) == projections.without_clocks(state)):
+                    # The clock alone would tell a player that something unseen happened.
+                    # Keep the state this browser has, so the next frame carries the time.
+                    self.sent_projections[(kind, key)] = previous
+                    frame = None
         elif kind in projections.DELTA_KEYS:
             # Deltas compare field by field, so they keep the projection itself.
             self.sent_projections[(kind, key)] = payload
@@ -739,7 +747,7 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
             self.sent_projections[(kind, key)] = text
             frame = None if text == previous else payload
         if frame is None:
-            return True
+            return projections.UNCHANGED
         if not await self.emit(kind, frame):
             # Nothing reached the browser, which keeps what it had: send the next one whole.
             self.sent_projections.pop((kind, key), None)
@@ -1067,18 +1075,22 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
                 },
             )
 
-    async def notify_api(self, domain, scene_id=None, state_only=False):
+    async def notify_api(self, domain, scene_id=None, state_only=False, unchanged=False):
         # No documents cross this invalidation boundary. ``scene_id`` names the scene
         # whose projection this socket was just brought up to date with, so the page can
         # share what it already holds. Without it, the browser reads a fresh projection
         # using its own authorized API context.
         # ``state_only`` lets a module that already has that projection skip the notice.
+        # A commit that brought this player nothing new is not announced either: the notice
+        # alone would tell that something unseen moved. The GM sees every change.
         # Envelope deliveries authorize before calling this.
+        if state_only and unchanged and self.member.role != 'gm':
+            return
         if getattr(self, 'api_watching', False):
             await self.emit('api.changed', {'domain': domain, **({'sceneId': scene_id} if scene_id else {}),
                                             **({'stateOnly': True} if scene_id and state_only else {})})
 
-    async def api_changed(self, domain, scene_id=None):
+    async def api_changed(self, domain, scene_id=None, unchanged=False):
         # Single-event deliveries recheck access before each notification.
         if getattr(self, 'api_watching', False) and await self.authorized():
             await self.notify_api(domain, scene_id)
@@ -1221,7 +1233,7 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
             await self.room_resources({'module':'combat'})
 
     async def deliver_tokens(self, event, notify=None):
-        held = None  # The scene whose projection the page now holds.
+        held = sent = None  # The scene whose projection the page now holds.
         if getattr(self, "token_map_id", None):
             try:
                 projection = await self.read_projection(
@@ -1231,7 +1243,8 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
                     return
                 if event.get("mapId") == projection["mapId"]:
                     projection.update(tokens.teleport_metadata(projection["tokens"], event.get("teleports")))
-                if await self.emit_projection("tokens.state", projection["mapId"], projection):
+                sent = await self.emit_projection("tokens.state", projection["mapId"], projection)
+                if sent:
                     held = projection["mapId"]
             except maps.MapError, journals.JournalError:
                 if not await self.authorized():
@@ -1239,7 +1252,7 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
                 self.forget_projections("tokens.state")
                 await self.emit("tokens.state", {"mapId": self.token_map_id, "tokens": []})
                 self.token_map_id = None
-        await (notify or self.notify_api)('tokens', held)
+        await (notify or self.notify_api)('tokens', held, unchanged=sent == projections.UNCHANGED)
 
     async def end_drag(self, phase):
         packet = getattr(self, "drag_packet", None)
@@ -1440,18 +1453,19 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
             scene = maps.scene(self.map_layer_id, who)
             return layer_state(scene, who)
 
-        held = None
+        held = sent = None
         if getattr(self, "map_layer_id", None):
             try:
                 state = await self.read_projection(self.with_sight(self.map_layer_id, read))
                 if state is projection_reads.DENIED:
                     return
-                if await self.emit_projection("maps.layers", state["sceneId"], state):
+                sent = await self.emit_projection("maps.layers", state["sceneId"], state)
+                if sent:
                     held = state["sceneId"]
             except maps.MapError, journals.JournalError:
                 self.forget_projections("maps.layers")
                 self.map_layer_id = None
-        await (notify or self.notify_api)('maps.layers', held)
+        await (notify or self.notify_api)('maps.layers', held, unchanged=sent == projections.UNCHANGED)
 
     async def room_maps(self, event):
         if await self.authorized():
@@ -1616,11 +1630,15 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
 
     async def deliver_resource(self, area, notify=None, recheck=False):
         # The notice follows the projection, so a module reads what the page received.
-        held = await self.send_resource(area, recheck)
-        await (notify or self.notify_api)(area, held)
+        held, unchanged = await self.send_resource(area, recheck) or (None, False)
+        await (notify or self.notify_api)(area, held, unchanged=unchanged)
 
     async def send_resource(self, area, recheck):
-        """Send one subscribed resource; the scene of a combat state the page now holds."""
+        """Send one subscribed resource.
+
+        Answers the scene of a combat state the page now holds, and whether the browser
+        already had this state.
+        """
         from gravewright.table import domain
         if area not in getattr(self,'table_modules',{}) or (recheck and not await self.authorized()):return
         scene_id=self.table_modules[area]
@@ -1630,10 +1648,11 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
                    else await db(domain.state)(*args))
             if value is projection_reads.DENIED:
                 return
-            if not await self.emit_projection('resources.state',(area,scene_id),{'module':area,'sceneId':scene_id,'state':value}):
+            sent=await self.emit_projection('resources.state',(area,scene_id),{'module':area,'sceneId':scene_id,'state':value})
+            if not sent:
                 await self.emit('resources.state',{'module':area,'sceneId':scene_id,'state':{},'unavailable':True,'code':'too_large'})
-            elif area=='combat':
-                return scene_id
+            else:
+                return (scene_id if area=='combat' else None), sent==projections.UNCHANGED
         except (maps.MapError,journals.JournalError):
             if area in ('audio','combat') and not await self.authorized():
                 return
