@@ -2,7 +2,7 @@
 import { ExploredTerrain } from "./explored-terrain.js";
 import { tileBlobCache } from "../model/tile-blob-cache.js";
 import "/static/gravewright_maps/vendor/pixi.js";
-import { Assets, Container, Graphics, Mesh, MeshGeometry, Sprite, Text, Texture } from "/static/gravewright_maps/vendor/pixi.js";
+import { Assets, ColorMatrixFilter, Container, Graphics, Mesh, MeshGeometry, Sprite, Text, Texture } from "/static/gravewright_maps/vendor/pixi.js";
 import { createPixiApplication } from "./pixi-application.js";
 import * as engine from "/static/gravewright_maps/vendor/pixi.js";
 import { BOARD_STACK } from "../model/board-renderer.js";
@@ -20,6 +20,8 @@ function initials(label) {
 }
 var PixiBoardRenderer = class {
   #application;
+  #markerTextures = /* @__PURE__ */ new Map();
+  #deathFilter;
   /** Carries the viewport: everything drawn lives inside it, in map coordinates. */
   #world = new Container();
   #tiles = new Container();
@@ -293,6 +295,10 @@ var PixiBoardRenderer = class {
     this.#wantedPieces = /* @__PURE__ */ new Map();
     for (const key of [...this.#pieces.keys()])
       this.#releasePiece(key);
+    for (const texture of this.#markerTextures.values())
+      texture.destroy(true);
+    this.#markerTextures.clear();
+    this.#deathFilter?.destroy();
     for (const { layer } of [...this.#layers.values()])
       layer.dispose();
     try {
@@ -388,13 +394,17 @@ var PixiBoardRenderer = class {
       stroke: { color: PIECE_GROUND, width: 2, join: "round" }
     } });
     label.anchor.set(0.5, 0);
-    root.addChild(ring, art, details, conditions, label);
+    const marker = new Sprite(Texture.EMPTY);
+    marker.anchor.set(0.5);
+    marker.visible = false;
+    root.addChild(ring, art, marker, details, conditions, label);
     const view = {
       root,
       ring,
       details,
       conditions,
       art,
+      marker,
       label,
       geometry,
       teleportVersion: piece.teleportVersion ?? 0,
@@ -429,7 +439,15 @@ var PixiBoardRenderer = class {
       view.art.style.fill = piece.accent;
       view.art.text = initials(piece.label);
     }
-    view.label.text = piece.label + (piece.hovered && piece.conditions?.length ? "\n" + piece.conditions.slice(0, 4).map((c) => c.label).join(", ").slice(0, 100) : "");
+    const death = piece.deathMarker;
+    const texture = death?.art ? this.#markerTexture(death.art) : void 0;
+    view.marker.visible = !!texture;
+    if (texture) {
+      view.marker.texture = texture;
+      view.marker.scale.set(Math.min(piece.size, piece.height ?? piece.size) * death.scale / texture.width);
+    }
+    view.art.filters = death?.grayscale ? [this.#deadFilter()] : [];
+    view.label.text = piece.label + (death && piece.hovered ? "\n" + death.label : "") + (piece.hovered && piece.conditions?.length ? "\n" + piece.conditions.slice(0, 4).map((c) => c.label).join(", ").slice(0, 100) : "");
     view.label.style.fontSize = piece.size * 0.24;
     view.label.style.lineHeight = piece.size * 0.32;
     const topBar = piece.bars?.bar_1?.max > 0;
@@ -443,10 +461,6 @@ var PixiBoardRenderer = class {
     const details = view.details.clear();
     if (piece.combat?.is_current)
       details.ellipse(0, 0, radius + 6, radiusY + 6).stroke({ width: 3, color: "#e9c46a" });
-    if (piece.combat?.defeated) {
-      const r = radius * 0.55;
-      details.moveTo(-r, -r).lineTo(r, r).moveTo(r, -r).lineTo(-r, r).stroke({ width: 4, color: "#e77c7c" });
-    }
     ["bar_1", "bar_2"].forEach((slot) => {
       const bar = piece.bars?.[slot];
       if (!(bar?.max > 0))
@@ -484,6 +498,24 @@ var PixiBoardRenderer = class {
       more.position.set(radius + 3, -radiusY - 13);
       view.conditions.addChild(more);
     }
+  }
+  /** One texture per prepared mark, shared by every piece that shows it. */
+  #markerTexture(art) {
+    let texture = this.#markerTextures.get(art);
+    if (!texture) {
+      texture = Texture.from({ resource: art, autoGenerateMipmaps: true }, true);
+      this.#markerTextures.set(art, texture);
+    }
+    return texture;
+  }
+  /** Grey and slightly dark; filtering the art alone leaves the mark and name in full color. */
+  #deadFilter() {
+    if (!this.#deathFilter) {
+      this.#deathFilter = new ColorMatrixFilter({ resolution: this.#application.renderer.resolution });
+      this.#deathFilter.desaturate();
+      this.#deathFilter.brightness(0.75, true);
+    }
+    return this.#deathFilter;
   }
   /**
    * Piece art keeps going through the asset cache rather than this renderer's own fetch: it comes

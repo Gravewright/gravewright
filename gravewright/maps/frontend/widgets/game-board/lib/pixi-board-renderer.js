@@ -5,7 +5,7 @@ import { tileBlobCache } from "../model/tile-blob-cache.js";
 // generators for polyfills that do the same work without eval, so the policy stays strict. It must
 // be imported before any renderer is created.
 import "pixi.js/unsafe-eval";
-import { Assets, Container, Graphics, Mesh, MeshGeometry, Sprite, Text, Texture } from "pixi.js";
+import { Assets, ColorMatrixFilter, Container, Graphics, Mesh, MeshGeometry, Sprite, Text, Texture } from "pixi.js";
 import { createPixiApplication } from './pixi-application.js';
 // The whole namespace, because a contributed layer needs the engine's constructors and must not
 // bring its own copy of them: a second Pixi shares no classes and no renderer with this one.
@@ -36,6 +36,8 @@ function initials(label) {
 }
 export class PixiBoardRenderer {
     #application;
+    #markerTextures = new Map();
+    #deathFilter;
     /** Carries the viewport: everything drawn lives inside it, in map coordinates. */
     #world = new Container();
     #tiles = new Container();
@@ -309,6 +311,10 @@ export class PixiBoardRenderer {
         this.#wantedPieces = new Map();
         for (const key of [...this.#pieces.keys()])
             this.#releasePiece(key);
+        for (const texture of this.#markerTextures.values())
+            texture.destroy(true);
+        this.#markerTextures.clear();
+        this.#deathFilter?.destroy();
         // A contributed layer cannot outlive the surface it was drawn on.
         for (const { layer } of [...this.#layers.values()])
             layer.dispose();
@@ -418,9 +424,13 @@ export class PixiBoardRenderer {
             align: "center", stroke: { color: PIECE_GROUND, width: 2, join: "round" },
         } });
         label.anchor.set(.5, 0);
-        root.addChild(ring, art, details, conditions, label);
+        // Above the art and below bars, badges and the name; the art alone rotates.
+        const marker = new Sprite(Texture.EMPTY);
+        marker.anchor.set(.5);
+        marker.visible = false;
+        root.addChild(ring, art, marker, details, conditions, label);
         const view = {
-            root, ring, details, conditions, art, label, geometry,
+            root, ring, details, conditions, art, marker, label, geometry,
             teleportVersion: piece.teleportVersion ?? 0,
             ...(piece.imageUrl ? { imageUrl: piece.imageUrl } : {}),
             ...(piece.imageUrl && texture ? { retainedImageUrl: piece.imageUrl } : {}),
@@ -455,7 +465,15 @@ export class PixiBoardRenderer {
             view.art.style.fill = piece.accent;
             view.art.text = initials(piece.label);
         }
-        view.label.text = piece.label + (piece.hovered && piece.conditions?.length ? '\n' + piece.conditions.slice(0, 4).map(c => c.label).join(', ').slice(0, 100) : '');
+        const death = piece.deathMarker;
+        const texture = death?.art ? this.#markerTexture(death.art) : undefined;
+        view.marker.visible = !!texture;
+        if (texture) {
+            view.marker.texture = texture;
+            view.marker.scale.set(Math.min(piece.size, piece.height ?? piece.size) * death.scale / texture.width);
+        }
+        view.art.filters = death?.grayscale ? [this.#deadFilter()] : [];
+        view.label.text = piece.label + (death && piece.hovered ? '\n' + death.label : '') + (piece.hovered && piece.conditions?.length ? '\n' + piece.conditions.slice(0, 4).map(c => c.label).join(', ').slice(0, 100) : '');
         view.label.style.fontSize = piece.size * .24;
         view.label.style.lineHeight = piece.size * .32;
         const topBar = piece.bars?.bar_1?.max > 0;
@@ -469,10 +487,6 @@ export class PixiBoardRenderer {
         const details = view.details.clear();
         if (piece.combat?.is_current)
             details.ellipse(0, 0, radius + 6, radiusY + 6).stroke({ width: 3, color: '#e9c46a' });
-        if (piece.combat?.defeated) {
-            const r = radius * .55;
-            details.moveTo(-r, -r).lineTo(r, r).moveTo(r, -r).lineTo(-r, r).stroke({ width: 4, color: '#e77c7c' });
-        }
         ['bar_1', 'bar_2'].forEach((slot) => {
             const bar = piece.bars?.[slot];
             if (!(bar?.max > 0))
@@ -513,6 +527,25 @@ export class PixiBoardRenderer {
             more.position.set(radius + 3, -radiusY - 13);
             view.conditions.addChild(more);
         }
+    }
+    /** One texture per prepared mark, shared by every piece that shows it. */
+    #markerTexture(art) {
+        let texture = this.#markerTextures.get(art);
+        if (!texture) {
+            // Mipmaps keep the mark legible when the board is zoomed out.
+            texture = Texture.from({ resource: art, autoGenerateMipmaps: true }, true);
+            this.#markerTextures.set(art, texture);
+        }
+        return texture;
+    }
+    /** Grey and slightly dark; filtering the art alone leaves the mark and name in full color. */
+    #deadFilter() {
+        if (!this.#deathFilter) {
+            this.#deathFilter = new ColorMatrixFilter({ resolution: this.#application.renderer.resolution });
+            this.#deathFilter.desaturate();
+            this.#deathFilter.brightness(.75, true);
+        }
+        return this.#deathFilter;
     }
     /**
      * Piece art keeps going through the asset cache rather than this renderer's own fetch: it comes

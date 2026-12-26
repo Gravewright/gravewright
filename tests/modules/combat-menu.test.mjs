@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
-const source = readFileSync(new URL('../../gravewright/table/static/gravewright_table/combat-panel.js', import.meta.url), 'utf8').replace(/^import .*;\n/, '');
+const source = readFileSync(new URL('../../gravewright/table/static/gravewright_table/combat-panel.js', import.meta.url), 'utf8').replace(/^import .*;\n/gm, '');
 
 class Events {
   listeners = new Map();

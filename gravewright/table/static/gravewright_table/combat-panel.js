@@ -1,4 +1,5 @@
 import { createTranslator } from '/static/gravewright_modules/i18n.js';
+import { markerImage, markerLabel } from '/static/gravewright_tokens/death-marker-art.js';
 const translator = createTranslator();
 (function () {
     let activeMenu, menuSequence = 0;
@@ -222,8 +223,9 @@ const translator = createTranslator();
             wrap.appendChild(el("span", "gw-combat-combatant__initial", initial));
         }
         if (combatant.defeated) {
-            const defeated=icon('ph-skull');
+            const defeated = markerImage(combatant.death_marker, wrap.ownerDocument);
             defeated.classList.add('gw-combat-combatant__defeated-icon');
+            defeated.alt = defeated.title = markerLabel(combatant.death_marker, translator.t);
             wrap.appendChild(defeated);
         }
         return wrap;

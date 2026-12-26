@@ -235,6 +235,9 @@ combat?.addEventListener('click',async e=>{const b=e.target.closest('[data-comba
  if(action==='combatants/add-selected'){for(const id of [...(window.gravewrightTokenSelection||[])])await command('combat','add',{tokenId:id,version:states.combat?.version||0});return;}
  if(action==='token/sheet'){const token=(window.gravewrightTokenState?.tokens||[]).find(t=>t.id===b.dataset.tokenId);if(token)window.gravewrightActors.open(token.actorId,token);return;}
  if(action==='token/focus'){window.dispatchEvent(new CustomEvent('gravewright:focus-token',{detail:{id:b.dataset.tokenId}}));return;}
+ if(action==='flags/defeated'){const entry=states.combat?.combatants.find(row=>row.id===tokenId);
+  // A token's defeat is its death marker; only a participant without a token keeps a combat flag.
+  if(entry?.token_id){const marker=gravewright.tokens.deathMarker;await(b.dataset.value==='1'?marker.set(entry.token_id):marker.clear(entry.token_id));await refresh('combat');return;}}
  const actions={end:'stop',start:'start','turn/next':'next','turn/previous':'previous','round/next':'next-round','round/previous':'previous-round','turn/set':'set-turn','order/up':'order-up','order/down':'order-down','combatants/remove':'remove','initiative/roll-all':'roll','initiative/roll-npcs':'roll','initiative/roll-missing':'roll','initiative/roll-one':'roll','flags/hidden':'toggle','flags/defeated':'toggle'};
  await command('combat',actions[action],{...combatantIdentity(tokenId),scope:action.startsWith('initiative/roll-')?action.slice('initiative/roll-'.length):undefined,version:states.combat?.version||0,...action==='flags/hidden'?{hidden:b.dataset.value==='1'}:{},...action==='flags/defeated'?{defeated:b.dataset.value==='1'}:{}});
  }catch(error){notify('combat',error);}});

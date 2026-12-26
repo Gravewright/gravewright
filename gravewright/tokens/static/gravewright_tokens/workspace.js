@@ -7,6 +7,7 @@ import { clone, icon, context } from "/static/gravewright_actors/workspace.js";
 import { openSheet } from "/static/gravewright_actors/sheet.js";
 import { openPermissions } from '/static/gravewright_table/permissions.js';
 import { quickControls, conditionLayout, conditionTooltip, conditionDurationFields } from './quick-controls.js';
+import { markerArt, markerLabel } from './death-marker-art.js';
 import { attachTokenConditionsSurfaces } from './conditions-surface.js';
 export function createTokens(surface, board, map, gm, initial) {
   const translator = createTranslator(), text = (key, params) => translator.t(key, params);
@@ -416,6 +417,14 @@ export function createTokens(surface, board, map, gm, initial) {
               encounter = await gravewright.combat.add({sceneId: map.id, tokenId, version: encounter.version});
             }
           }, v.busy);
+          const marked = v.selection.every(token => token.deathMarker);
+          item(marked ? 'ArrowCounterClockwise' : 'Skull', text(marked ? 'Remove death marker' : 'Mark as dead'), async () => {
+            const {gravewright} = await import('/static/gravewright_modules/frontend-api.js');
+            // Already marked tokens keep the mark a module or the GM gave them.
+            const ids = marked ? selectedIds : v.selection.filter(token => !token.deathMarker).map(token => token.id);
+            try { await gravewright.tokens.deathMarker[marked ? 'clear' : 'set'](ids); }
+            catch { setStatus('Could not change the death marker.', true); }
+          }, v.busy);
           if (v.selection.length === 1)
             item('UsersThree', 'Permissions', () => openPermissions('tokens', t.id));
           item(
@@ -536,7 +545,7 @@ export function createTokens(surface, board, map, gm, initial) {
         fill: "transparent",
         role: "button",
         tabindex: 0,
-        "aria-label": "Token: " + t.name,
+        "aria-label": "Token: " + t.name + (t.deathMarker ? ", " + markerLabel(t.deathMarker, text) : ""),
         "aria-pressed": String(v.selected.includes(t.id)),
       });
       r.onkeydown = (e) => {
@@ -762,6 +771,9 @@ export function createTokens(surface, board, map, gm, initial) {
       nameDisplay: t.nameDisplay,
       bars: t.bars,
       conditions: conditionLayout() === 'classic' ? t.conditions : [],
+      ...(t.deathMarker ? { deathMarker: { icon: t.deathMarker.iconUrl, scale: t.deathMarker.scale,
+        grayscale: t.deathMarker.grayscale, label: markerLabel(t.deathMarker, text),
+        ...markerArt(t.deathMarker, repaint) } } : {}),
     }));
     const preview =
       gm &&
