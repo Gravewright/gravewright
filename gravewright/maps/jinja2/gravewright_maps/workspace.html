@@ -12,6 +12,7 @@
 
 {% include 'gravewright_maps/lighting.html' %}
 {% if member_role in ['gm','player'] and not detached_chat %}<nav class="map-trail" data-map-trail aria-label="{{ tr('Map layers') }}" hidden></nav>{% endif %}
+{% if not detached_chat %}<link rel="stylesheet" href="{{ static('gravewright_maps/hexcrawl/hexcrawl.css') }}">{% endif %}
 {% if member_role == 'gm' and not detached_chat %}{% include 'gravewright_maps/hexcrawl.html' %}{% endif %}
 
 <template id="map-folder-delete"><section class="gw-folder-delete-confirm"><strong>How do you want to remove it?</strong><button type="button">Folder only</button><button class="gw-folder-delete-confirm__recursive" type="button">Folder and all contents</button><button type="button">Cancel</button></section></template>

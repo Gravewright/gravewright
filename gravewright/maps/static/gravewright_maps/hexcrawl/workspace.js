@@ -3,15 +3,10 @@ import { effect, getPath, mergePatch } from '/static/gravewright_web/vendor/data
 import { createTranslator } from '/static/gravewright_modules/i18n.js';
 import { detachWindow } from '/static/gravewright_table/window-controls.js';
 import { brush, cellUnder, createHexState, encode, gridOf, heart, inside, isSquare, keyOf, middle, outline, pointValues } from './model.js';
+import { placeMark, projector, regionLabel, shape } from './labels.js';
 import { createHexPanel } from './panel.js';
 
-const SVG = 'http://www.w3.org/2000/svg', MAX_BRUSH = 21;
-const shape = (tag, attrs = {}, ...children) => {
-  const element = document.createElementNS(SVG, tag);
-  for (const [name, value] of Object.entries(attrs)) if (value !== undefined) element.setAttribute(name, value);
-  element.append(...children);
-  return element;
-};
+const MAX_BRUSH = 21;
 
 export function hexWorkspace(surface, board, map) {
   const translator = createTranslator(), t = translator.t, scope = new AbortController(), { signal } = scope;
@@ -28,7 +23,9 @@ export function hexWorkspace(surface, board, map) {
   let grid, state, closed = false, tool = null, stroke, pointer, stale = false, announced, pending = 0, queue = Promise.resolve(),
     loading, frame = 0;
   const selection = new Set();
-  const options = { visible: true, size: 1, regionId: null, removing: false };
+  const options = { visible: true, size: 1, regionId: null, removing: false, mark: 'explored' };
+  // What the party knows, as the board draws it (gravewright/maps/exploration.py).
+  let exploration = { enabled: false };
   try { Object.assign(options, JSON.parse(localStorage.getItem(storage))); } catch { /* Defaults apply. */ }
   options.regionId = null; options.removing = false;
   const store = () => {
@@ -95,26 +92,18 @@ export function hexWorkspace(surface, board, map) {
     for (const layer of [world, front]) layer.setAttribute('stroke-width', 2 / view.scale);
     marks.replaceChildren();
     if (!grid || !state || !options.visible) return;
-    const size = grid.cell * view.scale, { width, height } = surface.getBoundingClientRect();
-    const screen = point => ({ x: view.x + point.x * view.scale, y: view.y + point.y * view.scale });
-    const near = ({ x, y }) => x > -100 && y > -40 && x < width + 100 && y < height + 40;
+    const size = grid.cell * view.scale, { screen, near } = projector(surface, view);
     // Markers narrower than this would cover each other.
     if (size >= 14) for (const place of state.places.values()) {
       const at = screen(middle(grid, place));
       if (!near(at)) continue;
-      const mark = shape('g', { class: 'hex-place', transform: `translate(${at.x},${at.y})`, 'data-place': keyOf(place) });
-      if (place.points.length) mark.append(shape('path', { class: 'hex-place__pin', d: 'M0 7C-4 1 -6 -1 -6 -5A6 6 0 0 1 6 -5C6 -1 4 1 0 7Z' }), shape('circle', { cy: -5, r: 2 }));
-      else mark.append(shape('circle', { class: 'hex-place__note', r: 3 }));
       const name = place.name || (place.points.length === 1 ? place.points[0].name : '');
-      if (name && size >= 40) { const text = shape('text', { y: 20 }); text.textContent = name; mark.append(text); }
-      marks.append(mark);
+      marks.append(placeMark(at, place.points.length, name && size >= 40 ? [name] : [], { 'data-place': keyOf(place) }));
     }
     for (const region of state.regions.values()) {
       const at = screen(region.heart ??= heart(grid, region.keys));
       if (!near(at)) continue;
-      const label = shape('g', { class: 'hex-region', transform: `translate(${at.x},${at.y - Math.min(18, size / 4)})`, 'data-region-label': region.id });
-      const text = shape('text'); text.textContent = region.name;
-      label.append(text);
+      const label = regionLabel(at, size, region.name, { 'data-region-label': region.id }), text = label.firstElementChild;
       const layer = region.layerId && scenes().find(row => row.id === region.layerId);
       if (layer) {
         label.classList.add('hex-region--open');
@@ -143,7 +132,8 @@ export function hexWorkspace(surface, board, map) {
     const box = surface.getBoundingClientRect(), view = board.viewport();
     return { x: (event.clientX - box.left - view.x) / view.scale, y: (event.clientY - box.top - view.y) / view.scale };
   };
-  const width = () => tool === 'region' ? options.size : 1;
+  const drawing = () => tool === 'region' || tool === 'explore';
+  const width = () => drawing() ? options.size : 1;
   function begin(event) {
     if (event.button !== 0 || !state || !grid) return;
     event.preventDefault(); event.stopPropagation();
@@ -156,6 +146,7 @@ export function hexWorkspace(surface, board, map) {
       drawSelection(); panel.show({ point: !state.places.has(keyOf(hex)) });
       return;
     }
+    if (tool === 'explore' && !exploration.enabled) return;
     stroke = { keys: new Set() };
     pointer = { id: event.pointerId, at };
     area.setPointerCapture(event.pointerId);
@@ -168,7 +159,7 @@ export function hexWorkspace(surface, board, map) {
   }
   function hover(at) {
     if (!grid || !at) { cursor.setAttribute('d', ''); return; }
-    const keys = tool === 'region' && stroke ? stroke.keys : brush(grid, at, at, width());
+    const keys = drawing() && stroke ? stroke.keys : brush(grid, at, at, width());
     cursor.setAttribute('d', keys.size ? outline(grid, keys) : '');
   }
   function end(event, cancelled) {
@@ -177,6 +168,7 @@ export function hexWorkspace(surface, board, map) {
     pointer = undefined;
     const done = stroke; stroke = undefined;
     if (tool === 'region' && !cancelled && done.keys.size) region(done.keys);
+    if (tool === 'explore' && !cancelled && done.keys.size) void run('explore', { state: options.mark, cells: encode(done.keys) }).catch(() => {});
     hover(point(event)); settle();
   }
   /** A drawn area extends or reduces the chosen region, or becomes a new one. */
@@ -195,7 +187,7 @@ export function hexWorkspace(surface, board, map) {
   area.addEventListener('pointercancel', event => end(event, true), { signal });
   area.addEventListener('pointerleave', () => { if (!pointer) hover(); }, { signal });
   area.addEventListener('wheel', event => {
-    if (!event.altKey || tool !== 'region') return;
+    if (!event.altKey || !drawing()) return;
     event.preventDefault(); event.stopPropagation();
     set({ size: Math.max(1, Math.min(MAX_BRUSH, options.size + (event.deltaY > 0 ? -1 : 1))) });
     hover(point(event));
@@ -216,7 +208,7 @@ export function hexWorkspace(surface, board, map) {
     if (!options.visible) set({ visible: true });
     if (row) { await run('link', { regionId: row.id, sceneId: scene.id }, { reload: true }); return; }
     const place = state.places.get(keyOf(cell));
-    const saved = await run('place-save', { ...cell, version: place?.version ?? 0, name: place?.name ?? '', notes: place?.notes ?? '',
+    const saved = await run('place-save', { ...cell, version: place?.version ?? 0, name: place?.name ?? '', notes: place?.notes ?? '', shown: place?.shown ?? false,
       points: [...(place?.points ?? []).map(pointValues), { name: scene.name }] }, { reload: true });
     await run('link', { ...cell, pointId: saved.place.points.at(-1).id, sceneId: scene.id }, { reload: true });
   }
@@ -250,7 +242,7 @@ export function hexWorkspace(surface, board, map) {
     tool = next;
     area.style.display = tool ? '' : 'none';
     hover(); drawSelection();
-    if (tool && !options.visible) set({ visible: true });
+    if (tool && tool !== 'explore' && !options.visible) set({ visible: true });
     if (tool) panel.show(); else panel.close();
     sync();
   }
@@ -262,7 +254,7 @@ export function hexWorkspace(surface, board, map) {
     labels.classList.toggle('hex-labels--still', Boolean(tool));
   }
   const panel = createHexPanel({ map, t, translator, run, set, open, scenes, detachWindow, MAX_BRUSH,
-    get state() { return state; }, get tool() { return tool; }, options, selection, redraw() { draw(); } });
+    get state() { return state; }, get tool() { return tool; }, get exploration() { return exploration; }, options, selection, redraw() { draw(); } });
   column?.addEventListener('click', event => {
     const button = event.target.closest('button');
     if (button?.dataset.hexAction === 'layer') window.gravewrightMaps.createLayer(map.id);
@@ -312,7 +304,12 @@ export function hexWorkspace(surface, board, map) {
   if (rail) height.observe(rail);
   area.style.display = 'none';
   setMap(); sync();
-  return { setMap, destroy() {
+  return { setMap, update(value) {
+    if (!value || JSON.stringify(value) === JSON.stringify(exploration)) return;
+    const { enabled, moving, sight } = exploration;
+    exploration = value;
+    if (enabled !== value.enabled || moving !== value.moving || sight !== value.sight) panel.refresh();
+  }, destroy() {
     closed = true;
     scope.abort(); height.disconnect(); loading?.abort(); cancelAnimationFrame(frame); stop();
     if (getPath('_tool')?.startsWith('hex-')) mergePatch({ _tool: 'select' });

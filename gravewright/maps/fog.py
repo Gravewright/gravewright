@@ -34,6 +34,16 @@ class Fog:
         self._image = None
 
     @property
+    def scenery(self):
+        """The part of the map's own picture that players receive (exploration.py shows more of it)."""
+        return self
+
+    @property
+    def edges(self):
+        """The pixels where walls are uncovered."""
+        return self.revealed
+
+    @property
     def image(self):
         if self._image is None:
             self._image = Image.fromarray(self.revealed.astype(numpy.uint8) * 255)
@@ -94,7 +104,7 @@ class Fog:
         rows = numpy.floor((y1 + (y2 - y1) * along) * self.scale).astype(numpy.int64)
         inside = (columns >= 0) & (columns < width) & (rows >= 0) & (rows < height)
         shown = numpy.full(steps, self.outside)
-        shown[inside] = self.revealed[rows[inside], columns[inside]]
+        shown[inside] = self.edges[rows[inside], columns[inside]]
         edges = numpy.flatnonzero(numpy.diff(numpy.concatenate(([0], shown.astype(numpy.int8), [0]))))
         return [(start / steps, end / steps) for start, end in edges.reshape(-1, 2).tolist()]
 
@@ -207,17 +217,31 @@ class FogCache:
 cache = FogCache()
 
 
-def active(scene):
-    """Whether the GM uses the fog here: the board paints it in manual lighting only."""
+def painted(scene):
+    """Whether the GM's fog is on: the board paints it in manual lighting only."""
     from .objects import environment
     env = environment(scene)
     return bool(env and (env.fog or {}).get("enabled") and (env.lighting or {}).get("mode") == "manual")
 
 
+def active(scene):
+    """Whether something covers places of this scene: the GM's fog or unexplored cells."""
+    from . import exploration
+    return exploration.enabled(scene) or painted(scene)
+
+
 def current(scene):
-    """The scene's ``Fog`` while the GM uses it, or ``None``."""
+    """What covers this scene for its players, or ``None``."""
+    from . import exploration
+    manual = _painted(scene)
+    if not exploration.enabled(scene):
+        return manual
+    return reuse(("scene-cover", scene.pk), lambda: exploration.cover(scene, manual))
+
+
+def _painted(scene):
     from .objects import environment
-    if not active(scene):
+    if not painted(scene):
         return None
     env = environment(scene)
 
@@ -319,7 +343,13 @@ def _artwork(row, width, height):
     return a, b, row["x"] - (a * width + b * height) / 2, d, e, row["y"] - (d * width + e * height) / 2
 
 
+def picture(row):
+    """Artwork the Map Builder generates: part of the map, like its tiles."""
+    return bool(row.get("surface") or row.get("surfacePlane"))
+
+
 def _image(fog, row):
+    fog = fog.scenery if picture(row) else fog
     points = placement(row)
     if not fog.shape(points):
         return None
@@ -368,7 +398,7 @@ def shows_object(scene, who, obj):
     if obj.kind == "walls":
         return bool(fog.spans(data["x1"], data["y1"], data["x2"], data["y2"]))
     if obj.kind == "images":
-        return bool(data.get("src")) and fog.shape(placement(data))
+        return bool(data.get("src")) and (fog.scenery if picture(data) else fog).shape(placement(data))
     if obj.kind == "zones":
         return fog.shape(zone(data["geometry"]))
     return fog.point(data["x"], data["y"])
@@ -411,6 +441,7 @@ def _encoded(image, form, **options):
 
 def tile(fog, row, tile_size):
     """The bytes of one map tile with its covered pixels black, or ``None`` to send it as stored."""
+    fog = fog.scenery
     with row.file.open("rb") as stream, Image.open(stream) as image:
         size = image.size
         ratio = 2 ** row.lod
@@ -437,7 +468,7 @@ def artwork(fog, asset, placements):
         size = image.size
         shown = numpy.zeros((size[1], size[0]), dtype=bool)
         for row in placements:
-            shown |= numpy.asarray(fog.mask(size, _artwork(row, *size))) > 0
+            shown |= numpy.asarray((fog.scenery if picture(row) else fog).mask(size, _artwork(row, *size))) > 0
         if shown.all():
             return None
 

@@ -460,6 +460,8 @@ def layer_state(scene, who):
         lighting["darkness"] if lighting["lights_out"] else 0
     )
     from .concealment import conceal
+    from .exploration import view as exploration_view
+    result["exploration"] = exploration_view(scene, who)
     return conceal(scene, who, result)
 
 

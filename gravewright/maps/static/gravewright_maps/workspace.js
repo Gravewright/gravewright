@@ -696,12 +696,10 @@ function tree() {
     host.append(list);
     entries(list, maps.filter((m) => (m.groupId || "") === parent && !shown.has(m.parentId)));
   }
-  root.toggleAttribute("data-has-layers", maps.some((m) => shown.has(m.parentId)));
-  function entries(list, rows, depth = 0) {
+  function entries(list, rows) {
     for (const map of rows) {
       const el = clone("entry");
       el.dataset.sceneId = map.id;
-      el.style.setProperty("--layer-depth", depth);
       el.onclick = () => navigate(map);
       if (state.is_gm) el.onpointerenter = () => approach(map);
       el.querySelector("strong").textContent = map.name;
@@ -780,7 +778,7 @@ function tree() {
       const layers = maps.filter((m) => m.parentId === map.id);
       if (!layers.length) { list.append(el); continue; }
       const box = document.createElement("div"), toggle = document.createElement("button"), open = !!query || expandedLayers(map);
-      box.className = "game-scene-map"; toggle.style.setProperty("--layer-depth", depth);
+      box.className = "game-scene-map";
       toggle.type = "button"; toggle.className = "game-scene-map__toggle"; toggle.dataset.mapLayers = map.id;
       toggle.title = interchangeText('Map layers'); toggle.setAttribute("aria-label", `${interchangeText('Map layers')}: ${map.name}`);
       toggle.setAttribute("aria-expanded", String(open));
@@ -792,7 +790,7 @@ function tree() {
       box.append(toggle, el);
       if (open) {
         const inner = document.createElement("div"); inner.className = "game-scene-list";
-        entries(inner, layers, depth + 1); box.append(inner);
+        entries(inner, layers); box.append(inner);
       }
       list.append(box);
     }

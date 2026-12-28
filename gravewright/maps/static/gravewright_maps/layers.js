@@ -1,5 +1,6 @@
 import { createTools } from "./tools.js";
 import { journalPins } from './journal-pins.js';
+import { exploredNames } from './hexcrawl/labels.js';
 import { hexWorkspace } from './hexcrawl/workspace.js';
 import { lightingWorkspace } from "./lighting.js";
 import { wallController } from "./walls/ui/walls.js";
@@ -124,6 +125,7 @@ export function createLayers(surface, board, map, gm, initial) {
     lighting?.update(state);
     extra?.update(state);
     pins?.update(state);
+    hexes?.update(state.exploration);
     paint();
   }
   function closeDialog(name) {
@@ -573,7 +575,8 @@ export function createLayers(surface, board, map, gm, initial) {
   });
   pins = journalPins(surface, board, map, gm, {command, read});
   pins.update(state);
-  if (gm) hexes = hexWorkspace(surface, board, map);
+  hexes = gm ? hexWorkspace(surface, board, map) : exploredNames(surface, board, map);
+  hexes.update(state.exploration);
   extra = createTools(surface,board,map,gm,{command,read,get state(){return state;}},{getPath,mergePatch});
   return {
     update,

@@ -35,7 +35,7 @@ export function createHexPanel(ctx) {
   function clear() { const alert = panel?.querySelector('[role=alert]'); if (alert) alert.hidden = true; }
   const editing = () => {
     const active = panel?.ownerDocument.activeElement;
-    return Boolean(active && body?.contains(active) && active.matches('input:not([type=range]),textarea'));
+    return Boolean(active && body?.contains(active) && active.matches('input:not([type=range],[type=checkbox]),textarea'));
   };
 
   function mount() {
@@ -65,10 +65,16 @@ export function createHexPanel(ctx) {
   function render({ point = false } = {}) {
     if (!panel) return;
     dirty = false;
+    // A switch keeps the focus although its answer draws the panel again.
+    const active = panel.ownerDocument.activeElement, held = body.contains(active) && active.name;
     lifetime.abort(); lifetime = new AbortController();
     body.replaceChildren();
     if (!ctx.state) return;
-    if (ctx.tool === 'region') body.append(...regions());
+    if (ctx.tool === 'explore') {
+      body.append(...explore());
+      if (held) body.querySelector(`[name="${held}"]`)?.focus();
+    }
+    else if (ctx.tool === 'region') body.append(...regions());
     else body.append(...contents(point));
   }
   /** New data waits while a field has the focus, so typing is never interrupted. */
@@ -83,6 +89,32 @@ export function createHexPanel(ctx) {
       } }));
   }
   const brushSize = () => slider('Brush size', 'size', 1, ctx.MAX_BRUSH, 1, options.size, value => String(value));
+  /** Whether players read a name on explored cells; it only matters while the map is explored. */
+  const showing = (shown, toggle) => ctx.exploration.enabled && small('Show name to players', shown ? 'Eye' : 'EyeSlash', toggle, { 'aria-pressed': String(shown), 'data-shown': true });
+
+  // Exploration
+
+  function explore() {
+    const { enabled, moving, sight } = ctx.exploration;
+    const change = values => run('exploration', values).catch(() => render());
+    const check = (label, name, value) => node('label', { class: 'hex-panel__check' },
+      node('input', { type: 'checkbox', name, checked: value, onchange: event => change({ [name]: event.target.checked }) }), node('span', {}, t(label)));
+    if (!enabled) return [check('Explore this map', 'enabled', false)];
+    const mode = node('div', { class: 'hex-panel__row', role: 'group', 'aria-label': t('Mark as') },
+      ...[['explored', 'Explored'], ['sighted', 'Sighted'], ['unknown', 'Unknown']].map(([value, label]) =>
+        button(label, () => { set({ mark: value }); render(); }, { 'aria-pressed': String(options.mark === value), 'data-mark': value })));
+    const output = node('output', {}, String(sight));
+    const range = node('label', { class: 'hex-panel__slider' }, node('span', {}, t('Sight range in cells'), output),
+      node('input', { type: 'range', name: 'sight', min: 0, max: 10, step: 1, value: sight, disabled: !moving,
+        oninput: event => { output.value = event.target.value; }, onchange: event => change({ sight: Number(event.target.value) }) }));
+    const whole = (label, state) => button(label, twice(() => run('explore', { state, all: true })), { 'data-whole': state });
+    return [
+      check('Explore this map', 'enabled', true), check('Players explore as they move', 'moving', moving), range,
+      heading('Mark cells'), mode, brushSize(),
+      heading('Whole map'), node('div', { class: 'hex-panel__row' }, whole('Explore all', 'explored'), whole('Hide all', 'unknown')),
+    ];
+  }
+
   // Regions
 
   function regions() {
@@ -112,28 +144,31 @@ export function createHexPanel(ctx) {
   }
   function regionForm(row) {
     const save = values => run('region-update', { regionId: row.id, version: row.version, ...values }).then(({ region }) => {
-      Object.assign(row, { version: region.version, name: region.name, color: region.color, notes: region.notes });
+      Object.assign(row, { version: region.version, name: region.name, color: region.color, notes: region.notes, shown: region.shown });
       ctx.redraw();
     });
     const change = name => event => act(() => save({ [name]: event.target.value }))();
     return [
       heading('Region', small('Delete region', 'Trash', confirm(() => run('region-delete', { regionId: row.id, version: row.version }, { reload: true })))),
       node('div', { class: 'hex-panel__pair' },
-        field('Name', node('input', { name: 'region-name', maxlength: 120, value: row.name, onchange: change('name') })),
+        field('Name', node('div', { class: 'hex-panel__row' }, node('input', { name: 'region-name', maxlength: 120, value: row.name, onchange: change('name') }),
+          showing(row.shown, act(() => save({ shown: !row.shown }).then(render))))),
         field('Color', node('input', { type: 'color', name: 'region-color', value: row.color, onchange: change('color') }))),
       field('Notes', node('textarea', { name: 'region-notes', rows: 3, maxlength: 20000, value: row.notes, onchange: change('notes') })),
       mapRow(row.layerId, { regionId: row.id }, row.name),
     ];
   }
-  /** The first press asks, the second one deletes. */
-  function confirm(action) {
+  /** The first press asks, the second one acts. */
+  function twice(action, question = 'Confirm?') {
     return event => {
-      const target = event.currentTarget;
-      if (target.dataset.confirm) { act(action)(); return; }
-      target.dataset.confirm = ''; target.replaceChildren(t('Delete?'));
-      target.addEventListener('blur', () => { delete target.dataset.confirm; target.replaceChildren(icon('Trash')); }, { once: true });
+      const target = event.currentTarget, before = [...target.childNodes];
+      const restore = () => { delete target.dataset.confirm; target.replaceChildren(...before); };
+      if ('confirm' in target.dataset) { target.blur(); act(action)(); return; }
+      target.dataset.confirm = ''; target.replaceChildren(t(question));
+      target.addEventListener('blur', restore, { once: true });
     };
   }
+  const confirm = action => twice(action, 'Delete?');
 
   // Maps
 
@@ -178,11 +213,11 @@ export function createHexPanel(ctx) {
   }
   function place(key, focusPoint) {
     const { state } = ctx, saved = state.places.get(key), { q, r } = cellOf(key);
-    const draft = { version: saved?.version ?? 0, name: saved?.name ?? '', notes: saved?.notes ?? '', points: structuredClone(saved?.points ?? []) };
+    const draft = { version: saved?.version ?? 0, name: saved?.name ?? '', notes: saved?.notes ?? '', shown: saved?.shown ?? false, points: structuredClone(saved?.points ?? []) };
     const points = node('div', { class: 'hex-points' });
     /** A point needs a name before it can be saved. */
     const save = act(async () => {
-      const { place: result } = await run('place-save', { q, r, version: draft.version, name: draft.name, notes: draft.notes,
+      const { place: result } = await run('place-save', { q, r, version: draft.version, name: draft.name, notes: draft.notes, shown: draft.shown,
         points: draft.points.filter(point => point.name.trim()).map(pointValues) });
       if (result) { state.places.set(keyOf({ q, r }), result); draft.version = result.version; } else { state.places.delete(key); draft.version = 0; }
       const unnamed = draft.points.filter(point => !point.name.trim());
@@ -197,6 +232,7 @@ export function createHexPanel(ctx) {
             point.name = event.target.value;
             if (point.name.trim() || point.id) save();
           } }),
+          point.id && showing(point.shown, () => { point.shown = !point.shown; save(); }),
           small('Delete point of interest', 'Trash', () => { draft.points.splice(index, 1); list(); if (point.id) save(); })),
         point.id && node('div', { class: 'hex-panel__row' }, mapRow(point.sceneId, { q, r, pointId: point.id }, point.name),
           node('div', { class: 'hex-panel__map' }, point.journalId
@@ -217,8 +253,13 @@ export function createHexPanel(ctx) {
     const add = () => { if (draft.points.every(point => point.name.trim())) draft.points.push({ name: '' }); list(draft.points.length - 1); };
     list();
     if (focusPoint) queueMicrotask(add);
+    const show = event => {
+      draft.shown = !draft.shown; save();
+      event.currentTarget.setAttribute('aria-pressed', String(draft.shown)); event.currentTarget.replaceChildren(icon(draft.shown ? 'Eye' : 'EyeSlash'));
+    };
     return [
-      field('Name', node('input', { name: 'hex-name', maxlength: 120, value: draft.name, onchange: event => { draft.name = event.target.value; save(); } })),
+      field('Name', node('div', { class: 'hex-panel__row' },
+        node('input', { name: 'hex-name', maxlength: 120, value: draft.name, onchange: event => { draft.name = event.target.value; save(); } }), showing(draft.shown, show))),
       field('GM notes', node('textarea', { name: 'hex-notes', rows: 4, maxlength: 20000, value: draft.notes, onchange: event => { draft.notes = event.target.value; save(); } })),
       heading('Points of interest', small('Add point of interest', 'Plus', add)), points,
     ];

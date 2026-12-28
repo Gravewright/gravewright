@@ -99,6 +99,8 @@ def refreshes(campaign_id, resource, action, result):
         elif action == 'hexes':
             # Only the GM is told (deliver_hexes); the scene list shows which map holds which.
             names = {'maps.hexes', 'maps'} if result.get('layers') else {'maps.hexes'}
+            if result.get('exploration'):
+                names.add('maps.layers')  # What the party knows is part of everyone's board.
         else:
             names = {'maps', 'chat.history'}
             if action in ('delete', 'folder-delete') or result.get('layers'):

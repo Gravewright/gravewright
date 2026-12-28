@@ -112,7 +112,7 @@ export function heart(grid, keys) {
 }
 
 /** The part of a point of interest that is saved. */
-export const pointValues = ({ id, name, sceneId, journalId, pageId }) => ({ id, name, sceneId, journalId, pageId });
+export const pointValues = ({ id, name, sceneId, journalId, pageId, shown = false }) => ({ id, name, sceneId, journalId, pageId, shown });
 
 export function createHexState(value) {
   const regionAt = new Map();

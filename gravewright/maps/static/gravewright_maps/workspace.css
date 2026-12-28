@@ -53,8 +53,9 @@
 .map-pointer__name{position:absolute;top:10px;left:0;transform:translateX(-50%);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:white;font:14px sans-serif;text-shadow:0 1px 2px #000,0 -1px 2px #000}
 
 /* The way from the largest map to this one. */
-.map-trail { position: fixed; z-index: 6; top: calc(var(--game-menubar-height) + var(--space-2)); left: calc((100vw - var(--classic-side-space, 0px)) / 2); display: flex; align-items: center; gap: var(--space-half); box-sizing: border-box; width: max-content; max-width: calc(100vw - var(--classic-side-space, 0px) - 24px); transform: translateX(-50%); min-width: 0; padding: var(--space-half); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); color: var(--text); font-size: 13px; }
+.map-trail { position: fixed; z-index: 6; top: calc(var(--game-menubar-height) + var(--space-2)); left: var(--space-3); display: flex; align-items: center; gap: var(--space-half); box-sizing: border-box; max-width: calc(100vw - 460px); min-width: 0; padding: var(--space-half); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); color: var(--text); font-size: 13px; }
 .map-trail[hidden] { display: none; }
+body[data-interface-mode=classic] .map-trail { left: calc(var(--classic-rail-width) + 4px); }
 .map-trail button { display: inline-flex; flex-shrink: 1; align-items: center; gap: var(--space-1); min-width: 28px; min-height: 28px; padding: var(--space-half) var(--space-2); border: 0; border-radius: var(--radius-sm); background: none; color: inherit; font: inherit; cursor: pointer; }
 .map-trail button:hover { background: var(--surface-raised); color: var(--accent); }
 .map-trail button[aria-busy=true] { opacity: .6; cursor: progress; }
@@ -69,17 +70,16 @@
 .map-still { position: absolute; z-index: 5; inset: 0; overflow: hidden; background: var(--bg); pointer-events: none; }
 .map-still > canvas { display: block; width: 100%; height: 100%; }
 
-/* A map and its layers are one entry of the scene list. Every row has the same width; the depth moves only what is in it. */
-.game-scene-map { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; }
-.game-scene-map > :is(.game-scene-map__toggle, .game-directory__scene) { grid-area: 1 / 1; }
-[data-map-tree][data-has-layers] .game-directory__scene { padding-left: calc(24px + var(--layer-depth, 0) * 16px); }
-.game-scene-map__toggle { z-index: 1; display: grid; width: 20px; margin-left: calc(4px + var(--layer-depth, 0) * 16px); height: 100%; place-items: center; padding: var(--space-0); border: 0; background: none; color: var(--text-muted); cursor: pointer; }
+/* A map and its layers are one entry of the scene list. */
+.game-scene-map { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+.game-scene-map__toggle { display: grid; width: 24px; height: 100%; place-items: center; padding: var(--space-0); border: 0; background: none; color: var(--text-muted); cursor: pointer; }
 .game-scene-map__toggle svg { width: 14px; height: 14px; }
 .game-scene-map__toggle[aria-expanded=true] svg { transform: rotate(90deg); }
 .game-scene-map__toggle:hover { color: var(--accent); }
 .game-scene-map__toggle:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
-.game-scene-map .game-scene-list { padding: var(--space-half) 0 0; }
-.game-scene-list .game-directory__scene:last-child { border-bottom: 1px solid var(--border); }
+.game-scene-map .game-scene-list { grid-column: 1 / -1; padding-left: var(--space-3); }
+.game-scene-map .game-scene-list > .game-directory__scene { width: auto; margin-left: 24px; }
+.game-scene-map .game-directory__scene:last-child { border-bottom: 1px solid var(--border); }
 /* Where a dragged map or folder would go. Only the outline changes, so nothing moves under the pointer. */
 .game-directory__scene[data-scene-drop] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
 [data-map-folder][data-scene-drop] { outline: 1px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: -1px; border-radius: var(--radius-sm); }

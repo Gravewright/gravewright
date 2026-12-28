@@ -1,7 +1,7 @@
 """What the GM writes on the cells of a scene: terrain, regions and places.
 
 Regions and places exist on square and hexagonal grids; terrain only on hexagons. Only
-the GM receives any of it. Cells are (q, r): axial coordinates on hexagons, column and
+the GM receives any of it, except the names shown on explored cells (exploration.py). Cells are (q, r): axial coordinates on hexagons, column and
 row on squares. They travel and are stored as runs ``[r, first q,
 last q]``, which keeps a painted world of tens of thousands of hexagons small. The
 browser uses the same runs (static/gravewright_maps/hexcrawl/model.js).
@@ -15,7 +15,7 @@ from django.db.models import F
 from gravewright.journals import services as journals
 from gravewright.journals.services import identifier
 
-from . import hexgrid, layers
+from . import exploration, hexgrid, layers
 from .models import HexMap, HexPlace, HexRegion, HexTerrain, MapAsset, Scene
 from .services import DEFAULTS, MapError, color, manage, title
 
@@ -92,6 +92,12 @@ def notes(value):
     return text(value, MAX_NOTES, f"Use at most {MAX_NOTES} characters in the notes.")
 
 
+def shown(p):
+    if type(p.get("shown", False)) is not bool:
+        raise MapError("Invalid cells.")
+    return p.get("shown", False)
+
+
 def touch(campaign_id):
     """Terrain, a journal or a map used by several maps changed: every one of them is new."""
     HexMap.objects.filter(scene__campaign_id=campaign_id).update(version=F("version") + 1)
@@ -127,7 +133,7 @@ def _terrain(row):
 
 def _region(row):
     return {"id": str(row.pk), "name": row.name, "color": row.color, "notes": row.notes, "cells": row.cells,
-            "layerId": str(row.layer_id) if row.layer_id else None, "version": row.version}
+            "layerId": str(row.layer_id) if row.layer_id else None, "shown": row.shown, "version": row.version}
 
 
 def _place(row, known, labels):
@@ -140,9 +146,10 @@ def _place(row, known, labels):
             "journalId": point["journalId"] if label else None,
             "pageId": (point.get("pageId") or "") if label else "",
             "journalLabel": label or "",
+            "shown": point.get("shown") is True,
         })
     return {"id": str(row.pk), "q": row.q, "r": row.r, "name": row.name, "notes": row.notes,
-            "points": points, "version": row.version}
+            "points": points, "shown": row.shown, "version": row.version}
 
 
 def _journals(places, who):
@@ -170,14 +177,16 @@ def _journals(places, who):
 def apply(scene, who, p):
     """Run one operation; every result names the version the map now has."""
     manage(who)
-    operation = OPERATIONS.get(p.get("op"))
+    operation = OPERATIONS.get(p.get("op")) or exploration.OPERATIONS.get(p.get("op"))
     if operation is None:
         raise MapError("Unknown hexagon command.")
     hexes = HexMap.objects.get_or_create(scene=scene, defaults={"version": 0})[0]
     result = operation(scene, who, hexes, p) or {}
     hexes.version += 1
     hexes.save()
-    return {**result, "version": hexes.version}
+    # Players may read names of explored cells, so every change can reach their board.
+    known = {"exploration": True} if exploration.enabled(scene) or p["op"] == "exploration" else {}
+    return {**result, **known, "version": hexes.version}
 
 
 def paint(scene, who, hexes, p):
@@ -281,6 +290,8 @@ def region_update(scene, who, hexes, p):
         row.color = color(p["color"])
     if "notes" in p:
         row.notes = notes(p["notes"])
+    if "shown" in p:
+        row.shown = shown(p)
     row.version += 1
     row.save()
     return {"region": _region(row)}
@@ -340,6 +351,7 @@ def place_save(scene, who, hexes, p):
         row = HexPlace(scene=scene, square=squares, q=q, r=r, version=0)
     row.name = text(p.get("name", ""), 120, "Use a name with at most 120 characters.").strip()
     row.notes = notes(p.get("notes", ""))
+    row.shown = shown(p)
     row.points = [_point(point, who) for point in _points(p.get("points", []))]
     if not (row.name or row.notes.strip() or row.points):
         if row.version:
@@ -363,7 +375,7 @@ def _points(points):
 
 def _point(point, who):
     clean = {"id": str(identifier(point["id"])) if point.get("id") else str(uuid.uuid4()),
-             "name": title(point.get("name"))}
+             "name": title(point.get("name")), **({"shown": True} if shown(point) else {})}
     if point.get("sceneId"):
         clean["sceneId"] = str(_get(Scene, "Scene not found or access denied.",
                                     campaign_id=who.campaign_id, pk=identifier(point["sceneId"])).pk)
@@ -420,7 +432,7 @@ OPERATIONS = {
 def validate_record(record):
     """Refuse hexagon records of an archive that this module could not have written."""
     name, fields = record["model"].removeprefix("gravewright_maps."), record["fields"]
-    if type(fields.get("square", False)) is not bool:
+    if any(type(fields.get(key, False)) is not bool for key in ("square", "shown")):
         raise MapError("Invalid cells.")
     if name == "hexterrain":
         title(fields["name"], 60)
@@ -434,6 +446,8 @@ def validate_record(record):
         room = MAX_HEXES
         for runs in fields["terrain"].values():
             room -= len(decode(runs, room))
+    elif name == "exploration":
+        exploration.validate(fields)
     elif name == "hexregion":
         title(fields["name"])
         color(fields["color"])
@@ -446,5 +460,6 @@ def validate_record(record):
             raise MapError("Invalid cells.")
         for point in _points(fields["points"]):
             title(point["name"])
+            shown(point)
             if any(not isinstance(point.get(key, ""), str) for key in ("id", "sceneId", "journalId", "pageId")) or not point.get("id"):
                 raise MapError("Invalid point of interest.")

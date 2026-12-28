@@ -38,6 +38,7 @@ GROUPS = {
         "gravewright_maps.hexmap",
         "gravewright_maps.hexregion",
         "gravewright_maps.hexplace",
+        "gravewright_maps.exploration",
         "gravewright_maps.mapbuilderproject",
         "gravewright_maps.builderobjectpreset",
     ],

@@ -1,7 +1,8 @@
 """What a player's scene leaves out: the GM's manual fog, or the dark.
 
 Only one of the two exists at a time, because the fog belongs to manual lighting and
-sight to dynamic lighting. The fog hides everything it fully covers (``fog.py``).
+sight to dynamic lighting. The fog hides everything it fully covers (``fog.py``). Cells
+the party did not explore are covered in both (``exploration.py``).
 
 In total darkness the board paints black whatever a member's sources do not uncover,
 and nothing painted black leaves the server:
@@ -191,13 +192,8 @@ def _lit(scene, area, kind, row, walls):
     return False
 
 
-def _picture(row):
-    """Artwork the Map Builder generates: part of the map, like its tiles."""
-    return bool(row.get("surface") or row.get("surfacePlane"))
-
-
 def _image(area, row):
-    return _picture(row) or area.meets(fog.placement(row))
+    return fog.picture(row) or area.meets(fog.placement(row))
 
 
 def _card(cover, row):
@@ -252,8 +248,8 @@ def cards(scene, who, rows):
     if not rows:
         return rows
     with scope():
-        cover = fog.over(scene, who) or in_sight(scene, who)
-    return rows if cover is None else [row for row in rows if _card(cover, row)]
+        covers = [cover for cover in (fog.over(scene, who), in_sight(scene, who)) if cover]
+    return [row for row in rows if all(_card(cover, row) for cover in covers)]
 
 
 def conceal(scene, who, state):
@@ -285,8 +281,8 @@ def conceal(scene, who, state):
 
 def shows_object(scene, who, obj):
     """Whether this stored object is in the member's scene."""
-    if fog.over(scene, who) is not None:
-        return fog.shows_object(scene, who, obj)
+    if not fog.shows_object(scene, who, obj):
+        return False
     area = in_sight(scene, who)
     if area is None:
         return True

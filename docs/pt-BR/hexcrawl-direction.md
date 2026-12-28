@@ -5,7 +5,7 @@
 ## Estado e objetivo
 
 Este documento registra as etapas combinadas para cenas hexagonais e para explorar uma
-região hexágono a hexágono. Todas as etapas pertencem à 0.5.x. As etapas 1 a 4 estão
+região hexágono a hexágono. Todas as etapas pertencem à 0.5.x. As etapas 1 a 5 estão
 implementadas; as outras estão planejadas.
 
 O aplicativo oferece o mapa, o registro do que foi explorado e as ferramentas de
@@ -35,13 +35,10 @@ superior esquerdo da caixa em volta do hexágono `(0, 0)`. `gravewright/maps/hex
 | 2. Tokens e distância | Encaixe, teclado em seis direções, rotas e réguas contadas em hexágonos, tamanhos de token, alcance de portas, névoa manual por hexágono | Implementada |
 | 3. Map Builder | Projetos hexagonais e uma versão hexagonal do mapa-múndi procedural; masmorras continuam quadradas | Implementada |
 | 4. Conteúdo do mapa | Regiões, nome, notas do mestre, pontos de interesse, ligações com diários, missões e cenas, e mapas dentro de mapas | Implementada |
-| 5. Exploração | Hexágonos desconhecidos, avistados e explorados, em um registro único do grupo | Planejada |
+| 5. Exploração | Células desconhecidas, avistadas e exploradas, em um registro único do grupo | Implementada |
 | 6. Viagem | Token do grupo, custo e tempo da rota, confirmados pelo mestre, com registro do percurso | Planejada |
 | 7. Encontros | Tabelas de rolagem dos diários por terreno ou região, com o resultado só para o mestre | Planejada |
 | 8. Geração e sistemas | Terreno automático e um contrato para os pacotes de sistema acrescentarem suas regras de viagem | Planejada |
-
-Na etapa 5, o servidor não envia nada sobre um hexágono desconhecido, e de um avistado
-envia só o terreno.
 
 ## Tokens e distância
 
@@ -86,8 +83,8 @@ Os controles estão no [guia do Map Builder](map-builder.md#projetos-hexagonais)
 ## Conteúdo do mapa
 
 Em qualquer cena, o mestre tem uma segunda coluna de ferramentas ao lado da barra
-esquerda: desenhar região, pontos de interesse, criar um mapa dentro e mostrar ou esconder
-o conteúdo.
+esquerda: desenhar região, pontos de interesse, exploração, criar um mapa dentro e mostrar
+ou esconder o conteúdo.
 
 - **Terreno.** É pintado no Map Builder e chega à cena na imagem dela. O servidor também
   pode registrar um terreno com custo de viagem em cada hexágono (`HexTerrain` e
@@ -99,7 +96,8 @@ o conteúdo.
   ponto pode abrir um mapa e um diário ou missão. Uma célula sem nada escrito não é
   guardada.
 - **Quem recebe.** Só o mestre. `GET /api/maps/<id>/hexes` responde 404 aos outros, e o
-  aviso `maps.hexes` não é enviado a eles. O que os jogadores veem é decidido na etapa 5.
+  aviso `maps.hexes` não é enviado a eles. Os jogadores leem só os nomes que o mestre
+  mostra nas células exploradas.
 - **Armazenamento.** As células são guardadas e enviadas em faixas
   `[r, primeiro q, último q]`. Na grade quadrada, `q` é a coluna e `r` é a linha, a partir
   de 0. `gravewright/maps/hexcrawl.py` tem as regras, e
@@ -107,6 +105,37 @@ o conteúdo.
 - **Troca de grade.** O conteúdo continua ligado às coordenadas `(q, r)`. Quadrados
   e hexágonos têm conteúdos separados (`square` em `HexRegion` e `HexPlace`): mudar o tipo
   de grade esconde o do outro tipo, que volta junto com ele.
+
+## Exploração
+
+O mestre liga a exploração em cada mapa, quadrado ou hexagonal, na ferramenta
+**Exploração**. Há um registro por mapa, para o grupo inteiro
+(`gravewright/maps/exploration.py`).
+
+| Célula | O que o jogador recebe |
+| --- | --- |
+| Desconhecida | Nada: nem a parte da imagem do mapa |
+| Avistada | A parte da imagem do mapa, escurecida, com o terreno pintado nela |
+| Explorada | Tudo: tokens, objetos, paredes, luzes e os nomes que o mestre mostra |
+
+- **Andar.** Um personagem de jogador explora as células por onde passa e avista as que
+  estão até o alcance escolhido, de 0 a 10 células. Tokens ocultos e os do mestre não
+  exploram. O mestre pode desligar o registro automático e marcar só à mão.
+- **Corrigir.** O mestre pinta células como exploradas, avistadas ou desconhecidas, ou
+  muda o mapa inteiro. Uma célula escondida esconde também o token do jogador que está
+  nela, até o mestre mostrá-la de novo.
+- **Nomes.** Cada região, célula e ponto de interesse tem um botão que mostra o nome aos
+  jogadores. O nome só é enviado quando a célula está explorada, e de uma região vão só as
+  células exploradas. Notas, ligações e nomes não mostrados nunca são enviados.
+- **A quem pertence um objeto.** Um token está nas células que ocupa. Uma imagem ou um
+  desenho está nas células cujo meio alcança. Uma parede na borda pertence às duas células.
+- **Com névoa e escuridão.** As regras se somam: o jogador recebe o que a exploração, a
+  névoa manual e a visão deixam passar. No combate, quem está fora das células exploradas
+  não aparece na ordem de turnos.
+- **O mestre** vê o mapa todo, com um véu sobre o que o grupo não conhece.
+- **Armazenamento.** O registro fica em `Exploration`, separado para quadrados e
+  hexágonos, e a configuração `exploration` da cena diz se ele está em uso. Desligar mantém
+  o registro. Ele vai na cópia da campanha, mas não em uma cena importada de um compêndio.
 
 ## Mapas dentro de mapas
 
@@ -147,7 +176,9 @@ camada é uma cena, com tamanho, grade, tokens e névoa próprios, e qualquer ti
 
 ## Limites atuais
 
-- Por mapa: 200 regiões e 5.000 células com anotações.
+- Por mapa: 200 regiões, 5.000 células com anotações e 200.000 células conhecidas.
+- Uma luz de uma célula explorada pode parecer atravessar uma parede que está em outra
+  ainda desconhecida, porque o jogador não recebe essa parede.
 - Trocar o tipo de grade de um projeto não converte o que já está desenhado.
 - Aplicar um mapa procedural quadrado em um projeto hexagonal deixa o projeto quadrado.
 - O Universal VTT só descreve grades quadradas. A exportação avisa que a grade hexagonal

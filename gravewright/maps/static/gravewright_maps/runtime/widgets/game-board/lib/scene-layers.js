@@ -1,4 +1,5 @@
 // widgets/game-board/lib/scene-layers.js
+import { traceCells } from "../model/known-cells.js";
 import { ExplorationMemory, explorationKey } from "../model/exploration-memory.js";
 import { transformedPoint } from "../../../features/selection/model/objects.js";
 import { arrowHead, textFontFamily, textLayout } from "../../../features/drawing/model/drawing.js";
@@ -44,6 +45,7 @@ var SceneLayers = class {
   #fogCanvas;
   #fogSprite;
   #fogKey = "";
+  #cells;
   #exploration;
   #explorationCanvas;
   #explorationTexture;
@@ -388,6 +390,7 @@ var SceneLayers = class {
     this.#pendingVision = void 0;
     this.clearVision();
     this.clearFog();
+    this.clearCells();
     cancelAnimationFrame(this.#frame);
     this.#frame = 0;
     this.#shaders?.dispose();
@@ -419,7 +422,7 @@ var SceneLayers = class {
    * geometry or quality profile remounts everything; a drawing, a card or a
    * door refreshes the layers that actually read it.
    */
-  render(state, cell, width, height, gm) {
+  render(state, cell, width, height, gm, grid) {
     if (this.#closed)
       return;
     const profile = renderingPreferences.current().name;
@@ -460,6 +463,7 @@ var SceneLayers = class {
     const effects = changed.walls || changed.lights || changed.particles || changed.shaders || changed.lighting;
     if (effects) this.syncEffects(state, cell, width, height, changed);
     this.fog(state, cell, width, height, gm);
+    this.cells(state.exploration, { ...grid, cellSize: cell }, width, height, gm);
     const visionKey = this.#keys.vision(state);
     const limited = !gm || !!state.previewTokenVision;
     if (last && changed.walls) {
@@ -1051,6 +1055,52 @@ var SceneLayers = class {
     this.#fogCanvas = void 0;
     this.#fogSprite = void 0;
     this.#fogKey = "";
+  }
+  clearCells() {
+    this.#cells?.layer.dispose();
+    this.#cells?.texture.destroy(true);
+    this.#cells = void 0;
+  }
+  /** Veils the cells the party did not explore: whole for unknown ones, light for sighted ones. */
+  cells(exploration, grid, width, height, gm) {
+    if (!exploration?.enabled) {
+      this.clearCells();
+      return;
+    }
+    const key = `${grid.type}:${grid.cellSize}:${grid.offsetX}:${grid.offsetY}:${width}:${height}:${gm}:${this.#keys.part(exploration)}`;
+    if (key === this.#cells?.key) return;
+    const scale = Math.min(1, 2048 / Math.max(width, height)), canvas = this.#cells?.canvas ?? document.createElement("canvas");
+    const w = Math.ceil(width * scale), h = Math.ceil(height * scale);
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    const context = canvas.getContext("2d");
+    const [unknown, sighted] = gm ? [0.6, 0.3] : [1, 0.45];
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.globalCompositeOperation = "copy";
+    context.fillStyle = `rgb(0 0 0 / ${unknown})`;
+    context.fillRect(0, 0, w, h);
+    context.scale(scale, scale);
+    for (const [mode, share, runs] of [
+      ["destination-out", 1, [...exploration.explored, ...exploration.sighted]],
+      ["source-over", sighted, exploration.sighted]
+    ]) {
+      context.globalCompositeOperation = mode;
+      context.fillStyle = `rgb(0 0 0 / ${share})`;
+      context.beginPath();
+      traceCells(context, grid, runs);
+      context.fill();
+    }
+    if (this.#cells) {
+      this.#cells.key = key;
+      this.#cells.texture.source.update();
+      return;
+    }
+    const texture = Texture.from(canvas), sprite = new Sprite(texture), layer = this.board.createLayer("native:cells", 291);
+    sprite.scale.set(1 / scale);
+    layer.native().container.addChild(sprite);
+    this.#cells = { key, canvas, texture, layer };
   }
   fog(state, cell, width, height, gm) {
     if (!state.fog.enabled || state.lighting.mode !== "manual") {

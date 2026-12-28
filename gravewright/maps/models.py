@@ -278,6 +278,8 @@ class HexRegion(models.Model):
     notes = models.TextField(blank=True, default="")
     cells = models.JSONField(default=list)
     square = models.BooleanField(default=False)
+    # Whether players read its name on the cells they explored.
+    shown = models.BooleanField(default=False)
     version = models.PositiveIntegerField(default=1)
 
     class Meta:
@@ -294,12 +296,29 @@ class HexPlace(models.Model):
     name = models.CharField(max_length=120, blank=True, default="")
     notes = models.TextField(blank=True, default="")
     points = models.JSONField(default=list)
+    # Whether players read its name; each point of interest has its own answer.
+    shown = models.BooleanField(default=False)
     version = models.PositiveIntegerField(default=1)
 
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["scene", "square", "q", "r"], name="map_unique_cell_place")
         ]
+
+
+class Exploration(models.Model):
+    """What the party knows of one scene's cells (gravewright/maps/exploration.py).
+
+    ``cells`` keeps ``explored`` and ``sighted`` runs for ``hex`` and for ``square`` grids.
+    The scene setting ``exploration`` tells whether the scene uses it.
+    """
+    scene = models.OneToOneField(
+        Scene, related_name="+", primary_key=True, on_delete=models.CASCADE
+    )
+    # Whether the players' characters explore as they move, and how many cells they sight.
+    moving = models.BooleanField(default=True)
+    sight = models.PositiveSmallIntegerField(default=1)
+    cells = models.JSONField(default=dict)
 
 
 class MapBuilderProject(models.Model):

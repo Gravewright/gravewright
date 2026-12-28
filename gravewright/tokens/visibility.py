@@ -13,7 +13,8 @@ scene, such as a streamer, also receives the players' characters in partial
 darkness. Tokens the GM hid never get here.
 
 Under manual lighting the GM's fog decides alone, and it hides everything it fully
-covers, a member's own tokens included (gravewright/maps/fog.py).
+covers, a member's own tokens included (gravewright/maps/fog.py). Cells the party did
+not explore hide their tokens under every lighting (gravewright/maps/exploration.py).
 
 When the calculation fails, a member receives only their own tokens and the GM is
 warned. The owner can switch the whole rule off in Settings; the GM is warned then
@@ -306,7 +307,7 @@ def _footprint(scene, token, x=None, y=None):
 
 
 def covered(scene):
-    """IDs of the tokens the manual fog hides from players."""
+    """IDs of the tokens the manual fog or the unexplored cells hide from players."""
     if not fog.active(scene):
         return frozenset()
 
@@ -321,13 +322,21 @@ def marked(scene, who):
     return guard(scene, who, lambda: covered(scene), frozenset)
 
 
+def veiled(scene, who):
+    """``covered`` for a player's turn order: every token when it cannot be calculated."""
+    return guard(scene, who, lambda: covered(scene), lambda: frozenset(token.pk for token in scene_tokens(scene)))
+
+
 def allowed(scene, who):
     """``seen`` for the whole scene, calculated once per delivery and never failing open."""
     if who.role == "gm":
         return None
     if fog.active(scene):
-        return reuse(("token-fog", scene.pk), lambda: guard(
-            scene, who, lambda: {token.pk for token in scene_tokens(scene) if not token.hidden} - covered(scene), set))
+        def uncovered():
+            tokens = scene_tokens(scene)
+            sighted = seen(scene, who, tokens)
+            return ({token.pk for token in tokens if not token.hidden} if sighted is None else sighted) - covered(scene)
+        return reuse(("token-fog", scene.pk, who.user_id), lambda: guard(scene, who, uncovered, set))
     return reuse(("token-sight", scene.pk, who.user_id), lambda: guard(
         scene, who, lambda: seen(scene, who, scene_tokens(scene)), lambda: _own(scene, who, scene_tokens(scene))))
 
@@ -338,8 +347,8 @@ def followed(scene, who, positions):
     if who.role != "gm" and fog.active(scene):
         shown = {str(token.pk): token for token in scene_tokens(scene) if token.pk in allowed(scene, who)}
         cover = fog.current(scene)
-        return [p for p in positions if p["id"] in shown
-                and cover.box(*_footprint(scene, shown[p["id"]], p["gridX"], p["gridY"]))]
+        positions = [p for p in positions if p["id"] in shown
+                     and cover.box(*_footprint(scene, shown[p["id"]], p["gridX"], p["gridY"]))]
     if who.role == "gm" or not runtime.TOKEN_SIGHT_ENABLED or not (shade := darkness(scene)):
         return positions
     tokens = scene_tokens(scene)

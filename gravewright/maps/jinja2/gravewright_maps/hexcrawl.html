@@ -1,6 +1,5 @@
-<link rel="stylesheet" href="{{ static('gravewright_maps/hexcrawl/hexcrawl.css') }}">
 <nav class="hex-tools" data-hex-tools aria-label="{{ tr('Map tools') }}" hidden>
-  {% for tool,name,symbol in [('region','Draw region','Polygon'),('point','Points of interest','MapPin')] %}
+  {% for tool,name,symbol in [('region','Draw region','Polygon'),('point','Points of interest','MapPin'),('explore','Exploration','MapTrifold')] %}
   <button class="hex-tools__item" type="button" data-hex-tool="{{ tool }}" aria-label="{{ tr(name) }}" title="{{ tr(name) }}" data-class="{'hex-tools__item--on':$_tool==='hex-{{ tool }}'}" data-attr:aria-pressed="String($_tool==='hex-{{ tool }}')" data-on:click="$_tool='hex-{{ tool }}'">{{ icon(symbol) }}</button>
   {% endfor %}
   <button class="hex-tools__item" type="button" data-hex-action="layer" aria-label="{{ tr('Create map inside') }}" title="{{ tr('Create map inside') }}">{{ icon('Stack') }}</button>
@@ -19,4 +18,4 @@
   <div class="hex-panel"><p role="alert" hidden></p><div data-hexes-body></div></div>
 </aside>
 </template>
-<template id="map-hex-icons">{% for name in ['Stack','MapPin','Trash','Plus','PencilSimple','Notebook','X'] %}<span data-hex-icon="{{ name }}">{{ icon(name) }}</span>{% endfor %}</template>
+<template id="map-hex-icons">{% for name in ['Stack','MapPin','Trash','Plus','PencilSimple','Notebook','X','Eye','EyeSlash'] %}<span data-hex-icon="{{ name }}">{{ icon(name) }}</span>{% endfor %}</template>

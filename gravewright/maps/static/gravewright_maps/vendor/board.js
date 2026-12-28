@@ -102,7 +102,7 @@ function createBoard(element, options, emit) {
     return worldPoint({ x: client.x - bounds.left, y: client.y - bounds.top }, engine.viewport());
   }
   function readFog() {
-    return tileFog.update(props.state, props.manifest, props.grid?.cellSize ?? 70, !!props.gm);
+    return tileFog.update(props.state, props.manifest, props.grid?.cellSize ?? 70, !!props.gm, props.grid);
   }
   function refreshTiles() {
     const engine = board;
@@ -216,7 +216,7 @@ function createBoard(element, options, emit) {
   function applySceneLayers() {
     if (board && props.state && props.manifest && !disposed) {
       sceneLayers ??= new SceneLayers(board);
-      sceneLayers.render({ ...props.state, servedVision: props.state.vision, ...props.tokenPresentation }, props.grid?.cellSize ?? 70, props.manifest.width, props.manifest.height, !!props.gm);
+      sceneLayers.render({ ...props.state, servedVision: props.state.vision, ...props.tokenPresentation }, props.grid?.cellSize ?? 70, props.manifest.width, props.manifest.height, !!props.gm, props.grid);
       sceneLayers.setEditingLayer(props.editingLayer || "game");
       sceneLayers.setDrawingOverlay(!!props.drawingOverlay);
     }

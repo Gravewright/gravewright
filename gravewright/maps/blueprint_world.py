@@ -335,6 +335,8 @@ def teleport(scene, who, node, context):
     token.grid_x, token.grid_y, token.version = x, y, token.version + 1
     from .zones import movement_events
     movement_events(scene, token, before, teleport=True)
+    from .exploration import follow
+    follow(scene, [(token, [(x, y)])])
     state.teleported.add(token_id)
     state.pending.append((scene, who, {"token": token, "id": token_id, "before": before,
                                       "after": (x, y, token.elevation), "teleport": True}))

@@ -5,7 +5,7 @@
 ## Status and purpose
 
 This document records the agreed stages for hexagonal scenes and for exploring a
-region hex by hex. Every stage belongs to 0.5.x. Stages 1 to 4 are implemented; the
+region hex by hex. Every stage belongs to 0.5.x. Stages 1 to 5 are implemented; the
 others are planned.
 
 The application provides the map, the record of what was explored and the travel
@@ -35,13 +35,10 @@ and `tests/fixtures/hex-grid.json` checks both.
 | 2. Tokens and distance | Snapping, keyboard in six directions, routes and rulers counted in hexagons, token sizes, door reach, manual fog by hexagon | Implemented |
 | 3. Map Builder | Hexagonal projects, and a hexagonal version of the procedural world map; dungeons stay square | Implemented |
 | 4. Map contents | Regions, name, GM notes, points of interest, links to journals, quests and scenes, and maps inside maps | Implemented |
-| 5. Exploration | Unknown, sighted and explored hexagons, in one record shared by the party | Planned |
+| 5. Exploration | Unknown, sighted and explored cells, in one record shared by the party | Implemented |
 | 6. Travel | Party token, route cost and time, confirmed by the GM, with a travel log | Planned |
 | 7. Encounters | Journal roll tables by terrain or region, with the result only for the GM | Planned |
 | 8. Generation and systems | Automatic terrain, and a contract for system packages to add their travel rules | Planned |
-
-In stage 5 the server sends nothing about an unknown hexagon, and only the terrain of a
-sighted one.
 
 ## Tokens and distance
 
@@ -85,7 +82,7 @@ The controls are described in the [Map Builder guide](map-builder.md#hexagonal-p
 ## Map contents
 
 On every scene the GM has a second column of tools beside the left rail: draw a
-region, points of interest, create a map inside and show or hide the contents.
+region, points of interest, exploration, create a map inside and show or hide the contents.
 
 - **Terrain.** It is painted in the Map Builder and reaches the scene in its image. The
   server can also record a terrain with a travel cost for each hexagon (`HexTerrain` and
@@ -96,7 +93,8 @@ region, points of interest, create a map inside and show or hide the contents.
   interest, all opened by the point of interest tool. A point
   may open a map and a journal or quest. A cell with nothing written is not stored.
 - **Who receives it.** Only the GM. `GET /api/maps/<id>/hexes` answers 404 to everyone
-  else, and they are not sent the `maps.hexes` notice. Stage 5 decides what players see.
+  else, and they are not sent the `maps.hexes` notice. Players read only the names that
+  the GM shows on explored cells.
 - **Storage.** Cells are stored and sent as runs `[r, first q, last q]`. On a square grid
   `q` is the column and `r` the row, both starting at 0.
   `gravewright/maps/hexcrawl.py` holds the rules and `gravewright_maps/hexcrawl/` the
@@ -104,6 +102,36 @@ region, points of interest, create a map inside and show or hide the contents.
 - **Grid changes.** Contents stay attached to their `(q, r)` coordinates. Squares and
   hexagons have separate contents (`square` in `HexRegion` and `HexPlace`): changing the
   kind of grid hides those of the other kind, which return with it.
+
+## Exploration
+
+The GM turns exploration on for each map, square or hexagonal, in the **Exploration**
+tool. Each map has one record for the whole party (`gravewright/maps/exploration.py`).
+
+| Cell | What the player receives |
+| --- | --- |
+| Unknown | Nothing, not even its part of the map image |
+| Sighted | Its part of the map image, dimmed, with the terrain painted on it |
+| Explored | Everything: tokens, objects, walls, lights and the names the GM shows |
+
+- **Walking.** A player's character explores the cells it crosses and sights the ones
+  within the chosen range, from 0 to 10 cells. Hidden tokens and the GM's do not explore.
+  The GM may turn the automatic record off and mark cells only by hand.
+- **Correcting.** The GM paints cells as explored, sighted or unknown, or changes the
+  whole map. Hiding a cell also hides the player's token that stands on it, until the GM
+  shows the cell again.
+- **Names.** Each region, cell and point of interest has a button that shows its name to
+  players. The name is sent only when the cell is explored, and a region sends only its
+  explored cells. Notes, links and names that are not shown are never sent.
+- **Which cells an object is in.** A token is in the cells it covers. An image or a drawing
+  is in the cells whose middle it reaches. A wall on a border belongs to both cells.
+- **With fog and darkness.** The rules add up: a player receives what exploration, the
+  manual fog and sight all let through. In combat, whoever is outside the explored cells is
+  absent from the turn order.
+- **The GM** sees the whole map, with a veil over what the party does not know.
+- **Storage.** The record is in `Exploration`, separate for squares and hexagons, and the
+  scene setting `exploration` says whether it is in use. Turning it off keeps the record. It
+  is part of a campaign copy, but not of a scene imported from a compendium.
 
 ## Maps inside maps
 
@@ -145,7 +173,9 @@ the map that contains it (`gravewright/maps/layers.py`).
 
 ## Current limits
 
-- Per map: 200 regions and 5,000 cells with notes.
+- Per map: 200 regions, 5,000 cells with notes and 200,000 known cells.
+- A light on an explored cell may seem to cross a wall that stands on an unknown one,
+  because the player does not receive that wall.
 - Changing the grid type of a project does not convert what is already drawn.
 - Applying a square procedural map to a hexagonal project makes the project square.
 - Universal VTT describes only square grids. The export says that the hexagonal grid

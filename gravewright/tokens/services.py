@@ -398,6 +398,11 @@ def command(campaign, user, action, raw, request_id):
     }
 
 
+def _place(step):
+    """One step of a validated movement path."""
+    return (step["gridX"], step["gridY"]) if isinstance(step, dict) else tuple(step)
+
+
 @transaction.atomic
 def _write_command(campaign, user, action, raw, request_id):
     """Keep command authorization, automation and the second receipt check atomic."""
@@ -589,6 +594,13 @@ def _write_command(campaign, user, action, raw, request_id):
         # Filter metadata is configuration, so establish presence without events.
         from gravewright.maps.regions import rebaseline
         rebaseline(scene)
+    from gravewright.maps import exploration
+    if exploration.enabled(scene):
+        walks = [(change["token"], [place[:2] for place in (change["before"], *map(_place, change["path"]), change["after"]) if place])
+                 for change in presence_changes]
+        if action == "hidden":
+            walks += [(row, [(row.grid_x, row.grid_y)]) for row in scene.tokens.filter(pk__in=ids).select_related("actor")]
+        exploration.follow(scene, walks)
     teleports = []
     if world.teleported:
         moved = scene.tokens.filter(pk__in=world.teleported)

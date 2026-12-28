@@ -187,7 +187,7 @@ def view(row):
         "viewportLimits": {"width":django_settings.SCENE_VIEWPORT_MAX_WIDTH_CHUNKS,"height":django_settings.SCENE_VIEWPORT_MAX_HEIGHT_CHUNKS,"area":django_settings.SCENE_VIEWPORT_MAX_AREA_CHUNKS},
         "groupId": str(row.folder_id) if row.folder_id else None,
         "visibility": row.visibility,
-        **{key: value for key, value in row.settings.items() if key != "automationVariables"},
+        **{key: value for key, value in row.settings.items() if key not in ("automationVariables", "exploration")},
         "version": row.version,
         "createdAt": int(row.created_at.timestamp() * 1000),
         "updatedAt": int(row.updated_at.timestamp() * 1000),
