@@ -13,7 +13,7 @@ O VTT **0.2.1** é a primeira release pública com o contrato de provedores
 o ciclo de salvamento assíncrono ao fechar fichas documentados abaixo. São
 recursos adicionais do host. O SDK tem um número só, o `version` de
 [contracts/frontend.json](../../gravewright/modules/contracts/frontend.json), hoje
-**1.3.0**. Até o VTT 0.4.5, o host comparava os pacotes com outro número, fixo em
+**1.4.0**. Até o VTT 0.4.5, o host comparava os pacotes com outro número, fixo em
 1.0.0; um pacote que também precisa instalar lá mantém uma faixa que o inclua.
 A faixa de versão do SDK sozinha não distingue o VTT 0.2.0 do 0.2.1: pacotes
 que usam esses recursos devem documentar o VTT 0.2.1 como mínimo e verificar
@@ -154,6 +154,14 @@ instalada selecionada para a mesa. `showRoll: false` oculta os controles nativos
 de rolar iniciativa. `manualInput` aceita `number` ou `text` e é
 usado se a configuração de uma cena desativar a fórmula. Não há execução de
 JavaScript ou Python fornecido pelo manifesto.
+
+Opcionalmente, declare como a viagem pelos mapas começa:
+
+```json
+"travel": { "pace": 6, "turns": 3, "costs": { "woods": 2, "mountains": 3, "water": 0 } }
+```
+
+Esse objeto também pertence a `system`. Veja [regras de viagem](#regras-de-viagem).
 Para regras dinâmicas do sistema, veja [provedores de combate](#provedores-de-combate-do-sistema).
 
 O ID e o título do sistema vêm de `id` e `name` do pacote. Cada pacote declara um sistema e não pode substituir uma identidade registrada por um provedor embutido. Declare pelo menos um tipo de ator; tipos de itens são opcionais. Os IDs dos tipos devem ser únicos em cada lista, começar com letra minúscula e conter apenas letras minúsculas, dígitos, sublinhados ou hífens (máximo de 80 caracteres). Cada lista aceita até 64 entradas, com rótulos de 1–120 caracteres.
@@ -302,6 +310,7 @@ O [registro e os schemas de contexto](../../gravewright/modules/contracts/regist
 | `scene.directory` | Lista de mapas/cenas |
 | `scene.controls` | Controles da cena atual |
 | `scene.overlay` | Sobreposição limitada à área visível da cena |
+| `scene.travel` | Controles na janela **Viagem** da cena atual; somente augment |
 | `chat.log` | Área de chat |
 | `dice.result` | Corpo de uma rolagem autorizada; resultado confirmado e metadados da mensagem |
 | `combat.tracker` | Combate da cena atual |
@@ -313,6 +322,64 @@ O [registro e os schemas de contexto](../../gravewright/modules/contracts/regist
 Coordenadas usam pixels lógicos da cena: origem superior esquerda, x para direita, y para baixo e âncora dos tokens no centro. `viewport.sceneToViewport({x,y})` e `viewport.viewportToScene({x,y})` convertem pixels CSS da área visível, independentemente da densidade de pixels. Use a identidade da cena montada, não a seleção global de mapas.
 
 A API global `gravewright.ui` também oferece `app.shell` e `inside.content`; são superfícies da página do host, não domínios aceitos pelo runtime de pacotes assinados. Veja a [arquitetura do frontend](frontend.md).
+
+### Regras de viagem
+
+O host cuida do mapa, da rota, da data e do registro. O que um sistema acrescenta tem duas
+partes, ambas opcionais, a partir do SDK 1.4.0.
+
+**Valores no manifesto.** `system.travel` aceita:
+
+| Campo | Significado |
+| --- | --- |
+| `pace` | Movimento por turno de viagem, de 0,1 a 1.000, para os mapas em que a viagem é ligada pela primeira vez |
+| `turns` | Turnos de viagem em um dia, de 1 a 24, enquanto a campanha ainda não tem data |
+| `costs` | Movimento gasto em uma célula de cada tipo de terreno, de 0,1 a 100; `0` não pode ser atravessado |
+
+Os tipos são `water`, `beach`, `plains`, `woods`, `desert`, `swamp`, `hills`, `mountains` e
+`snow`. Um tipo sem custo gasta um. O custo que o mestre dá a um terreno ou a uma região
+sempre vence, e ficam os valores do mapa ou da campanha que já os têm.
+
+**Controles e automação.** A superfície `scene.travel` fica dentro da janela **Viagem**,
+abaixo da data, para todos que a têm aberta. O contexto traz `sceneId`, `role`, `systemId` e
+`canManage`. A montagem dura enquanto a janela está aberta, mesmo quando o conteúdo dela é
+redesenhado. Testes de navegação, coleta e provisões ficam ali:
+
+```javascript
+register('scene.travel', {
+  mode: 'augment',
+  async mount({root, context, api, signal}) {
+    const read = async () => {
+      const state = await api.maps.travel();
+      if (signal.aborted || !state.enabled || !context.canManage) return;
+      for (const entry of state.log) {
+        if (entry.notes.some(note => note.key === 'publisher.wilds:rations')) continue;
+        const spent = Math.ceil(entry.days);
+        try {
+          await api.maps.updateTravel({op: 'note', entryId: entry.id,
+            key: 'publisher.wilds:rations', text: `-${spent}`, shown: true});
+          await spendRations(api, spent);
+        } catch (error) { if (error.code !== 'conflict') throw error; }
+      }
+    };
+    api.events.on('maps.layersChanged', value => {
+      if (value.travel?.enabled) read().catch(error => { if (!signal.aborted) throw error; });
+    });
+    mountOwnControls({root, api, signal});
+    await read();
+  },
+});
+```
+
+- **Leitura.** `api.maps.travel()` devolve a viagem com o que o membro conhece, e
+  `maps.layersChanged` avisa quando ela muda.
+- **Ação.** `api.maps.updateTravel({op, ...})` executa as operações da ferramenta. O servidor
+  confere as permissões: um jogador só pode propor uma rota e retirá-la.
+- **Notas.** `note` escreve em uma entrada do registro o que uma regra fez, como `{entryId,
+  key, text, shown}`. Jogadores só recebem as notas com `shown: true`. Uma chave é escrita uma
+  vez por entrada, e a segunda tentativa falha com `conflict`; assim, duas páginas abertas do
+  mestre não aplicam a mesma regra duas vezes. Um `text` vazio guarda só a chave. Comece as
+  chaves pelo ID do pacote. Uma entrada guarda 8 notas de até 500 caracteres.
 
 ### Editor de condições dos tokens
 

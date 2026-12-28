@@ -496,7 +496,7 @@ def validate_imported_projects(campaign):
 
 def clean_document(raw, who, *, scene_id=None):
     """Normalize a finite, bounded, campaign-scoped document in grid cells."""
-    fields(raw, ("schemaVersion", "name", "columns", "rows", "cellSize", "background", "backgroundImage", "floors", "walls", "doors", "assets", "layers", "decorations", "lights", "particles", "shaders", "regions", "editingMode", "gridType", "sceneGeometry", "procedural"), "map project")
+    fields(raw, ("schemaVersion", "name", "columns", "rows", "cellSize", "background", "backgroundImage", "floors", "walls", "doors", "assets", "layers", "decorations", "lights", "particles", "shaders", "regions", "editingMode", "gridType", "sceneGeometry", "procedural", "terrain"), "map project")
     try:
         if len(json.dumps(raw, allow_nan=False)) > LIMITS["maxDocumentBytes"]:
             raise services.MapError("The map project is too large.")
@@ -527,6 +527,11 @@ def clean_document(raw, who, *, scene_id=None):
         # Square projects keep the form they had before hexagonal grids.
         if raw["gridType"] != "square":
             doc["gridType"] = raw["gridType"]
+    if "terrain" in raw:
+        from .dungeons.recipe import clean_terrain
+        if not expanded:
+            raise services.MapError("Invalid terrain settings.")
+        doc["terrain"] = clean_terrain(raw["terrain"])
     if "sceneGeometry" in raw:
         geometry = raw["sceneGeometry"]
         fields(geometry, ("width", "height", "gridSize", "gridOffsetX", "gridOffsetY", "imageScale"), "imported scene geometry")

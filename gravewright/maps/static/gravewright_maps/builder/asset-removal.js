@@ -30,6 +30,9 @@ export function detachDocumentAsset(document, assetId, availableIds = []) {
     const result = structuredClone(document), available = new Set(availableIds);
     if (result.backgroundImage?.assetId === assetId) delete result.backgroundImage;
     result.assets = (result.assets || []).filter(entry => entry.assetId !== assetId);
+    for (const [kind, choice] of Object.entries(result.terrain?.theme || {})) {
+        if (choice.assetId === assetId || choice.family && !result.assets.some(entry => entry.family === choice.family)) delete result.terrain.theme[kind];
+    }
     for (const kind of ['floors', 'walls', 'doors', 'decorations', 'regions']) {
         for (const item of result[kind] || []) {
             if (item.assetId === assetId) {

@@ -16,6 +16,7 @@ import { createLayerController } from './layer-controller.js';
 import { assetDimensions } from './library-preferences.js';
 import { createRoom, ROOM_SHAPES } from './room-model.js';
 import { createFloorPainter } from './floor-painter.js';
+import { createAutoTerrain } from './auto-terrain.js';
 import { createTerrainPainter } from './terrain-painter.js';
 import { createWallControls } from './wall-controls.js';
 import { addWall, snapWallPoint } from './wall-edit.js';
@@ -110,7 +111,7 @@ function mountWorkspace(root) {
     const terrainMode = () => documentEditingMode(state.document) === 'paint';
     const floorSnap = () => !terrainMode() && state.snap;
     const undo = retainedUndo || history(state.document); retainedUndo = undo;
-    let busy = false, busyLabel = 'Working…', gesture, brushResize, disposed = false, productivity, toolOptions;
+    let busy = false, busyLabel = 'Working…', gesture, brushResize, disposed = false, productivity, toolOptions, autoTerrain;
     let ready = false, bootstrapFailed = false, lastFailure;
     let filterActorCatalog;
     const filterTokenCatalogs = new Map();
@@ -424,7 +425,12 @@ function mountWorkspace(root) {
     function chooseQuickTool(name) {
         if (busy || state.preview) return;
         flushFocusedField();
-        if (name === 'paint' || name === 'fill') {
+        if (name === 'terrain') {
+            if (terrainMode()) return;
+            if (state.paintOperation !== 'terrain') state.paintMode = 'rectangle';
+            state.paintOperation = 'terrain'; $('[data-builder-paint-mode]').value = state.paintMode;
+            setTool('floor');
+        } else if (name === 'paint' || name === 'fill') {
             if (name === 'fill' && terrainMode()) return;
             state.paintMode = name === 'fill' ? 'fill' : 'brush'; state.paintOperation = 'paint';
             state.libraryRole = 'floor'; state.libraryFilter = 'floor'; state.libraryOpen = true;
@@ -472,6 +478,7 @@ function mountWorkspace(root) {
             if (!painting && state.snap) state.tileBrushSize = clamp(Math.round(state.tileBrushSize), 1, 20);
             displayedMode = mode; state.brush.floorSize = painting ? state.terrainBrush.size : state.tileBrushSize;
             state.paintMode = 'brush'; $('[data-builder-paint-mode]').value = 'brush';
+            if (painting && state.paintOperation === 'terrain') state.paintOperation = 'paint';
         }
         root.dataset.editingMode = mode;
         $('[data-builder-editing-mode]').value = mode;
@@ -489,7 +496,12 @@ function mountWorkspace(root) {
             input.disabled = busy || state.preview;
         }
         $('[data-builder-stamp-size]').hidden = state.tool !== 'floor' || state.paintMode !== 'brush';
-        $('[data-builder-brush-material-context]').hidden = !['floor', 'wall', 'door', 'decoration'].includes(state.tool);
+        const automatic = state.tool === 'floor' && state.paintOperation === 'terrain' && !painting && !state.samplingFloor;
+        $('[data-builder-auto-terrain]').hidden = !automatic;
+        $('[data-builder-paint-operation] option[value=terrain]').disabled = painting;
+        if (automatic) { autoTerrain.update(); autoTerrain.load(); }
+        $('[data-builder-brush-context=rotation]').hidden = automatic || !['floor', 'decoration'].includes(state.tool);
+        $('[data-builder-brush-material-context]').hidden = automatic || !['floor', 'wall', 'door', 'decoration'].includes(state.tool);
         $('[data-builder-sample-material]').setAttribute('aria-pressed', String(state.samplingFloor));
         $('[data-builder-polygon-actions]').hidden = painting || state.tool !== 'floor' || state.paintMode !== 'polygon';
         $('[data-builder-polygon-finish]').disabled = busy || state.preview || !floorPainter?.polygon;
@@ -502,12 +514,12 @@ function mountWorkspace(root) {
         const floorTool = state.tool === 'floor' && state.paintOperation === 'paint' && !state.samplingFloor;
         for (const button of root.querySelectorAll('[data-builder-quick-tool]')) {
             const name = button.dataset.builderQuickTool;
-            const active = name === 'paint' ? floorTool && state.paintMode === 'brush'
+            const active = name === 'terrain' ? automatic : name === 'paint' ? floorTool && state.paintMode === 'brush'
                 : name === 'fill' ? floorTool && state.paintMode === 'fill'
                     : name === 'box' ? state.tool === 'select' && state.boxSelect
                         : name === 'select' ? state.tool === 'select' && !state.boxSelect : state.tool === name;
             button.setAttribute('aria-pressed', String(active));
-            button.disabled = busy || state.preview || name === 'fill' && painting;
+            button.disabled = busy || state.preview || ['fill', 'terrain'].includes(name) && painting;
         }
         $('[data-builder-paint-mode] option[value=fill]').textContent = t(floorSnap() ? 'Bucket fill' : 'Fill shape');
         const snap = $('[data-builder-toggle-snap]');
@@ -628,6 +640,7 @@ function mountWorkspace(root) {
         onBrushChosen: (role, closePanel) => {
             if (state.tool === 'room' && ['floor', 'wall'].includes(role)) { cancelDrawing(); setRole(role, false); rememberDraft(); }
             else {
+                if (role === 'floor' && state.paintOperation === 'terrain') state.paintOperation = 'paint';
                 setTool(role);
                 const id = brushAssetIds(role)[0], size = assetInfo(id)?.defaultSize;
                 if (Number.isFinite(size) && role === 'decoration') {
@@ -640,7 +653,7 @@ function mountWorkspace(root) {
             }
             setMobilePanel('workspace'); if (closePanel) setSidebarTab('library');
         },
-        renderDockTools, chooseNativePreset, applyPreviewControls, selected,
+        renderDockTools, chooseNativePreset, applyPreviewControls, selected, onMaterials: () => autoTerrain?.render(),
         openImport: asset => openImport(asset), notify,
         onMaterialChosen: (kind, assetId) => {
             if (!selected() || busy || state.preview) return;
@@ -675,6 +688,10 @@ function mountWorkspace(root) {
         beforeOpen: () => { cancelDrawing(); flushFocusedField(); },
         modals: { get current() { return activeModal; }, set current(value) { activeModal = value; }, mount: mountModal },
         onPreview: showDungeonPreview,
+    });
+    autoTerrain = createAutoTerrain({
+        root, state, t, signal, api, library, dungeons, isBusy: () => busy, commit, cancelDrawing: () => cancelDrawing(),
+        remember: () => rememberDraft(), notify,
     });
     function showDungeonPreview(result) {
         flushFocusedField(); cancelDrawing(); setSelection([]); renderSelection();
@@ -717,7 +734,7 @@ function mountWorkspace(root) {
         if (state.preview) setPreview(false);
         // The whole generated map replaces the project content as one undoable step.
         state.document = { ...generated, name: state.document.name, assets: state.document.assets };
-        state.activeLayer = generated.layers[0]?.id || null; state.soloLayer = null;
+        state.activeLayer = generated.layers[0]?.id || null; state.soloLayer = null; state.autoTerrain = null;
         setSelection([]); commit();
         renderForm(); renderAssets(); renderCanvas(); renderLayers(); renderProperties();
         camera.resize(state.document.columns, state.document.rows, state.document.cellSize);
@@ -1383,8 +1400,9 @@ function mountWorkspace(root) {
         getDocument: () => state.document,
         getOptions: () => ({ mode: state.paintMode, size: state.paintMode === 'brush' ? state.brush.floorSize : 1, layerId: state.activeLayer,
             // Legacy projects retain their source metadata, but all new edits use Tiles semantics.
-            snap: floorSnap(), editingMode: 'tiles',
-            operation: state.paintOperation, shape: state.brushShape, anchor: !floorSnap() || state.brushShape === 'circle' ? 'center' : 'corner',
+            snap: floorSnap() || state.paintOperation === 'terrain', editingMode: 'tiles',
+            terrain: state.paintOperation === 'terrain' ? autoTerrain.brush() : null,
+            operation: state.paintOperation, shape: state.brushShape, anchor: !floorSnap() && state.paintOperation !== 'terrain' || state.brushShape === 'circle' ? 'center' : 'corner',
             assetIds: brushAssetIds('floor'), rotation: Math.round(state.brush.rotation / 90) * 90 % 360,
             maxObjects: state.limits.maxObjects || 2000 }),
         onPreview: (candidate, metadata) => {
@@ -1493,8 +1511,8 @@ function mountWorkspace(root) {
             return;
         }
         if (!['brush', 'fill'].includes(state.paintMode)) return;
-        const erase = state.paintOperation === 'erase';
-        if (!floorSnap() && state.paintMode === 'brush') {
+        const erase = state.paintOperation === 'erase', snap = floorSnap() || state.paintOperation === 'terrain';
+        if (!snap && state.paintMode === 'brush') {
             const rings = floorFreeContours(state.document, { mode: 'brush', start: point, end: point, points: [point],
                 size: state.brush.floorSize, shape: state.brushShape, anchor: 'center' });
             for (const ring of rings) guide.append(svg('path', { d: ringPath(ring),
@@ -1502,7 +1520,7 @@ function mountWorkspace(root) {
                 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke', 'data-builder-brush-cursor': '', 'data-builder-brush-operation': state.paintOperation }));
             return;
         }
-        if (!floorSnap()) return;
+        if (!snap) return;
         const cells = floorBrushCells(state.document, point, point, state.paintMode === 'brush' ? state.brush.floorSize : 1,
             { shape: state.brushShape, anchor: state.brushShape === 'circle' ? 'center' : 'corner' });
         const hexes = createHexTiles(state.document);
@@ -1802,7 +1820,7 @@ function mountWorkspace(root) {
         const previousId = state.id;
         state.pending = new Map([...state.pending].filter(([key]) => !key.startsWith('/projects/' + previousId + ':')));
         state.saveAttempt = null; state.recoveryConflict = false;
-        state.assetRemovals = []; state.soloLayer = null; state.samplingFloor = false;
+        state.assetRemovals = []; state.soloLayer = null; state.samplingFloor = false; state.autoTerrain = null;
         state.id = project.id; state.version = project.version; state.folderId = project.folderId;
         state.document = normalizeDocument(project.document); state.saved = JSON.stringify(state.document); setSelection([]);
         state.activeLayer = state.document.layers[0]?.id || null; state.expandedLayers = []; projectMetadata(project, true);
@@ -2059,7 +2077,7 @@ function mountWorkspace(root) {
     $('[data-builder-paint-mode]').addEventListener('change', event => {
         if (busy || state.preview) return;
         cancelDrawing(); state.paintMode = event.target.value;
-        if (state.paintMode === 'fill') state.paintOperation = 'paint';
+        if (state.paintMode === 'fill' && state.paintOperation === 'erase') state.paintOperation = 'paint';
         setTool(state.tool); rememberDraft();
     }, { signal });
     $('[data-builder-brush-shape]').value = state.brushShape;

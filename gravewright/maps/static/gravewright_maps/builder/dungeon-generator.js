@@ -57,7 +57,7 @@ const OBJECTS = ['tree', 'bush', 'rock', 'slope', 'log', 'stump', 'flower', 'mus
     'cart', 'hay', 'stall', 'bench', 'lamp', 'fountain', 'plate', 'settlement', 'town', 'peak', 'ship'];
 const SLOT_ROLES = Object.fromEntries([...SURFACES.map(slot => [slot, slot === 'wall' || slot === 'door' ? slot : 'floor']),
     ...OBJECTS.map(slot => [slot, 'decoration'])]);
-const SLOT_NAMES = {
+export const SLOT_NAMES = {
     floor: 'Floor', wall: 'Walls', door: 'Doors', ground: 'Ground', cover: 'Ground cover', path: 'Trails', clearing: 'Clearings',
     thicket: 'Thickets', water: 'Water', courtyard: 'Courtyard and road', street: 'Streets', plaza: 'Plazas',
     roof: 'Roofs', rubble: 'Rubble', beach: 'Beaches', plains: 'Plains', woods: 'Woods', desert: 'Deserts',
@@ -635,5 +635,5 @@ export function createDungeonGenerator({ root, state, t, locale, signal, isBusy,
         onPreview(result, values);
     }
 
-    return { open, reroll, get settings() { return settings; } };
+    return { open, reroll, materialOptions, slotValue, get settings() { return settings; } };
 }

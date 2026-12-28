@@ -12,7 +12,7 @@ export function libraryAssetMatches(asset, metadata, query) {
 
 export function createWorkspaceLibrary({ root, state, t, locale, signal, isBusy, commit,
     onBrushChosen, renderDockTools, chooseNativePreset, applyPreviewControls,
-    onMaterialChosen, openImport, notify, selected }) {
+    onMaterialChosen, onMaterials, openImport, notify, selected }) {
     const $ = selector => root.querySelector(selector);
     const kindForTool = tool => tool === 'decoration' ? 'decorations' : tool + 's';
     const roleForKind = kind => kind === 'decorations' ? 'decoration' : kind.slice(0, -1);
@@ -139,6 +139,7 @@ export function createWorkspaceLibrary({ root, state, t, locale, signal, isBusy,
     function renderBrushMaterial() {
         renderMaterialSelect($('[data-builder-brush-material]'), state.role, $('[data-builder-brush-thumbnail]'));
         for (const role of ['floor', 'wall']) renderMaterialSelect($(`[data-builder-room-material=${role}]`), role, $(`[data-builder-room-thumbnail=${role}]`));
+        onMaterials?.();
     }
     function renderMaterialSelect(select, role, thumbnail) {
         if (!select) return;

@@ -9,9 +9,40 @@ import numpy
 
 from . import hexcrawl, hexgrid
 from .models import HexMap, HexTerrain, MapAsset, MapBuilderProject
+from .services import MapError
 
 # A floor fainter than this only tints the one below it.
 SOLID = .5
+# What a terrain can be. They are the biomes of generated worlds, and what the system of a
+# campaign gives its travel costs for.
+KINDS = ("water", "beach", "plains", "woods", "desert", "swamp", "hills", "mountains", "snow")
+
+
+def kind(value):
+    if value not in ("", *KINDS):
+        raise MapError("Choose a type of terrain.")
+    return value
+
+
+def palette():
+    """The kind of every color that generated worlds are painted with."""
+    from .dungeons.generators.outdoors import BIOMES, _lighter
+    from .dungeons.themes import VARIANTS
+    seas = {look["sea"] for look in VARIANTS["world"].values()}
+    return {paint: kind for kind, paint in BIOMES.values()} | dict.fromkeys(
+        seas | {_lighter(sea) for sea in seas} | {"#3a6ea5"}, "water")
+
+
+def materials(doc):
+    """The kind of the images that a project uses for the terrain of its worlds."""
+    themes = [(doc.get("procedural") or {}).get("recipe", {}), doc.get("terrain") or {}]
+    result = {}
+    for slot, choice in [item for theme in themes for item in theme.get("theme", {}).items()]:
+        if slot in KINDS and choice:
+            assets = [choice["assetId"]] if "assetId" in choice else [
+                asset["assetId"] for asset in doc.get("assets", []) if asset.get("family") == choice["family"]]
+            result.update(dict.fromkeys(assets, slot))
+    return result
 
 
 def middles(scene, cells):
@@ -99,9 +130,9 @@ def refresh(scene, *, regrid=False):
             floor = doc["floors"][number]
             kinds.setdefault((floor["assetId"], None if floor["assetId"] else _color(floor)), []).append(cell)
     # The largest ones matter most if the campaign has no room for all of them.
-    held = {}
+    held, images, colors = {}, materials(doc), palette()
     for (asset, color), group in sorted(kinds.items(), key=lambda item: -len(item[1])):
-        row = _terrain(scene.campaign_id, asset, color)
+        row = _terrain(scene.campaign_id, asset, color, images.get(asset) if asset else colors.get(color))
         if row:
             held[str(row.pk)] = hexcrawl.encode(group)
     hexes.terrain = held
@@ -112,13 +143,16 @@ def _color(floor):
     return floor.get("paint", {}).get("color") or "#49473f"  # What the Map Builder paints without one.
 
 
-def _terrain(campaign_id, asset_id, color):
+def _terrain(campaign_id, asset_id, color, kind):
     rows = HexTerrain.objects.filter(campaign_id=campaign_id)
     row = (rows.filter(image_id=asset_id) if asset_id else rows.filter(image=None, color=color)).first()
+    if row and kind and not row.kind:
+        row.kind = kind
+        row.save(update_fields=["kind"])
     if row or rows.count() >= hexcrawl.MAX_TERRAINS:
         return row
     asset = MapAsset.objects.filter(campaign_id=campaign_id, pk=asset_id).first() if asset_id else None
     if asset_id and asset is None:
         return None
     return HexTerrain.objects.create(campaign_id=campaign_id, image=asset, color=color or "#8a8f98",
-                                     name=asset.name[:60] if asset else color)
+                                     name=asset.name[:60] if asset else color, kind=kind or "")

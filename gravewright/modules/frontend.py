@@ -117,6 +117,8 @@ def invoke(campaign_id, user_id, domain, method, payload, request_id=None, scene
                 return actors.sheet(campaign_id, user_id, p.get('id'), p.get('tokenId'))
             if domain == 'maps' and method == 'layers':
                 return maps.layer_state(campaign_id, user_id, scene)
+            if domain == 'maps' and method == 'travel':
+                return maps.travel_state(campaign_id, user_id, scene)
             action = CONTRACT['domains'][domain].get(method)
             if action is None:
                 raise ModuleFailure('unavailable')

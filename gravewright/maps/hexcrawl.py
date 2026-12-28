@@ -377,12 +377,14 @@ OPERATIONS = {
 def validate_record(record):
     """Refuse records of an archive that the map contents could not have written."""
     name, fields = record["model"].removeprefix("gravewright_maps."), record["fields"]
+    from .terrain import kind as terrain_kind
     if any(type(fields.get(key, False)) is not bool for key in ("square", "shown")):
         raise MapError("Invalid cells.")
     if name == "hexterrain":
         title(fields["name"], 60)
         color(fields["color"])
-        cost(fields["cost"])
+        cost(fields["cost"], none=True)
+        terrain_kind(fields.get("kind", ""))
         encounters.validate(fields)
     elif name == "hexmap":
         if not isinstance(fields["terrain"], dict) or len(fields["terrain"]) > MAX_TERRAINS:

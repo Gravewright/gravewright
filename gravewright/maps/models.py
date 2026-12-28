@@ -244,8 +244,11 @@ class HexTerrain(models.Model):
     name = models.CharField(max_length=60)
     color = models.CharField(max_length=7)
     image = models.ForeignKey(MapAsset, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
-    # How many times harder than open ground; zero cannot be crossed.
-    cost = models.FloatField(default=1)
+    # What it is, one of terrain.KINDS or nothing: what a system's costs are given for.
+    kind = models.CharField(max_length=12, blank=True, default="")
+    # How many times harder than open ground, and zero cannot be crossed; null leaves what
+    # the campaign's system says of its kind.
+    cost = models.FloatField(null=True, blank=True)
     # Its roll table of encounters and the chance of a check, in percent; null leaves what
     # the map says. The table is a journal that may have been deleted since.
     table = models.UUIDField(null=True, blank=True)
@@ -382,6 +385,10 @@ class TravelEntry(models.Model):
     cost = models.FloatField(default=0)
     # What the party met, for the GM alone: cell, table, name and result.
     encounters = models.JSONField(default=list)
+    # How many cells of each kind of terrain were entered, and what the system's package
+    # wrote about it (travel.py): key, text and whether players read it.
+    terrains = models.JSONField(default=dict)
+    notes = models.JSONField(default=list)
     created_at = models.DateTimeField(default=timezone.now)
 
     class Meta:

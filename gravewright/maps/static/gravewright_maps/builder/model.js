@@ -633,6 +633,57 @@ export function paintFloorCells(document, cells, { layerId, assetIds = [null], r
     for (const [key, choice] of additions) choices.set(key, choice);
     return true;
 }
+/**
+ * Give every cell the terrain that a generated world has there. Cells with the same
+ * terrain and image are joined into few floors, so a large area stays within the limits.
+ * `terrain` has `at(cell)`, the `colors` and `assets` of each kind, and the `settings` to keep.
+ */
+export function paintTerrainCells(document, cells, { layerId, terrain, choices = new Map(), random = Math.random,
+    maxObjects = builderLimits.maxObjects, fragmentIds = new Map(), onError, makeId = () => crypto.randomUUID() } = {}) {
+    if (!floorGrid(document) || !Array.isArray(cells) || !cells.length || !floorLayer(document, layerId)) return false;
+    const hexes = createHexTiles(document), bounds = documentBounds(document), unique = new Map(), groups = new Map();
+    for (const cell of cells) {
+        if (!validCell(document, hexes, cell)) return false;
+        unique.set(cellKey(cell), cell);
+    }
+    for (const [key, cell] of unique) {
+        const kind = terrain.at(cell), assetIds = terrain.assets[kind] || [];
+        // The image of a cell stays the same while the shape is being drawn.
+        if (!choices.has(key)) choices.set(key, { assetId: assetIds.length ? sampleAssetId(assetIds, random) : null });
+        const { assetId } = choices.get(key), group = `${kind}:${assetId || ''}`;
+        if (!groups.has(group)) groups.set(group, { kind, assetId, cells: [] });
+        groups.get(group).cells.push(cell);
+    }
+    const all = [...unique.values()], rows = hexes ? null : paintRows(all), contours = hexes ? null : cellContours(rows);
+    const remainders = hexes ? hexRemainders(hexes, all, false) : item => floorRemainders(item, rows, false, contours);
+    const floors = [], ids = new Map(fragmentIds);
+    for (const item of document.floors || []) {
+        const pieces = (item.layerId || document.layers[0].id) === layerId ? remainders(item) : null;
+        if (pieces === null) floors.push(item);
+        else pieces.forEach((piece, index) => floors.push({ ...piece, id: fragmentId(item, piece, index, ids, makeId) }));
+    }
+    for (const [key, group] of groups) {
+        const rings = hexes ? hexes.contours(group.cells, true) : cellContours(paintRows(group.cells));
+        rings.forEach((ring, index) => {
+            const [x, y] = ring[0], width = Math.min(ring[2][0], bounds.width) - x, height = Math.min(ring[2][1], bounds.height) - y;
+            const geometry = !hexes && width >= .05 && height >= .05 ? { x, y, width, height }
+                : floorShapeFromRings([hexes ? ring : clipFloorRing(ring, { x: 0, y: 0, ...bounds })]);
+            if (!geometry) return;
+            const name = `terrain:${key}:${index}`;
+            if (!ids.has(name)) ids.set(name, makeId());
+            floors.push({ id: ids.get(name), layerId, assetId: group.assetId, ...geometry, rotation: 0,
+                ...(group.assetId ? {} : { paint: { color: terrain.colors[group.kind], opacity: 1 } }) });
+        });
+    }
+    const others = objectKinds.filter(kind => kind !== 'floors').reduce((sum, kind) => sum + (document[kind]?.length || 0), 0);
+    if (others + floors.length > maxObjects) return false;
+    const geometryError = floorGeometryError(document, floors);
+    if (geometryError) { onError?.(geometryError); return false; }
+    document.floors = floors;
+    if (terrain.settings) document.terrain = clone(terrain.settings);
+    for (const [key, value] of ids) fragmentIds.set(key, value);
+    return true;
+}
 /** Paint/erase exact continuous contours in one atomic, bounded operation. */
 export function applyFloorContours(document, contours, { layerId, operation = 'paint', assetIds = [null], rotation = 0,
     editingMode = documentEditingMode(document), paint, choices = new Map(), random = Math.random,

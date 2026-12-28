@@ -2,6 +2,9 @@
 .map-builder__essential-settings,
 .map-builder__advanced-body,
 .map-builder__light-advanced { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; }
+.map-builder__auto-terrain { display: grid; gap: var(--space-4); min-width: 0; }
+.map-builder__terrain-materials > summary { cursor: pointer; min-height: 32px; padding-block: var(--space-2); color: var(--text-muted); font-size: 13px; }
+.map-builder__terrain-materials > div { display: grid; gap: var(--space-3); }
 .map-builder__advanced-settings { border-top: 1px solid var(--border); padding-top: var(--space-3); }
 .map-builder__advanced-settings > summary { cursor: pointer; min-height: 32px; padding-block: var(--space-2); color: var(--text-muted); font-size: 13px; }
 .map-builder__advanced-body { padding-top: var(--space-3); }

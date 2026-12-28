@@ -984,6 +984,26 @@ retângulo continuam sendo texturas contínuas.
 
 Trocar o tipo de grade mantém o que já está desenhado no lugar, sem converter.
 
+### Terreno automático
+
+O botão de mapa na barra de ferramentas preenche uma área com o terreno de um mapa-múndi:
+água, praias, planícies, bosques, desertos, pântanos, colinas, montanhas e neve. Ele funciona
+em **Tiles**, em projetos quadrados e hexagonais.
+
+- **Área.** Desenhe com qualquer pincel: livre, retângulo, círculo, polígono ou balde. A área
+  sempre pega células inteiras e é uma única etapa de desfazer.
+- **Um só mundo.** O projeto inteiro segue um mapa-múndi, definido por **Variante**,
+  **Cobertura de água (%)** e **Semente**. Por isso, áreas preenchidas em momentos diferentes
+  se encaixam, e a mesma semente dá o mesmo terreno. Mudar o tamanho do mapa muda o mundo.
+- **Materiais.** Cada terreno pode ter uma imagem ou família; sem isso, tem uma cor lisa.
+- **Depois.** O que foi pintado são pisos comuns na camada ativa, unidos por terreno.
+  Qualquer ferramenta pode mudá-los. As configurações são salvas com o projeto.
+- **Viagem.** A cena gerada sabe o tipo de cada um desses terrenos. Veja
+  [Viagem](hexcrawl-direction.md#viagem).
+
+Preencher uma área muito grande pode passar dos [limites](#limites-práticos) do mapa; nesse
+caso, nada é pintado.
+
 ### Tamanho e spray de objetos
 
 Com uma imagem ou família de objetos selecionada, **Tamanho** e os botões −/+

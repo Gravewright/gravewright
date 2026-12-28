@@ -7,6 +7,8 @@ import { projector, shape } from './labels.js';
 import { findRoute, MAX_ROUTE, measure, readCosts, rounded } from './travel-model.js';
 import { costInput, createWindow, encounterInput, icon, node } from './window.js';
 
+const KINDS = { water: 'Water', beach: 'Beach', plains: 'Plains', woods: 'Woods', desert: 'Desert', swamp: 'Swamp', hills: 'Hills', mountains: 'Mountains', snow: 'Snow' };
+
 export function travelWorkspace(surface, board, map, gm) {
   const translator = createTranslator(), t = translator.t, scope = new AbortController(), { signal } = scope;
   const column = document.querySelector('[data-hex-tools]'), tool = column?.querySelector('[data-hex-tool=travel]');
@@ -57,6 +59,10 @@ export function travelWorkspace(surface, board, map, gm) {
     } catch (error) { panel.fail(error); if (summary.enabled) void load(); else panel.draw(); }
     finally { pending--; }
   }
+
+  // Packages of the table's system add their rules here (scene.travel in docs/en/modules.md).
+  // The element outlives each drawing of the window, so what they mounted stays.
+  const extension = node('div', { class: 'travel-extension', 'data-travel-surface': true, 'data-scene-id': map.id, 'data-can-manage': String(gm) });
 
   // Drawing
 
@@ -130,7 +136,7 @@ export function travelWorkspace(surface, board, map, gm) {
   // Window
 
   const panel = createWindow({ id: 'map-travel', title: t('Travel'), symbol: 'Steps', height: 640, translator, detachWindow, render(body) {
-    const rows = !summary.enabled ? gm ? [enable()] : [] : !state ? [] : [date(), ...encountered(met), ...journey(), gm && state.cell && state.tables.length > 0 && roll(), ...log(), gm && settings()];
+    const rows = !summary.enabled ? gm ? [enable()] : [] : !state ? [] : [date(), extension, ...encountered(met), ...journey(), gm && state.cell && state.tables.length > 0 && roll(), ...log(), gm && settings()];
     body.append(...rows.filter(Boolean));
   } });
   const { button, small, field, heading } = panel;
@@ -186,11 +192,15 @@ export function travelWorkspace(surface, board, map, gm) {
       ...state.terrains.length ? [heading('Terrain'), node('div', { class: 'travel-terrains' }, ...state.terrains.map(terrain))] : []));
   }
   function terrain(row) {
-    const swatch = node('i', { 'aria-hidden': 'true' });
+    // A plain color only has its code for a name.
+    const name = !row.imageId && row.kind ? t(KINDS[row.kind]) : row.name, swatch = node('i', { 'aria-hidden': 'true' });
     swatch.style.backgroundColor = row.color;
     if (row.imageId) swatch.style.backgroundImage = `url(/game/map-assets/${row.imageId})`;
-    return node('div', { class: 'travel-terrain', 'data-terrain': row.id }, node('div', { class: 'hex-panel__row' }, swatch, node('span', { translate: 'no', title: row.name }, row.name),
-      costInput(row.cost, cost => run('terrain', { terrainId: row.id, cost }), { name: `cost-${row.id}`, label: t('Travel cost'), blocked: t('Cannot be crossed') })),
+    const type = node('select', { name: `kind-${row.id}`, 'aria-label': t('Terrain type'), onchange: event => run('terrain', { terrainId: row.id, kind: event.target.value }) },
+      new Option(t('Terrain type'), ''), ...Object.entries(KINDS).map(([kind, label]) => new Option(t(label), kind)));
+    type.value = row.kind;
+    return node('div', { class: 'travel-terrain', 'data-terrain': row.id }, node('div', { class: 'hex-panel__row' }, swatch, node('span', { translate: 'no', title: name }, name),
+      costInput(row.cost, cost => run('terrain', { terrainId: row.id, cost }), { name: `cost-${row.id}`, empty: String(row.usual), label: t('Travel cost'), blocked: t('Cannot be crossed') })), type,
     state.tables.length > 0 && encounterInput(row, state.tables, values => run('terrain', { terrainId: row.id, ...values }), { name: `terrain-${row.id}`, t, unset: t('By map') }));
   }
   function log() {
@@ -203,7 +213,8 @@ export function travelWorkspace(surface, board, map, gm) {
         ? node('button', { type: 'button', class: 'travel-log__entry', 'data-entry': row.id, 'aria-pressed': String(row.id === entry), onclick: () => { entry = row.id === entry ? undefined : row.id; panel.draw(); draw(); } }, ...text, about)
         : node('div', { class: 'travel-log__entry', 'data-entry': row.id }, ...text, about),
       gm && small('Remove from log', 'Trash', () => run('forget', { entryId: row.id })));
-      return row.encounters?.length ? node('div', {}, line, ...encountered(row.encounters)) : line;
+      const notes = row.notes.filter(note => note.text).map(note => node('p', { class: 'travel-note', translate: 'no' }, note.text));
+      return row.encounters?.length || notes.length ? node('div', {}, line, ...notes, ...encountered(row.encounters ?? [])) : line;
     }))];
   }
 

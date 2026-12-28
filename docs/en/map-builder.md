@@ -936,6 +936,26 @@ continuous textures.
 
 Changing the grid type keeps everything already drawn where it is, without converting it.
 
+### Automatic terrain
+
+The map button of the tool bar fills an area with the terrain of a world map: water,
+beaches, plains, woods, deserts, swamps, hills, mountains and snow. It is available in
+**Tiles**, on square and hexagonal projects.
+
+- **Area.** Draw it with any brush: freehand, rectangle, circle, polygon or bucket fill. It
+  always takes whole cells and is one undo step.
+- **One world.** The whole project follows one world map, given by **Variant**, **Water
+  coverage (%)** and **Seed**. Areas filled at different times therefore join, and the same
+  seed gives the same terrain again. Resizing the map changes its world.
+- **Materials.** Each terrain may have an image or a family; without one it has a plain color.
+- **Afterwards.** What was painted are ordinary floors on the active layer, joined by terrain.
+  Any tool may change them. The settings are saved with the project.
+- **Travel.** The generated scene knows the type of each of these terrains. See
+  [Travel](hexcrawl-direction.md#travel).
+
+Filling a very large area may exceed the [limits](#practical-limits) of the map; nothing is
+painted in that case.
+
 ### Object size and spray
 
 With an object image or family selected, **Size** and its −/+ buttons scale the

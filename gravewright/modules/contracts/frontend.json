@@ -1,5 +1,5 @@
 {
-  "version": "1.3.0",
+  "version": "1.4.0",
   "presentations": {
     "kinds": ["actor", "item", "clock", "clue", "mindmap"],
     "requiresExistingAccess": ["clock", "clue", "mindmap"]
@@ -64,6 +64,7 @@
       "updateFolder": "folder-update",
       "deleteFolder": "folder-delete",
       "navigate": "navigate",
+      "updateTravel": "travel",
       "exportUniversalVtt": "export-universal-vtt"
     },
     "journals": {
@@ -208,7 +209,7 @@
     "mindmaps": ["read", "resources", "resolve"],
     "journals": ["resources", "resolve"],
     "actors": ["sheet"],
-    "maps": ["layers"],
+    "maps": ["layers", "travel"],
     "tokens": ["deathMarkers"],
     "ownership": ["read"]
   },
@@ -237,7 +238,7 @@
     "administration.updates": ["check", "notification", "channel", "apply"],
     "modules": ["list", "catalog", "catalogLatest", "status", "install", "state", "configure", "activation", "update", "removalPreview", "remove", "defaultMarketplace", "configureDefaultMarketplace", "acknowledge", "localInstallationInfo", "installLocal"]
   },
-  "surfaces": ["actor.directory", "actor.sheet", "token.sheet", "item.directory", "item.sheet", "scene.directory", "scene.controls", "scene.overlay", "chat.log", "combat.tracker", "journal.sheet", "preferences", "table.interface", "dice.result", "token.conditions"],
+  "surfaces": ["actor.directory", "actor.sheet", "token.sheet", "item.directory", "item.sheet", "scene.directory", "scene.controls", "scene.overlay", "chat.log", "combat.tracker", "journal.sheet", "preferences", "table.interface", "dice.result", "token.conditions", "scene.travel"],
   "local": {
     "ui": ["register", "openModal"],
     "i18n": [

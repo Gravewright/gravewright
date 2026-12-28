@@ -142,6 +142,9 @@ if (table) {
       const context = tokenConditionsContext(element);
       if (context && context.sceneId === window.gravewrightMaps?.current?.id) attach(element, 'token.conditions', { ...context, role: table.dataset.role || 'player' });
     });
+    const travel = document.querySelector('[data-travel-surface]');
+    if (travel && travel.dataset.sceneId === window.gravewrightMaps?.current?.id) attach(travel, 'scene.travel', { sceneId: travel.dataset.sceneId,
+      role: table.dataset.role || 'player', systemId: table.dataset.systemId || '', canManage: travel.dataset.canManage === 'true' });
     document.querySelectorAll(".item-sheet[data-item-id]").forEach(el=>attach(el,"item.sheet",{itemId:el.dataset.itemId,...el.dataset.presentationTicket?{presentationTicket:el.dataset.presentationTicket}:{}}));
     const combat=document.querySelector("#combat-panel .game-directory");
     if(combat){

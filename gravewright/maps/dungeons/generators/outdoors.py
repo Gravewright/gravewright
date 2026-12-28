@@ -289,20 +289,12 @@ def _woods(layout, rng, noise, look, glade, trail, water, thick, detail=1):
                                block=size * .38 if slot == "rock" else None))
 
 
-def world(recipe, streams):
-    """Fractal noise + Voronoi + erosion: continents, biomes by height, moisture and latitude, rivers and provinces.
-
-    Variants move the sea level (archipelagos), the cold (frozen worlds) and the
-    dryness (arid worlds). Coasts and biome edges are rounded so nothing follows
-    the grid; capitals, peaks and forests can carry symbols from the library.
-    On a hexagonal grid, land, biomes and provinces are made of whole hexagons.
-    """
+def _biomes(recipe, streams, layout):
+    """Give every cell of a world its land or water and its biome."""
     columns, rows, count = recipe["columns"], recipe["rows"], recipe["rooms"]
     look = theme(recipe)
     relief, moisture = Simplex(streams["rooms"]), Simplex(streams["corridors"])
     rng = streams["graph"]
-    layout = Layout(columns, rows, "world")
-    layout.walls, layout.zone_walls, layout.verify = False, False, False
     scale = 2.6 * look.get("roughness", 1) / min(columns, rows)
     height = []
     for y in range(rows):
@@ -360,6 +352,41 @@ def world(recipe, streams):
                 and any(not (0 <= nx < columns and 0 <= ny < rows) or not land[ny * columns + nx]
                         for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)))):
             layout.zone[key] = 60_001
+    return height, land, sea, requested_water
+
+
+def terrain(recipe, streams):
+    """The cells of each biome of a world, and of its water, as ``{label: {(q, r)}}``."""
+    columns, rows = recipe["columns"], recipe["rows"]
+    layout = Layout(columns, rows, "world")
+    height, land, sea, requested_water = _biomes(recipe, streams, layout)
+    if layout.hexes:
+        zones = layout.hexes.zone
+    else:
+        zones = {(key % columns, key // columns): layout.zone[key] if land[key] else 0 for key in range(columns * rows)}
+        if requested_water is None:
+            for path in _rivers(height, land, columns, rows, sea, streams["graph"], max(1, recipe["rooms"] // 3)):
+                zones.update(((key % columns, key // columns), 0) for key in path)
+    result = {}
+    for cell, zone in zones.items():
+        result.setdefault(BIOMES[zone][0] if zone else "water", set()).add(cell)
+    return result
+
+
+def world(recipe, streams):
+    """Fractal noise + Voronoi + erosion: continents, biomes by height, moisture and latitude, rivers and provinces.
+
+    Variants move the sea level (archipelagos), the cold (frozen worlds) and the
+    dryness (arid worlds). Coasts and biome edges are rounded so nothing follows
+    the grid; capitals, peaks and forests can carry symbols from the library.
+    On a hexagonal grid, land, biomes and provinces are made of whole hexagons.
+    """
+    columns, rows, count = recipe["columns"], recipe["rows"], recipe["rooms"]
+    look = theme(recipe)
+    rng = streams["graph"]
+    layout = Layout(columns, rows, "world")
+    layout.walls, layout.zone_walls, layout.verify = False, False, False
+    height, land, sea, requested_water = _biomes(recipe, streams, layout)
     # A permanent base surface remains underneath every optional biome.
     layout.extra_floors.append({"box": (0, 0, columns, rows), "paint": look["sea"], "slot": "water", "order": "under"})
     base_land = [key for key in range(columns * rows) if land[key]]

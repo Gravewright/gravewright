@@ -52,10 +52,11 @@ export function createWindow({ id, title, symbol, height, translator, detachWind
     if (!panel) return;
     dirty = false;
     // A switch keeps the focus although its answer draws the window again.
-    const active = panel.ownerDocument.activeElement, held = body.contains(active) && active.name;
+    const active = panel.ownerDocument.activeElement, within = body.contains(active), held = within && active.name;
     body.replaceChildren();
     render(body, ...args);
-    if (held) body.querySelector(`[name="${held}"]`)?.focus();
+    if (within && body.contains(active)) active.focus({ preventScroll: true });
+    else if (held) body.querySelector(`[name="${held}"]`)?.focus();
   }
   function close() {
     if (!panel) return;

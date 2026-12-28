@@ -7,8 +7,8 @@ Gravewright has three related interfaces. They use the same native permission ch
 | Interface | Entry point | Current marker | Intended caller |
 | --- | --- | --- | --- |
 | Python | `from api import actors, ...` | `api.API_VERSION == "1.0"` | Trusted server integrations with initialized Django |
-| Browser domain API | `window.gravewright`, or a module context's `api` | `api.version == "1.3.0"` | Native frontend code and browser extensions |
-| Original module operations | Mount block's `host.call(name, payload, options)` | SDK `1.3.0` | Installed, active browser modules |
+| Browser domain API | `window.gravewright`, or a module context's `api` | `api.version == "1.4.0"` | Native frontend code and browser extensions |
+| Original module operations | Mount block's `host.call(name, payload, options)` | SDK `1.4.0` | Installed, active browser modules |
 
 The Python facade re-exports selected service functions; it does not discover plugins or register Django applications. The browser APIs send authenticated requests to those services. The SDK registry is narrower and has explicit JSON input/output schemas. Do not interchange `api.actors.update(...)` and `host.call("actor.update", ...)` payloads without checking their respective contracts. The project does not currently ship an npm SDK, OpenAPI specification, or automatic compatibility release checker. Treat the version markers as descriptions of this checkout, not a promise covering undocumented internals. See [licensing](../../LICENSING.md) for extension licensing.
 
@@ -51,7 +51,7 @@ Every domain below has `state(payload = {}, options)` and the listed command met
 | --- | --- |
 | `actors` | `create`, `update`, `delete`, `setPermissions`, `saveSheet`, `createFolder`, `updateFolder`, `deleteFolder`, `deleteAsset` |
 | `tokens` | `place`, `move`, `remove`, `duplicate`, `setHidden`, `setVision`, `configure`, `addCondition`, `removeCondition`, `setDeathMarker`, `clearDeathMarker` |
-| `maps` | `update`, `move`, `delete`, `activate`, `navigate`, `updateObjects`, `createFolder`, `updateFolder`, `deleteFolder`, `exportUniversalVtt` |
+| `maps` | `update`, `move`, `delete`, `activate`, `navigate`, `updateObjects`, `updateTravel`, `createFolder`, `updateFolder`, `deleteFolder`, `exportUniversalVtt` |
 | `journals` | `resources`, `resolve`, `create`, `update`, `delete`, `move`, `setAccess`, `present`, `createFolder`, `updateFolder`, `moveFolder`, `deleteFolder`, `setStatus`, `setObjective`, `assignCharacters`, `createBoardQuest`, `addQuest`, `removeQuest`, `pinQuest`, `reorderQuests`, `roll`, `reset`, `setPrerequisites`, `restoreRevision`, `restoreDeleted`, `purgeDeleted` |
 | `items` | `create`, `update`, `delete`, `duplicate`, `setPermissions`, `createFolder`, `updateFolder`, `deleteFolder` |
 | `combat` | `add`, `remove`, `configure`, `setInitiative`, `rollInitiative`, `rollInitiativeBatch`, `toggle`, `moveUp`, `moveDown`, `setTurn`, `nextRound`, `previousRound`, `start`, `stop`, `nextTurn`, `previousTurn` |
@@ -91,6 +91,8 @@ Additional forms:
 | `actors.update(id, changes, options)` | Convenience overload; reads current version if `changes.version` is absent |
 | `actors.sheet(id, payload, options)` | Read a sheet; supports token context in payload |
 | `maps.layers(payload, options)` | Read authorized scene layers. Only the GM receives the authored names of walls, lights, particles, shaders and images, and positional sound sources; players read audible sounds from `audio` |
+| `maps.travel(payload, options)` | Read the travel of a scene: `{enabled, version, day, turn, pace, turns, cell, costs, route, log}`, with what the member knows. `log` entries have `terrains` (`{kind: cells entered}`) and `notes`. Only the GM receives the party's token, the terrains and the encounter tables |
+| `maps.updateTravel({op, ...}, options)` | Same operations as the **Travel** tool: `configure`, `terrain`, `clock`, `propose`, `cancel`, `go`, `rest`, `encounter`, `note`, `forget`. Players may only `propose` and `cancel`. See [travel rules](modules.md#travel-rules) |
 | `chat.history(payload, options)` | Read visible messages |
 | `chat.send(payload, options)` | Send `{text, sceneId?}` through native chat processing |
 | `chat.remove(id, options)` / `chat.clear(options)` | Delete one/all visible-domain messages under native moderation rules |
@@ -684,7 +686,7 @@ Public imports and signatures, with `campaign_id`/`user_id` denoting identifiers
 
 | Import | Callable signatures |
 | --- | --- |
-| `api` | `API_VERSION == "1.0"`, `capabilities()`; the Python marker is independent of SDK `1.3.0`. [Catalog implementation](../../api/__init__.py) |
+| `api` | `API_VERSION == "1.0"`, `capabilities()`; the Python marker is independent of SDK `1.4.0`. [Catalog implementation](../../api/__init__.py) |
 | `api.campaigns` | `management(campaign_id, user_id)`; [GM-only campaign overview](../../gravewright/campaigns/management.py) and [management guide](campaign-management.md) |
 | `api.actors` | `state(campaign_id, user_id)`, `command(campaign_id, user_id, action, data, request_id)`, `sheet(campaign_id, user_id, actor_id, token_id=None)` |
 | `api.tokens` | `state(campaign_id, user_id, map_id)`, `command(campaign_id, user_id, action, data, request_id)` |

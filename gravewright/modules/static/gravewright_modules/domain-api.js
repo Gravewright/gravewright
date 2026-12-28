@@ -54,6 +54,7 @@ export function createDomainApi(call, { events, ui, i18n, files, context = {} } 
     clear: (tokenIds, options) => markers('clearDeathMarker', tokenIds, {}, options),
   });
   api.maps.layers = (payload = {}, options) => request('maps', 'layers', payload, options);
+  api.maps.travel = (payload = {}, options) => request('maps', 'travel', payload, options);
   const systemCall = api.system.call;
   api.system.call = (operation, data = {}, options) => typeof operation === 'string'
     ? systemCall({ operation, data }, options) : systemCall(operation, data);

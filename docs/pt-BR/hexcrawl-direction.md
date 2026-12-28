@@ -5,8 +5,8 @@
 ## Estado e objetivo
 
 Este documento registra as etapas combinadas para cenas hexagonais e para explorar uma
-região hexágono a hexágono. Todas as etapas pertencem à 0.5.x. As etapas 1 a 7 estão
-implementadas; as outras estão planejadas.
+região hexágono a hexágono. Todas as etapas pertencem à 0.5.x e estão
+implementadas.
 
 O aplicativo oferece o mapa, o registro do que foi explorado e as ferramentas de
 viagem. Regras de um sistema de RPG específico pertencem ao pacote do sistema.
@@ -38,7 +38,7 @@ superior esquerdo da caixa em volta do hexágono `(0, 0)`. `gravewright/maps/hex
 | 5. Exploração | Células desconhecidas, avistadas e exploradas, em um registro único do grupo | Implementada |
 | 6. Viagem | Token do grupo, custo e tempo da rota, confirmados pelo mestre, com registro do percurso | Implementada |
 | 7. Encontros | Tabelas de rolagem dos diários por terreno ou região, com o resultado só para o mestre | Implementada |
-| 8. Geração e sistemas | Terreno automático e um contrato para os pacotes de sistema acrescentarem suas regras de viagem | Planejada |
+| 8. Geração e sistemas | Terreno automático e um contrato para os pacotes de sistema acrescentarem suas regras de viagem | Implementada |
 
 ## Tokens e distância
 
@@ -77,6 +77,9 @@ superior esquerdo da caixa em volta do hexágono `(0, 0)`. `gravewright/maps/hex
 - **Mapa-múndi.** A receita aceita `gridType` apenas no tipo `world`. O gerador trabalha
   em quadrados, e cada hexágono recebe o terreno que está no seu meio. Biomas, costas,
   rios e fronteiras seguem hexágonos inteiros (`gravewright/maps/dungeons/hexes.py`).
+- **Terreno automático.** O mesmo gerador dá um bioma a cada célula do projeto, e o editor
+  pinta os da área que o mestre desenha (`builder/auto-terrain.js`). A semente e as outras
+  configurações ficam em `terrain`, no documento.
 
 Os controles estão no [guia do Map Builder](map-builder.md#projetos-hexagonais).
 
@@ -155,7 +158,9 @@ de jogador, e o mestre pode escolher outro.
   definir o custo das suas células; sem isso, vale o do terreno. Zero é o que não pode ser
   atravessado.
 - **Terreno.** Cada imagem, ou cor lisa, pintada no Map Builder é um terreno, e o custo dele
-  vale em todos os mapas da campanha (`HexTerrain`). Uma célula tem o terreno que está por
+  vale em todos os mapas da campanha (`HexTerrain`). O tipo dele, como água ou bosque, é
+  conhecido quando vem de um mapa-múndi ou do terreno automático, e o mestre pode escolher.
+  Sem um custo próprio, o terreno tem o que o sistema da campanha dá ao tipo dele, ou um. Uma célula tem o terreno que está por
   cima no seu meio (`gravewright/maps/terrain.py`). Ele é lido ao ligar a viagem, ao
   atualizar a cena pelo projeto e quando a grade muda. Uma cena sem projeto não tem terreno:
   os custos vêm das regiões.
@@ -171,6 +176,17 @@ de jogador, e o mestre pode escolher outro.
   nome de um lugar só aparecem enquanto o jogador pode ver aquelas células.
 - **Cópias.** A viagem vai na cópia da campanha. Uma cena importada de um compêndio traz os
   custos, mas não o grupo, a data nem o registro.
+
+## Regras do sistema
+
+O aplicativo não tem regra de sistema. Um pacote de sistema acrescenta as suas de duas
+formas, descritas em [regras de viagem](modules.md#regras-de-viagem).
+
+- **Valores.** O manifesto do pacote dá o movimento por turno, os turnos em um dia e o custo
+  de cada tipo de terreno. É de onde a campanha parte; o que o mestre define vence.
+- **Controles.** O pacote mostra controles próprios dentro da janela **Viagem**, como testes
+  de navegação, coleta e provisões, e escreve no registro o que eles fizeram. Jogadores só
+  recebem as notas que o pacote mostra a eles.
 
 ## Encontros
 

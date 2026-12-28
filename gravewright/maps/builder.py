@@ -135,8 +135,21 @@ def dungeon_capacity(request, campaign_id):
 
 
 @require_POST
+def dungeon_terrain(request, campaign_id):
+    """The terrain of a world map on each cell of a project; nothing is written."""
+    from .dungeons.services import terrain
+    return generated(request, campaign_id, terrain)
+
+
+@require_POST
 def dungeon_preview(request, campaign_id):
     """Deterministic, read-only dungeon preview for the GM; nothing is written."""
+    from .dungeons.services import preview
+    return generated(request, campaign_id, preview)
+
+
+def generated(request, campaign_id, produce):
+    """Answer what the generator makes of the settings in the request."""
     from .dungeons import services as dungeons
     from .dungeons.recipe import DungeonError
 
@@ -149,7 +162,7 @@ def dungeon_preview(request, campaign_id):
             payload = json.loads(request.body)
         except (ValueError, UnicodeDecodeError, RecursionError):
             raise services.MapError("Invalid dungeon settings.") from None
-        result = JsonResponse(dungeons.preview(campaign_id, request.user.pk, payload))
+        result = JsonResponse(produce(campaign_id, request.user.pk, payload))
         result["Cache-Control"] = "private, no-store"
         return result
     except DungeonError as error:

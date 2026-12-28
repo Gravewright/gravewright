@@ -78,7 +78,7 @@ class ModuleRuntime {
               if (!registering || !this.domains.includes(domain)) throw new ModuleError("invalid_data", "Unknown domain or late registration");
               const declaration = typeof value === "function" ? { mode: "augment", mount: value } : value;
               if (!declaration || !["augment", "replace"].includes(declaration.mode ?? "augment") || typeof declaration.mount !== "function") throw new ModuleError("invalid_data");
-              if (domain === 'token.conditions' && (declaration.mode ?? 'augment') !== 'augment') throw new ModuleError('invalid_data');
+              if (['token.conditions', 'scene.travel'].includes(domain) && (declaration.mode ?? 'augment') !== 'augment') throw new ModuleError('invalid_data');
               const types = declaration.types;
               if (types !== undefined && (!['actor.sheet', 'token.sheet'].includes(domain) || !Array.isArray(types) || !types.length || types.some(type => typeof type !== 'string' || !type.length) || new Set(types).size !== types.length)) throw new ModuleError('invalid_data', 'Invalid sheet types');
               if (this.declarations.some(d => d.module === active && d.domain === domain && (!types || !d.types || types.some(type => d.types.includes(type))))) throw new ModuleError('conflict', 'Overlapping domain registration');

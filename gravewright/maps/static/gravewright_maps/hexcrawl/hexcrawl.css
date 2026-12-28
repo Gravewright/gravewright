@@ -126,3 +126,5 @@ body[data-interface-mode=classic] .game-panel--hexes:not(.game-panel--minimized,
 .travel-met > div { display: grid; min-width: 0; }
 .travel-met small { color: var(--text-muted); font-size: 12px; }
 .travel-met p { max-height: 160px; overflow-y: auto; white-space: pre-line; }
+.travel-extension:not(:has(.gw-module-surface > *, .gw-api-surface > *)) { display: none; }
+.travel-note { padding: var(--space-1) var(--space-2); border-left: 2px solid var(--border); overflow-wrap: anywhere; }

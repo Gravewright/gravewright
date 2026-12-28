@@ -334,3 +334,18 @@ def preview(campaign_id, user_id, payload):
     document["procedural"] = {"generator": dict(GENERATOR), "recipe": recipe, "rooms": parts["rooms"],
                               "elements": parts["elements"], "contentDigest": digest(document)}
     return {"document": clean_document(document, who), "report": report}
+
+
+def terrain(campaign_id, user_id, payload):
+    """The terrain a world map would have on each cell, for the editor to paint a part of it."""
+    from ..builder_services import authority, fields
+    from ..hexcrawl import encode
+    fields(payload, ("recipe",), "dungeon preview")
+    authority(campaign_id, user_id)
+    raw = payload.get("recipe")
+    recipe = clean_recipe({**raw, "type": "world"} if isinstance(raw, dict) else raw)
+    streams = {name: stream(RANDOM_VERSION, recipe["seed"], name) for name in ("rooms", "graph", "corridors")}
+    from .themes import theme
+    colors = {"water": theme(recipe)["sea"], **{kind: paint for kind, paint in outdoors.BIOMES.values()}}
+    return {"terrain": {kind: encode(cells) for kind, cells in sorted(outdoors.terrain(recipe, streams).items())},
+            "colors": colors}

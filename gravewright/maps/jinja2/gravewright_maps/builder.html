@@ -75,6 +75,12 @@
         <label class="map-builder__room-material"><span>{{ tr(label) }}</span><span class="map-builder__room-material-control"><img data-builder-room-thumbnail="{{ role }}" alt="" hidden><select data-builder-room-material="{{ role }}" aria-label="{{ tr(label) }}"></select></span></label>
         {% endfor %}
       </div>
+      <div class="map-builder__auto-terrain" data-builder-auto-terrain hidden>
+        <label>{{ tr('Variant') }}<select data-builder-terrain-field="variant">{% for value, label in [('continent', 'Continent'), ('archipelago', 'Archipelago'), ('frozen', 'Frozen'), ('arid', 'Arid')] %}<option value="{{ value }}">{{ tr(label) }}</option>{% endfor %}</select></label>
+        <label>{{ tr('Water coverage (%)') }}<input type="number" data-builder-terrain-field="waterPercent" min="0" max="100" step="1" placeholder="{{ tr('Variant default') }}" inputmode="numeric"></label>
+        <label>{{ tr('Seed') }}<span class="map-builder-dungeon__seed"><input type="text" data-builder-terrain-field="seed" maxlength="64" spellcheck="false" autocomplete="off" translate="no"><button type="button" data-builder-terrain-reseed aria-label="{{ tr('Random seed') }}" title="{{ tr('Random seed') }}">{{ builder_icon('dice') }}</button></span></label>
+        <details class="map-builder__terrain-materials"><summary>{{ tr('Materials') }}</summary><div data-builder-terrain-materials></div></details>
+      </div>
       <div class="map-builder__object-placement" data-builder-brush-context="decoration" hidden>
         <label>{{ tr('Placement') }}<select data-builder-object-mode><option value="single">{{ tr('Single object') }}</option><option value="spray">{{ tr('Object spray') }}</option></select></label>
         <div class="map-builder__object-spray-controls" data-builder-object-spray-controls hidden><label>{{ tr('Quantity') }}<input type="number" data-builder-object-quantity required min="1" max="100" step="1" value="5" inputmode="numeric"></label><label>{{ tr('Spacing (cells)') }}<input type="number" data-builder-object-spacing required min=".1" max="20" step=".1" value="1" inputmode="decimal"></label></div>
@@ -86,7 +92,7 @@
         <label class="map-builder__painting-layer"><span>Paint on</span><select data-builder-active-layer-select aria-label="Active painting layer"></select><span class="map-builder__painting-layer-status" data-builder-active-layer-status role="status" aria-live="polite"></span></label>
       </div>
       <div class="map-builder__brush-fields">
-        <div class="map-builder__paint-control" data-builder-brush-context="floor"><label>Operation<select data-builder-paint-operation><option value="paint">Paint</option><option value="erase">Erase floor</option></select></label></div>
+        <div class="map-builder__paint-control" data-builder-brush-context="floor"><label>Operation<select data-builder-paint-operation><option value="paint">Paint</option><option value="erase">Erase floor</option><option value="terrain">{{ tr('Automatic terrain') }}</option></select></label></div>
         <div class="map-builder__paint-control" data-builder-brush-context="floor" data-builder-stamp-shape><label>Brush shape<select data-builder-brush-shape><option value="square">Square</option><option value="circle">Circle</option></select></label></div>
         <div class="map-builder__terrain-controls" data-builder-brush-context="floor" data-builder-terrain-controls hidden><label>Edge hardness (%)<input type="number" data-builder-terrain-hardness min="0" max="100" step="1" value="50" inputmode="numeric"></label><label>Brush intensity (%)<input type="number" data-builder-terrain-intensity min="0" max="100" step="1" value="35" inputmode="numeric"></label></div>
         <div class="map-builder__paint-control" data-builder-brush-context="floor"><button type="button" class="map-builder__sample-material" data-builder-sample-material aria-pressed="false" title="Sample material (I)">{{ icon('Drop') }}<span>Sample</span><kbd>I</kbd></button></div>
@@ -113,6 +119,7 @@
       <button type="button" data-builder-quick-tool="paint" aria-pressed="false" aria-label="Paint" title="Paint (F)">{{ icon('PaintBrush') }}</button>
       <button type="button" data-builder-quick-tool="erase" aria-pressed="false" aria-label="Erase objects" title="Erase objects (E)">{{ icon('Eraser') }}</button>
       <button type="button" data-builder-quick-tool="fill" aria-pressed="false" aria-label="Bucket fill" title="Bucket fill (G)">{{ builder_icon('bucket') }}</button>
+      <button type="button" data-builder-quick-tool="terrain" aria-pressed="false" aria-label="{{ tr('Automatic terrain') }}" title="{{ tr('Automatic terrain') }}">{{ icon('MapTrifold') }}</button>
       <button type="button" data-builder-quick-tool="pan" aria-pressed="false" aria-label="Pan" title="Pan (H)">{{ icon('Hand') }}</button>
       <button type="button" data-builder-quick-tool="zoom" aria-pressed="false" aria-label="Zoom" title="Zoom (Z)">{{ icon('MagnifyingGlassPlus') }}</button>
       <button type="button" data-builder-quick-tool="box" aria-pressed="false" aria-label="Rectangle selection" title="Rectangle selection (M)">{{ builder_icon('marquee') }}</button>

@@ -92,7 +92,7 @@ def check_browser(base, seed, output, executable):
               value.isolated=gravewright.capabilities().domains.mapBuilder.save==='save';
               return value;
             }""")
-            assert discovered["version"] == "1.3.0" and discovered["isolated"], discovered
+            assert discovered["version"] == "1.4.0" and discovered["isolated"], discovered
             assert {"mapBuilder", "blueprints", "library", "system"} <= set(discovered["domains"])
             assert discovered["context"]["tableId"] == seed["campaign"]
             records.append({"case": "capabilities-discovery-and-table-bound-api-1-2"})

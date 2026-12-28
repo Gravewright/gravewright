@@ -61,7 +61,7 @@ def _descriptor(package):
         'version': manifest['version'],
         'actorTypes': system['actorTypes'],
         'itemTypes': system.get('itemTypes', []),
-        **({'combat': deepcopy(system['combat'])} if 'combat' in system else {}),
+        **{key: deepcopy(system[key]) for key in ('combat', 'travel') if key in system},
     }
 
 

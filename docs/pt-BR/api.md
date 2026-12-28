@@ -7,8 +7,8 @@ O Gravewright possui três interfaces relacionadas. Elas usam as mesmas verifica
 | Interface | Entrada | Marcador atual | Uso previsto |
 | --- | --- | --- | --- |
 | Python | `from api import actors, ...` | `api.API_VERSION == "1.0"` | Integrações confiáveis no servidor com Django inicializado |
-| API de domínio no navegador | `window.gravewright` ou `api` do contexto do módulo | `api.version == "1.3.0"` | Frontend nativo e extensões de navegador |
-| Operações originais de módulos | `host.call(name, payload, options)` do bloco montado | SDK `1.3.0` | Módulos de navegador instalados e ativos |
+| API de domínio no navegador | `window.gravewright` ou `api` do contexto do módulo | `api.version == "1.4.0"` | Frontend nativo e extensões de navegador |
+| Operações originais de módulos | `host.call(name, payload, options)` do bloco montado | SDK `1.4.0` | Módulos de navegador instalados e ativos |
 
 A fachada Python reexporta funções selecionadas dos serviços; não descobre plugins nem registra apps Django. As APIs do navegador fazem requisições autenticadas a esses serviços. O registro original do SDK é menor e possui schemas JSON explícitos. Não reutilize payloads entre `api.actors.update(...)` e `host.call("actor.update", ...)` sem conferir seus contratos. O projeto não distribui atualmente SDK npm, especificação OpenAPI nem verificador automático de compatibilidade entre versões. Os marcadores descrevem este checkout, sem garantir estabilidade de detalhes internos não documentados. Consulte o [licenciamento](../../LICENSING.pt-BR.md).
 
@@ -51,7 +51,7 @@ Todo domínio abaixo possui `state(payload = {}, options)` e os métodos listado
 | --- | --- |
 | `actors` | `create`, `update`, `delete`, `setPermissions`, `saveSheet`, `createFolder`, `updateFolder`, `deleteFolder`, `deleteAsset` |
 | `tokens` | `place`, `move`, `remove`, `duplicate`, `setHidden`, `setVision`, `configure`, `addCondition`, `removeCondition`, `setDeathMarker`, `clearDeathMarker` |
-| `maps` | `update`, `move`, `delete`, `activate`, `navigate`, `updateObjects`, `createFolder`, `updateFolder`, `deleteFolder`, `exportUniversalVtt` |
+| `maps` | `update`, `move`, `delete`, `activate`, `navigate`, `updateObjects`, `updateTravel`, `createFolder`, `updateFolder`, `deleteFolder`, `exportUniversalVtt` |
 | `journals` | `resources`, `resolve`, `create`, `update`, `delete`, `move`, `setAccess`, `present`, `createFolder`, `updateFolder`, `moveFolder`, `deleteFolder`, `setStatus`, `setObjective`, `assignCharacters`, `createBoardQuest`, `addQuest`, `removeQuest`, `pinQuest`, `reorderQuests`, `roll`, `reset`, `setPrerequisites`, `restoreRevision`, `restoreDeleted`, `purgeDeleted` |
 | `items` | `create`, `update`, `delete`, `duplicate`, `setPermissions`, `createFolder`, `updateFolder`, `deleteFolder` |
 | `combat` | `add`, `remove`, `configure`, `setInitiative`, `rollInitiative`, `rollInitiativeBatch`, `toggle`, `moveUp`, `moveDown`, `setTurn`, `nextRound`, `previousRound`, `start`, `stop`, `nextTurn`, `previousTurn` |
@@ -91,6 +91,8 @@ Formas adicionais:
 | `actors.update(id, changes, options)` | Atalho que lê a versão atual se `changes.version` não foi fornecido |
 | `actors.sheet(id, payload, options)` | Lê ficha, inclusive com contexto de token no payload |
 | `maps.layers(payload, options)` | Lê camadas autorizadas da cena. Só o mestre recebe os nomes de paredes, luzes, partículas, shaders e imagens e as fontes de som posicional; jogadores leem os sons audíveis em `audio` |
+| `maps.travel(payload, options)` | Lê a viagem de uma cena: `{enabled, version, day, turn, pace, turns, cell, costs, route, log}`, com o que o membro conhece. As entradas de `log` têm `terrains` (`{tipo: células em que entrou}`) e `notes`. Só o mestre recebe o token do grupo, os terrenos e as tabelas de encontro |
+| `maps.updateTravel({op, ...}, options)` | Mesmas operações da ferramenta **Viagem**: `configure`, `terrain`, `clock`, `propose`, `cancel`, `go`, `rest`, `encounter`, `note`, `forget`. Jogadores só podem usar `propose` e `cancel`. Veja [regras de viagem](modules.md#regras-de-viagem) |
 | `chat.history(payload, options)` | Lê mensagens visíveis |
 | `chat.send(payload, options)` | Envia `{text, sceneId?}` pelo processamento nativo |
 | `chat.remove(id, options)` / `chat.clear(options)` | Exclui uma/todas as mensagens conforme regras nativas de moderação |
@@ -696,7 +698,7 @@ Imports e assinaturas públicas; `campaign_id`/`user_id` representam identificad
 
 | Import | Assinaturas |
 | --- | --- |
-| `api` | `API_VERSION == "1.0"`, `capabilities()`; o marcador Python é independente do SDK `1.3.0`. [Implementação do catálogo](../../api/__init__.py) |
+| `api` | `API_VERSION == "1.0"`, `capabilities()`; o marcador Python é independente do SDK `1.4.0`. [Implementação do catálogo](../../api/__init__.py) |
 | `api.campaigns` | `management(campaign_id, user_id)`; [resumo da campanha exclusivo do mestre](../../gravewright/campaigns/management.py) e [guia de gerenciamento](campaign-management.md) |
 | `api.actors` | `state(campaign_id, user_id)`, `command(campaign_id, user_id, action, data, request_id)`, `sheet(campaign_id, user_id, actor_id, token_id=None)` |
 | `api.tokens` | `state(campaign_id, user_id, map_id)`, `command(campaign_id, user_id, action, data, request_id)` |

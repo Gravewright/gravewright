@@ -232,6 +232,18 @@ def clean_recipe(raw, *, stored=False):
     return recipe
 
 
+def clean_terrain(raw):
+    """The settings of a project's automatic terrain: those of a world map that say what is where."""
+    if not isinstance(raw, dict) or set(raw) != {"seed", "variant", "waterPercent", "theme"}:
+        raise MapError("Invalid terrain settings.")
+    recipe = clean_recipe({**raw, "type": "world", "columns": 12, "rows": 12, "cellSize": 70}, stored=True)
+    from ..terrain import KINDS
+    if set(raw["theme"]) - set(KINDS):
+        raise MapError("Invalid terrain settings.")
+    return {**{key: recipe[key] for key in ("seed", "variant", "waterPercent")},
+            "theme": {kind: recipe["theme"][kind] for kind in KINDS if recipe["theme"].get(kind)}}
+
+
 def unfit(recipe):
     return DungeonError("{rooms} rooms do not fit in a {columns} × {rows} map. Use fewer rooms or a larger map.",
                         rooms=recipe["rooms"], columns=recipe["columns"], rows=recipe["rows"])

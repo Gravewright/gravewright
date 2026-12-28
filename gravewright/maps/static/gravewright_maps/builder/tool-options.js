@@ -41,7 +41,7 @@ export function createToolOptions(root, parentSignal, t, onLayoutChange = () => 
     for (const selector of ['[data-builder-stamp-size]', '.map-builder__object-size',
         '[data-builder-brush-context=rotation]', '.map-builder__object-placement',
         '[data-builder-brush-context=room]', '[data-builder-brush-context=structure]',
-        '[data-builder-tile-tools]', '[data-builder-brush-material-context]', '[data-builder-native-brush]',
+        '[data-builder-tile-tools]', '[data-builder-auto-terrain]', '[data-builder-brush-material-context]', '[data-builder-native-brush]',
         '.map-builder__light-brush', '[data-builder-panel-tool-help]', '[data-builder-selection-label]']) {
         move(query(selector), essential);
     }

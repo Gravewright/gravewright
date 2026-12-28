@@ -22,6 +22,7 @@ urlpatterns = [
     path('api/containers/<uuid:campaign_id>/map-builder/projects/<uuid:project_id>/sync', builder.sync, name='map-builder-sync'),
     path('api/containers/<uuid:campaign_id>/map-builder/dungeons/capacity', builder.dungeon_capacity, name='map-builder-dungeon-capacity'),
     path('api/containers/<uuid:campaign_id>/map-builder/dungeons/preview', builder.dungeon_preview, name='map-builder-dungeon-preview'),
+    path('api/containers/<uuid:campaign_id>/map-builder/dungeons/terrain', builder.dungeon_terrain, name='map-builder-dungeon-terrain'),
     path('api/containers/<uuid:campaign_id>/library/asset-state', assets.state),
     path('api/containers/<uuid:campaign_id>/library/upload', assets.upload),
     path('api/containers/<uuid:campaign_id>/library/assets/<str:action>', assets.command),

@@ -5,8 +5,7 @@
 ## Status and purpose
 
 This document records the agreed stages for hexagonal scenes and for exploring a
-region hex by hex. Every stage belongs to 0.5.x. Stages 1 to 7 are implemented; the
-others are planned.
+region hex by hex. Every stage belongs to 0.5.x, and all of them are implemented.
 
 The application provides the map, the record of what was explored and the travel
 tools. Rules of a specific RPG system belong to its system package.
@@ -38,7 +37,7 @@ and `tests/fixtures/hex-grid.json` checks both.
 | 5. Exploration | Unknown, sighted and explored cells, in one record shared by the party | Implemented |
 | 6. Travel | Party token, route cost and time, confirmed by the GM, with a travel log | Implemented |
 | 7. Encounters | Journal roll tables by terrain or region, with the result only for the GM | Implemented |
-| 8. Generation and systems | Automatic terrain, and a contract for system packages to add their travel rules | Planned |
+| 8. Generation and systems | Automatic terrain, and a contract for system packages to add their travel rules | Implemented |
 
 ## Tokens and distance
 
@@ -76,6 +75,9 @@ and `tests/fixtures/hex-grid.json` checks both.
 - **World map.** The recipe accepts `gridType` for the type `world` only. The generator
   runs on squares, and each hexagon takes the terrain found at its middle. Biomes, coasts,
   rivers and borders then follow whole hexagons (`gravewright/maps/dungeons/hexes.py`).
+- **Automatic terrain.** The same generator gives a biome to every cell of a project, and the
+  editor paints the ones in the area the GM draws (`builder/auto-terrain.js`). The seed and
+  the other settings are in the document's `terrain`.
 
 The controls are described in the [Map Builder guide](map-builder.md#hexagonal-projects).
 
@@ -152,7 +154,10 @@ character's, and the GM may choose another.
 - **Cost.** Entering a cell of open ground takes one of movement. A region may set the cost
   of its cells; otherwise the terrain does. Zero is what cannot be crossed.
 - **Terrain.** Each image, or plain color, painted in the Map Builder is one terrain, and
-  its cost applies to every map of the campaign (`HexTerrain`). A cell has the terrain on
+  its cost applies to every map of the campaign (`HexTerrain`). Its type, such as water or
+  woods, is known when it comes from a world map or from automatic terrain, and the GM may
+  choose it. Without a cost of its own, a terrain has the one the campaign's system gives to
+  its type, or one. A cell has the terrain on
   top of its middle (`gravewright/maps/terrain.py`). It is read when travel is turned on,
   when the scene is updated from its project and when its grid changes. A scene without a
   project has no terrain: its costs come from regions.
@@ -168,6 +173,17 @@ character's, and the GM may choose another.
   place appear only while the player may see those cells.
 - **Copies.** Travel is part of a campaign copy. A scene imported from a compendium brings
   the costs, but not the party, the date or the log.
+
+## Rules of the system
+
+The application has no rule of a system. A system package adds its own in two ways, both
+described in [travel rules](modules.md#travel-rules).
+
+- **Values.** The package's manifest gives the movement per turn, the turns in a day and the
+  cost of each type of terrain. They are where a campaign starts; what the GM sets wins.
+- **Controls.** The package shows its own controls inside the **Travel** window, such as
+  navigation checks, foraging and provisions, and writes in the log what they did. Players
+  receive only the notes that the package shows them.
 
 ## Encounters
 

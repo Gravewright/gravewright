@@ -209,10 +209,14 @@ export function createHexTiles(document) {
                 }
                 const outer = loop(queue, overlap ? OVERLAP : 0);
                 if (outer) { const visible = clipFloorRing(outer, box); if (visible.length) rings.push(visible); continue; }
-                const spread = axis => new Set(queue.map(value => value[axis])).size, axis = spread('y') > 1 ? 'y' : 'x';
-                const values = queue.map(value => value[axis]).sort((a, b) => a - b), half = values[values.length >> 1];
-                const split = half > values[0] ? half : half + 1;
-                pending.push(queue.filter(value => value[axis] < split), queue.filter(value => value[axis] >= split));
+                // Across its longest side, so that large groups become few pieces.
+                const places = queue.map(value => ({ value, at: middle(value) }));
+                const spread = axis => places.reduce((most, { at }) => Math.max(most, at[axis]), -Infinity)
+                    - places.reduce((least, { at }) => Math.min(least, at[axis]), Infinity);
+                const axis = spread('y') > spread('x') ? 'y' : 'x', sorted = places.map(({ at }) => at[axis]).sort((a, b) => a - b);
+                const half = sorted[sorted.length >> 1], split = half > sorted[0] + 1e-6 ? half - 1e-6 : half + 1e-6;
+                pending.push(places.filter(({ at }) => at[axis] < split).map(({ value }) => value),
+                    places.filter(({ at }) => at[axis] >= split).map(({ value }) => value));
             }
         }
         return rings;

@@ -8,7 +8,9 @@ on the way (encounters.py) reaches the GM alone.
 
 Crossing a cell costs what its region says, or its terrain (terrain.py), or one. A route
 costs the sum of the cells it enters; divided by the pace of the map, that is its length in
-travel turns. Costs are plain numbers: what they mean belongs to the game's rules.
+travel turns. Costs are plain numbers: what they mean belongs to the game's rules. A system
+package may declare its own for each kind of terrain (rules), and its interface acts through
+the same commands and writes what its rules did in the log (note).
 
 Players receive costs of cells they know only: what a sighted cell shows is its terrain, and
 an explored one tells all. A route through unknown cells is accepted without a word about
@@ -31,11 +33,20 @@ MAX_ENTRIES = 500
 LOG = 50
 MAX_TURNS = 24
 MAX_DAY = 1_000_000
+MAX_NOTES = 8
 SLACK = 1e-6
 
 
 def enabled(scene):
     return scene.settings.get("travel") is True
+
+
+def rules(campaign_id):
+    """What the campaign's system declares about travel: ``pace``, ``turns`` and ``costs`` by kind."""
+    from gravewright.campaigns.catalog import get_ruleset
+    from gravewright.campaigns.models import Campaign
+    system = Campaign.objects.filter(pk=campaign_id).values_list("system", flat=True).first()
+    return (get_ruleset(system, campaign_id=campaign_id) or {}).get("travel", {})
 
 
 def _record(scene):
@@ -87,9 +98,12 @@ def _stand(scene, size, cell):
 def costs(scene):
     """What entering each cell takes, by terrain and with the regions; other cells take one."""
     hexes = HexMap.objects.filter(scene=scene).first()
-    worth = dict(HexTerrain.objects.filter(campaign_id=scene.campaign_id).values_list("pk", "cost"))
+    held = hexes.terrain if hexes else {}
+    usual = rules(scene.campaign_id).get("costs", {}) if held else {}
+    worth = {pk: usual.get(kind, 1) if cost is None else cost for pk, kind, cost in
+             HexTerrain.objects.filter(campaign_id=scene.campaign_id).values_list("pk", "kind", "cost")}
     ground = {}
-    for key, runs in (hexes.terrain if hexes else {}).items():
+    for key, runs in held.items():
         value = worth.get(uuid.UUID(key), 1)
         if value != 1:
             ground.update(dict.fromkeys(hexcrawl.decode(runs, exploration.MAX_CELLS), value))
@@ -192,7 +206,9 @@ def _terrains(scene, tables):
     hexes = HexMap.objects.filter(scene=scene).first()
     held = hexes.terrain if hexes else {}
     count = {key: sum(last - first + 1 for _, first, last in runs) for key, runs in held.items()}
-    rows = [{"id": str(row.pk), "name": row.name, "color": row.color, "cost": row.cost,
+    usual = rules(scene.campaign_id).get("costs", {})
+    rows = [{"id": str(row.pk), "name": row.name, "color": row.color, "kind": row.kind, "cost": row.cost,
+             "usual": usual.get(row.kind, 1),
              "imageId": str(row.image_id) if row.image_id else None, "cells": count[str(row.pk)],
              "table": str(row.table) if row.table in tables else None, "chance": row.chance}
             for row in HexTerrain.objects.filter(campaign_id=scene.campaign_id, pk__in=held)]
@@ -211,7 +227,9 @@ def _log(scene, who, clock, seen):
                  "steps": max(0, len(cells) - 1),
                  # A place that was covered again is not told by the way that led there.
                  "cells": cells if here and (seen is None or seen.issuperset(cells)) else [],
-                 "place": names.get(cells[-1], "") if here and cells else ""}
+                 "place": names.get(cells[-1], "") if here and cells else "",
+                 "notes": [{key: note[key] for key in ("key", "text", "shown")} for note in row.notes if gm or note["shown"]]}
+        entry["terrains"] = row.terrains if gm or entry["cells"] else {}
         if gm:
             entry["map"] = row.scene.name if row.scene else ""
             entry["encounters"] = [{key: met[key] for key in ("table", "name", "result")} for met in row.encounters]
@@ -270,6 +288,8 @@ def _whole(value, low, high, message):
 
 
 def configure(scene, who, row, p):
+    if row._state.adding:
+        row.pace = rules(who.campaign_id).get("pace", row.pace)
     if "pace" in p:
         row.pace = _number(p["pace"], .1, 1000, "Invalid movement per turn.")
     if "tokenId" in p:
@@ -296,6 +316,10 @@ def configure(scene, who, row, p):
         scene.save(update_fields=["settings"])
         if p["enabled"]:
             terrain.refresh(scene)
+            clock = _clock(who.campaign_id)
+            if clock._state.adding:
+                clock.turns = rules(who.campaign_id).get("turns", clock.turns)
+                clock.save()
             if _token(scene, row) is None:
                 row.token = _hero(scene)
 
@@ -314,9 +338,11 @@ def price(scene, who, row, p):
     if target is None:
         raise MapError("Terrain not found.", "not_found")
     if "cost" in p:
-        target.cost = hexcrawl.cost(p["cost"])
+        target.cost = hexcrawl.cost(p["cost"], none=True)
+    if "kind" in p:
+        target.kind = terrain.kind(p["kind"])
     encounters.assign(target, who.campaign_id, p)
-    target.save(update_fields=["cost", "table", "chance"])
+    target.save(update_fields=["kind", "cost", "table", "chance"])
     _tick(who.campaign_id)
 
 
@@ -435,10 +461,24 @@ def _walk(scene, who, token, places):
 def _write(scene, who, clock, days, cells=(), cost=0, found=()):
     TravelEntry.objects.create(campaign_id=who.campaign_id, scene=scene, start=clock.elapsed, days=days, cost=cost,
                                cells=[list(cell) for cell in cells], square=hexcrawl.square(scene),
-                               encounters=list(found))
+                               encounters=list(found), terrains=_ground(scene, cells[1:]))
     old = TravelEntry.objects.filter(campaign_id=who.campaign_id).values_list("pk", flat=True)[MAX_ENTRIES:]
     TravelEntry.objects.filter(pk__in=list(old)).delete()
     _tick(who.campaign_id, elapsed=round(clock.elapsed + days, 9))
+
+
+def _ground(scene, cells):
+    """How many of these cells there are of each kind of terrain."""
+    hexes, count = HexMap.objects.filter(scene=scene).first() if cells else None, {}
+    kinds = dict(HexTerrain.objects.filter(campaign_id=scene.campaign_id).exclude(kind="").values_list("pk", "kind")) if hexes else {}
+    for key, runs in (hexes.terrain if hexes else {}).items():
+        kind = kinds.get(uuid.UUID(key))
+        if kind:
+            inside = hexcrawl.decode(runs, exploration.MAX_CELLS)
+            found = sum(cell in inside for cell in cells)
+            if found:
+                count[kind] = count.get(kind, 0) + found
+    return count
 
 
 def rest(scene, who, row, p):
@@ -463,6 +503,33 @@ def meet(scene, who, row, p):
     return {"encounters": [encounters.Checks(scene, who, row).roll(_cell(scene, token))]}
 
 
+def note(scene, who, row, p):
+    """Write what a package's rules did about a stretch, once for each key.
+
+    Two GMs may have the same package open. The second one is refused, so what goes with the
+    note, such as spending provisions, happens once.
+    """
+    entry = TravelEntry.objects.select_for_update().filter(
+        campaign_id=who.campaign_id, pk=identifier(p.get("entryId"))).first()
+    if entry is None:
+        raise MapError("This stretch is no longer in the log.", "not_found")
+    added = {"key": p.get("key"), "text": p.get("text", ""), "shown": p.get("shown", False)}
+    if not _note(added):
+        raise MapError("Invalid travel note.")
+    if any(held["key"] == added["key"] for held in entry.notes):
+        raise MapError("This note was already written.", "conflict")
+    if len(entry.notes) >= MAX_NOTES:
+        raise MapError("This stretch has too many notes.")
+    entry.notes = [*entry.notes, added]
+    entry.save(update_fields=["notes"])
+
+
+def _note(value):
+    return (isinstance(value, dict) and value.keys() == {"key", "text", "shown"} and type(value["shown"]) is bool
+            and all(isinstance(value[key], str) and "\x00" not in value[key] for key in ("key", "text"))
+            and 0 < len(value["key"]) <= 120 and len(value["text"]) <= 500)
+
+
 def forget(scene, who, row, p):
     """Remove a line of the log; the date stays."""
     if not TravelEntry.objects.filter(campaign_id=who.campaign_id, pk=identifier(p.get("entryId"))).delete()[0]:
@@ -471,7 +538,7 @@ def forget(scene, who, row, p):
 
 
 OPERATIONS = {"configure": configure, "terrain": price, "clock": adjust, "propose": propose, "cancel": cancel,
-              "go": go, "rest": rest, "encounter": meet, "forget": forget}
+              "go": go, "rest": rest, "encounter": meet, "note": note, "forget": forget}
 
 
 # --- archives
@@ -498,7 +565,12 @@ def validate(record):
         for key in ("start", "days", "cost"):
             _number(fields[key], 0, 1e9, "Invalid travel log.")
         if (type(fields["square"]) is not bool or fields["cells"] and not _pairs(fields["cells"])
-                or not encounters.recorded(fields["encounters"])):
+                or not encounters.recorded(fields["encounters"])
+                or not isinstance(fields.get("notes", []), list) or len(fields.get("notes", [])) > MAX_NOTES
+                or not all(map(_note, fields.get("notes", [])))
+                or not isinstance(fields.get("terrains", {}), dict)
+                or any(kind not in terrain.KINDS or type(count) is not int or not 0 < count <= MAX_ROUTE
+                       for kind, count in fields.get("terrains", {}).items())):
             raise MapError("Invalid travel log.")
 
 

@@ -549,6 +549,13 @@ def ping(campaign_id, user_id, payload):
     }
 
 
+def travel_state(campaign_id, user_id, scene_id):
+    """The journey over a scene, with what this member knows of it (travel.py)."""
+    from .travel import view
+    who = member(campaign_id, user_id)
+    return view(scene(scene_id, who), who)
+
+
 def layer_state(campaign_id, user_id, scene_id):
     """Recipient-filtered scene layers; no raw model escapes the public API."""
     from .objects import layer_state as project
