@@ -121,6 +121,15 @@ source or its emission removes the shared sight; manual fog remains authoritativ
 Doors inside that shared sight become visible, but their interaction reach still
 requires a player's token.
 
+With manual fog, players receive nothing that is under it: tokens (their own too),
+doors, images, map and combat participants. The GM keeps seeing everything, and a
+covered participant appears dimmed in the turn order. The GM's pointer also leaves the
+players' boards while it is over the fog.
+
+In total darkness, players receive only the doors, lights, images and cards their tokens
+or a shared light can see. While a player drags a token, new objects appear when the
+token is released.
+
 As GM, select a light in the Lighting layer to see its radius on the map. Drag
 the circle's edge or its handle to resize it with a live preview; releasing saves
 the radius, while Escape cancels. Bright and dim ranges scale together. A focused

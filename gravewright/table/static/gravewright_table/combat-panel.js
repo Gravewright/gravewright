@@ -359,6 +359,7 @@ const translator = createTranslator();
         if (combatant.has_acted) row.classList.add("has-acted");
         if (combatant.defeated) row.classList.add("is-defeated");
         if (combatant.hidden) row.classList.add("is-hidden-combatant");
+        if (combatant.under_fog) row.classList.add("is-under-fog");
         row.dataset.combatantId = combatant.id;
         row.dataset.tokenId = combatant.token_id || "";
 

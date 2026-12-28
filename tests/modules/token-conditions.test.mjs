@@ -14,7 +14,8 @@ test('token conditions projection keeps only visible identity and capabilities, 
   value.name='Changed';assert.equal(context.token.name,'');
   assert.throws(()=>{context.token.canControl=true;},TypeError);
   assert.equal(projectTokenConditionsContext(value,'another-scene'),null);
-  assert.equal(projectTokenConditionsContext({...value,actorId:''},'scene'),null);
+  const masked=projectTokenConditionsContext({...value,actorId:null},'scene');
+  assert.equal(masked.actorId,null);assert.equal(masked.token.actorId,null);assert.equal(masked.tokenId,'token');
   const controlled=projectTokenConditionsContext({...token(),canControl:true,canOpenSheet:true,linkMode:'linked'},'scene');
   assert.equal(controlled.canEdit,true);assert.equal(controlled.token.linkMode,'linked');
 });
@@ -28,7 +29,7 @@ class Element extends EventTarget {
 test('conditions extend the existing editor per token and dispose without altering native controls',()=>{
   const doc={};doc.createElement=()=>new Element(doc);
   const editor=new Element(doc),form=new Element(doc);editor.form=form;editor.children.push(form);
-  const roots=attachTokenConditionsSurfaces(editor,[token(),{...token(),id:'second'}, {...token(),actorId:''}],'scene');
+  const roots=attachTokenConditionsSurfaces(editor,[token(),{...token(),id:'second'}, {...token(),mapId:'other'}],'scene');
   assert.equal(roots.length,2);assert.equal(editor.children.at(-1),form);
   assert.equal(tokenConditionsContext(roots[0]).tokenId,'token');
   assert.equal(tokenConditionsContext(roots[1]).tokenId,'second');

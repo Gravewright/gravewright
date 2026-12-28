@@ -19,6 +19,12 @@ def identity(who, map_id):
             'width': row.width, 'height': row.height}
 
 
+def cover(who, map_id):
+    """The manual fog a GM's pointer must not cross on players' boards, or ``None``."""
+    from .fog import current
+    return current(services.scene(map_id, who))
+
+
 def place(identity, point):
     """A pointer packet at ``point`` within the identity's scene. No database access."""
     if not isinstance(point, dict) or any(

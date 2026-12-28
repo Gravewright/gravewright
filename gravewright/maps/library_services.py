@@ -7,12 +7,25 @@ from django.db.models import F, Q
 from gravewright.campaigns.models import Campaign
 from gravewright.journals.services import identifier
 from . import services
+from gravewright.campaigns.read_scope import scope
+from .concealment import shows_object
 from .models import AssetFolder, MapAsset, Receipt, SceneObject, SceneState
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 
 
-def visible_door_art(scene_id, asset_id=None):
+def placed_images(scene_id, member, query=Q()):
+    """Data of the images this player's active scene shows, without those covered or in the dark.
+
+    An object the GM emptied keeps its image for later and shows nothing meanwhile.
+    """
+    rows = SceneObject.objects.select_related("scene").filter(query, scene_id=scene_id, kind="images").exclude(
+        data__layer__in=["gm", "gm-image-layer"])
+    with scope():
+        return [row.data for row in rows if row.data.get("empty") is not True and shows_object(row.scene, member, row)]
+
+
+def visible_door_art(scene_id, asset_id=None, member=None):
     """Expose only door images already visible in the audience's active scene."""
     from .blueprint_runtime import appearance
 
@@ -29,10 +42,13 @@ def visible_door_art(scene_id, asset_id=None):
             | Q(data__sprite__assetId=asset_id)
         )
     result = set()
-    for data in doors.values_list("data", flat=True):
-        art = appearance(data)
-        if art["visible"] and art["assetId"]:
-            result.add(art["assetId"])
+    with scope():
+        for door in doors.select_related("scene"):
+            if member is not None and not shows_object(door.scene, member, door):
+                continue
+            art = appearance(door.data)
+            if art["visible"] and art["assetId"]:
+                result.add(art["assetId"])
     return result
 
 
@@ -46,27 +62,26 @@ def active_scene(member):
 
 
 def state(campaign_id, user_id):
-    """Return the same recipient-filtered assets and folders as the native library."""
+    """Return the same recipient-filtered assets and folders as the native library.
+
+    Players receive the images of their scene without file or folder names, which
+    often say what the GM is hiding.
+    """
     member = services.member(campaign_id, user_id)
     assets = MapAsset.objects.filter(campaign_id=campaign_id, generated_for__isnull=True)
     if member.role != "gm":
         active = active_scene(member)
-        ids = [
-            r["asset_id"]
-            for r in SceneObject.objects.filter(
-                scene_id=active, kind="images"
-            ).values_list("data", flat=True)
-            if r.get("layer") not in {"gm", "gm-image-layer"}
-        ]
-        ids.extend(visible_door_art(active))
+        ids = [r["asset_id"] for r in placed_images(active, member)]
+        ids.extend(visible_door_art(active, member=member))
         assets = assets.filter(pk__in=ids)
     result = []
+    named = member.role == "gm"
     for a in assets:
         result.append(
             {
                 "id": str(a.pk),
-                "filename": a.name,
-                "name": a.name,
+                "filename": a.name if named else "Image",
+                "name": a.name if named else "Image",
                 "kind": "image",
                 "src": f"/game/map-assets/{a.pk}",
                 "url": f"/game/map-assets/{a.pk}",
@@ -74,7 +89,7 @@ def state(campaign_id, user_id):
                 "width": a.width,
                 "height": a.height,
                 "byte_size": a.file.size,
-                "folder_id": str(a.folder_id) if a.folder_id else None,
+                "folder_id": str(a.folder_id) if named and a.folder_id else None,
             }
         )
     if member.role == "gm":
@@ -89,11 +104,7 @@ def state(campaign_id, user_id):
         from gravewright.actors.models import Asset
         for asset in Asset.objects.filter(campaign_id=campaign_id,kind="pdf"):
             result.append({"id":str(asset.pk),"name":asset.name,"filename":asset.name,"kind":"pdf","purpose":"pdf-sheet","src":f"/game/actors/asset/{asset.pk}","url":f"/game/actors/asset/{asset.pk}","content_type":"application/pdf","byte_size":asset.file.size,"folder_id":str(asset.folder_id) if asset.folder_id else None})
-    folders = AssetFolder.objects.filter(campaign_id=campaign_id)
-    if member.role != "gm":
-        folders = folders.filter(
-            pk__in=[a["folder_id"] for a in result if a["folder_id"]]
-        )
+    folders = AssetFolder.objects.filter(campaign_id=campaign_id) if named else ()
     return {
         "assets": result,
         "folders": [{"id": str(f.pk), "name": f.name} for f in folders],

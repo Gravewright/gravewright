@@ -44,6 +44,7 @@ var PixiBoardRenderer = class {
   #destroyed = false;
   #renderFrame = 0;
   #exploredTerrain;
+  #rememberedImages;
   #contextRestored = () => {
     const pending = [this.#application.stage];
     while (pending.length) {
@@ -60,7 +61,7 @@ var PixiBoardRenderer = class {
     this.#renderFrame = requestAnimationFrame(() => {
       this.#renderFrame = 0;
       if (!this.#destroyed) {
-        this.#exploredTerrain?.sync(this.#tiles, this.#layers.get("native:images")?.container);
+        this.#exploredTerrain?.sync(this.#tiles, this.#layers.get("native:images")?.container, this.#rememberedImages);
         this.#application.render();
       }
     });
@@ -92,7 +93,9 @@ var PixiBoardRenderer = class {
     if (this.#destroyed) return;
     this.#application.renderer.render({ container, target, clear: true, clearColor: [0, 0, 0, 0] });
   }
-  exploredTerrain(texture, scale, width, height) {
+  /** `remembered` holds images out of sight, which only this gray copy shows. */
+  exploredTerrain(texture, scale, width, height, remembered) {
+    this.#rememberedImages = remembered;
     if (!texture) {
       this.#exploredTerrain?.destroy();
       this.#exploredTerrain = void 0;

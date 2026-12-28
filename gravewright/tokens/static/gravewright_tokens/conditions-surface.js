@@ -2,15 +2,16 @@
 // Sheet contents remain behind the authorized actor/token API.
 const contexts = new WeakMap();
 export function projectTokenConditionsContext(token, sceneId) {
-  if (!token || typeof token.id !== 'string' || !token.id || typeof token.actorId !== 'string'
-      || !token.actorId || typeof sceneId !== 'string' || !sceneId || token.mapId !== sceneId) return null;
+  if (!token || typeof token.id !== 'string' || !token.id || typeof sceneId !== 'string' || !sceneId || token.mapId !== sceneId) return null;
+  // The server withholds the actor of a token whose name is masked for this member.
+  const actorId = typeof token.actorId === 'string' && token.actorId ? token.actorId : null;
   const snapshot = Object.freeze({
-    id: token.id, actorId: token.actorId, actorType: String(token.actorType || ''),
+    id: token.id, actorId, actorType: String(token.actorType || ''),
     name: String(token.name || ''), linkMode: token.linkMode === 'snapshot' ? 'snapshot' : 'linked',
     version: Number.isInteger(token.version) ? token.version : 0,
     canControl: token.canControl === true, canOpenSheet: token.canOpenSheet === true,
   });
-  return Object.freeze({ sceneId, tokenId: token.id, actorId: token.actorId,
+  return Object.freeze({ sceneId, tokenId: token.id, actorId,
     actorType: snapshot.actorType, systemId: String(token.systemId || ''),
     canEdit: snapshot.canControl, token: snapshot });
 }

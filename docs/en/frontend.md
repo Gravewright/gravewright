@@ -1293,8 +1293,10 @@ The worker keeps one active job and the latest pending snapshot, transferring
 coordinate buffers. Native observers carry a `sourceId` so movement can retain
 the last completed view while the next calculation runs. Selection, range,
 elevation, cone and preview changes revoke that view immediately. A wall change
-sends the new walls to the same worker, revokes answers computed with the old
-walls and closes the restricted veil until the new view arrives; a scene change
+sends the new walls to the same worker and revokes answers computed with the old
+walls. It closes the restricted veil until the new view arrives only when something new
+blocks sight (`model/sight-walls.js`): a door that enters or leaves sight does not, although
+the server then sends it as a door or as a plain wall. A scene change
 terminates the worker. While the worker still owes light polygons, the GM's
 unrestricted veil keeps its current pixels and is repainted once when they arrive. Never reuse visibility across those boundaries
 or quantize the configured vision range or token positions.
@@ -1697,6 +1699,12 @@ covered. Exploration follows the viewer's token vision and enabled shared vision
 sources, respecting walls. The unrestricted GM view never reveals exploration;
 GM token-vision preview has its own memory. Turning scene light on temporarily
 hides the fog without adding the whole map to exploration.
+
+In total darkness the server stops sending images out of sight. `model/remembered-images.js`
+keeps the ones already seen, as last seen, and only the gray terrain draws them. An image
+is forgotten when its place is seen again without it. This memory lasts until the page
+reloads or the scene changes; afterwards an explored area shows its images again once they
+are back in sight.
 
 Exploration is personal browser state, isolated by account, campaign, map,
 dimensions and preview role. A numeric coverage mask (at most 1024 pixels along

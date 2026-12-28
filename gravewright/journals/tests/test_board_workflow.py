@@ -70,6 +70,8 @@ class BoardWorkflowTests(TransactionTestCase):
         def card(user):return next(row for row in services.state(self.campaign.pk,user.pk)['journals'] if row['id']==board)['board_entries'][0]['card']
         self.assertEqual(len(card(self.gm)['locations']),3)
         self.assertEqual(len(card(self.player)['locations']),1)
+        self.assertEqual(card(self.player)['locations'][0]['sceneName'],'')
+        self.assertEqual({row['sceneName'] for row in card(self.gm)['locations']},{'Public scene','Other scene'})
         self.command('access',{'journal_id':quest,'target_user_id':str(self.player.pk),'access_level':'none'})
         board_view=next(row for row in services.state(self.campaign.pk,self.player.pk)['journals'] if row['id']==board)
         self.assertEqual(board_view['board_entries'],[])

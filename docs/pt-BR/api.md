@@ -67,6 +67,21 @@ Todo domínio abaixo possui `state(payload = {}, options)` e os métodos listado
 | `ownership` | `read`, `update`; `state`/`read` exigem `{kind, id}` |
 | `system` | `call(operation, data, options)`; `state` descreve as operações do sistema da campanha |
 
+O ID de uma carta muda quando ela muda de zona, dono ou cena: depois de `draw`,
+`discard`, `return`, `give`, `place` e `take`, continue com a carta do resultado ou do
+novo estado. `library.state` entrega aos jogadores as imagens da cena deles com o nome
+`Image`, sem pastas.
+
+Jogadores e streamers recebem menos que o mestre nestes campos:
+
+| Campo | O que eles recebem |
+| --- | --- |
+| `actorId` em `tokens.state`, `actor_id` em `combat.state` | `null` quando o token esconde o nome deles, eles não o controlam e não podem abrir a ficha. Identifique tokens por `id` |
+| `visionEnabled`, `visionRange` em `tokens.state` | Só nos tokens que controlam |
+| `name` da cena em `maps.state` | `Scene`. O `sceneName` de um marcador de missão fica vazio |
+| `tracks`, `score` em `audio.state` | Todo som e toda composição têm o nome `Sound` |
+| `spatialSounds` em `audio.state` | `id`, `version`, `trackId`, `enabled`, `loop` e o `effectiveGain` calculado; sem posição, raio nem atenuação |
+
 Formas adicionais:
 
 | Método | Comportamento |
@@ -617,7 +632,7 @@ Use `host.call` do bloco montado ou do contexto de ciclo de vida/personalizaçã
 | `actor.data.read`, `actor.data.update` | Mesa | Ler/substituir todos os dados do sistema |
 | `token.read`, `token.move` | Cena | Ler token ou mover seu centro em pixels da cena |
 | `token.data.read`, `token.data.update` | Cena | Ler/substituir dados do ator vinculado ou snapshot do token |
-| `asset.list`, `asset.upload`, `asset.download` | Mesa | Listar/enviar/baixar modelos PDF do sistema atual |
+| `asset.list`, `asset.upload`, `asset.download` | Mesa | Listar/enviar/baixar modelos PDF do sistema atual; jogadores só alcançam os usados por uma ficha que podem ler |
 | `actor.image.upload` | Mesa | Enviar retrato/imagem do ator com validação nativa |
 | `card.asset.upload` | Mesa | Enviar imagem reutilizável de frente/verso de carta; apenas mestre |
 | `locale.apply` | Local | Aplicar catálogo de idioma durante a montagem |

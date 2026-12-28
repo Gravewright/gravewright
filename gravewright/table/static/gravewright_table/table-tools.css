@@ -801,6 +801,12 @@ body[data-game-layout="classic"] .game-panel[data-modal-id^="panel-settings-"] .
 }
 
 
+.gw-combat-combatant.is-under-fog,
+.gw-combat-combatant.is-under-fog.has-acted:not(.is-current) {
+    opacity: 0.45;
+}
+
+
 .gw-combat-combatant__position {
     width: 1.4em;
     text-align: right;

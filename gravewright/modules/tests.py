@@ -113,6 +113,8 @@ class ModuleTests(TestCase):
                              'name': '', 'linkMode': 'snapshot', 'version': 1,
                              'canControl': False, 'canOpenSheet': False}}
         self.host.contracts.validate('schemas/token.conditions.context.json', context)
+        self.host.contracts.validate('schemas/token.conditions.context.json', {
+            **context, 'actorId': None, 'token': {**context['token'], 'actorId': None}})
         for extra in ({'data': {'private': True}}, {'snapshot': {'private': True}}):
             with self.assertRaises(ModuleFailure):
                 self.host.contracts.validate('schemas/token.conditions.context.json',
@@ -401,6 +403,17 @@ class ModuleTests(TestCase):
         )
         self.assertEqual(response.status_code, 200, response.content)
         revision = response.json()["value"]["revision"]
+        self.assertEqual(response.json()["value"]["actorId"], str(actor.pk))
+        # A masked token is readable without telling which actor it is.
+        masked = Token.objects.create(scene=scene, grid_x=0, grid_y=0, actor=Actor.objects.create(
+            campaign=self.campaign, name="Masked", data={"token": {"display": {"name": False}}}))
+        masked_response = self.client.post(
+            base + "/call",
+            {**identity, "name": "token.read", "payload": {"id": str(masked.pk)}},
+            content_type="application/json",
+        )
+        self.assertEqual(masked_response.status_code, 200, masked_response.content)
+        self.assertIsNone(masked_response.json()["value"]["actorId"])
         response = self.client.post(
             base + "/call",
             {

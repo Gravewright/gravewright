@@ -7,6 +7,7 @@ import { PRIORITY, TileScheduler } from "../model/tile-scheduler.js";
 import { fitToSurface, planTiles, regionTileUrls, sameRegion, visibleRange, worldPoint } from "../model/board-view.js";
 import { StableRegionHeartbeat } from "../model/stable-region-heartbeat.js";
 import { AsyncWorkPump } from "../model/async-work-pump.js";
+import { TileFog } from "../model/tile-fog.js";
 import { warmTiles } from "../lib/warm-tiles.js";
 import { createPixiBoardRenderer } from "../lib/pixi-board-renderer.js";
 import { renderingPreferences } from "../../../shared/rendering/render-profile.js";
@@ -33,6 +34,7 @@ export function createBoard(element, options, emit) {
     const RETRY_MS = [400, 1200, 3600];
     let board, resizeObserver;
     let sceneLayers;
+    const tileFog = new TileFog();
     let gesture;
     const pingFrames = new Set();
     let ready = false, panning = false, disposed = false, pings = 0;
@@ -84,7 +86,7 @@ export function createBoard(element, options, emit) {
         }
         pendingWarm = undefined;
         warming?.cancel();
-        warming = warmTiles(manifest, region, expires, new Set([...shown.values()].map(tile => tile.url)), hint);
+        warming = warmTiles(tileFog.manifest(manifest), region, expires, new Set([...shown.values()].map(tile => tile.url)), hint);
     }
     function worldAt(client) {
         const engine = board, element = host.value;
@@ -93,10 +95,14 @@ export function createBoard(element, options, emit) {
         const bounds = element.getBoundingClientRect();
         return worldPoint({ x: client.x - bounds.left, y: client.y - bounds.top }, engine.viewport());
     }
+    function readFog() {
+        return tileFog.update(props.state, props.manifest, props.grid?.cellSize ?? 70, !!props.gm);
+    }
     function refreshTiles() {
-        const engine = board, manifest = props.manifest;
-        if (!engine || !manifest)
+        const engine = board;
+        if (!engine || !props.manifest)
             return;
+        const manifest = tileFog.manifest(props.manifest);
         warming?.cancel();
         pendingWarm = undefined;
         overlayView.value = { ...engine.viewport() };
@@ -210,7 +216,7 @@ export function createBoard(element, options, emit) {
     function applySceneLayers() {
         if (board && props.state && props.manifest && !disposed) {
             sceneLayers ??= new SceneLayers(board);
-            sceneLayers.render({ ...props.state, ...props.tokenPresentation }, props.grid?.cellSize ?? 70, props.manifest.width, props.manifest.height, !!props.gm);
+            sceneLayers.render({ ...props.state, servedVision: props.state.vision, ...props.tokenPresentation }, props.grid?.cellSize ?? 70, props.manifest.width, props.manifest.height, !!props.gm);
             sceneLayers.setEditingLayer(props.editingLayer || 'game');
             sceneLayers.setDrawingOverlay(!!props.drawingOverlay);
         }
@@ -263,6 +269,7 @@ export function createBoard(element, options, emit) {
         drawFrame(props.manifest.width, props.manifest.height);
         engine.setViewport(props.initialView ?? fitToSurface(engine.surface, props.manifest));
         ready = true;
+        readFog();
         refreshTiles();
         await applyPieces();
         applySceneLayers();
@@ -538,6 +545,7 @@ export function createBoard(element, options, emit) {
         } else {
             if (next.grid)
                 board?.setGrid(props.grid);
+            const foggy = readFog();
             if (changed) {
                 // A revision of the current scene keeps its camera, pieces and GPU layers alive.
                 // Refresh raster URLs in place, retaining current pixels until replacements load.
@@ -546,6 +554,8 @@ export function createBoard(element, options, emit) {
                 drawFrame(props.manifest.width, props.manifest.height);
                 refreshTiles();
             }
+            else if (foggy)
+                refreshTiles();
             if ('pieces' in next)
                 await applyPieces();
             if (changed || ['state','tokenPresentation','grid','gm'].some(key=>key in next))

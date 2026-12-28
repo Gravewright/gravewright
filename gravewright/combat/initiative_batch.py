@@ -21,6 +21,7 @@ from gravewright.journals.services import identifier, member
 from gravewright.maps.services import MapError, scene
 from gravewright.tokens.models import Token
 from gravewright.tokens.services import presentation
+from gravewright.tokens.visibility import covered
 from .models import Encounter, InitiativeBatchReceipt
 from .services import initiative_score, identity, state, variant_combatants
 
@@ -93,6 +94,7 @@ def _sources(who, target, row, entries):
     tokens = {str(token.pk): token for token in Token.objects.filter(pk__in=token_ids, scene=target)
               .select_related('actor')}
     actors = {str(actor.pk): actor for actor in Actor.objects.filter(pk__in=actor_ids, campaign_id=who.campaign_id)}
+    under_fog = covered(target)
     resolved = []
     for entry in entries:
         key, token = identity(entry), tokens.get(entry.get('tokenId'))
@@ -115,7 +117,7 @@ def _sources(who, target, row, entries):
         # default and no explicit denial rather than checking only today's users.
         restricted_actor = not token and (actor.permissions.get('default') not in ('read', 'owner')
             or any(level not in ('read', 'owner') for level in actor.permissions.values()))
-        hidden = participant.get('hidden') or token and token.hidden or restricted_actor
+        hidden = participant.get('hidden') or token and (token.hidden or token.pk in under_fog) or restricted_actor
         visibility = 'gm' if hidden else entry['visibility']
         name = (presentation(token).get('token', {}).get('name') if token else None) or actor.name
         resolved.append((entry, participant, visibility, str(name)[:80]))

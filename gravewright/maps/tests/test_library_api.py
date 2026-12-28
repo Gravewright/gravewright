@@ -95,7 +95,7 @@ class LibraryApiTests(TestCase):
         self.assertEqual(AssetFolder.objects.get(pk=foreign_folder.pk).name, "Other files")
         self.assertFalse(Receipt.objects.exists())
 
-    def test_non_gm_state_exposes_only_visible_assets_in_broadcast_scene_and_their_folders(self):
+    def test_non_gm_state_exposes_only_visible_assets_in_broadcast_scene_without_their_names(self):
         visible_folder = AssetFolder.objects.create(campaign=self.campaign, name="Visible")
         hidden_folder = AssetFolder.objects.create(campaign=self.campaign, name="Hidden")
         self.floor.folder = visible_folder
@@ -112,7 +112,9 @@ class LibraryApiTests(TestCase):
             with self.subTest(user=user.pk):
                 state = library.state(self.campaign.pk, user.pk)
                 self.assertEqual([row["id"] for row in state["assets"]], [str(self.floor.pk)])
-                self.assertEqual([row["id"] for row in state["folders"]], [str(visible_folder.pk)])
+                self.assertEqual({(row["name"], row["filename"], row["folder_id"]) for row in state["assets"]},
+                                 {("Image", "Image", None)})
+                self.assertEqual(state["folders"], [])
         scene.visibility = "gm"
         scene.save(update_fields=["visibility"])
         self.assertEqual(library.state(self.campaign.pk, self.player.pk), {"assets": [], "folders": []})

@@ -59,6 +59,8 @@ class AudioPrivacyTests(TestCase):
         row = player.states['audio']['spatialSounds'][0]
         self.assertEqual((row['trackId'], row['enabled'], row['loop'], row['effectiveGain']),
                          (str(sound.pk), True, True, .8))
+        self.assertEqual(set(row), {'id', 'version', 'trackId', 'enabled', 'loop', 'effectiveGain'})
+        self.assertEqual([track['name'] for track in player.states['audio']['tracks']], ['Sound'])
         player.connect()
         hears(True)
         self.token.grid_x = 8
@@ -118,13 +120,15 @@ class AudioPrivacyTests(TestCase):
 
         player = Recipient(self.campaign, self.player, self.scene)
         score('start', 0, 100, id=str(playlist.pk), kind='playlist', repeat=False)
-        self.assertEqual([row['name'] for row in read(110)['tracks']], ['Opening'])
-        self.assertNotIn('Secret finale', player.traffic())
+        self.assertEqual([row['id'] for row in read(110)['tracks']], [str(sounds[0].pk)])
         self.assertNotIn(str(sounds[1].pk), player.traffic())
         # The next track still arrives ahead of time so the browser can preload it.
         state = read(154)
-        self.assertEqual({row['name'] for row in state['tracks']}, {'Opening', 'Secret finale'})
+        self.assertEqual({row['id'] for row in state['tracks']}, {str(row.pk) for row in sounds})
         self.assertEqual(len(state['score']['playbacks']), 2)
+        # Neither the composition nor its tracks tell the listener what they are called.
+        for secret in ('Secret', 'Opening'):
+            self.assertNotIn(secret, player.traffic())
         score('stop', 1, 155)
         player.connect()
         player.frames.clear()

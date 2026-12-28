@@ -80,7 +80,7 @@ def locations(journal, who):
             try:scene(obj.scene_id, who);who._quest_marker_scenes[obj.scene_id]=True
             except MapError:who._quest_marker_scenes[obj.scene_id]=False
         if not who._quest_marker_scenes[obj.scene_id]:continue
-        result.append({'sceneId':str(obj.scene_id), 'sceneName':obj.scene.name, 'pinId':str(obj.pk)})
+        result.append({'sceneId':str(obj.scene_id), 'sceneName':obj.scene.name if who.role == 'gm' else '', 'pinId':str(obj.pk)})
     return result
 
 

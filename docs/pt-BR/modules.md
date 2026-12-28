@@ -341,8 +341,10 @@ Há um mount por token selecionado. O contexto congelado contém mesa/mount/revi
 papel, `sceneId`, `tokenId`, `actorId`, `actorType`, `systemId`, `canEdit` e `token`.
 Este último contém somente `id`, `actorId`, `actorType`, `name`, `linkMode`,
 `version`, `canControl` e `canOpenSheet` da projeção autorizada do token. Nomes
-ocultos ficam vazios; dados de ator, snapshots, barras e condições não são copiados.
-Leia a ficha por `api.actors.sheet(actorId, {tokenId})`, com autorização atual.
+ocultos ficam vazios, e os dois campos `actorId` são `null` quando o membro não pode
+saber de que ator é um token de nome escondido; dados de ator, snapshots, barras e condições não são copiados.
+Leia a ficha por `api.actors.sheet(actorId, {tokenId})`, com autorização atual. A
+operação `token.read` do SDK devolve o mesmo `null`.
 
 Fechar o editor, trocar de cena, perder permissões do token, alterar o vínculo ou
 desativar o módulo descarta o mount. Edições normais mantêm a janela aberta;

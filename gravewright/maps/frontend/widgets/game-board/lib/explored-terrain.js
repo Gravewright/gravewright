@@ -31,9 +31,9 @@ export class ExploredTerrain {
             this.#backing.clear().rect(0, 0, width, height).fill('#111111');
         }
     }
-    sync(tiles, images) {
+    sync(tiles, images, remembered) {
         const retained = new Set();
-        for (const [source, target] of [[tiles, this.#tiles], [images, this.#images]]) {
+        for (const [source, target] of [[tiles, this.#tiles], [images, this.#images], [remembered, this.#images]]) {
             for (const original of source?.children || []) {
                 // Text, controls, GM-only art and all other layers are deliberately excluded.
                 if (!(original instanceof Sprite) || original.destroyed || !original.texture?.source) continue;

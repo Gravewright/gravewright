@@ -18,6 +18,8 @@ import { VisibilityJobs } from "../model/visibility-jobs.js";
 import { LightPolygons, lightWalls } from "../model/light-polygons.js";
 import { doorArt } from "../model/door-art.js";
 import { imageComponentKeys, imageComponentTransform } from "../../../features/images/model/image-components.js";
+import { RememberedImages, sameView } from "../model/remembered-images.js";
+import { closesView } from "../model/sight-walls.js";
 import { isGMImage, imageMarkerVisible } from "../../../features/images/model/image-layer.js";
 var SceneLayers = class {
   board;
@@ -155,6 +157,13 @@ var SceneLayers = class {
   #imagePlacements = [];
   #imageRows = /* @__PURE__ */ new Map();
   #imageLayer;
+  // Never on the board: the explored terrain copies these sprites under its own mask.
+  #rememberedLayer;
+  #remembered = new RememberedImages();
+  #walls = [];
+  // The inputs of the current view, and of the last one whose polygons are complete.
+  #sight = [];
+  #completed = { sight: [], polygons: [] };
   #gmImageLayer;
   #editingLayer = "game";
   setEditingLayer(layer) {
@@ -206,7 +215,7 @@ var SceneLayers = class {
     const sprite = this.#imageSprites.get(row.id);
     if (!sprite) return;
     const hidden = isGMImage(row);
-    const layer = hidden ? this.#gmImageLayer : this.#imageLayer;
+    const layer = row.remembered ? this.#rememberedLayer : hidden ? this.#gmImageLayer : this.#imageLayer;
     if (layer && sprite.parent !== layer) layer.addChild(sprite);
     sprite.alpha = hidden ? 0.55 : 1;
     sprite.visible = imageMarkerVisible(row, this.#editingLayer, this.#gm);
@@ -371,7 +380,8 @@ var SceneLayers = class {
     this.#stamps = [];
     this.#particles = [];
     this.#dotTexture = void 0;
-    this.#imageLayer = this.#gmImageLayer = this.#doorLayer = this.#drawingLayer = this.#cardLayer = void 0;
+    this.#rememberedLayer?.destroy({ children: true });
+    this.#imageLayer = this.#rememberedLayer = this.#gmImageLayer = this.#doorLayer = this.#drawingLayer = this.#cardLayer = void 0;
     this.#lightLayer = this.#shaderLayer = this.#particleLayer = void 0;
     cancelAnimationFrame(this.#visionFrame);
     this.#visionFrame = 0;
@@ -413,8 +423,19 @@ var SceneLayers = class {
     if (this.#closed)
       return;
     const profile = renderingPreferences.current().name;
-    const keys = this.#keys.layers(state, cell, width, height, gm, profile);
+    const remembered = this.#remembered.update(
+      JSON.stringify([state.containerId, state.blockId, state.sceneId]),
+      state.images,
+      !gm && state.lighting.remember_exploration === true && sceneDarkness(state.lighting) === 1
+    );
+    if (remembered !== state.images) state = { ...state, images: remembered };
+    let keys = this.#keys.layers(state, cell, width, height, gm, profile);
     this.#gm = gm;
+    this.#sight = [keys.base, keys.walls, keys.lights, keys.shaders, keys.particles, this.#keys.vision(state)];
+    if (remembered.length && this.#forget(state, this.#completed.polygons)) {
+      state = { ...state, images: this.#remembered.images };
+      keys = this.#keys.layers(state, cell, width, height, gm, profile);
+    }
     let last = this.#last;
     if (keys.base !== last?.base) {
       const sceneIdentity = JSON.stringify([state.containerId, state.blockId, state.sceneId, gm]);
@@ -442,25 +463,30 @@ var SceneLayers = class {
     const visionKey = this.#keys.vision(state);
     const limited = !gm || !!state.previewTokenVision;
     if (last && changed.walls) {
-      if (limited) this.#visionIdentity = "";
+      if (limited && closesView(this.#walls, state.walls)) this.#visionIdentity = "";
       this.#visibilityJobs?.setWalls(state.walls);
     }
+    this.#walls = state.walls;
     const awaitingLights = last && !limited && !changed.lighting && this.#lightPolygons.pending && this.#visionIdentity === "gm" && visionKey === this.#visionKey;
     if (awaitingLights) {
     } else if (!last || changed.walls || changed.lighting || effects) {
       this.#visionKey = visionKey;
       this.darkness(
-        { ...this.#lightState, vision: state.vision, previewTokenVision: state.previewTokenVision },
+        { ...this.#lightState, vision: state.vision, servedVision: state.servedVision, previewTokenVision: state.previewTokenVision },
         cell,
         width,
         height,
         gm
       );
     } else if (visionKey !== this.#visionKey) {
-      this.queueVision({ ...this.#lightState, vision: state.vision, previewTokenVision: state.previewTokenVision }, cell, width, height, gm);
+      this.queueVision({ ...this.#lightState, vision: state.vision, servedVision: state.servedVision, previewTokenVision: state.previewTokenVision }, cell, width, height, gm);
       this.#visionKey = visionKey;
     }
     this.board.invalidate?.();
+  }
+  /** Only a finished view, from the place the server answered for, tells that an image is gone. */
+  #forget(state, polygons) {
+    return this.#completed.sight.length > 0 && this.#sight.every((key, index) => key === this.#completed.sight[index]) && sameView(state.vision, state.servedVision) && this.#remembered.forget(polygons);
   }
   /** Mounted layers and resources shared by every part of one scene. */
   #mount(profile, width, height) {
@@ -471,6 +497,8 @@ var SceneLayers = class {
     this.#lightPolygons = new LightPolygons({ onUpdate: (rows) => this.#lightRowsReady(rows) });
     this.#imageLayer = this.layer("images", 150);
     this.#imageLayer.sortableChildren = true;
+    this.#rememberedLayer = new Container();
+    this.#rememberedLayer.sortableChildren = true;
     this.#gmImageLayer = this.layer("gm-image-layer", 155);
     this.#gmImageLayer.sortableChildren = true;
     this.#doorLayer = this.layer("door-art", 170);
@@ -864,7 +892,9 @@ var SceneLayers = class {
     this.#exploration.mask(canvas, polygons);
     if (!this.#explorationTexture) this.#explorationTexture = Texture.from(canvas);
     else this.#explorationTexture.source.update();
-    this.board.exploredTerrain?.(this.#explorationTexture, this.#exploration.scale, width, height);
+    this.board.exploredTerrain?.(this.#explorationTexture, this.#exploration.scale, width, height, this.#rememberedLayer);
+    this.#completed.polygons = polygons;
+    if (this.#forget(state, polygons)) this.syncImageLayers(this.#remembered.images, width, height, gm);
   }
   clearVision() {
     this.clearExplorationView();
@@ -942,12 +972,13 @@ var SceneLayers = class {
       this.#visibilityJobs?.cancel();
     }
     this.#visibilityJobs ??= new VisibilityJobs(state.walls);
-    const generation = this.#generation;
+    const generation = this.#generation, sight = this.#sight;
     let complete = false;
     this.#visibilityJobs.request(state.vision, Math.hypot(width, height) * 2, (polygons) => {
       if (this.#closed || generation !== this.#generation || identity !== this.#visionIdentity) return;
       complete = true;
       this.#visionPolygons = polygons;
+      this.#completed = { sight, polygons: [] };
       this.paintDarkness(state, cell, width, height, gm, polygons);
       this.board.invalidate?.();
     });

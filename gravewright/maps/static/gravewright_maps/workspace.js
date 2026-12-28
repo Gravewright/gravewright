@@ -758,7 +758,7 @@ async function navigate(map, privateView = true) {
       manifest,
       grid,
       state: layerState,
-      label: map.name,
+      label: state.is_gm ? map.name : interchangeText('Scene'),
       initialView: map.initialView,
       gm: state.is_gm,
       interactivePieces: false,

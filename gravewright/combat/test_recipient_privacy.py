@@ -54,6 +54,35 @@ class CombatPrivacyTests(TestCase):
         self.assertEqual(tracked, {str(row.pk): labels[str(row.pk)] for row in rows})
         self.assertEqual(list(tracked.values()), ['Shown', '', 'Owned', 'Alias'])
 
+    def test_masked_tokens_do_not_tell_which_actor_they_are(self):
+        twins = self.enemy()
+        second = Token.objects.create(scene=self.scene, actor=twins.actor, linked=False,
+                                      snapshot={'token': {'size': 1, 'display': {'name': False}}})
+        readable = self.enemy('Known', permissions={str(self.player.pk): 'read'})
+        named = self.enemy('Named', shown=True)
+        rows = [twins, second, readable, named, self.token]
+        encounter = self.encounter(*rows)
+        encounter.combatants[0]['actorId'] = str(twins.actor_id)
+        encounter.save(update_fields=['combatants'])
+        expected = {str(row.pk): None if row in rows[:2] else str(row.actor_id) for row in rows}
+        placed = tokens.rows(self.scene, member(self.campaign.pk, self.player.pk))
+        tracked = self.state('combat', self.player)['combatants']
+        self.assertEqual({row['id']: row['actorId'] for row in placed}, expected)
+        self.assertEqual({row['id']: row['actor_id'] for row in tracked}, expected)
+        self.assertNotIn(str(twins.actor_id), json.dumps([placed, tracked]))
+        # The GM always knows.
+        for listed, field in ((tokens.rows(self.scene, member(self.campaign.pk, self.gm.pk)), 'actorId'),
+                              (self.state('combat')['combatants'], 'actor_id')):
+            self.assertEqual({row['id']: row[field] for row in listed}, {str(row.pk): str(row.actor_id) for row in rows})
+
+    def test_only_who_controls_a_token_learns_how_far_it_sees(self):
+        enemy = self.enemy(shown=True, vision_enabled=True, vision_range=7)
+        placed = {row['id']: row for row in tokens.rows(self.scene, member(self.campaign.pk, self.player.pk))}
+        self.assertFalse({'visionRange', 'visionEnabled'} & set(placed[str(enemy.pk)]))
+        self.assertIn('visionRange', placed[str(self.token.pk)])
+        seen = {row['id']: row for row in tokens.rows(self.scene, member(self.campaign.pk, self.gm.pk))}
+        self.assertEqual(seen[str(enemy.pk)]['visionRange'], 7)
+
     def test_actor_only_participants_follow_the_same_rule(self):
         data = {'token': {'display': {'name': False}}}
         readable = Actor.objects.create(campaign=self.campaign, name='Masked actor', data=data,

@@ -5,7 +5,7 @@ from channels.layers import get_channel_layer
 from django.conf import settings
 from django.core.files.storage import default_storage
 from django.db import transaction
-from django.http import FileResponse, Http404, JsonResponse
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.views.decorators.http import require_GET, require_POST
 from gravewright.campaigns.models import Campaign
 from gravewright.journals.services import JournalError, member
@@ -126,8 +126,12 @@ def tile(request, map_id, lod, x, y):
     item = Tile.objects.filter(scene=row, lod=lod, x=x, y=y).first()
     if item is None:
         raise Http404
+    from . import fog
     try:
-        response = FileResponse(item.file.open("rb"), content_type="image/webp")
+        cover = fog.over(row, member(row.campaign_id, request.user.pk))
+        masked = fog.tile(cover, item, row.tile_size) if cover else None
+        response = (FileResponse(item.file.open("rb"), content_type="image/webp") if masked is None
+                    else HttpResponse(masked, content_type="image/webp"))
     except FileNotFoundError:
         raise Http404 from None
     response["Cache-Control"] = "private, no-store"

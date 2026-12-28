@@ -8,6 +8,7 @@ from gravewright.campaigns.models import Membership
 from gravewright.campaigns.variants import resolve as variant_policy
 from gravewright.campaigns.read_scope import scope as read_scope
 from gravewright.table.domain import manage, version, identifier, MapError, number, boolean
+from gravewright.maps import fog
 from gravewright.maps.services import scene
 from gravewright.tokens import death_markers, services as tokens, visibility
 from gravewright.tokens.models import Token
@@ -147,6 +148,12 @@ def combatant_name(token, actor, who, controlled):
     return '' if masked and not controlled else actor.name
 
 
+def shown_actor(entry, token, actor, who, controlled):
+    """Name the actor of a row only to members the token rule lets know it."""
+    known = tokens.shown_actor(token, who, controlled) if token else str(actor.pk)
+    return {'actor_id': known, **({'actorId': known} if 'actorId' in entry else {})}
+
+
 def unseen_row(entry, token, who):
     """A listed participant out of sight: who it is and when it acts, nothing else."""
     actor = token.actor
@@ -191,7 +198,7 @@ def lists(token, who):
     """Whether this member's tracker names a token their board may not show."""
     row = Encounter.objects.filter(scene_id=token.scene_id).first()
     entry = next((entry for entry in row.combatants if entry.get('tokenId') == str(token.pk)), None) if row else None
-    if not entry or entry.get('hidden') or token.hidden or not tokens.variant_visible(token, who):
+    if fog.active(token.scene) or not entry or entry.get('hidden') or token.hidden or not tokens.variant_visible(token, who):
         return False
     return (visibility.player_character(token.actor, who)
             or row.sightings.filter(user_id=who.user_id, token=token).exists())
@@ -248,12 +255,16 @@ def state(who, scene_id=None):
                   .prefetch_related('assets')}
     policy=variant_policy(who.campaign)
     visible, listed = sightings(who, target, row, participants)
+    foggy = fog.active(target)
+    covered = visibility.marked(target, who) if who.role == 'gm' else ()
     for index, (entry, token) in enumerate(participants):
         actor = token.actor if token else actor_rows.get(uuid.UUID(str(entry['actorId']))) if entry.get('actorId') else None
         if not actor:continue
         if policy and not policy.matches(tokens.data(token) if token else actor.data):continue
         if who.role!='gm' and (entry.get('hidden') or (token.hidden if token else not actors.access(actor,who))):continue
         if token and visible is not None and token.pk not in visible:
+            # The fog hides a participant as completely as the GM's own switch does.
+            if foggy:continue
             if token.pk not in listed and not visibility.player_character(actor, who):continue
             sources.append(index)
             rows.append(unseen_row(entry, token, who))
@@ -279,7 +290,7 @@ def state(who, scene_id=None):
             'bars':resources,
             'bar':{'value':value,'max':maximum,'percent':value/maximum*100} if controlled and maximum>0 else None,
             'is_next':row.active and index==next_index,'has_acted':row.active and index<row.turn,
-            **stored,'id':identity(entry),'token_id':entry.get('tokenId'),'actor_id':str(actor.pk),
+            **stored,**({'under_fog':token is not None and token.pk in covered} if gm else {}),'id':identity(entry),'token_id':entry.get('tokenId'),**shown_actor(entry,token,actor,who,controlled),
             'portrait_url':actors.image_url(actor,'token') or actors.image_url(actor,'portrait'),
             'name':(data.get('token',{}).get('name') or actor.name) if gm else combatant_name(token,actor,who,controlled),
             'death_marker':death_markers.project(

@@ -140,12 +140,13 @@ def asset(request, asset_id):
     try:
         item = Asset.objects.select_related("actor").get(pk=asset_id)
         who = services.member(item.campaign_id, request.user.pk)
-        if item.actor and not services.access(item.actor, who):
+        if not services.reads_asset(item, who):
             from gravewright.maps.library_services import active_scene
             scene_id = active_scene(who)
             # Rendering a visible token authorizes its image, not the actor's sheet.
             if (
-                item.kind not in ("token", "portrait")
+                item.actor is None
+                or item.kind not in ("token", "portrait")
                 or not depicted(item.actor, scene_id, who)
             ):
                 raise Http404

@@ -238,35 +238,19 @@ class Resolver:
                                                        for value in visible if value in folders]}
         else:
             projected = services.state(self.who.campaign_id, self.who.user_id)
-        readable, referenced = set(), set()
+        readable = set()
         for row in projected["actors"]:
             if row["canOpen"]:
                 readable.add(row["id"])
                 self._add("actor", row["id"], row["name"])
-                if self.who.role != "gm":
-                    # System assets can be shared library records without an actor FK.
-                    # Only the native authorized sheet can supply those references.
-                    # A real GM's sheet reader would widen a presentation's
-                    # player ceiling. Bound assets remain readable by actor FK;
-                    # reusable assets require a genuine recipient sheet read.
-                    pending = [] if self._presentation_gm else [
-                        services.sheet(self.who.campaign_id, self.who.user_id, row["id"])["data"]]
-                    while pending:
-                        value = pending.pop()
-                        if isinstance(value, dict):
-                            pending.extend(value.values())
-                        elif isinstance(value, list):
-                            pending.extend(value)
-                        elif isinstance(value, str):
-                            try:
-                                referenced.add(_uuid(value[6:] if value.startswith("asset:") else value))
-                            except ValueError:
-                                pass
         for row in projected["folders"]:
             self._add("actor-folder", row["id"], row["name"])
         assets = Asset.objects.filter(campaign_id=self.who.campaign_id)
         if self.who.role != "gm":
-            assets = assets.filter(Q(actor_id__in=readable) | Q(actor__isnull=True, pk__in=referenced))
+            # A shared asset is known through a sheet the member may read. In a presentation a
+            # GM's own reach would widen the player's, so only assets bound to an actor count.
+            shared = [] if self._presentation_gm else [row.pk for row in services.shared_assets(self.who)]
+            assets = assets.filter(Q(actor_id__in=readable) | Q(pk__in=shared))
         for row in assets.only("id", "name", "actor_id"):
             owner = {"kind": "actor", "id": str(row.actor_id)} if str(row.actor_id) in readable else None
             self._add("actor-asset", row.pk, row.name, owner_reference=owner)
@@ -336,14 +320,14 @@ class Resolver:
             self._add("scene-drawing", identifier + "/" + str(row.get("id")),
                       row.get("name") or row.get("text"), scene_id=identifier)
         for tile in Tile.objects.filter(scene=target).only("id", "lod", "x", "y"):
-            self._add("scene-tile", tile.pk, f"{target.name} · {tile.lod}/{tile.x}/{tile.y}", scene_id=identifier)
+            self._add("scene-tile", tile.pk, f"{services.shown_name(target, self.who)} · {tile.lod}/{tile.x}/{tile.y}", scene_id=identifier)
         for row in tokens.rows(target, self.who):
             self._add("token", row["id"], row["name"], scene_id=identifier)
         from gravewright.combat.models import Encounter
         encounter = Encounter.objects.filter(scene=target).first()
         if encounter is not None:
             combat.state(self.who, identifier)
-            self._add("encounter", identifier, target.name, scene_id=identifier)
+            self._add("encounter", identifier, services.shown_name(target, self.who), scene_id=identifier)
 
     def _scene(self):
         for identifier in self._scenes():
@@ -353,8 +337,7 @@ class Resolver:
         from gravewright.maps.models import MapAsset, AssetFolder
         images = MapAsset.objects.filter(campaign_id=self.who.campaign_id)
         if self.who.role != "gm":
-            from gravewright.maps.library_services import active_scene, visible_door_art
-            from gravewright.maps.models import SceneObject
+            from gravewright.maps.library_services import active_scene, placed_images, visible_door_art
             try:
                 active = active_scene(self.who)
             except MapError as error:
@@ -363,19 +346,15 @@ class Resolver:
                 # A revoked scene does not revoke campaign actors, items or
                 # other independently readable resource-link directories.
                 return
-            allowed = {row.get("asset_id") for row in SceneObject.objects.filter(scene_id=active, kind="images").values_list("data", flat=True)
-                       if row.get("layer") not in {"gm", "gm-image-layer"} and not row.get("empty")}
-            allowed.update(visible_door_art(active))
+            allowed = {row.get("asset_id") for row in placed_images(active, self.who)}
+            allowed.update(visible_door_art(active, member=self.who))
             images = images.filter(pk__in=allowed, generated_for__isnull=True)
-        folders = set()
-        for row in images.only("id", "name", "folder_id"):
+            for row in images.only("id"):
+                self._add("map-asset", row.pk, None, fallback="Image")
+            return
+        for row in images.only("id", "name"):
             self._add("map-asset", row.pk, row.name)
-            if row.folder_id:
-                folders.add(row.folder_id)
-        rows = AssetFolder.objects.filter(campaign_id=self.who.campaign_id)
-        if self.who.role != "gm":
-            rows = rows.filter(pk__in=folders)
-        for row in rows:
+        for row in AssetFolder.objects.filter(campaign_id=self.who.campaign_id):
             self._add("asset-folder", row.pk, row.name)
 
     def _progress(self):

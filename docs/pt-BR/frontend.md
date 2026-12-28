@@ -1381,9 +1381,11 @@ de forma síncrona. O worker mantém uma tarefa ativa e o último estado pendent
 transferindo buffers de coordenadas. Observadores nativos levam um `sourceId`
 para que o movimento preserve a última visão concluída enquanto calcula a
 seguinte. Trocas de seleção, alcance, elevação, cone ou prévia revogam essa visão
-imediatamente. Uma mudança de paredes envia as paredes novas ao mesmo worker,
-revoga respostas calculadas com as antigas e fecha o véu restrito até chegar a
-nova visão; uma troca de cena encerra o worker. Enquanto o worker ainda deve
+imediatamente. Uma mudança de paredes envia as paredes novas ao mesmo worker
+e revoga respostas calculadas com as antigas. O véu restrito só fecha até chegar a nova
+visão quando algo novo bloqueia a vista (`model/sight-walls.js`): uma porta que entra ou
+sai da visão não conta, embora o servidor passe a enviá-la como porta ou como parede
+comum. Uma troca de cena encerra o worker. Enquanto o worker ainda deve
 polígonos de luz, o véu irrestrito do mestre mantém os pixels atuais e é repintado
 uma vez quando eles chegam. Não
 reutilize a visão entre esses limites nem arredonde o alcance configurado ou as
@@ -1811,6 +1813,12 @@ e das fontes de visão compartilhada ativadas, respeitando paredes. A visão liv
 do GM nunca registra exploração; a prévia de visão de token do GM tem memória
 própria. Acender a luz da cena oculta temporariamente a névoa sem adicionar o mapa
 inteiro à exploração.
+
+Na escuridão total, o servidor deixa de enviar as imagens fora da visão.
+`model/remembered-images.js` guarda as que já foram vistas, como estavam na última vez, e
+só o terreno em cinza as desenha. Uma imagem é esquecida quando seu lugar volta a ser
+visto sem ela. Essa memória dura até a página recarregar ou a cena mudar; depois disso,
+uma área explorada volta a mostrar suas imagens quando elas voltam a ser vistas.
 
 A exploração é um estado pessoal do navegador, separado por conta, campanha,
 mapa, dimensões e papel de prévia. Uma máscara numérica de cobertura (até 1024

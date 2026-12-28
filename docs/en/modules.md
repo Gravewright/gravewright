@@ -338,9 +338,11 @@ There is one mount per selected token. Its frozen context includes table/mount/
 revision, role, `sceneId`, `tokenId`, `actorId`, `actorType`, `systemId`, `canEdit`
 and `token`. The latter contains only `id`, `actorId`, `actorType`, `name`,
 `linkMode`, `version`, `canControl` and `canOpenSheet` from the authorized token
-projection. Hidden names remain empty; actor data, snapshots, bars and conditions
+projection. Hidden names remain empty, and both `actorId` fields are `null` when the
+member may not know which actor a masked token is; actor data, snapshots, bars and conditions
 are not copied into the context. Read the sheet through
-`api.actors.sheet(actorId, {tokenId})` with current authorization.
+`api.actors.sheet(actorId, {tokenId})` with current authorization. The SDK's
+`token.read` returns the same `null`.
 
 Closing the editor, changing scenes, losing token permissions, changing link mode
 or unloading the module disposes the mount. Normal data edits keep the editor

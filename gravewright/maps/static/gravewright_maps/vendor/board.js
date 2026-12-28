@@ -8,6 +8,7 @@ import { PRIORITY, TileScheduler } from "../runtime/widgets/game-board/model/til
 import { fitToSurface, planTiles, regionTileUrls, sameRegion, visibleRange, worldPoint } from "../runtime/widgets/game-board/model/board-view.js";
 import { StableRegionHeartbeat } from "../runtime/widgets/game-board/model/stable-region-heartbeat.js";
 import { AsyncWorkPump } from "../runtime/widgets/game-board/model/async-work-pump.js";
+import { TileFog } from "../runtime/widgets/game-board/model/tile-fog.js";
 import { warmTiles } from "../runtime/widgets/game-board/lib/warm-tiles.js";
 import { createPixiBoardRenderer } from "../runtime/widgets/game-board/lib/pixi-board-renderer.js";
 import { renderingPreferences } from "/static/gravewright_maps/render-profile.js";
@@ -37,6 +38,7 @@ function createBoard(element, options, emit) {
   const RETRY_MS = [400, 1200, 3600];
   let board, resizeObserver;
   let sceneLayers;
+  const tileFog = new TileFog();
   let gesture;
   const pingFrames = /* @__PURE__ */ new Set();
   let ready = false, panning = false, disposed = false, pings = 0;
@@ -90,7 +92,7 @@ function createBoard(element, options, emit) {
     }
     pendingWarm = void 0;
     warming?.cancel();
-    warming = warmTiles(manifest, region, expires, new Set([...shown.values()].map((tile) => tile.url)), hint);
+    warming = warmTiles(tileFog.manifest(manifest), region, expires, new Set([...shown.values()].map((tile) => tile.url)), hint);
   }
   function worldAt(client) {
     const engine = board, element2 = host.value;
@@ -99,10 +101,14 @@ function createBoard(element, options, emit) {
     const bounds = element2.getBoundingClientRect();
     return worldPoint({ x: client.x - bounds.left, y: client.y - bounds.top }, engine.viewport());
   }
+  function readFog() {
+    return tileFog.update(props.state, props.manifest, props.grid?.cellSize ?? 70, !!props.gm);
+  }
   function refreshTiles() {
-    const engine = board, manifest = props.manifest;
-    if (!engine || !manifest)
+    const engine = board;
+    if (!engine || !props.manifest)
       return;
+    const manifest = tileFog.manifest(props.manifest);
     warming?.cancel();
     pendingWarm = void 0;
     overlayView.value = { ...engine.viewport() };
@@ -210,7 +216,7 @@ function createBoard(element, options, emit) {
   function applySceneLayers() {
     if (board && props.state && props.manifest && !disposed) {
       sceneLayers ??= new SceneLayers(board);
-      sceneLayers.render({ ...props.state, ...props.tokenPresentation }, props.grid?.cellSize ?? 70, props.manifest.width, props.manifest.height, !!props.gm);
+      sceneLayers.render({ ...props.state, servedVision: props.state.vision, ...props.tokenPresentation }, props.grid?.cellSize ?? 70, props.manifest.width, props.manifest.height, !!props.gm);
       sceneLayers.setEditingLayer(props.editingLayer || "game");
       sceneLayers.setDrawingOverlay(!!props.drawingOverlay);
     }
@@ -263,6 +269,7 @@ function createBoard(element, options, emit) {
     drawFrame(props.manifest.width, props.manifest.height);
     engine.setViewport(props.initialView ?? fitToSurface(engine.surface, props.manifest));
     ready = true;
+    readFog();
     refreshTiles();
     await applyPieces();
     applySceneLayers();
@@ -542,12 +549,14 @@ function createBoard(element, options, emit) {
     } else {
       if (next.grid)
         board?.setGrid(props.grid);
+      const foggy = readFog();
       if (changed) {
         board?.cancelTileLoads?.();
         cancelRetries();
         drawFrame(props.manifest.width, props.manifest.height);
         refreshTiles();
-      }
+      } else if (foggy)
+        refreshTiles();
       if ("pieces" in next)
         await applyPieces();
       if (changed || ["state", "tokenPresentation", "grid", "gm"].some((key) => key in next))

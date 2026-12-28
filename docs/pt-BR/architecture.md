@@ -416,11 +416,53 @@ código do navegador, cenários que os testes Python precisam reproduzir.
 | Escuridão parcial | Tokens em linha de visão, a qualquer distância; os que estão além do alcance do token aparecem esmaecidos |
 | Escuridão total | Tokens em linha de visão e dentro do alcance do token |
 
+Um token com nome escondido de um participante chega sem o identificador do ator, no
+tabuleiro e na ordem de turnos, exceto a quem o controla ou pode abrir a ficha
+(`tokens/services.py`, `shown_actor`). Só quem controla um token recebe o alcance de visão dele.
+
 Luzes e shaders com **Revelar visão** revelam sua área para todos. Cada participante
 sempre recebe os tokens que controla e nunca recebe os que o mestre ocultou. Quem não
 controla nenhum token na cena, inclusive o streamer, vê apenas o que essas luzes
-revelam e, na escuridão parcial, também os personagens dos jogadores. A névoa manual
-não faz parte desta regra e **ainda não protege tokens**.
+revelam e, na escuridão parcial, também os personagens dos jogadores.
+
+A iluminação manual tem regra própria, em `gravewright/maps/fog.py`: **nada sob a névoa
+do mestre é enviado a jogadores ou streamers**, nem os próprios tokens deles. O servidor
+pinta as pinceladas numa grade de até 2048 pixels, como o tabuleiro, e a aplica a toda
+entrega:
+
+| Conteúdo | Sob a névoa |
+| --- | --- |
+| Tokens, arrastes, cartas, medições, desenhos, zonas e portas | Não são enviados quando totalmente cobertos; vão inteiros quando alguma parte está descoberta |
+| Luzes, partículas, shaders com raio e marcadores de diário | Não são enviados quando o centro está coberto |
+| Paredes | Cortadas na borda da névoa |
+| Imagens da cena | Não são enviadas quando totalmente cobertas; senão, o arquivo chega com os pixels cobertos transparentes |
+| Blocos do mapa | Os pixels cobertos chegam pretos |
+| Participantes do combate | Fora da ordem de turnos; voltam ao seu lugar quando descobertos. Suas rolagens de iniciativa vão só para mestres |
+| Pinceladas | Só as que dão forma à área descoberta |
+| Sons | Continuam audíveis |
+| Ponteiro do mestre | Não é enviado enquanto está sobre a névoa |
+
+O mestre recebe tudo; `under_fog` marca os participantes cobertos na ordem de turnos
+dele. Uma pincelada muda o endereço só dos blocos que alcança (`model/tile-fog.js`), e
+o navegador pede apenas esses de novo.
+
+Os objetos também seguem a escuridão, em `gravewright/maps/concealment.py`. Na
+**escuridão total**, o tabuleiro pinta de preto tudo o que os tokens do membro e as luzes
+compartilhadas não revelam, e nada pintado de preto é enviado. O servidor pinta a área
+revelada no mesmo tipo de grade:
+
+| Conteúdo | Fora da visão na escuridão total |
+| --- | --- |
+| Imagens, cartas, zonas e desenhos de outras pessoas | Não são enviados |
+| Luzes, partículas e shaders | Não são enviados, salvo quando parte do que iluminam ou pintam, até as paredes, está à vista |
+| Portas | Vão como uma parede comum fechada, em qualquer estado, e são recusadas como uma. Quando uma luz à vista passa pela porta, a parede é omitida, porque o navegador precisa da abertura para desenhar essa luz |
+| Arquivos de imagem e itens da biblioteca | Desconhecidos, como a imagem |
+| Medições e marcadores de diário | São enviados: ficam desenhados acima da escuridão |
+| Paredes, blocos do mapa e os pisos e paredes gerados pelo Map Builder | **São enviados inteiros.** Um cliente modificado consegue ler o traçado do mapa |
+
+Na escuridão parcial o mapa só fica esmaecido, então todo objeto é enviado. Se o cálculo
+falhar, os jogadores não recebem objetos e recebem as portas como paredes, e o mestre vê
+o aviso descrito abaixo.
 
 Durante o arraste, um token só é acompanhado enquanto sua posição salva e a arrastada
 estão ambas à vista. No combate, um participante entra na lista do jogador ao ser visto
@@ -543,8 +585,8 @@ entrada; integrações usam os wrappers públicos ou `api.resources`.
 | --- | --- |
 | Itens | Documentos versionados com permissões por usuário. Jogadores podem criar itens e se tornam donos deles; pastas, duplicação, compartilhamento e exclusão continuam exclusivos do mestre. A implementação PDF nativa atualmente não retorna tipos de item; a criação comum fica indisponível até que essa capacidade seja implementada. |
 | Combate | Encontro da cena, iniciativa, turno atual e histórico limitado. Mudanças de ordem preservam a identidade do combatente; a progressão pode avançar efeitos nos documentos dos atores. Enquanto age um participante oculto para um jogador, ele continua vendo o último turno e a última rodada visíveis. |
-| Cartas | Definições reutilizáveis e instâncias mutáveis; zonas de compra, mão, cena e descarte, propriedade e visibilidade. O controle do mestre não revela automaticamente a face oculta de outro jogador. |
-| Áudio | Uploads, playlists, reprodução e trilhas sonoras. O estado calcula posições pelo horário do servidor e ganho espacial pelos tokens controlados e paredes acústicas. Jogadores recebem apenas fontes audíveis e as faixas ligadas a elas, e a entrega HTTP do arquivo confere a mesma permissão. |
+| Cartas | Definições reutilizáveis e instâncias mutáveis; zonas de compra, mão, cena e descarte, propriedade e visibilidade. O controle do mestre não revela automaticamente a face oculta de outro jogador. Uma carta ganha ID e versão novos sempre que muda de zona, dono ou cena; assim, uma carta virada não pode ser ligada a outra já vista. |
+| Áudio | Uploads, playlists, reprodução e trilhas sonoras. O estado calcula posições pelo horário do servidor e ganho espacial pelos tokens controlados e paredes acústicas. Jogadores recebem apenas fontes audíveis e as faixas ligadas a elas, sem nomes, posições nem alcances, e a entrega HTTP do arquivo confere a mesma permissão. |
 | Compêndios | Pacotes da campanha e acesso ao catálogo nativo. Arquivos portáteis capturam um grafo permitido de dependências e importam documentos e arquivos para uma campanha de sistema compatível. Pacotes nativos de itens e magias ficam legíveis para jogadores até o mestre ocultá-los; pacotes de atores, diários, cenas e cartas e pacotes da campanha ficam ocultos até serem compartilhados. Só o mestre importa. |
 
 O auxiliar declarativo de fórmulas em `combat/formula_engine.py` é distinto da

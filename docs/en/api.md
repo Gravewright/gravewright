@@ -67,6 +67,21 @@ Every domain below has `state(payload = {}, options)` and the listed command met
 | `ownership` | `read`, `update`; `state`/`read` require `{kind, id}` |
 | `system` | `call(operation, data, options)`; `state` describes the campaign system's operations |
 
+A card's ID changes when it changes zone, owner or scene: after `draw`, `discard`,
+`return`, `give`, `place` and `take`, continue with the card in the result or in the
+new state. `library.state` gives players the images of their scene named `Image`,
+without folders.
+
+Players and streamers receive less than the GM in these fields:
+
+| Field | What they receive |
+| --- | --- |
+| `actorId` in `tokens.state`, `actor_id` in `combat.state` | `null` when the token hides its name from them, they do not control it and they cannot open its sheet. Identify tokens by `id` |
+| `visionEnabled`, `visionRange` in `tokens.state` | Only on tokens they control |
+| Scene `name` in `maps.state` | `Scene`. A quest marker's `sceneName` is empty |
+| `tracks`, `score` in `audio.state` | Every sound and composition is named `Sound` |
+| `spatialSounds` in `audio.state` | `id`, `version`, `trackId`, `enabled`, `loop` and the calculated `effectiveGain`; no position, radius or falloff |
+
 Additional forms:
 
 | Method | Behavior |
@@ -605,7 +620,7 @@ Use the mount's or lifecycle/customization context's `host.call` for the followi
 | `actor.data.read`, `actor.data.update` | Table | Read/replace the full system data object |
 | `token.read`, `token.move` | Scene | Read a token or move its center in scene pixels |
 | `token.data.read`, `token.data.update` | Scene | Read/replace linked actor data or unlinked token snapshot data |
-| `asset.list`, `asset.upload`, `asset.download` | Table | List/upload/download current-system PDF templates |
+| `asset.list`, `asset.upload`, `asset.download` | Table | List/upload/download current-system PDF templates; players reach only those used by a sheet they may read |
 | `actor.image.upload` | Table | Upload an actor portrait/token image with native validation |
 | `card.asset.upload` | Table | Upload a reusable card front/back image; GM only |
 | `locale.apply` | Local | Apply a client language catalog for the mount lifetime |

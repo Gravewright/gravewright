@@ -147,7 +147,7 @@ def invoke(request, table_id, scene_id, name, payload, upload=None):
             return {
                 "id": str(token.pk),
                 "sceneId": str(scene_id),
-                "actorId": str(token.actor_id),
+                "actorId": tokens.shown_actor(token, who),
                 "revision": revision("token", token.pk, token.version),
                 "canControl": tokens.control(token, who),
                 "position": {
@@ -156,6 +156,7 @@ def invoke(request, table_id, scene_id, name, payload, upload=None):
                 },
             }
         if name == "asset.list":
+            from gravewright.actors.services import shared_assets
             return {
                 "items": [
                     {
@@ -164,16 +165,15 @@ def invoke(request, table_id, scene_id, name, payload, upload=None):
                         "contentType": asset_content_type(a.kind),
                         "createdAt": a.created_at.isoformat(),
                     }
-                    for a in Asset.objects.filter(
-                        campaign_id=table_id, actor__isnull=True,
-                    ).order_by("created_at")
+                    for a in shared_assets(who)
                 ]
             }
         if name == "asset.download":
+            from gravewright.actors.services import reads_asset
             row = Asset.objects.filter(
                 pk=payload["id"], campaign_id=table_id, actor__isnull=True,
             ).first()
-            if not row:
+            if not row or not reads_asset(row, who):
                 raise ModuleFailure("not_found")
             return FileResponse(
                 row.file.open("rb"),

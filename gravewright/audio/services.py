@@ -96,7 +96,10 @@ def control_effects(target, controls):
 
 
 # What a listener needs to play a sound. Anything else on the record stays with the GM.
-PLAYER_SOURCE_FIELDS = ('trackId', 'x', 'y', 'radius', 'gain', 'falloff', 'loop', 'enabled', 'occlusion')
+# The calculated gain says how loud a source is; where it stands and how far it reaches do not leave the server.
+PLAYER_SOURCE_FIELDS = ('trackId', 'loop', 'enabled')
+# Sounds are often named after what they announce, so listeners get one label for all.
+PLAYER_SOUND_NAME = 'Sound'
 PLAYER_AMBIENT_FIELDS = ('trackId', 'status', 'position', 'startedAt', 'volume', 'loop', 'playId')
 
 
@@ -157,6 +160,9 @@ def player_state(who, scene_id, playback, revision, sources, score, now):
     ambient = [row for row in playback.get('ambient', []) if row.get('status') != 'stopped' and row.get('volume', 1) > 0]
     if score['state'] == 'stopped':
         score = {key: score[key] for key in ('state', 'version', 'playbacks', 'serverTime')}
+    else:
+        score = {**score, 'name': PLAYER_SOUND_NAME}
+    score['playbacks'] = [{**row, 'name': PLAYER_SOUND_NAME} for row in score['playbacks']]
     ids = {row['asset']['id'] for row in score['playbacks']} | {row['trackId'] for row in [*ambient, *sources]}
     tracks = {str(row.pk): row for row in Track.objects.filter(campaign_id=who.campaign_id, pk__in=ids)}
     ambient = [project_playback({key: row[key] for key in PLAYER_AMBIENT_FIELDS if key in row},
@@ -165,7 +171,7 @@ def player_state(who, scene_id, playback, revision, sources, score, now):
     # A sound that reached its natural end is stopped, whatever its stored status says.
     ambient = [row for row in ambient if row['status'] != 'stopped']
     heard = {row['asset']['id'] for row in score['playbacks']} | {row['trackId'] for row in [*ambient, *sources]}
-    return dict(tracks=[projection(row) for key, row in tracks.items() if key in heard], playlists=[],
+    return dict(tracks=[{**projection(row), 'name': PLAYER_SOUND_NAME} for key, row in tracks.items() if key in heard], playlists=[],
                 playback={'ambient': ambient}, score=score, spatialSounds=sources, version=revision,
                 serverTime=now, isGM=False, sceneId=scene_id)
 

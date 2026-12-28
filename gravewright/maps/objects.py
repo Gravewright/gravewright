@@ -241,6 +241,11 @@ def player_wall(row):
         opened = row.get("kind") == "door" and row.get("door_state") == "open"
         if opened or row.get("vision_behavior") == row.get("light_behavior") == "pass":
             return None
+    return plain_wall(row)
+
+
+def plain_wall(row):
+    """An ordinary wall where this one stands."""
     placement = ("id", "version", "x1", "y1", "x2", "y2", "vertical_bottom", "vertical_top")
     return player_entry("walls", {**{key: row[key] for key in placement if key in row}, **PLAIN_WALL})
 
@@ -262,7 +267,9 @@ def interact_lever(scene, who, p):
     if element_key == "torch":
         from .torches import clean_native
         clean_native(lever)
-    if who.role != "gm" and (obj.data.get("empty") is True or obj.data.get("layer") in ("gm", "gm-image-layer")):
+    from .concealment import shows_object
+    if who.role != "gm" and (obj.data.get("empty") is True or obj.data.get("layer") in ("gm", "gm-image-layer")
+                             or not shows_object(scene, who, obj)):
         error = MapError("This torch cannot be used." if element_key == "torch" else "This lever cannot be used.")
         if obj.data.get("blueprint") is not None:
             error.automation_run = {"requested": "off" if lever["state"] == "on" else "on",
@@ -306,7 +313,8 @@ def torch_light(scene, who, p):
         raise MapError("Choose a torch.")
     from .torches import clean_native
     clean_native(obj.data["torch"])
-    if who.role != "gm" and obj.data.get("layer") in ("gm", "gm-image-layer"):
+    from .concealment import shows_object
+    if who.role != "gm" and (obj.data.get("layer") in ("gm", "gm-image-layer") or not shows_object(scene, who, obj)):
         raise MapError("This torch cannot be used.")
     lit = boolean(p.get("lit"))
     if obj.data["torch"]["lit"] != lit:
@@ -451,7 +459,8 @@ def layer_state(scene, who):
     lighting["effective_darkness"] = (
         lighting["darkness"] if lighting["lights_out"] else 0
     )
-    return result
+    from .concealment import conceal
+    return conceal(scene, who, result)
 
 
 def apply(scene, who, area, action, p):
@@ -523,8 +532,10 @@ def apply(scene, who, area, action, p):
                                         "stateAfter": obj.data["door_state"], "events": [], "message": str(error)}
             return error
 
-        if who.role != "gm" and (obj.data["kind"] != "door" or concealed(obj.data)):
-            # A common wall and an undiscovered door give players the same answer.
+        from .concealment import shows_object
+        if who.role != "gm" and (obj.data["kind"] != "door" or concealed(obj.data)
+                                 or not shows_object(scene, who, obj)):
+            # A common wall, an undiscovered door and one under the fog give players the same answer.
             raise refused()
         from .blueprint_actions import require_interaction
         require_interaction(obj, who)

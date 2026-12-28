@@ -40,6 +40,7 @@ def check_browser(base, seed, output, executable, db_snapshot):
                 pixel = image.getpixel((round(view['x'] + 160 * view['scale']), round(view['y'] + 240 * view['scale'])))
                 assert (max(pixel) > 30) == expected, (expected, pixel)
 
+            # The player receives a light only while it is on and some of what it lights is in sight.
             command('lighting', 'update', {'mode': 'dynamic', 'darkness': 1, 'lights_out': True})
             door = command('walls', 'create', {'kind': 'door', 'x1': 245, 'x2': 245, 'y1': 180, 'y2': 250})['wall']['id']
             handle = player.locator(f'[data-door-id="{door}"]')
@@ -59,13 +60,13 @@ def check_browser(base, seed, output, executable, db_snapshot):
             command('walls', 'delete', {'wall_id': blocker})
             expect(handle).to_be_visible()
             editor.locator('[name=enabled]').uncheck()
-            player.wait_for_function('lightState?.lights[0]?.enabled===false')
+            player.wait_for_function('lightState?.lights.length===0')
             lit(False)
             expect(handle).to_have_count(0)
             editor.locator('[name=enabled]').check()
             player.wait_for_function('lightState?.lights[0]?.enabled===true')
             checkbox.uncheck()
-            player.wait_for_function('lightState?.lights[0]?.provides_vision===false')
+            player.wait_for_function('lightState?.lights.length===0')
             lit(False)
             editor.locator('[data-window-action=close],[data-frame-action=close]').first.click()
             cases.append('Light checkbox persists live; vision respects walls; disabling light/vision hides scene and door')
@@ -102,7 +103,7 @@ def check_browser(base, seed, output, executable, db_snapshot):
             shader_editor.get_by_label('Emit light', exact=True).fill('0')
             expect(shared).to_be_hidden()
             shader_editor.locator('.effect-editor__actions button').last.click()
-            player.wait_for_function('lightState?.shaders[0]?.light_emission===0')
+            player.wait_for_function('lightState?.shaders.length===0')
             lit(False)
             expect(handle).to_have_count(0)
             cases.append('Emitting shader checkbox saves vision; zero emission hides checkbox and revokes shared sight')

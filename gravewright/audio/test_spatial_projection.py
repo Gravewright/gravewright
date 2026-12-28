@@ -80,11 +80,11 @@ class SpatialProjectionTests(TestCase):
 
     def test_falloff_boundary_remains_audible_only_for_constant_sources(self):
         self.prepare()
-        self.source(x=-50, falloff='constant', occlusion=False)
+        constant = self.source(x=-50, falloff='constant', occlusion=False)
         self.source(x=-50, falloff='linear', occlusion=False)
         self.source(x=-50, falloff='smooth', occlusion=False)
-        values = {row['falloff']: row['effectiveGain'] for row in self.state()['spatialSounds']}
-        self.assertEqual(values, {'constant': .8})
+        values = {row['id']: row['effectiveGain'] for row in self.state()['spatialSounds']}
+        self.assertEqual(values, {str(constant.pk): .8})
 
     def test_radius_and_proximity_updates_preserve_permissions_and_versions(self):
         from gravewright.maps.services import MapError

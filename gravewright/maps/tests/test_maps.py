@@ -660,7 +660,7 @@ class MapTests(TransactionTestCase):
 
     def test_lighting_fog_validation_and_private_layers(self):
         m = self.upload()
-        light = self.object_command(m["id"], "lights", "create", {"x": 20, "y": 30})[
+        light = self.object_command(m["id"], "lights", "create", {"x": 130, "y": 200})[
             "light"
         ]
         self.object_command(
@@ -698,7 +698,7 @@ class MapTests(TransactionTestCase):
         self.object_command(m["id"], "fog", "paint", stroke)
         self.client.force_login(self.player)
         state = self.client.get(f"/api/maps/{m['id']}/state").json()
-        self.assertEqual(state["lights"][0]["x"], 30)
+        self.assertEqual(state["lights"][0]["x"], 140)
         self.assertEqual(state["lighting"]["effective_darkness"], 0)
         self.assertEqual(len(state["fog"]["ops"]), 1)
         with self.assertRaises(services.MapError):

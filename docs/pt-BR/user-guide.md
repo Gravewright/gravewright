@@ -125,6 +125,15 @@ ou sua emissão remove essa visão compartilhada; a névoa manual continua valen
 Portas nessa área tornam-se visíveis, mas o alcance para operá-las ainda exige
 um token do jogador.
 
+Com a névoa manual, os jogadores não recebem nada do que está sob ela: tokens
+(inclusive os próprios), portas, imagens, mapa e participantes do combate. O GM
+continua vendo tudo, e um participante coberto aparece esmaecido na ordem de turnos.
+O ponteiro do GM também some do tabuleiro dos jogadores enquanto está sobre a névoa.
+
+Na escuridão total, os jogadores só recebem as portas, luzes, imagens e cartas que seus
+tokens ou uma luz compartilhada conseguem ver. Enquanto um jogador arrasta um token,
+os objetos novos aparecem quando ele o solta.
+
 Como GM, selecione uma luz na camada Iluminação para ver seu raio no mapa.
 Arraste a borda do círculo ou sua alça para redimensionar com prévia em tempo
 real; soltar salva o raio e Escape cancela. Os alcances de luz forte e fraca

@@ -121,7 +121,7 @@ print(json.dumps({'token':str(token.pk),'track':str(track.pk)}))
             move(4)
             assert abs(audio_state(player)['spatialSounds'][0]['effectiveGain']-.8)<.0001
             move(6)
-            assert audio_state(player)['spatialSounds'][0]['effectiveGain']==0
+            assert audio_state(player)['spatialSounds']==[]
             gm.evaluate("object=>dispatchEvent(new CustomEvent('gravewright:selection-edit',{detail:{object:{kind:'sound',id:object.id,data:object}}}))", source())
             expect(checkbox).not_to_be_checked()
             checkbox.check()

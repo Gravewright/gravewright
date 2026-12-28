@@ -12,6 +12,9 @@ Members always receive the tokens they control. A member who controls none in th
 scene, such as a streamer, also receives the players' characters in partial
 darkness. Tokens the GM hid never get here.
 
+Under manual lighting the GM's fog decides alone, and it hides everything it fully
+covers, a member's own tokens included (gravewright/maps/fog.py).
+
 When the calculation fails, a member receives only their own tokens and the GM is
 warned. The owner can switch the whole rule off in Settings; the GM is warned then
 as well, because every token reaches every browser again.
@@ -26,7 +29,7 @@ from django.db import DatabaseError, connection, transaction
 
 from gravewright.administration.configuration import runtime
 from gravewright.campaigns.read_scope import reuse
-from gravewright.maps import sight
+from gravewright.maps import fog, sight
 from gravewright.maps.objects import environment
 
 logger = logging.getLogger(__name__)
@@ -141,15 +144,15 @@ def player_character(actor, who):
     return any(actor.permissions.get(value, default) == "owner" for value in player_ids(who))
 
 
-def _walls(scene):
+def walls(scene):
     from gravewright.maps.objects import player_wall
 
     def load():
         rows = list(scene.elements.filter(kind="walls"))
-        walls = [player_wall({**row.data, "id": str(row.pk), "version": row.version}) for row in rows]
-        walls = [wall for wall in walls if wall is not None]
+        found = [player_wall({**row.data, "id": str(row.pk), "version": row.version}) for row in rows]
+        found = [wall for wall in found if wall is not None]
         return (tuple((row.pk, row.version) for row in rows),
-                {"sight": sight.Occluders.for_sight(walls), "light": sight.Occluders.for_light(walls)})
+                {"sight": sight.Occluders.for_sight(found), "light": sight.Occluders.for_light(found)})
     revisions = tuple(scene.elements.filter(kind="walls").values_list("pk", "version"))
     return cache.walls(scene.pk, revisions, load)
 
@@ -211,15 +214,22 @@ class _View:
         x, y = token.grid_x if x is None else x, token.grid_y if y is None else y
         return ox + (x + size / 2) * cell, oy + (y + size / 2) * cell, size * cell / 2
 
+    def walls(self):
+        return walls(self.scene)
+
+    def polygons(self, entry=None):
+        """What each source uncovers, calculated as it is asked for."""
+        entry = entry or self.walls()
+        return (cache.polygon(self.scene.pk, entry, *source) for source in self.sources)
+
     def uncovers(self, squares):
         """One answer per square, in order."""
         result = [False] * len(squares)
         missing = list(range(len(squares)))
         if not missing or not self.sources:
             return result
-        entry = _walls(self.scene)
-        for channel, source, reach in self.sources:
-            points = cache.polygon(self.scene.pk, entry, channel, source, reach)
+        entry = self.walls()
+        for (_, source, _), points in zip(self.sources, self.polygons(entry)):
             found = sight.reveals(source, points, [squares[index] for index in missing])
             for index, visible in zip(missing, found, strict=True):
                 result[index] = bool(visible)
@@ -227,6 +237,16 @@ class _View:
             if not missing:
                 break
         return result
+
+
+def total(scene):
+    """Whether everything out of sight is black on a player's board."""
+    return runtime.TOKEN_SIGHT_ENABLED and darkness(scene) == 1
+
+
+def view(scene, who):
+    """What this member uncovers in a totally dark scene, built once per delivery."""
+    return reuse(("dark-view", scene.pk, who.user_id), lambda: _View(scene, who, 1, scene_tokens(scene)))
 
 
 def seen(scene, who, tokens):
@@ -246,26 +266,26 @@ def _own(scene, who, tokens):
     return {token.pk for token in tokens if not token.hidden and services.control(token, who)}
 
 
-def _guard(scene, who, compute, fallback):
-    """Never send a token because its visibility could not be calculated."""
+def guard(scene, who, compute, fallback, part="tokens"):
+    """Never send anything because its visibility could not be calculated."""
     try:
         result = compute()
     except DatabaseError:
         raise
     except Exception:
         logger.exception("Could not calculate token sight in scene %s", scene.pk)
-        _report(scene, who, failed=True)
+        _report(scene, (who.user_id, part), failed=True)
         return fallback()
-    _report(scene, who, failed=False)
+    _report(scene, (who.user_id, part), failed=False)
     return result
 
 
-def _report(scene, who, *, failed):
+def _report(scene, reader, *, failed):
     """Warn the GM once per scene, until every member's calculation works again."""
     members = _failed.get(scene.pk, frozenset())
-    if failed == (who.user_id in members):
+    if failed == (reader in members):
         return
-    remaining = members | {who.user_id} if failed else members - {who.user_id}
+    remaining = members | {reader} if failed else members - {reader}
     if remaining:
         _failed[scene.pk] = remaining
     else:
@@ -277,17 +297,49 @@ def _report(scene, who, *, failed):
         "type": "room.token_sight", "scene_id": str(scene.pk)}), robust=True)
 
 
+def _footprint(scene, token, x=None, y=None):
+    from . import services
+    cell, ox, oy, _, _ = services.geometry(scene)
+    size = services.presentation(token)["token"]["size"]
+    x, y = token.grid_x if x is None else x, token.grid_y if y is None else y
+    return ox + x * cell, oy + y * cell, ox + (x + size) * cell, oy + (y + size) * cell
+
+
+def covered(scene):
+    """IDs of the tokens the manual fog hides from players."""
+    if not fog.active(scene):
+        return frozenset()
+
+    def compute():
+        cover = fog.current(scene)
+        return frozenset(token.pk for token in scene_tokens(scene) if not cover.box(*_footprint(scene, token)))
+    return reuse(("fog-covered", scene.pk), compute)
+
+
+def marked(scene, who):
+    """``covered`` for the GM's turn order, which must open even when it cannot be calculated."""
+    return guard(scene, who, lambda: covered(scene), frozenset)
+
+
 def allowed(scene, who):
     """``seen`` for the whole scene, calculated once per delivery and never failing open."""
     if who.role == "gm":
         return None
-    return reuse(("token-sight", scene.pk, who.user_id), lambda: _guard(
+    if fog.active(scene):
+        return reuse(("token-fog", scene.pk), lambda: guard(
+            scene, who, lambda: {token.pk for token in scene_tokens(scene) if not token.hidden} - covered(scene), set))
+    return reuse(("token-sight", scene.pk, who.user_id), lambda: guard(
         scene, who, lambda: seen(scene, who, scene_tokens(scene)), lambda: _own(scene, who, scene_tokens(scene))))
 
 
 def followed(scene, who, positions):
     """The dragged ``positions`` this member may watch: own tokens, and others while
     both their saved and their dragged places are uncovered."""
+    if who.role != "gm" and fog.active(scene):
+        shown = {str(token.pk): token for token in scene_tokens(scene) if token.pk in allowed(scene, who)}
+        cover = fog.current(scene)
+        return [p for p in positions if p["id"] in shown
+                and cover.box(*_footprint(scene, shown[p["id"]], p["gridX"], p["gridY"]))]
     if who.role == "gm" or not runtime.TOKEN_SIGHT_ENABLED or not (shade := darkness(scene)):
         return positions
     tokens = scene_tokens(scene)
@@ -301,7 +353,7 @@ def followed(scene, who, positions):
                               + [view.square(others[p["id"]], p["gridX"], p["gridY"]) for p in moved])
         return accepted | {p["id"] for p, saved, dragged in
                            zip(moved, shown[:len(moved)], shown[len(moved):], strict=True) if saved and dragged}
-    accepted = _guard(scene, who, compute, lambda: {str(value) for value in _own(scene, who, tokens)})
+    accepted = guard(scene, who, compute, lambda: {str(value) for value in _own(scene, who, tokens)})
     return [p for p in positions if p["id"] in accepted]
 
 
@@ -312,7 +364,7 @@ def receives(token, who):
         return True
     if token.hidden:
         return False
-    if services.control(token, who):
+    if not fog.active(token.scene) and services.control(token, who):
         return True
     visible = allowed(token.scene, who)
     return visible is None or token.pk in visible

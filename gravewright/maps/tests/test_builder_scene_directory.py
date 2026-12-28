@@ -58,7 +58,7 @@ class BuilderSceneDirectoryTests(TestCase):
             with self.subTest(role=user.name), CaptureQueriesContext(connection) as captured:
                 state = self.directory(user=user)
             self.assertFalse(state["is_gm"])
-            self.assertEqual(state["maps"], [services.view(self.scene)])
+            self.assertEqual(state["maps"], [{**services.view(self.scene), "name": "Scene"}])
             self.assertEqual(state["folders"], [])
             self.assertNotIn(str(self.project.pk), json.dumps(state))
             self.assertFalse(any("gravewright_maps_mapbuilderproject" in query["sql"] for query in captured))
@@ -78,8 +78,8 @@ class BuilderSceneDirectoryTests(TestCase):
         self.assertNotIn("builderProjectId", maps[str(self.plain.pk)])
         for user in (self.player, self.streamer):
             state = self.directory(user=user)
-            self.assertEqual(state["maps"], [{key: value for key, value in services.view(self.scene).items()
-                                             if key != "builderProjectId"}])
+            self.assertEqual(state["maps"], [{**{key: value for key, value in services.view(self.scene).items()
+                                                 if key != "builderProjectId"}, "name": "Scene"}])
             self.assertNotIn(forged, json.dumps(state))
             self.assertNotIn(str(self.project.pk), json.dumps(state))
 

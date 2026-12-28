@@ -1179,8 +1179,10 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
                 scene = maps.scene(map_id, who)
                 if who.role == "gm":
                     self.sight_status = (map_id, visibility.status(scene))
-                    return result
-                visible = visibility.allowed(scene, who)
+                    # The turn order marks who is under the fog.
+                    visible = visibility.marked(scene, who) or None
+                else:
+                    visible = visibility.allowed(scene, who)
                 previous = getattr(self, "sight", None)
                 if visible != (previous[1] if previous and previous[0] == map_id else None):
                     self.sight_moved = True
@@ -1191,8 +1193,8 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
     async def sight_changed(self):
         """Whether the last read found other tokens in sight than the one before it.
 
-        Tokens and combat follow the answer. The GM sees every token and only learns
-        whether the protection is working.
+        Tokens and combat follow the answer. The GM sees every token and learns which
+        ones the manual fog covers and whether the protection is working.
         """
         await self.token_sight_status()
         moved, self.sight_moved = getattr(self, "sight_moved", False), False
@@ -1411,8 +1413,23 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
             return
         packet['connectionId'] = str(self.connection_id)
         self.cursor_packet = packet
+        gm = self.member.role == 'gm'
         await self.channel_layer.group_send(self.group, {'type': 'room.map_cursor',
-            'sender': self.channel_name, 'payload': packet})
+            'sender': self.channel_name, 'gm': gm, 'covered': gm and await self.under_fog(packet), 'payload': packet})
+
+    async def under_fog(self, packet):
+        """Whether the manual fog hides a pointer's place, read at most once per scene answer."""
+        from gravewright.maps import cursors
+        cover = await self.scene_answer(('cursor-fog', packet['mapId']),
+            functools.partial(cursors.cover, self.member, packet['mapId']))
+        return cover is not None and not cover.point(packet['position']['x'], packet['position']['y'])
+
+    async def cover_pointers(self):
+        """Take away a GM pointer that new fog covered while it stood still."""
+        for packet in list(self.__dict__.get('shown_pointers', {}).values()):
+            if packet and packet['mapId'] == getattr(self, 'map_layer_id', None) and await self.under_fog(packet):
+                self.shown_pointers.pop(packet['connectionId'], None)
+                await self.emit('maps.cursor', {**packet, 'position': None})
 
     async def room_map_cursor(self, event):
         packet = event['payload']
@@ -1423,6 +1440,16 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
         try:
             await self.visible_scene(self.user_id, packet['mapId'])
         except maps.MapError, journals.JournalError:
+            return
+        # The GM's pointer over the manual fog would show players where to look.
+        if event.get('covered') and self.member.role != 'gm':
+            packet = {**packet, 'position': None}
+        pointers = self.__dict__.setdefault('shown_pointers', {})
+        if packet['position'] is not None:
+            pointers[packet['connectionId']] = packet if event.get('gm') else None
+        elif packet['connectionId'] in pointers:
+            del pointers[packet['connectionId']]
+        else:
             return
         await self.emit('maps.cursor', packet)
 
@@ -1495,6 +1522,8 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
                 sent = await self.emit_projection("maps.layers", state["sceneId"], state)
                 if sent:
                     held = state["sceneId"]
+                if self.member.role != 'gm':
+                    await self.cover_pointers()
             except maps.MapError, journals.JournalError:
                 self.forget_projections("maps.layers")
                 self.map_layer_id = None
@@ -1712,6 +1741,8 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
             from gravewright.maps.zones import visible as zone_visible
             obj=SceneObject.objects.select_related('scene').filter(pk=event['zoneId'],scene__campaign_id=self.campaign_id).first()
             if not obj or not zone_visible(obj.data,self.member):return False
+            from gravewright.maps.concealment import shows_object
+            if not shows_object(obj.scene,self.member,obj):return False
             try:
                 maps.scene(obj.scene_id,self.member)
                 return any(t['id']==event['tokenId'] for t in tokens.rows(obj.scene,self.member))

@@ -24,7 +24,7 @@ def capture(message, cards):
                 files.append(target)
             row.save()
             root=f'/game/chat/{message.pk}/cards/{row.pk}'
-            metadata.append({'id':str(card.pk),'name':card.name if card.revealed else 'Card',
+            metadata.append({'id':str(row.pk),'name':card.name if card.revealed else 'Card',
                              'face_state':'face_up' if card.revealed else 'face_down',
                              'frontUrl':root+'/front' if row.front else None,
                              'backUrl':root+'/back' if row.back else None})

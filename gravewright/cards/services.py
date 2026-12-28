@@ -1,15 +1,25 @@
 """Deck operations, card ownership and face visibility inside table.domain.
 
 Card state is projected for one member: knowing a card identifier does not reveal
-its front. Public entry points provide the campaign transaction and retry boundary."""
+its front. A card changes identity whenever it changes hands or place, so a face-down
+card says nothing about where it was seen before. Public entry points provide the
+campaign transaction and retry boundary."""
 
 import secrets
+import uuid
 from django.conf import settings
 from django.db.models import Count, Q
 from gravewright.campaigns.models import Membership
 from gravewright.maps.services import scene
 from gravewright.table.domain import manage, identifier, version, title, boolean, number, MapError
 from .models import Deck, Card, CardAsset, DeckDefinition
+
+
+def _renew(row):
+    """Give a moving card a new identity, without what its version or pose would tell."""
+    previous, row.pk = row.pk, uuid.uuid4()
+    Card.objects.filter(pk=previous).update(id=row.pk)
+    row.version, row.rotation, row.scale, row.z_index = 1, 0, 1, 0
 
 
 def card_data(row, who):
@@ -23,9 +33,13 @@ def card_data(row, who):
 
 
 def scene_cards(target, who):
-    """Project cards on an already authorized scene, without loading the library or hand."""
-    rows = Card.objects.filter(deck__campaign_id=who.campaign_id, zone='scene', scene=target).select_related('deck')
-    return [card_data(card, who) for card in rows]
+    """Project cards on an already authorized scene, without loading the library or hand.
+
+    Players receive those their board shows.
+    """
+    from gravewright.maps.concealment import cards
+    rows = Card.objects.filter(deck__campaign_id=who.campaign_id, zone='scene', scene=target).select_related('deck').order_by('pk')
+    return cards(target, who, [card_data(card, who) for card in rows])
 
 
 def state(who,scene_id=None):
@@ -103,10 +117,10 @@ def command(who,action,p):
             if destination not in ('hand','scene','table','chat'):raise MapError('Invalid draw destination.')
             target=scene(p.get('sceneId'),who) if destination in ('scene','table') else None
             for card in cards:
+                _renew(card)
                 card.zone='hand' if destination=='hand' else 'discard' if destination=='chat' else 'scene';card.owner_id=recipient;card.scene=target;card.revealed=p.get('face_state','face_up')=='face_up'
-                card.x=number(p.get('x',0));card.y=number(p.get('y',0));card.version+=1;card.save()
+                card.x=number(p.get('x',0));card.y=number(p.get('y',0));card.save()
             if destination=='chat':
-                import uuid
                 from django.db import transaction
                 from asgiref.sync import async_to_sync
                 from channels.layers import get_channel_layer
@@ -134,6 +148,7 @@ def command(who,action,p):
     if not row or row.zone not in ('hand','scene'):raise MapError('Card not found.')
     if who.role!='gm' and row.owner_id!=who.user_id:raise MapError('You do not control this card.', 'forbidden')
     version(row,p)
+    place=(row.zone,row.owner_id,row.scene_id)
     if action=='discard':row.zone='discard';row.owner=None;row.scene=None;row.revealed=False
     elif action=='return':
         row.zone='draw';row.owner=None;row.scene=None;row.revealed=False
@@ -150,6 +165,7 @@ def command(who,action,p):
         if row.zone!='scene':raise MapError('Card is not on the table.')
         scene(row.scene_id,who);row.x=number(p.get('x',row.x));row.y=number(p.get('y',row.y));row.rotation=number(p.get('rotation',row.rotation))%360
     else:raise MapError('Unknown card action.')
+    if (row.zone,row.owner_id,row.scene_id)!=place:_renew(row)
     if action in ('place','move'):
         row.scale=number(p.get('scale',row.scale),0.01,100)
         z=p.get('z_index',row.z_index)

@@ -37,7 +37,7 @@
       "minLength": 1
     },
     "actorId": {
-      "type": "string",
+      "type": ["string", "null"],
       "minLength": 1
     },
     "revision": {

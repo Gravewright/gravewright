@@ -26,7 +26,9 @@ function viewportLevel(manifest, view, surface) {
 }
 function tileUrl(manifest, level, column, row) {
   const url = manifest.tileUrlTemplate.replace("{lod}", String(level.lod)).replace("{x}", String(column)).replace("{y}", String(row));
-  return /[?#]/.test(url) || /\.(?:webp|png|jpe?g)$/i.test(url) ? url : `${url}.webp`;
+  const address = /[?#]/.test(url) || /\.(?:webp|png|jpe?g)$/i.test(url) ? url : `${url}.webp`;
+  const revision = manifest.tileRevision?.(level, column, row);
+  return revision ? `${address}${address.includes("?") ? "&" : "?"}fog=${revision}` : address;
 }
 function visibleRange(manifest, view, surface) {
   const level = viewportLevel(manifest, view, surface);

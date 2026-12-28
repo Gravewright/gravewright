@@ -50,6 +50,69 @@ def get(value, who, edit=False):
     return row
 
 
+def _asset_path(provider):
+    """Where a sheet names the shared asset it is drawn with, as its system declares."""
+    return ((provider or {}).get("template") or {}).get("dataPath")
+
+
+def _value(data, path):
+    for key in path:
+        data = data.get(key) if isinstance(data, dict) else None
+    return data
+
+
+def sheet_assets(who, kind):
+    """IDs of the campaign's shared assets used by the sheets this member may read.
+
+    A GM's upload without an actor may be a blank sheet or a whole adventure; only
+    its use in a readable sheet tells a player that it exists.
+    """
+    path = _asset_path(asset_provider_for(kind=kind))
+    if not path:
+        return set()
+    from gravewright.table.ownership import allows
+    from gravewright.tokens.models import Token
+    actors = Actor.objects.filter(campaign_id=who.campaign_id)
+    policy = variant_policy(who.campaign)
+    if policy:
+        actors = policy.filter_queryset(actors)
+    used = {pk: value for pk, permissions, value in actors.values_list(
+        "pk", "permissions", "data__" + "__".join(path)) if allows(permissions, who)}
+    snapshots = Token.objects.filter(scene__campaign_id=who.campaign_id, linked=False, hidden=False).values_list(
+        "actor_id", "snapshot__" + "__".join(path))
+    return {value for value in (*used.values(), *(value for pk, value in snapshots if pk in used))
+            if isinstance(value, str) and value}
+
+
+def reads_asset(asset, who):
+    """Whether this member may read the file through a sheet."""
+    if who.role == "gm":
+        return True
+    if asset.actor_id:
+        return access(asset.actor, who)
+    return str(asset.pk) in sheet_assets(who, asset.kind)
+
+
+def shared_assets(who):
+    """The campaign's assets without an actor that this member may read."""
+    rows = list(Asset.objects.filter(campaign_id=who.campaign_id, actor__isnull=True).order_by("created_at"))
+    if who.role == "gm":
+        return rows
+    used = {kind: sheet_assets(who, kind) for kind in {row.kind for row in rows}}
+    return [row for row in rows if str(row.pk) in used[row.kind]]
+
+
+def _keep_asset(who, clean, old):
+    """A player's own sheet must not become the way to open a file they only know by ID."""
+    provider = asset_provider(who.campaign.system)
+    path = _asset_path(provider)
+    if who.role == "gm" or not path:
+        return
+    chosen = _value(clean, path)
+    if chosen and chosen != _value(old, path) and chosen not in sheet_assets(who, provider["kind"]):
+        raise MapError("File not found.", "not_found")
+
+
 def revision(row, expected, field="version"):
     if str(getattr(row, field)) != str(expected):
         raise MapError("This sheet was changed in another window.", "conflict")
@@ -104,6 +167,10 @@ def state(campaign, user):
         while cursor in all_folders and cursor not in allowed:
             allowed.add(cursor)
             cursor = all_folders[cursor].parent_id
+    templates = actor_templates(who.campaign.system, campaign)
+    if templates and who.role != "gm":
+        used = sheet_assets(who, provider["kind"]) if provider else set()
+        templates = [row for row in templates if row["id"] in used]
     return {
         "actorTypes": types(who.campaign.system, campaign_id=who.campaign_id),
         "actors": [project(a, who, variant_checked=True) for a in visible],
@@ -118,7 +185,7 @@ def state(campaign, user):
             for f in all_folders.values()
             if f.pk in allowed
         ],
-        "templates": actor_templates(who.campaign.system, campaign),
+        "templates": templates,
         "templateConfig": deepcopy(provider.get('template')) if provider else None,
         "is_gm": who.role == "gm",
         "systemId": resolve_system_id(who.campaign.system),
@@ -195,6 +262,7 @@ def save_sheet(who, data):
         who.campaign.system, data.get("data"), old, who.role == "gm",
         campaign_id=who.campaign_id,
     )
+    _keep_asset(who, clean, old)
     policy = variant_policy(who.campaign)
     if policy:
         try:

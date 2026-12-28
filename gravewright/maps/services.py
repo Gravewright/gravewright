@@ -184,6 +184,14 @@ def view(row):
     }
 
 
+def shown_name(row, who):
+    """Return a scene's name for the GM, and one label for everybody else.
+
+    Names such as a villain's lair would announce what the players are about to find.
+    """
+    return row.name if who.role == "gm" else "Scene"
+
+
 def state(campaign_id, user_id):
     who = member(campaign_id, user_id)
     from gravewright.table.ownership import resource_allows
@@ -209,6 +217,7 @@ def state(campaign_id, user_id):
     for row in maps:
         projected = view(row)
         projected.pop("builderProjectId", None)
+        projected["name"] = shown_name(row, who)
         if row.pk in builder_projects:
             projected["builderProjectId"] = builder_projects[row.pk]
         projected_maps.append(projected)

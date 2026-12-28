@@ -7,7 +7,7 @@ from django.core.files.base import ContentFile
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import transaction
 from django.db.models import F, Q
-from django.http import FileResponse, Http404, JsonResponse
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.views.decorators.http import require_GET, require_POST
 from PIL import Image, UnidentifiedImageError
@@ -15,10 +15,10 @@ from PIL import Image, UnidentifiedImageError
 from gravewright.campaigns.models import Campaign
 from gravewright.journals.services import JournalError, identifier
 
-from . import services, library_services
+from . import fog, services, library_services
 from gravewright.tokens.death_markers import shows_asset as shows_marker
 from .library_services import visible_door_art, active_scene
-from .models import AssetFolder, Broadcast, MapAsset, SceneObject, SceneState
+from .models import AssetFolder, Broadcast, MapAsset, Scene, SceneObject, SceneState
 
 
 def who(request, campaign_id, write=False):
@@ -113,17 +113,20 @@ def file(request, asset_id):
             active = active_scene(member)
             if asset.generated_for_id is not None and str(asset.generated_for_id) != str(active):
                 raise Http404
-            if not (
-                SceneObject.objects.filter(
-                    Q(data__asset_id=str(asset.pk)) | Q(data__surface__maskId=str(asset.pk))
-                    | Q(data__surface__materialId=str(asset.pk)), scene_id=active, kind="images"
-                )
-                .exclude(data__layer__in=["gm", "gm-image-layer"])
-                .exists()
-                or str(asset.pk) in visible_door_art(active, asset.pk)
-                or shows_marker(asset.campaign_id, active, asset.pk, member)
-            ):
-                raise Http404
+            key = str(asset.pk)
+            placed = library_services.placed_images(active, member, Q(data__asset_id=key)
+                | Q(data__surface__maskId=key) | Q(data__surface__materialId=key))
+            # A material repeats over its surface; the other uses draw the file as it is.
+            if not (any((row.get("surface") or {}).get("materialId") == key for row in placed)
+                    or key in visible_door_art(active, asset.pk, member)
+                    or shows_marker(asset.campaign_id, active, asset.pk, member)):
+                if not placed:
+                    raise Http404
+                cover = fog.over(Scene.objects.get(pk=active), member)
+                masked = fog.artwork(cover, asset, placed) if cover else None
+                if masked is not None:
+                    return HttpResponse(masked, content_type="image/png", headers={
+                        "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
         response = FileResponse(asset.file.open("rb"), content_type="image/png")
         response["Cache-Control"] = "private, no-store"
         response["X-Content-Type-Options"] = "nosniff"

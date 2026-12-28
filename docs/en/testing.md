@@ -430,7 +430,7 @@ failure/retry with real persistence. It also accepts `--browser-executable`.
 | VTT update alerts | `update_notification.py`; Django tests in `gravewright.administration.test_update_notifications` |
 | Update progress and restart reconnection | `update_progress.py` (isolated, simulated updates; never replaces application files) |
 | Installed release name and notes | `release_presentation.py`; Django tests in `gravewright.administration.test_release_presentation` |
-| Realtime and permissions | `realtime.py`, `lighting_realtime.py`, `map_prefetch.py` |
+| Realtime and permissions | `realtime.py`, `lighting_realtime.py`, `manual_fog.py`, `dark_objects.py`, `map_prefetch.py` |
 | HTTPS, WSS and proxy trust | `https.py`; Django tests in `config` and `gravewright.realtime` |
 | Local Windows runner | `runner.py`; Django tests in `config.test_runner` and `config.test_frontend_preparation`; Windows CMD runner workflow |
 | Board, tokens and PDF sheets | `maps.py`, `tokens_pdf.py`, `token_routes.py`, `mixed_selection.py` |

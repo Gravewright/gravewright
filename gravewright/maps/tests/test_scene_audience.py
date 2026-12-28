@@ -52,6 +52,8 @@ class SceneAudienceTests(TestCase):
             self.assertEqual(state['activeMapId'], str(expected.pk))
             self.assertEqual([row['id'] for row in state['maps']], [str(expected.pk)])
             self.assertNotIn('players', state)
+            # The name could announce what the scene is about; only the GM reads it.
+            self.assertEqual([row['name'] for row in state['maps']], ['Scene'])
             self.assertEqual(services.scene(expected.pk, member), expected)
             other = self.first if expected == self.second else self.second
             with self.assertRaises(services.MapError):

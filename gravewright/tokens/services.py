@@ -34,7 +34,8 @@ def control(row, who):
     return variant_visible(row, who) and actors.access(row.actor, who, True, variant_checked=True)
 
 
-def get(value, who):
+def get(value, who, *, trigger=False):
+    """A token this member may use. ``trigger`` accepts one their own move took under the fog."""
     query = Token.objects.select_related("actor", "scene")
     if who.role == "gm":
         # Read collision settings with the token, without loading large fog/drawing data.
@@ -49,7 +50,7 @@ def get(value, who):
     if not t or not variant_visible(t, who):
         raise maps.MapError("Token not found.", "not_found")
     maps.scene(t.scene_id, who)
-    if not visibility.receives(t, who):
+    if (t.hidden and who.role != "gm" if trigger else not visibility.receives(t, who)):
         raise maps.MapError("Token not found.", "not_found")
     return t
 
@@ -144,6 +145,18 @@ def display_name(t, who, sheet=None, own=None):
     return t.actor.name if t.linked else config.get("name", t.actor.name)
 
 
+def shown_actor(t, who, own=None):
+    """Return the actor behind a token, or None while its name is masked for this member.
+
+    The identifier would tie two unknown tokens to each other, or an unknown one to
+    an actor already met. Whoever can open the sheet knows the actor anyway.
+    """
+    masked = who.role != "gm" and not presentation(t)["token"]["display"].get("name", True)
+    if masked and not (control(t, who) if own is None else own) and not actors.access(t.actor, who):
+        return None
+    return str(t.actor_id)
+
+
 def project(t, who):
     """Expose geometry and only the bars, names and conditions this member sees."""
     if not variant_visible(t, who):
@@ -164,7 +177,7 @@ def project(t, who):
     return {
         "id": str(t.pk),
         "mapId": str(t.scene_id),
-        "actorId": str(t.actor_id),
+        "actorId": shown_actor(t, who, own),
         "actorType": t.actor.type,
         "systemId": resolve_system_id(who.campaign.system),
         # Placing a second token of an actor unlinks the first. Only who can open the
@@ -186,8 +199,8 @@ def project(t, who):
         "disposition": t.disposition,
         "canControl": own,
         "canOpenSheet": actors.access(t.actor, who),
-        "visionEnabled": t.vision_enabled,
-        "visionRange": t.vision_range,
+        # How far a creature sees is for those who see through it.
+        **({"visionEnabled": t.vision_enabled, "visionRange": t.vision_range} if gm or own else {}),
         "bars": bars,
         "nameDisplay": style["nameDisplay"],
         "showTurnIndicator": style["showTurnIndicator"],

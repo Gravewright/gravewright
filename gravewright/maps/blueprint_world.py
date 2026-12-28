@@ -271,7 +271,7 @@ def teleport(scene, who, node, context):
     source = SceneObject.objects.filter(pk=context["sourceId"], scene=scene, kind="zones").first()
     if source is not None and token_id in source.data.get("region", {}).get("arrivalGates", []):
         return {"skipped": "arrival-gate", "tokenId": token_id}
-    token = tokens.get(token_id, who)
+    token = tokens.get(token_id, who, trigger=True)
     if token.scene_id != scene.pk or str(token.actor_id) != context.get("actorId"):
         raise MapError("The triggering token is no longer available in this scene.")
     if not tokens.control(token, who) or token.locked:

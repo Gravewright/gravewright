@@ -452,7 +452,7 @@ salvamentos pendentes e falha/nova tentativa com persistência real. Também ace
 | Alertas de atualização do VTT | `update_notification.py`; testes Django em `gravewright.administration.test_update_notifications` |
 | Progresso de atualização e reconexão após reinício | `update_progress.py` (atualizações simuladas e isoladas; não substitui arquivos da aplicação) |
 | Nome completo e notas da versão instalada | `release_presentation.py`; testes Django em `gravewright.administration.test_release_presentation` |
-| Tempo real e permissões | `realtime.py`, `lighting_realtime.py`, `map_prefetch.py` |
+| Tempo real e permissões | `realtime.py`, `lighting_realtime.py`, `manual_fog.py`, `dark_objects.py`, `map_prefetch.py` |
 | HTTPS, WSS e confiança em proxies | `https.py`; testes Django em `config` e `gravewright.realtime` |
 | Executor Windows local | `runner.py`; testes Django em `config.test_runner` e `config.test_frontend_preparation`; workflow do executor CMD Windows |
 | Tabuleiro, tokens e fichas PDF | `maps.py`, `tokens_pdf.py`, `token_routes.py`, `mixed_selection.py` |

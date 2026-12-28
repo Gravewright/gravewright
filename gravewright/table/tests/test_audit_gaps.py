@@ -21,10 +21,10 @@ class AuditGapTests(TestCase):
         self.assertEqual((placed['scale'],placed['z_index']),(2,7))
         who=self.campaign.memberships.get(user=self.gm)
         self.assertEqual(objects.layer_state(self.scene,who)['cards'][0]['scale'],2)
-        with self.assertRaises(MapError):
-            self.command('cards','move',{'id':card['id'],'version':placed['version'],'scale':0})
-        with self.assertRaises(MapError):
-            self.command('cards','move',{'id':card['id'],'version':placed['version'],'z_index':1.5})
+        with self.assertRaisesMessage(MapError,'Invalid scene coordinate'):
+            self.command('cards','move',{'id':placed['id'],'version':placed['version'],'scale':0})
+        with self.assertRaisesMessage(MapError,'Invalid card order'):
+            self.command('cards','move',{'id':placed['id'],'version':placed['version'],'z_index':1.5})
         self.assertEqual(self.state('cards')['cards'][0]['z_index'],7)
 
     def test_actor_without_token_and_previous_round(self):

@@ -147,8 +147,9 @@ class ResourceLinkTests(TestCase):
         folder = AssetFolder.objects.create(campaign=self.campaign, name='Public image folder')
         asset = MapAsset.objects.create(campaign=self.campaign, folder=folder, name='Visible image', width=10, height=10, file='image.png')
         SceneObject.objects.create(scene=self.scene, kind='images', data={'asset_id': str(asset.pk), 'layer': 'map'})
-        self.assertIsNotNone(self.resolve('map-asset', asset, self.player))
-        self.assertIsNotNone(self.resolve('asset-folder', folder, self.player))
+        # File and folder names often say what the GM is hiding.
+        self.assertEqual(self.resolve('map-asset', asset, self.player)['label'], 'Image')
+        self.assertIsNone(self.resolve('asset-folder', folder, self.player))
         scene_folder = Folder.objects.create(campaign=self.campaign, label='GM scene folder')
         self.assertIsNotNone(self.resolve('scene-folder', scene_folder))
         self.assertIsNone(self.resolve('scene-folder', scene_folder, self.player))
