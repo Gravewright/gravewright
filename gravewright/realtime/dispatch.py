@@ -41,7 +41,8 @@ SHARED_RESOURCES = ('items', 'combat', 'cards', 'audio', 'compendiums')
 # Commits that change nothing beyond the projections they refresh. A recipient whose
 # projection stayed the same has nothing to read again. Any other commit may also change
 # data that modules read separately, such as an actor's sheet, and always notifies.
-STATE_ONLY = frozenset({('tokens', 'move'), ('tokens', 'teleport'), ('maps', 'objects'), ('maps', 'hexes')})
+STATE_ONLY = frozenset({('tokens', 'move'), ('tokens', 'teleport'), ('maps', 'objects'), ('maps', 'hexes'),
+                        ('maps', 'travel')})
 PLAYBACK = frozenset({'play', 'pause', 'stop', 'seek', 'volume'})
 
 
@@ -99,8 +100,10 @@ def refreshes(campaign_id, resource, action, result):
         elif action == 'hexes':
             # Only the GM is told (deliver_hexes); the scene list shows which map holds which.
             names = {'maps.hexes', 'maps'} if result.get('layers') else {'maps.hexes'}
-            if result.get('exploration'):
+            if result.get('board'):
                 names.add('maps.layers')  # What the party knows is part of everyone's board.
+        elif action == 'travel':
+            names = {'maps.layers'}
         else:
             names = {'maps', 'chat.history'}
             if action in ('delete', 'folder-delete') or result.get('layers'):

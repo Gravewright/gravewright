@@ -1,10 +1,10 @@
-"""What the GM writes on the cells of a scene: terrain, regions and places.
+"""What the GM writes on the cells of a scene: regions and places.
 
-Regions and places exist on square and hexagonal grids; terrain only on hexagons. Only
-the GM receives any of it, except the names shown on explored cells (exploration.py). Cells are (q, r): axial coordinates on hexagons, column and
-row on squares. They travel and are stored as runs ``[r, first q,
-last q]``, which keeps a painted world of tens of thousands of hexagons small. The
-browser uses the same runs (static/gravewright_maps/hexcrawl/model.js).
+Only the GM receives it, except the names shown on explored cells (exploration.py) and
+what crossing known cells costs (travel.py). Cells are (q, r): axial coordinates on
+hexagons, column and row on squares. They travel and are stored as runs ``[r, first q,
+last q]``, which keeps a world of tens of thousands of cells small. The browser uses the
+same runs (static/gravewright_maps/hexcrawl/model.js).
 """
 
 import math
@@ -16,16 +16,16 @@ from gravewright.journals import services as journals
 from gravewright.journals.services import identifier
 
 from . import exploration, hexgrid, layers
-from .models import HexMap, HexPlace, HexRegion, HexTerrain, MapAsset, Scene
+from .models import HexMap, HexPlace, HexRegion, Scene, Travel
 from .services import DEFAULTS, MapError, color, manage, title
 
 MAX_HEXES = 50_000
-MAX_TERRAINS = 64
+MAX_TERRAINS = 128
 MAX_REGIONS = 200
 MAX_PLACES = 5_000
 MAX_POINTS = 20
 MAX_NOTES = 20_000
-MAX_COST = 100
+MIN_COST, MAX_COST = .1, 100
 COORDINATE = 100_000
 
 
@@ -99,7 +99,7 @@ def shown(p):
 
 
 def touch(campaign_id):
-    """Terrain, a journal or a map used by several maps changed: every one of them is new."""
+    """A journal or a map used by several maps changed: every one of them is new."""
     HexMap.objects.filter(scene__campaign_id=campaign_id).update(version=F("version") + 1)
 
 
@@ -114,26 +114,18 @@ def view(scene, who):
     regions = list(HexRegion.objects.filter(scene=scene, square=squares))
     known = {str(pk) for pk in Scene.objects.filter(campaign_id=who.campaign_id).values_list("pk", flat=True)}
     labels = _journals(places, who)
-    terrains = [_terrain(row) for row in HexTerrain.objects.filter(campaign_id=who.campaign_id)]
-    painted = {row["id"] for row in terrains}
     return {
         "sceneId": str(scene.pk),
         "version": hexes.version if hexes else 0,
-        "terrains": terrains,
-        "terrain": {key: runs for key, runs in (hexes.terrain if hexes and not squares else {}).items() if key in painted},
         "regions": [_region(row) for row in regions],
         "places": [_place(row, known, labels) for row in places],
     }
 
 
-def _terrain(row):
-    return {"id": str(row.pk), "name": row.name, "color": row.color, "cost": row.cost,
-            "imageId": str(row.image_id) if row.image_id else None, "version": row.version}
-
-
 def _region(row):
     return {"id": str(row.pk), "name": row.name, "color": row.color, "notes": row.notes, "cells": row.cells,
-            "layerId": str(row.layer_id) if row.layer_id else None, "shown": row.shown, "version": row.version}
+            "layerId": str(row.layer_id) if row.layer_id else None, "shown": row.shown, "cost": row.cost,
+            "version": row.version}
 
 
 def _place(row, known, labels):
@@ -184,36 +176,22 @@ def apply(scene, who, p):
     result = operation(scene, who, hexes, p) or {}
     hexes.version += 1
     hexes.save()
-    # Players may read names of explored cells, so every change can reach their board.
-    known = {"exploration": True} if exploration.enabled(scene) or p["op"] == "exploration" else {}
+    travelling = scene.settings.get("travel") is True
+    if travelling:
+        # Regions decide what their cells cost.
+        Travel.objects.filter(scene=scene).update(version=F("version") + 1)
+    # Players may read names and costs of explored cells, so every change can reach their board.
+    known = {"board": True} if exploration.enabled(scene) or travelling or p["op"] == "exploration" else {}
     return {**result, **known, "version": hexes.version}
 
 
-def paint(scene, who, hexes, p):
-    """Give hexagons a terrain or, with none, clear them.
-
-    One command may carry several terrains, so undoing a stroke is one command too.
-    """
-    if square(scene):
-        raise MapError("This map does not use hexagons.")
-    changes = p.get("changes")
-    if not isinstance(changes, list) or not 1 <= len(changes) <= MAX_TERRAINS + 1:
-        raise MapError("Invalid terrain.")
-    known = {str(pk) for pk in HexTerrain.objects.filter(campaign_id=who.campaign_id).values_list("pk", flat=True)}
-    painted = {key: decode(runs) for key, runs in hexes.terrain.items() if key in known}
-    for change in changes:
-        if not isinstance(change, dict):
-            raise MapError("Invalid terrain.")
-        cells, terrain = inside(scene, decode(change.get("cells"))), change.get("terrainId")
-        if terrain is not None and terrain not in known:
-            raise MapError("Terrain not found.", "not_found")
-        for row in painted.values():
-            row -= cells
-        if terrain is not None:
-            painted.setdefault(terrain, set()).update(cells)
-    if sum(map(len, painted.values())) > MAX_HEXES:
-        raise MapError(f"Paint at most {MAX_HEXES} hexagons on one map.")
-    hexes.terrain = {key: encode(cells) for key, cells in painted.items() if cells}
+def cost(value, *, none=False):
+    """How much harder than open ground a cell is; zero cannot be crossed."""
+    if value is None and none:
+        return None
+    if type(value) not in (int, float) or not math.isfinite(value) or not 0 <= value <= MAX_COST or 0 < value < MIN_COST:
+        raise MapError("Invalid travel cost.")
+    return value
 
 
 def _current(row, p, message):
@@ -226,42 +204,6 @@ def _get(model, message, **query):
     if row is None:
         raise MapError(message, "not_found")
     return row
-
-
-def terrain_save(scene, who, hexes, p):
-    rows = HexTerrain.objects.filter(campaign_id=who.campaign_id)
-    if p.get("terrainId"):
-        row = _get(rows.model, "Terrain not found.", campaign_id=who.campaign_id, pk=identifier(p["terrainId"]))
-        _current(row, p, "This terrain changed. Reopen it and try again.")
-        row.version += 1
-    else:
-        if rows.count() >= MAX_TERRAINS:
-            raise MapError(f"Use at most {MAX_TERRAINS} terrains.")
-        row = HexTerrain(campaign_id=who.campaign_id)
-    row.name, row.color = title(p.get("name"), 60), color(p.get("color"))
-    cost = p.get("cost")
-    if cost is not None and (type(cost) not in (int, float) or not math.isfinite(cost) or not 0 < cost <= MAX_COST):
-        raise MapError("Invalid travel cost.")
-    row.cost = cost
-    row.image = None
-    if p.get("imageId"):
-        row.image = _get(MapAsset, "Image not found.", campaign_id=who.campaign_id, pk=identifier(p["imageId"]))
-    row.save()
-    touch(who.campaign_id)
-    hexes.refresh_from_db()
-    return {"terrain": _terrain(row)}
-
-
-def terrain_delete(scene, who, hexes, p):
-    row = _get(HexTerrain, "Terrain not found.", campaign_id=who.campaign_id, pk=identifier(p.get("terrainId")))
-    _current(row, p, "This terrain changed. Reopen it and try again.")
-    key = str(row.pk)
-    for other in HexMap.objects.filter(scene__campaign_id=who.campaign_id, terrain__has_key=key):
-        other.terrain.pop(key)
-        other.save(update_fields=["terrain"])
-    row.delete()
-    touch(who.campaign_id)
-    hexes.refresh_from_db()
 
 
 def _region_row(scene, p):
@@ -292,6 +234,8 @@ def region_update(scene, who, hexes, p):
         row.notes = notes(p["notes"])
     if "shown" in p:
         row.shown = shown(p)
+    if "cost" in p:
+        row.cost = cost(p["cost"], none=True)
     row.version += 1
     row.save()
     return {"region": _region(row)}
@@ -420,7 +364,6 @@ def link(scene, who, hexes, p):
 
 
 OPERATIONS = {
-    "paint": paint, "terrain-save": terrain_save, "terrain-delete": terrain_delete,
     "region-create": region_create, "region-update": region_update, "region-cells": region_cells,
     "region-delete": region_delete, "place-save": place_save, "link": link,
 }
@@ -430,29 +373,31 @@ OPERATIONS = {
 
 
 def validate_record(record):
-    """Refuse hexagon records of an archive that this module could not have written."""
+    """Refuse records of an archive that the map contents could not have written."""
     name, fields = record["model"].removeprefix("gravewright_maps."), record["fields"]
     if any(type(fields.get(key, False)) is not bool for key in ("square", "shown")):
         raise MapError("Invalid cells.")
     if name == "hexterrain":
         title(fields["name"], 60)
         color(fields["color"])
-        cost = fields["cost"]
-        if cost is not None and (type(cost) not in (int, float) or not 0 < cost <= MAX_COST):
-            raise MapError("Invalid travel cost.")
+        cost(fields["cost"])
     elif name == "hexmap":
         if not isinstance(fields["terrain"], dict) or len(fields["terrain"]) > MAX_TERRAINS:
             raise MapError("Invalid terrain.")
-        room = MAX_HEXES
+        room = exploration.MAX_CELLS
         for runs in fields["terrain"].values():
             room -= len(decode(runs, room))
     elif name == "exploration":
         exploration.validate(fields)
+    elif name.startswith("travel"):
+        from .travel import validate
+        validate(record)
     elif name == "hexregion":
         title(fields["name"])
         color(fields["color"])
         notes(fields["notes"])
         decode(fields["cells"])
+        cost(fields.get("cost"), none=True)
     elif name == "hexplace":
         text(fields["name"], 120, "Invalid cells.")
         notes(fields["notes"])

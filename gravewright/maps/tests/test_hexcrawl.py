@@ -32,12 +32,6 @@ class HexcrawlTests(TestCase):
         return services.command(self.campaign.pk, (user or self.gm).pk, "hexes",
                                 {"mapId": str((scene or self.scene).pk), "op": op, **data}, uuid.uuid4())
 
-    def terrain(self, name="Forest", **data):
-        return self.run_op("terrain-save", name=name, color="#336633", cost=2, **data)["terrain"]
-
-    def paint(self, terrain, cells, scene=None):
-        return self.run_op("paint", scene, changes=[{"terrainId": terrain and terrain["id"], "cells": cells}])
-
     def region(self, cells, name="North"):
         return self.run_op("region-create", name=name, color="#883333", cells=cells)["region"]
 
@@ -53,40 +47,11 @@ class HexcrawlTests(TestCase):
             with self.assertRaises(services.MapError):
                 hexcrawl.decode(wrong)
 
-    def test_painting_replaces_clears_and_ignores_what_is_off_the_map(self):
-        forest, hills = self.terrain(), self.terrain("Hills")
-        self.paint(forest, [[2, 1, 5]])
-        self.paint(hills, [[2, 3, 3]])
-        self.paint(None, [[2, 5, 5]])
-        self.assertEqual(self.seen()["terrain"], {forest["id"]: [[2, 1, 2], [2, 4, 4]], hills["id"]: [[2, 3, 3]]})
-        self.paint(forest, [[2, 500, 600]])
-        self.assertEqual(self.seen()["terrain"][forest["id"]], [[2, 1, 2], [2, 4, 4]])
-        with self.assertRaises(services.MapError):
-            self.run_op("paint", changes=[{"terrainId": str(uuid.uuid4()), "cells": [[2, 1, 1]]}])
-
     def test_every_change_gives_the_map_a_new_version(self):
-        forest = self.terrain()
+        north = self.region([[2, 1, 1]])
         before = self.seen()["version"]
-        self.assertEqual(self.paint(forest, [[2, 1, 1]])["version"], before + 1)
+        self.assertEqual(self.run_op("region-cells", regionId=north["id"], add=[[3, 1, 1]])["version"], before + 1)
         self.assertEqual(self.seen()["version"], before + 1)
-
-    def test_terrain_belongs_to_the_campaign(self):
-        forest = self.terrain()
-        self.paint(forest, [[2, 1, 1]])
-        self.paint(forest, [[3, 1, 1]], self.other)
-        version = self.seen(self.other)["version"]
-        saved = self.run_op("terrain-save", terrainId=forest["id"], version=forest["version"], name="Taiga",
-                            color="#224422", cost=None)["terrain"]
-        self.assertGreater(self.seen(self.other)["version"], version)
-        self.assertEqual((self.seen(self.other)["terrains"][0]["name"], saved["cost"]), ("Taiga", None))
-        with self.assertRaises(services.MapError) as stale:
-            self.run_op("terrain-delete", terrainId=forest["id"], version=forest["version"])
-        self.assertEqual(stale.exception.code, "conflict")
-        self.run_op("terrain-delete", terrainId=forest["id"], version=saved["version"])
-        self.assertEqual((self.seen()["terrain"], self.seen(self.other)["terrain"]), ({}, {}))
-        for cost in (0, -1, 101, "2", True, float("inf")):
-            with self.assertRaises(services.MapError):
-                self.run_op("terrain-save", name="Swamp", color="#112233", cost=cost)
 
     def test_a_hexagon_belongs_to_one_region(self):
         north = self.region([[2, 1, 4]])
@@ -134,25 +99,14 @@ class HexcrawlTests(TestCase):
         self.assertIsNone(self.seen()["regions"][0]["layerId"])
 
     def test_players_receive_nothing(self):
-        self.paint(self.terrain("Haunted"), [[2, 1, 1]])
         self.region([[2, 1, 2]], "Vampire lands")
         self.client.force_login(self.player)
         self.assertEqual(self.client.get(f"/api/maps/{self.scene.pk}/state").status_code, 200)
         self.assertEqual(self.client.get(f"/api/maps/{self.scene.pk}/hexes").status_code, 404)
         shown = json.dumps(services.state(self.campaign.pk, self.player.pk)) + self.client.get(f"/api/maps/{self.scene.pk}/state").content.decode()
         self.assertNotIn("Vampire", shown)
-        self.assertNotIn("Haunted", shown)
         with self.assertRaises(services.MapError):
-            self.run_op("paint", user=self.player, changes=[{"terrainId": None, "cells": [[2, 1, 1]]}])
-
-    def test_square_maps_have_no_hexagons_and_keep_what_was_written(self):
-        self.paint(self.terrain(), [[2, 1, 1]])
-        self.scene.settings["gridType"] = "square"
-        self.scene.save()
-        with self.assertRaises(services.MapError):
-            self.paint(None, [[2, 1, 1]])
-        self.assertTrue(HexMap.objects.get(scene=self.scene).terrain)
-        self.assertEqual(self.seen()["terrain"], {})
+            self.run_op("region-create", user=self.player, name="Mine", color="#883333", cells=[[2, 1, 1]])
 
     def test_square_maps_have_regions_and_points_that_open_maps(self):
         dungeon = self.make("Dungeon", "square")
@@ -194,8 +148,8 @@ class HexcrawlTests(TestCase):
         self.assertEqual([row["name"] for row in shown["regions"] + shown["places"]], ["Hall", "Throne"])
 
     def test_campaign_copy_keeps_terrain_regions_places_and_layers(self):
-        forest, north = self.terrain(), self.region([[2, 1, 4]])
-        self.paint(forest, [[2, 1, 3]])
+        forest, north = HexTerrain.objects.create(campaign=self.campaign, name="Forest", color="#336633"), self.region([[2, 1, 4]])
+        HexMap.objects.filter(scene=self.scene).update(terrain={str(forest.pk): [[2, 1, 3]]})
         self.run_op("link", regionId=north["id"], sceneId=str(self.other.pk))
         self.run_op("place-save", q=1, r=2, version=0, name="Bridge", points=[{"name": "Cave", "sceneId": str(self.other.pk)}])
         copy = import_campaign(export_campaign(self.campaign), self.gm, "Copy")
@@ -205,12 +159,12 @@ class HexcrawlTests(TestCase):
         self.assertEqual(HexMap.objects.get(scene=world).terrain, {str(terrain.pk): [[2, 1, 3]]})
         self.assertEqual(HexRegion.objects.get(scene=world).layer, below)
         self.assertEqual(HexPlace.objects.get(scene=world).points[0]["sceneId"], str(below.pk))
-        self.assertNotEqual(str(terrain.pk), forest["id"])
+        self.assertNotEqual(terrain.pk, forest.pk)
 
     def test_archives_with_impossible_hexagons_are_refused(self):
-        for name, fields in (("hexmap", {"terrain": {"x": [[0, 0, 60_000]]}}), ("hexmap", {"terrain": []}),
+        for name, fields in (("hexmap", {"terrain": {"x": [[0, 0, 100_000], [1, 0, 100_000]]}}), ("hexmap", {"terrain": []}),
                              ("hexregion", {"name": "Bog", "color": "#112233", "notes": "", "cells": [[0, 0, 1]], "square": "yes"}),
-                             ("hexterrain", {"name": "Bog", "color": "red", "cost": None}),
+                             ("hexterrain", {"name": "Bog", "color": "red", "cost": 1}), ("hexterrain", {"name": "Bog", "color": "#112233", "cost": -1}),
                              ("hexplace", {"name": "", "notes": "", "q": 0, "r": 0, "points": [{"id": "1", "name": "A", "sceneId": 4}]})):
             with self.assertRaises(services.MapError):
                 hexcrawl.validate_record({"model": f"gravewright_maps.{name}", "fields": fields})

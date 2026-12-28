@@ -3,6 +3,7 @@
 import uuid
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 
 class Folder(models.Model):
@@ -235,7 +236,7 @@ class AssetFolder(models.Model):
 
 
 class HexTerrain(models.Model):
-    """A kind of terrain painted on the hexagons of any map of the campaign."""
+    """What one image or color of the Map Builder costs to cross, on any map of the campaign."""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     campaign = models.ForeignKey(
         "gravewright_campaigns.Campaign", on_delete=models.CASCADE, related_name="+"
@@ -243,8 +244,8 @@ class HexTerrain(models.Model):
     name = models.CharField(max_length=60)
     color = models.CharField(max_length=7)
     image = models.ForeignKey(MapAsset, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
-    # How many times harder than open ground; null cannot be crossed.
-    cost = models.FloatField(null=True, default=1)
+    # How many times harder than open ground; zero cannot be crossed.
+    cost = models.FloatField(default=1)
     version = models.PositiveIntegerField(default=1)
 
     class Meta:
@@ -252,10 +253,10 @@ class HexTerrain(models.Model):
 
 
 class HexMap(models.Model):
-    """Terrain of one scene's hexagons, and the version of everything written on them.
+    """Terrain of one scene's cells, and the version of everything written on them.
 
-    ``terrain`` maps each terrain to runs of hexagons (hexcrawl.encode). Hexagons use the
-    axial coordinates of hexgrid.py, so they follow the grid when it is resized.
+    ``terrain`` maps each terrain to runs of cells (hexcrawl.encode). It is read from the
+    Map Builder project of the scene for the grid the scene has (terrain.py).
     """
     scene = models.OneToOneField(
         Scene, related_name="hexes", primary_key=True, on_delete=models.CASCADE
@@ -280,6 +281,8 @@ class HexRegion(models.Model):
     square = models.BooleanField(default=False)
     # Whether players read its name on the cells they explored.
     shown = models.BooleanField(default=False)
+    # Travel cost of its cells: null leaves the terrain's, zero cannot be crossed.
+    cost = models.FloatField(null=True, blank=True)
     version = models.PositiveIntegerField(default=1)
 
     class Meta:
@@ -319,6 +322,54 @@ class Exploration(models.Model):
     moving = models.BooleanField(default=True)
     sight = models.PositiveSmallIntegerField(default=1)
     cells = models.JSONField(default=dict)
+
+
+class Travel(models.Model):
+    """The party's journey over one scene (gravewright/maps/travel.py).
+
+    The scene setting ``travel`` tells whether the scene uses it.
+    """
+    scene = models.OneToOneField(
+        Scene, related_name="+", primary_key=True, on_delete=models.CASCADE
+    )
+    # The token that stands for the party; it may have been removed since.
+    token = models.UUIDField(null=True, blank=True)
+    # Movement in one travel turn: a cell of open ground takes one.
+    pace = models.FloatField(default=4)
+    # The route waiting for the GM: cells from the party on, and who drew it.
+    route = models.JSONField(default=dict, blank=True)
+    version = models.PositiveIntegerField(default=1)
+
+
+class TravelClock(models.Model):
+    """The time a campaign spent travelling, on all of its maps."""
+    campaign = models.OneToOneField(
+        "gravewright_campaigns.Campaign", related_name="+", primary_key=True, on_delete=models.CASCADE
+    )
+    # Days since the journey began, and how many travel turns make a day.
+    elapsed = models.FloatField(default=0)
+    turns = models.PositiveSmallIntegerField(default=1)
+    version = models.PositiveIntegerField(default=1)
+
+
+class TravelEntry(models.Model):
+    """One stretch of a journey, or a rest."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    campaign = models.ForeignKey(
+        "gravewright_campaigns.Campaign", related_name="+", on_delete=models.CASCADE
+    )
+    scene = models.ForeignKey(Scene, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    # Days since the journey began, and how many this took.
+    start = models.FloatField(default=0)
+    days = models.FloatField(default=0)
+    # The cells crossed, from the first one on; a rest has none. ``square`` as in HexRegion.
+    cells = models.JSONField(default=list)
+    square = models.BooleanField(default=False)
+    cost = models.FloatField(default=0)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-created_at", "id"]
 
 
 class MapBuilderProject(models.Model):

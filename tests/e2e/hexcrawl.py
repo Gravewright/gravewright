@@ -66,7 +66,7 @@ def check(gm, player, data, output):
 
     column, panel = gm.locator("[data-hex-tools]"), gm.locator(".game-panel--hexes")
     expect(column).to_be_visible()
-    expect(player.locator("[data-hex-tools]")).to_have_count(0)
+    expect(player.locator("[data-hex-tools]")).to_be_hidden()
     gm.screenshot(path=str(output / f"hexcrawl-{KIND[4:]}-start.png"))
 
     # The second column stands beside the classic rail.

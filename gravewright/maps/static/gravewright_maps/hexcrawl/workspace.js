@@ -25,7 +25,7 @@ export function hexWorkspace(surface, board, map) {
   const selection = new Set();
   const options = { visible: true, size: 1, regionId: null, removing: false, mark: 'explored' };
   // What the party knows, as the board draws it (gravewright/maps/exploration.py).
-  let exploration = { enabled: false };
+  let exploration = { enabled: false }, travel = { enabled: false };
   try { Object.assign(options, JSON.parse(localStorage.getItem(storage))); } catch { /* Defaults apply. */ }
   options.regionId = null; options.removing = false;
   const store = () => {
@@ -254,7 +254,7 @@ export function hexWorkspace(surface, board, map) {
     labels.classList.toggle('hex-labels--still', Boolean(tool));
   }
   const panel = createHexPanel({ map, t, translator, run, set, open, scenes, detachWindow, MAX_BRUSH,
-    get state() { return state; }, get tool() { return tool; }, get exploration() { return exploration; }, options, selection, redraw() { draw(); } });
+    get state() { return state; }, get tool() { return tool; }, get exploration() { return exploration; }, get travel() { return travel; }, options, selection, redraw() { draw(); } });
   column?.addEventListener('click', event => {
     const button = event.target.closest('button');
     if (button?.dataset.hexAction === 'layer') window.gravewrightMaps.createLayer(map.id);
@@ -264,7 +264,7 @@ export function hexWorkspace(surface, board, map) {
   }, { signal });
   const stop = effect(() => {
     const value = getPath('_tool');
-    queueMicrotask(() => { if (!closed) choose(value?.startsWith('hex-') ? value.slice(4) : null); });
+    queueMicrotask(() => { if (!closed) choose(value?.startsWith('hex-') && value !== 'hex-travel' ? value.slice(4) : null); });
   });
   function key(event) {
     if (!tool || event.target.closest?.('input,textarea,select,[contenteditable],[role=dialog]')) return;
@@ -298,20 +298,17 @@ export function hexWorkspace(surface, board, map) {
     draw(); sync();
     if (!state) void load();
   }
-  // In the classic interface both columns read as one panel, so they share the height.
-  const rail = document.querySelector('.game-dock');
-  const height = new ResizeObserver(() => column?.style.setProperty('--hex-rail-height', `${rail.offsetHeight}px`));
-  if (rail) height.observe(rail);
   area.style.display = 'none';
   setMap(); sync();
-  return { setMap, update(value) {
+  return { setMap, update(value, journey = { enabled: false }) {
+    if (journey.enabled !== travel.enabled) { travel = journey; panel.refresh(); }
     if (!value || JSON.stringify(value) === JSON.stringify(exploration)) return;
     const { enabled, moving, sight } = exploration;
     exploration = value;
     if (enabled !== value.enabled || moving !== value.moving || sight !== value.sight) panel.refresh();
   }, destroy() {
     closed = true;
-    scope.abort(); height.disconnect(); loading?.abort(); cancelAnimationFrame(frame); stop();
+    scope.abort(); loading?.abort(); cancelAnimationFrame(frame); stop();
     if (getPath('_tool')?.startsWith('hex-')) mergePatch({ _tool: 'select' });
     if (column) column.hidden = true;
     panel.destroy(); labels.remove(); area.remove();

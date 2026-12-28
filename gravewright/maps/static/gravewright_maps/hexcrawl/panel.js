@@ -2,83 +2,22 @@
 import { openFormModal } from '/static/gravewright_table/form-modal.js';
 import { openReference, pickReference } from '/static/gravewright_table/references.js';
 import { cellOf, encode, keyOf, pointValues } from './model.js';
+import { costInput, createWindow, icon, node } from './window.js';
 
 const COLORS = ['#c98b4c', '#6f9ad3', '#79b06a', '#b36fc0', '#d0c05a', '#c96565', '#5fb3ad', '#9a8f80'];
 
-export function node(tag, attributes = {}, ...children) {
-  const element = document.createElement(tag);
-  for (const [name, value] of Object.entries(attributes)) {
-    if (value === undefined || value === null || value === false) continue;
-    if (name.startsWith('on')) element.addEventListener(name.slice(2), value);
-    else if (name === 'value') element.value = value;
-    else element.setAttribute(name, value === true ? '' : value);
-  }
-  element.append(...children.filter(child => child !== null && child !== undefined && child !== false));
-  return element;
-}
-const icon = name => document.getElementById('map-hex-icons').content.querySelector(`[data-hex-icon=${name}]`).firstElementChild.cloneNode(true);
-
 export function createHexPanel(ctx) {
   const { map, t, options, selection, run, set } = ctx;
-  let panel, body, popup, dirty = false, modal, lifetime = new AbortController();
-  const button = (label, onclick, attributes = {}, symbol) => node('button', { type: 'button', onclick, ...attributes }, symbol && icon(symbol), t(label));
-  const small = (label, symbol, onclick, attributes = {}) => node('button', { type: 'button', class: 'hex-panel__icon', title: t(label), 'aria-label': t(label), onclick, ...attributes }, icon(symbol));
-  const field = (label, input) => node('label', { class: 'hex-panel__field' }, node('span', {}, t(label)), input);
-  const heading = (label, ...actions) => node('div', { class: 'hex-panel__heading' }, node('strong', {}, t(label)), ...actions);
+  let modal, lifetime = new AbortController();
+  const frame = createWindow({ id: 'map-hexes', title: t('Map contents'), symbol: 'Stack', height: 640, translator: ctx.translator, detachWindow: ctx.detachWindow,
+    render(body, { point = false } = {}) {
+      lifetime.abort(); lifetime = new AbortController();
+      if (!ctx.state) return;
+      body.append(...ctx.tool === 'explore' ? explore() : ctx.tool === 'region' ? regions() : contents(point));
+    }, closed() { lifetime.abort(); } });
+  const { button, small, field, heading, fail, clear, close, refresh, draw: render } = frame;
   const act = action => () => Promise.resolve().then(action).catch(fail);
-
-  function fail(error) {
-    if (!panel || error?.name === 'AbortError') return;
-    const alert = panel.querySelector('[role=alert]');
-    alert.textContent = ctx.translator.t(error.message); alert.hidden = false;
-  }
-  function clear() { const alert = panel?.querySelector('[role=alert]'); if (alert) alert.hidden = true; }
-  const editing = () => {
-    const active = panel?.ownerDocument.activeElement;
-    return Boolean(active && body?.contains(active) && active.matches('input:not([type=range],[type=checkbox]),textarea'));
-  };
-
-  function mount() {
-    if (panel) return;
-    panel = document.getElementById('map-hexes').content.firstElementChild.cloneNode(true);
-    body = panel.querySelector('[data-hexes-body]');
-    panel.querySelector('[data-hexes-action=close]').onclick = close;
-    panel.querySelector('[data-hexes-action=minimize]').onclick = () => panel.classList.toggle('game-panel--minimized');
-    panel.querySelector('[data-hexes-action=detach]').onclick = () => {
-      if (popup && !popup.closed) { popup.focus(); return; }
-      popup = ctx.detachWindow(panel, 'map-hexes', t('Map contents'), { width: 360, height: 640 });
-    };
-    body.addEventListener('focusout', () => queueMicrotask(() => { if (dirty && !editing()) render(); }));
-    document.querySelector('#table-workspace').append(panel);
-  }
-  function close() {
-    if (!panel) return;
-    lifetime.abort();
-    popup?.close(); popup = undefined;
-    panel.remove(); panel = body = undefined;
-  }
-  function show({ point = false } = {}) {
-    if (!ctx.tool) return;
-    mount();
-    render({ point });
-  }
-  function render({ point = false } = {}) {
-    if (!panel) return;
-    dirty = false;
-    // A switch keeps the focus although its answer draws the panel again.
-    const active = panel.ownerDocument.activeElement, held = body.contains(active) && active.name;
-    lifetime.abort(); lifetime = new AbortController();
-    body.replaceChildren();
-    if (!ctx.state) return;
-    if (ctx.tool === 'explore') {
-      body.append(...explore());
-      if (held) body.querySelector(`[name="${held}"]`)?.focus();
-    }
-    else if (ctx.tool === 'region') body.append(...regions());
-    else body.append(...contents(point));
-  }
-  /** New data waits while a field has the focus, so typing is never interrupted. */
-  function refresh() { if (editing()) dirty = true; else render(); }
+  const show = options => { if (ctx.tool) frame.open(options); };
 
   function slider(label, name, min, max, step, value, shown) {
     const output = node('output', {}, shown(value));
@@ -97,8 +36,7 @@ export function createHexPanel(ctx) {
   function explore() {
     const { enabled, moving, sight } = ctx.exploration;
     const change = values => run('exploration', values).catch(() => render());
-    const check = (label, name, value) => node('label', { class: 'hex-panel__check' },
-      node('input', { type: 'checkbox', name, checked: value, onchange: event => change({ [name]: event.target.checked }) }), node('span', {}, t(label)));
+    const check = (label, name, value) => frame.check(label, name, value, checked => change({ [name]: checked }));
     if (!enabled) return [check('Explore this map', 'enabled', false)];
     const mode = node('div', { class: 'hex-panel__row', role: 'group', 'aria-label': t('Mark as') },
       ...[['explored', 'Explored'], ['sighted', 'Sighted'], ['unknown', 'Unknown']].map(([value, label]) =>
@@ -144,7 +82,7 @@ export function createHexPanel(ctx) {
   }
   function regionForm(row) {
     const save = values => run('region-update', { regionId: row.id, version: row.version, ...values }).then(({ region }) => {
-      Object.assign(row, { version: region.version, name: region.name, color: region.color, notes: region.notes, shown: region.shown });
+      Object.assign(row, { version: region.version, name: region.name, color: region.color, notes: region.notes, shown: region.shown, cost: region.cost });
       ctx.redraw();
     });
     const change = name => event => act(() => save({ [name]: event.target.value }))();
@@ -155,8 +93,9 @@ export function createHexPanel(ctx) {
           showing(row.shown, act(() => save({ shown: !row.shown }).then(render))))),
         field('Color', node('input', { type: 'color', name: 'region-color', value: row.color, onchange: change('color') }))),
       field('Notes', node('textarea', { name: 'region-notes', rows: 3, maxlength: 20000, value: row.notes, onchange: change('notes') })),
+      ctx.travel.enabled && field('Travel cost', costInput(row.cost, cost => act(() => save({ cost }).then(render))(), { name: 'region-cost', empty: t('By terrain'), blocked: t('Cannot be crossed') })),
       mapRow(row.layerId, { regionId: row.id }, row.name),
-    ];
+    ].filter(Boolean);
   }
   /** The first press asks, the second one acts. */
   function twice(action, question = 'Confirm?') {
@@ -267,9 +206,9 @@ export function createHexPanel(ctx) {
 
   return { show, close, refresh, fail, clear, newRegion,
     options() {
-      const input = body?.querySelector('input[name=size]');
+      const input = frame.body?.querySelector('input[name=size]');
       if (input && Number(input.value) !== options.size) { input.value = options.size; input.dispatchEvent(new Event('input')); }
     },
-    scenes() { if (panel && ctx.tool && !editing()) render(); },
+    scenes() { if (ctx.tool && !frame.editing()) render(); },
     destroy() { modal?.close?.(); close(); } };
 }

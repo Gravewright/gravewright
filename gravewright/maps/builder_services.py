@@ -1681,6 +1681,9 @@ def update(campaign_id, user_id, project_id, payload):
             if initial_manifest.get("importWarnings"):
                 source.generation["importWarnings"] = initial_manifest["importWarnings"]
             source.save(update_fields=["generation"])
+            if scene.settings.get("travel") is True:
+                from .terrain import refresh
+                refresh(scene)
             from .blueprint_delays import cancel_invalid_delays
             cancel_invalid_delays(scene)
             response = {"project": view(source, who), "scene": services.view(scene)}

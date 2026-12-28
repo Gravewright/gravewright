@@ -39,6 +39,9 @@ GROUPS = {
         "gravewright_maps.hexregion",
         "gravewright_maps.hexplace",
         "gravewright_maps.exploration",
+        "gravewright_maps.travel",
+        "gravewright_maps.travelclock",
+        "gravewright_maps.travelentry",
         "gravewright_maps.mapbuilderproject",
         "gravewright_maps.builderobjectpreset",
     ],
@@ -340,7 +343,7 @@ def read_archive(raw):
                 validate_archived_clock(record['fields'])
             if record['model'] == 'gravewright_table.progressclue':
                 validate_archived_clue(record['fields'])
-            if record['model'].startswith('gravewright_maps.hex'):
+            if record['model'].startswith(('gravewright_maps.hex', 'gravewright_maps.exploration', 'gravewright_maps.travel')):
                 validate_archived_hexes(record)
             mindmap_archives.validate_record(record)
             journal_archives.validate_record(record)
@@ -433,7 +436,7 @@ def validate_archived_clue(fields):
 
 
 def validate_archived_hexes(record):
-    """Apply the hexagon limits before importing untrusted archive fields."""
+    """Apply the limits of map contents and travel before importing untrusted archive fields."""
     from gravewright.journals.services import JournalError
     from gravewright.maps.hexcrawl import validate_record
     from gravewright.maps.services import MapError

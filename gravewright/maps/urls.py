@@ -32,6 +32,7 @@ urlpatterns = [
     path("api/containers/<uuid:campaign_id>/scenes", views.state),
     path("api/maps/<uuid:map_id>/state", views.layers),
     path("api/maps/<uuid:map_id>/hexes", views.hexes),
+    path("api/maps/<uuid:map_id>/travel", views.travel),
     path("api/maps/<uuid:map_id>/automation", views.automation),
     path("api/maps/<uuid:map_id>/automation/network", views.automation_network),
     path("api/maps/<uuid:map_id>/automation/network/<uuid:element_id>", views.automation_network_element),

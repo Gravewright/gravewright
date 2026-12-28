@@ -233,13 +233,13 @@ def active(scene):
 def current(scene):
     """What covers this scene for its players, or ``None``."""
     from . import exploration
-    manual = _painted(scene)
+    own = manual(scene)
     if not exploration.enabled(scene):
-        return manual
-    return reuse(("scene-cover", scene.pk), lambda: exploration.cover(scene, manual))
+        return own
+    return reuse(("scene-cover", scene.pk), lambda: exploration.cover(scene, own))
 
 
-def _painted(scene):
+def manual(scene):
     from .objects import environment
     if not painted(scene):
         return None

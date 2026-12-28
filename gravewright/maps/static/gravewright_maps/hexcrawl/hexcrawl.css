@@ -11,15 +11,21 @@
 .hex-tools__item[data-hex-action=overlay]:hover { color: var(--text-bright); }
 .hex-tools__item[aria-pressed=true] svg[data-ui-icon=EyeSlash], .hex-tools__item[aria-pressed=false] svg[data-ui-icon=Eye] { display: none; }
 
-body[data-interface-mode=classic] .hex-tools { justify-content: safe center; left: var(--classic-rail-width); width: var(--classic-rail-width); height: max(var(--hex-rail-height, 0px), 206px); padding: var(--space-2) var(--space-1); border: 1px solid var(--border); border-left: 0; border-radius: 0 12px 12px 0; background: var(--surface-field); box-shadow: var(--shadow-sm), var(--ring-top-highlight); }
+body[data-interface-mode=classic] .hex-tools { justify-content: safe center; left: var(--classic-rail-width); width: var(--classic-rail-width); height: max(var(--hex-rail-height, 0px), var(--hex-tools-height)); padding: var(--space-2) var(--space-1); border: 1px solid var(--border); border-left: 0; border-radius: 0 12px 12px 0; background: var(--surface-field); box-shadow: var(--shadow-sm), var(--ring-top-highlight); }
 body[data-interface-mode=classic] .hex-tools__item { width: 36px; height: 36px; border-radius: 8px; }
 body[data-interface-mode=classic] .hex-tools__item:hover { background: var(--surface-raised); }
 body[data-interface-mode=classic] .hex-tools__item:is(.hex-tools__item--on, .hex-tools__item--on:hover) { background: color-mix(in srgb, var(--layer-accent, var(--accent)) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--layer-accent, var(--accent)) 25%, transparent); color: var(--layer-accent, var(--accent)); }
 body[data-interface-mode=classic][data-classic-tools-collapsed] .hex-tools { display: none; }
+/* Room for the tools: six for the GM, one for a player. */
+body { --hex-tools-height: 54px; }
+body:has([data-hex-tools=gm]) { --hex-tools-height: 244px; }
 /* The rail gives its rounded side to the column and is never the shorter of the two. */
-body[data-interface-mode=classic]:not([data-classic-tools-collapsed]):has(.hex-tools:not([hidden])) .game-table .game-dock { box-sizing: border-box; min-height: 206px; border-radius: 0; box-shadow: var(--ring-top-highlight); }
+body[data-interface-mode=classic]:not([data-classic-tools-collapsed]):has(.hex-tools:not([hidden])) .game-table .game-dock { box-sizing: border-box; min-height: var(--hex-tools-height); border-radius: 0; box-shadow: var(--ring-top-highlight); }
 body[data-interface-mode=classic]:not([data-classic-tools-collapsed]):has(.hex-tools:not([hidden])) .game-dock__row { flex: 1; }
 body[data-interface-mode=classic]:not([data-classic-tools-collapsed]):has(.hex-tools:not([hidden])) .game-dock [data-classic-tools-toggle] { margin-top: auto; }
+
+.hex-tools__item[data-waiting] { position: relative; }
+.hex-tools__item[data-waiting]::after { content: ''; position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: var(--radius-circle); background: #ffffff; box-shadow: 0 0 0 2px #101519; }
 
 .hex-labels, .hex-area { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
 .hex-labels { z-index: 2; pointer-events: none; }
@@ -29,6 +35,14 @@ body[data-interface-mode=classic]:not([data-classic-tools-collapsed]):has(.hex-t
 .hex-area path { pointer-events: none; stroke-linejoin: round; fill-rule: evenodd; }
 .hex-area__cursor { fill: #ffffff22; stroke: #ffffff; }
 .hex-area__chosen { fill: color-mix(in srgb, var(--accent) 24%, transparent); stroke: var(--accent); }
+.travel-lines :is(polyline, circle) { fill: none; stroke: var(--travel-line); stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; }
+.travel-lines .travel-edge { stroke: #101519; stroke-width: 8; }
+.travel-lines circle { fill: #101519; stroke-width: 3; }
+.travel-lines .travel-end { fill: var(--travel-line); fill-opacity: .35; }
+.travel-draft { --travel-line: #ffffff; }
+.travel-waiting { --travel-line: var(--accent); }
+.travel-past { --travel-line: #8fb8d8; }
+.travel-past polyline:not(.travel-edge) { stroke-dasharray: 2 9; }
 .hex-region text, .hex-place text { fill: #ffffff; paint-order: stroke; stroke: #101519; stroke-width: 3; stroke-linejoin: round; text-anchor: middle; font-size: 13px; }
 .hex-region text { font-weight: 700; }
 .hex-place text { font-size: 12px; }
@@ -85,3 +99,21 @@ body[data-interface-mode=classic] .game-panel--hexes:not(.game-panel--minimized,
 .hex-points { display: grid; gap: var(--space-2); }
 .hex-points:empty { display: none; }
 .hex-points__point { display: grid; gap: var(--space-1); }
+.travel-date strong { flex: 1; font-size: 15px; }
+.hex-panel .travel-date button { flex: 0 0 auto; }
+.travel-figures { display: flex; gap: var(--space-1); margin: var(--space-0); }
+.travel-figures div { flex: 1; min-width: 0; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); background: var(--surface-field); }
+.travel-figures dt { color: var(--text-muted); font-size: 12px; }
+.travel-figures dd { margin: var(--space-0); font-weight: 700; }
+.travel-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: var(--space-2); }
+.travel-settings { padding-top: var(--space-2); border-top: 1px solid var(--border); }
+.travel-settings summary { font-weight: 700; cursor: pointer; }
+.travel-settings summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.travel-settings > div { display: grid; gap: var(--space-3); margin-top: var(--space-3); }
+.travel-terrains, .travel-log { display: grid; gap: var(--space-1); max-height: 260px; padding: var(--space-half); overflow-y: auto; }
+.travel-terrains i { flex-shrink: 0; width: 28px; height: 28px; border-radius: var(--radius-sm); background-position: center; background-size: cover; }
+.travel-terrains span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.travel-terrains .hex-panel__row .hex-panel__row { flex: 0 0 112px; }
+.hex-panel .travel-log .travel-log__entry { display: grid; flex: 1; grid-template-columns: auto minmax(0, 1fr); justify-content: start; gap: var(--space-half) var(--space-2); min-width: 0; padding: var(--space-1) var(--space-2); text-align: start; }
+.travel-log__entry span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.travel-log__entry small { grid-column: 1 / -1; color: var(--text-muted); font-size: 12px; }

@@ -53,8 +53,8 @@ def check(gm, player, data, output):
 
     column, panel = gm.locator("[data-hex-tools]"), gm.locator(".game-panel--hexes")
     expect(column).to_be_visible()
-    expect(player.locator("[data-hex-tools]")).to_have_count(0)
-    expect(column.locator("button:visible")).to_have_count(5)
+    expect(player.locator("[data-hex-tools]")).to_be_hidden()
+    expect(column.locator("button:visible")).to_have_count(6)
 
     gm.locator("[data-hex-tool=region]").click()
     drag((6, 2), (9, 2))

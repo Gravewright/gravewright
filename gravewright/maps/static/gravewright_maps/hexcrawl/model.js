@@ -7,7 +7,7 @@
  */
 import { hexAt, hexCenter, hexCorners, hexesUnder, isHex, snapPoint, HEX_RADIUS } from '../hex-grid.js';
 
-const NEIGHBORS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
+export const NEIGHBORS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
 export const keyOf = ({ q, r }) => `${q},${r}`;
 export const cellOf = key => { const at = key.indexOf(','); return { q: Number(key.slice(0, at)), r: Number(key.slice(at + 1)) }; };
 

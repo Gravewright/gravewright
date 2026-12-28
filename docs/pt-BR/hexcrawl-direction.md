@@ -5,7 +5,7 @@
 ## Estado e objetivo
 
 Este documento registra as etapas combinadas para cenas hexagonais e para explorar uma
-região hexágono a hexágono. Todas as etapas pertencem à 0.5.x. As etapas 1 a 5 estão
+região hexágono a hexágono. Todas as etapas pertencem à 0.5.x. As etapas 1 a 6 estão
 implementadas; as outras estão planejadas.
 
 O aplicativo oferece o mapa, o registro do que foi explorado e as ferramentas de
@@ -36,7 +36,7 @@ superior esquerdo da caixa em volta do hexágono `(0, 0)`. `gravewright/maps/hex
 | 3. Map Builder | Projetos hexagonais e uma versão hexagonal do mapa-múndi procedural; masmorras continuam quadradas | Implementada |
 | 4. Conteúdo do mapa | Regiões, nome, notas do mestre, pontos de interesse, ligações com diários, missões e cenas, e mapas dentro de mapas | Implementada |
 | 5. Exploração | Células desconhecidas, avistadas e exploradas, em um registro único do grupo | Implementada |
-| 6. Viagem | Token do grupo, custo e tempo da rota, confirmados pelo mestre, com registro do percurso | Planejada |
+| 6. Viagem | Token do grupo, custo e tempo da rota, confirmados pelo mestre, com registro do percurso | Implementada |
 | 7. Encontros | Tabelas de rolagem dos diários por terreno ou região, com o resultado só para o mestre | Planejada |
 | 8. Geração e sistemas | Terreno automático e um contrato para os pacotes de sistema acrescentarem suas regras de viagem | Planejada |
 
@@ -83,12 +83,11 @@ Os controles estão no [guia do Map Builder](map-builder.md#projetos-hexagonais)
 ## Conteúdo do mapa
 
 Em qualquer cena, o mestre tem uma segunda coluna de ferramentas ao lado da barra
-esquerda: desenhar região, pontos de interesse, exploração, criar um mapa dentro e mostrar
-ou esconder o conteúdo.
+esquerda: desenhar região, pontos de interesse, exploração, viagem, criar um mapa dentro e
+mostrar ou esconder o conteúdo. Os jogadores têm ali só a viagem, nos mapas que a usam.
 
-- **Terreno.** É pintado no Map Builder e chega à cena na imagem dela. O servidor também
-  pode registrar um terreno com custo de viagem em cada hexágono (`HexTerrain` e
-  `HexMap`), mas nenhuma interface grava isso ainda; a etapa 6 decide como preencher.
+- **Terreno.** É pintado no Map Builder e chega à cena na imagem dela. A viagem lê no
+  projeto qual terreno cada célula tem.
 - **Regiões.** Um grupo de células com nome, cor, notas e um mapa. Uma célula
   pertence a uma só região, e desenhar sobre outra a reduz.
 - **Células.** Cada hexágono ou quadrado pode ter nome, notas do mestre e até 20 pontos de
@@ -119,8 +118,8 @@ O mestre liga a exploração em cada mapa, quadrado ou hexagonal, na ferramenta
 | Explorada | Tudo: tokens, objetos, paredes, luzes e os nomes que o mestre mostra |
 
 - **Andar.** Um personagem de jogador explora as células por onde passa e avista as que
-  estão até o alcance escolhido, de 0 a 10 células. Tokens ocultos e os do mestre não
-  exploram. O mestre pode desligar o registro automático e marcar só à mão.
+  estão até o alcance escolhido, de 0 a 10 células. O token do grupo também (veja
+  [Viagem](#viagem)). Tokens ocultos e os outros tokens do mestre não exploram. O mestre pode desligar o registro automático e marcar só à mão.
 - **Corrigir.** O mestre pinta células como exploradas, avistadas ou desconhecidas, ou
   muda o mapa inteiro. Uma célula escondida esconde também o token do jogador que está
   nela, até o mestre mostrá-la de novo.
@@ -136,6 +135,42 @@ O mestre liga a exploração em cada mapa, quadrado ou hexagonal, na ferramenta
 - **Armazenamento.** O registro fica em `Exploration`, separado para quadrados e
   hexágonos, e a configuração `exploration` da cena diz se ele está em uso. Desligar mantém
   o registro. Ele vai na cópia da campanha, mas não em uma cena importada de um compêndio.
+
+## Viagem
+
+O mestre liga a viagem em cada mapa, quadrado ou hexagonal, na ferramenta **Viagem**
+(`gravewright/maps/travel.py`). Um token representa o grupo: no início, o de um personagem
+de jogador, e o mestre pode escolher outro.
+
+- **Rota.** Jogadores e mestre clicam nas células, e cada clique continua a rota pelo
+  caminho mais barato. Clicar de novo na última célula, ou Backspace, desfaz o último
+  trecho. Os pontos na linha marcam onde cada turno de viagem termina.
+- **Decisão.** A rota do jogador espera pelo mestre, cuja ferramenta mostra uma marca. O
+  mestre percorre um turno ou até o fim, ou recusa. O que sobra depois de um turno continua
+  esperando. Mover o token à mão anula a rota. Só o mestre move o grupo por aqui.
+- **Andar.** O token se move como se fosse arrastado, então a exploração, as regiões do mapa
+  e as automações acompanham. Se uma automação o leva para outro lugar, o resto da rota é
+  descartado.
+- **Custo.** Entrar em uma célula de terreno aberto gasta um de movimento. Uma região pode
+  definir o custo das suas células; sem isso, vale o do terreno. Zero é o que não pode ser
+  atravessado.
+- **Terreno.** Cada imagem, ou cor lisa, pintada no Map Builder é um terreno, e o custo dele
+  vale em todos os mapas da campanha (`HexTerrain`). Uma célula tem o terreno que está por
+  cima no seu meio (`gravewright/maps/terrain.py`). Ele é lido ao ligar a viagem, ao
+  atualizar a cena pelo projeto e quando a grade muda. Uma cena sem projeto não tem terreno:
+  os custos vêm das regiões.
+- **Tempo.** O movimento por turno é do mapa. A data e o número de turnos em um dia são da
+  campanha (`TravelClock`), então são os mesmos em todos os mapas. O mestre pode definir a
+  data ou deixar passar um turno ou um dia.
+- **Registro.** Cada trecho e cada descanso é guardado com data, células e tempo
+  (`TravelEntry`). A campanha guarda os últimos 500, e a ferramenta mostra 50.
+- **O que o jogador recebe.** Os custos das células que conhece: em uma avistada, o do
+  terreno; em uma explorada, também o da região. Nomes de terrenos e regiões não são
+  enviados, e uma rota por células desconhecidas é medida como "pelo menos". Se algo que o
+  jogador não conhece bloqueia a rota, só o mestre fica sabendo. No registro, o caminho e o
+  nome de um lugar só aparecem enquanto o jogador pode ver aquelas células.
+- **Cópias.** A viagem vai na cópia da campanha. Uma cena importada de um compêndio traz os
+  custos, mas não o grupo, a data nem o registro.
 
 ## Mapas dentro de mapas
 
@@ -177,6 +212,10 @@ camada é uma cena, com tamanho, grade, tokens e névoa próprios, e qualquer ti
 ## Limites atuais
 
 - Por mapa: 200 regiões, 5.000 células com anotações e 200.000 células conhecidas.
+- Uma rota tem até 500 células, e uma campanha, até 128 terrenos; as células dos outros
+  custam um.
+- O terreno ignora decorações, como uma montanha posta como objeto sobre a grama, e as
+  partes transparentes da imagem de um tile.
 - Uma luz de uma célula explorada pode parecer atravessar uma parede que está em outra
   ainda desconhecida, porque o jogador não recebe essa parede.
 - Trocar o tipo de grade de um projeto não converte o que já está desenhado.

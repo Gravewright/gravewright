@@ -2,6 +2,7 @@ import { createTools } from "./tools.js";
 import { journalPins } from './journal-pins.js';
 import { exploredNames } from './hexcrawl/labels.js';
 import { hexWorkspace } from './hexcrawl/workspace.js';
+import { travelWorkspace } from './hexcrawl/travel.js';
 import { lightingWorkspace } from "./lighting.js";
 import { wallController } from "./walls/ui/walls.js";
 import { wallPresets, wallPreset } from "./walls/model/walls.js";
@@ -92,7 +93,7 @@ export function createLayers(surface, board, map, gm, initial) {
     menu,
     confirm,
     painting = false,
-    lighting, extra, pins, hexes;
+    lighting, extra, pins, hexes, travel;
   const walls = node("svg", { class: "wall-workspace" }),
     doors = node("svg", { class: "door-controls" });
   surface.append(doors, walls);
@@ -125,7 +126,8 @@ export function createLayers(surface, board, map, gm, initial) {
     lighting?.update(state);
     extra?.update(state);
     pins?.update(state);
-    hexes?.update(state.exploration);
+    hexes?.update(state.exploration, state.travel);
+    travel?.update(state.travel, state.exploration);
     paint();
   }
   function closeDialog(name) {
@@ -576,7 +578,9 @@ export function createLayers(surface, board, map, gm, initial) {
   pins = journalPins(surface, board, map, gm, {command, read});
   pins.update(state);
   hexes = gm ? hexWorkspace(surface, board, map) : exploredNames(surface, board, map);
-  hexes.update(state.exploration);
+  hexes.update(state.exploration, state.travel);
+  travel = travelWorkspace(surface, board, map, gm);
+  travel.update(state.travel, state.exploration);
   extra = createTools(surface,board,map,gm,{command,read,get state(){return state;}},{getPath,mergePatch});
   return {
     update,
@@ -586,6 +590,7 @@ export function createLayers(surface, board, map, gm, initial) {
       Object.assign(map, next);
       extra?.setMap(next);
       hexes?.setMap();
+      travel?.setMap();
       controller.update({
         ...gridProps(),
       });
@@ -602,6 +607,7 @@ export function createLayers(surface, board, map, gm, initial) {
       extra?.destroy();
       pins?.destroy();
       hexes?.destroy();
+      travel?.destroy();
       lighting?.destroy();
       controller.destroy();
       for (const name of ["picker", "editor", "menu", "confirm"])

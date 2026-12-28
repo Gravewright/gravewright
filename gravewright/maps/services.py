@@ -187,7 +187,7 @@ def view(row):
         "viewportLimits": {"width":django_settings.SCENE_VIEWPORT_MAX_WIDTH_CHUNKS,"height":django_settings.SCENE_VIEWPORT_MAX_HEIGHT_CHUNKS,"area":django_settings.SCENE_VIEWPORT_MAX_AREA_CHUNKS},
         "groupId": str(row.folder_id) if row.folder_id else None,
         "visibility": row.visibility,
-        **{key: value for key, value in row.settings.items() if key not in ("automationVariables", "exploration")},
+        **{key: value for key, value in row.settings.items() if key not in ("automationVariables", "exploration", "travel")},
         "version": row.version,
         "createdAt": int(row.created_at.timestamp() * 1000),
         "updatedAt": int(row.updated_at.timestamp() * 1000),
@@ -338,7 +338,8 @@ def _command(campaign_id, user_id, action, payload, rid):
         writable(who)
         # Shared measurements and drawings authorize each row in their own module.
         # Players move between the maps that the GM opened to them (audience.py).
-        own_move = action == 'navigate' and who.role == 'player'
+        # They also draw routes for the GM (travel.py).
+        own_move = action in ('navigate', 'travel') and who.role == 'player'
         shared_patch = action == 'objects' and payload.get('action') == 'patch' and payload.get('area') in ('markers', 'drawings')
         if not own_move and not (
             action == "objects"
@@ -396,6 +397,9 @@ def apply(who, action, p):
     if action == "hexes":
         from .hexcrawl import apply as hex_command
         return hex_command(scene(p.get("mapId"), who, write=True), who, p)
+    if action == "travel":
+        from .travel import apply as travel_command
+        return travel_command(scene(p.get("mapId"), who, write=who.role == "gm"), who, p)
     if action.startswith("folder-"):
         if action == "folder-create":
             target = folder(p.get("parentId"), who)
@@ -490,12 +494,17 @@ def apply(who, action, p):
             if target != row.folder:
                 layers.move(row, target)
         previous_grid = tuple(row.settings.get(key, DEFAULTS[key]) for key in ("gridSize", "gridOffsetX", "gridOffsetY", "imageScale"))
+        previous_type = row.settings.get("gridType", DEFAULTS["gridType"])
         row.settings = settings(raw, row.settings)
         row.version += 1
         row.save()
-        if previous_grid != tuple(row.settings[key] for key in ("gridSize", "gridOffsetX", "gridOffsetY", "imageScale")):
+        resized = previous_grid != tuple(row.settings[key] for key in ("gridSize", "gridOffsetX", "gridOffsetY", "imageScale"))
+        if resized:
             from .regions import rebaseline
             rebaseline(row)
+        if (resized or previous_type != row.settings["gridType"]) and row.settings.get("travel") is True:
+            from .terrain import refresh
+            refresh(row, regrid=True)
     elif action == "move":
         layers.move(row, folder(p.get("groupId"), who))
     elif action == "layer":

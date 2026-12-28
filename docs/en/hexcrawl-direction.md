@@ -5,7 +5,7 @@
 ## Status and purpose
 
 This document records the agreed stages for hexagonal scenes and for exploring a
-region hex by hex. Every stage belongs to 0.5.x. Stages 1 to 5 are implemented; the
+region hex by hex. Every stage belongs to 0.5.x. Stages 1 to 6 are implemented; the
 others are planned.
 
 The application provides the map, the record of what was explored and the travel
@@ -36,7 +36,7 @@ and `tests/fixtures/hex-grid.json` checks both.
 | 3. Map Builder | Hexagonal projects, and a hexagonal version of the procedural world map; dungeons stay square | Implemented |
 | 4. Map contents | Regions, name, GM notes, points of interest, links to journals, quests and scenes, and maps inside maps | Implemented |
 | 5. Exploration | Unknown, sighted and explored cells, in one record shared by the party | Implemented |
-| 6. Travel | Party token, route cost and time, confirmed by the GM, with a travel log | Planned |
+| 6. Travel | Party token, route cost and time, confirmed by the GM, with a travel log | Implemented |
 | 7. Encounters | Journal roll tables by terrain or region, with the result only for the GM | Planned |
 | 8. Generation and systems | Automatic terrain, and a contract for system packages to add their travel rules | Planned |
 
@@ -82,11 +82,11 @@ The controls are described in the [Map Builder guide](map-builder.md#hexagonal-p
 ## Map contents
 
 On every scene the GM has a second column of tools beside the left rail: draw a
-region, points of interest, exploration, create a map inside and show or hide the contents.
+region, points of interest, exploration, travel, create a map inside and show or hide the
+contents. Players have only travel there, on the maps that use it.
 
-- **Terrain.** It is painted in the Map Builder and reaches the scene in its image. The
-  server can also record a terrain with a travel cost for each hexagon (`HexTerrain` and
-  `HexMap`), but no interface writes it yet; stage 6 decides how it is filled.
+- **Terrain.** It is painted in the Map Builder and reaches the scene in its image. Travel
+  reads from the project which terrain each cell has.
 - **Regions.** A group of cells with a name, a color, notes and a map. A cell
   belongs to one region only, and drawing over another region reduces it.
 - **Cells.** Each hexagon or square may have a name, GM notes and up to 20 points of
@@ -115,7 +115,8 @@ tool. Each map has one record for the whole party (`gravewright/maps/exploration
 | Explored | Everything: tokens, objects, walls, lights and the names the GM shows |
 
 - **Walking.** A player's character explores the cells it crosses and sights the ones
-  within the chosen range, from 0 to 10 cells. Hidden tokens and the GM's do not explore.
+  within the chosen range, from 0 to 10 cells. The party's token does too (see
+  [Travel](#travel)). Hidden tokens and the GM's other tokens do not explore.
   The GM may turn the automatic record off and mark cells only by hand.
 - **Correcting.** The GM paints cells as explored, sighted or unknown, or changes the
   whole map. Hiding a cell also hides the player's token that stands on it, until the GM
@@ -132,6 +133,41 @@ tool. Each map has one record for the whole party (`gravewright/maps/exploration
 - **Storage.** The record is in `Exploration`, separate for squares and hexagons, and the
   scene setting `exploration` says whether it is in use. Turning it off keeps the record. It
   is part of a campaign copy, but not of a scene imported from a compendium.
+
+## Travel
+
+The GM turns travel on for each map, square or hexagonal, in the **Travel** tool
+(`gravewright/maps/travel.py`). One token stands for the party: at first a player
+character's, and the GM may choose another.
+
+- **Route.** Players and the GM click cells, and each click continues the route along the
+  cheapest way. Clicking its last cell again, or Backspace, takes back the last stretch.
+  The points on the line mark where each travel turn ends.
+- **Decision.** A player's route waits for the GM, whose tool shows a mark. The GM walks it
+  for one turn or to the end, or refuses it. What is left after one turn keeps waiting.
+  Moving the token by hand voids the route. Only the GM moves the party this way.
+- **Walking.** The token moves as if it were dragged, so exploration, map regions and
+  automations follow. If an automation takes it elsewhere, the rest of the route is
+  discarded.
+- **Cost.** Entering a cell of open ground takes one of movement. A region may set the cost
+  of its cells; otherwise the terrain does. Zero is what cannot be crossed.
+- **Terrain.** Each image, or plain color, painted in the Map Builder is one terrain, and
+  its cost applies to every map of the campaign (`HexTerrain`). A cell has the terrain on
+  top of its middle (`gravewright/maps/terrain.py`). It is read when travel is turned on,
+  when the scene is updated from its project and when its grid changes. A scene without a
+  project has no terrain: its costs come from regions.
+- **Time.** The movement per turn belongs to the map. The date and the number of turns in a
+  day belong to the campaign (`TravelClock`), so they are the same on every map. The GM may
+  set the date or let a turn or a day pass.
+- **Log.** Each stretch and each rest is recorded with its date, cells and time
+  (`TravelEntry`). The campaign keeps the last 500 and the tool shows 50.
+- **What players receive.** The costs of the cells they know: on a sighted cell the
+  terrain's, on an explored one the region's as well. Names of terrains and regions are not
+  sent, and a route through unknown cells is measured as "at least". If something the player
+  does not know blocks the route, only the GM is told. In the log, the way and the name of a
+  place appear only while the player may see those cells.
+- **Copies.** Travel is part of a campaign copy. A scene imported from a compendium brings
+  the costs, but not the party, the date or the log.
 
 ## Maps inside maps
 
@@ -174,6 +210,9 @@ the map that contains it (`gravewright/maps/layers.py`).
 ## Current limits
 
 - Per map: 200 regions, 5,000 cells with notes and 200,000 known cells.
+- A route has up to 500 cells, and a campaign up to 128 terrains; cells of others cost one.
+- Terrain ignores decorations, such as a mountain placed as an object over the grass, and
+  the transparent parts of a tile image.
 - A light on an explored cell may seem to cross a wall that stands on an unknown one,
   because the player does not receive that wall.
 - Changing the grid type of a project does not convert what is already drawn.

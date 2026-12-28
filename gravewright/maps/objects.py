@@ -462,6 +462,8 @@ def layer_state(scene, who):
     from .concealment import conceal
     from .exploration import view as exploration_view
     result["exploration"] = exploration_view(scene, who)
+    from .travel import summary
+    result["travel"] = summary(scene, who)
     return conceal(scene, who, result)
 
 

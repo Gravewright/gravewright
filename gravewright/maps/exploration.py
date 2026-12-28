@@ -7,8 +7,8 @@ manual fog (``fog.current``) for everything a player receives:
 * a sighted cell gives its part of the map image, which is where terrain is painted;
 * an explored cell gives everything else as well.
 
-Characters controlled by players explore the cells they cross and sight the ones around
-them; the GM corrects the record by hand. Cells are the ones of ``hexcrawl.py``, and
+Characters controlled by players, and the token that travels for the party (travel.py),
+explore the cells they cross and sight the ones around them; the GM corrects the record by hand. Cells are the ones of ``hexcrawl.py``, and
 squares and hexagons keep separate records.
 """
 import itertools
@@ -52,6 +52,11 @@ def _record(scene):
 
 def _grid(scene):
     return "square" if hexcrawl.square(scene) else "hex"
+
+
+def runs(scene):
+    """The runs of explored and of sighted cells."""
+    return _runs(record(scene))
 
 
 def _runs(row):
@@ -300,10 +305,11 @@ def follow(scene, walks):
     row = _record(scene)
     if not row.moving:
         return False
-    kind, reached = hexcrawl.grid(scene)[0], set()
+    from .travel import party
+    kind, reached, leader = hexcrawl.grid(scene)[0], set(), party(scene)
     for token, points in walks:
         # Only the campaign of the reader matters here, and a scene names it as well.
-        if not token.hidden and player_character(token.actor, scene):
+        if not token.hidden and (token.pk == leader or player_character(token.actor, scene)):
             reached |= crossed(kind, presentation(token)["token"]["size"], points)
     if not reached:
         return False
