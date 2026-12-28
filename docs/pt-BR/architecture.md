@@ -402,6 +402,9 @@ que algo mudou, não o quê. Na vez de um combatente oculto, os jogadores contin
 vendo o último visível como atual. Se ele for do jogador, **Próximo** permanece
 disponível e o servidor o recusa com "It is not your turn.".
 
+`gridType` escolhe a grade quadrada ou hexagonal da cena. As posições são células nas duas:
+a [direção do hexcrawl](hexcrawl-direction.md) registra a regra de coordenadas.
+
 #### Quais tokens um jogador recebe
 
 `tokens/visibility.py` é a única regra para tokens fora da visão de um jogador. Estado

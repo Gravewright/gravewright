@@ -53,6 +53,13 @@
     "grid": {
       "type": "object",
       "properties": {
+        "type": {
+          "enum": [
+            "square",
+            "hex-vertical",
+            "hex-horizontal"
+          ]
+        },
         "size": {
           "type": "number"
         },

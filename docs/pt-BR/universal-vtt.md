@@ -115,6 +115,7 @@ exportação não modifica cena, projeto, recibos nem imagens armazenadas.
 | Pisos e paredes dinâmicos | Achatados com material, máscara, opacidade, rotação e apagamento por camada atuais |
 | Imagem das portas | Aparência atual, incluindo o giro de abertura de 90° em torno de uma âncora explícita no início, centro ou fim |
 | Grade e origem | Tamanho da célula e alinhamento das coordenadas; tamanhos fracionários em pixels são arredondados e o raster é reamostrado, com aviso |
+| Grade hexagonal | Não incluída, com aviso: o formato só descreve grades quadradas |
 | Paredes e portas | Segmentos de parede e portais refletindo o estado aberto/fechado atual |
 | Luzes nativas ativadas | Posição, cor, intensidade e alcance; cones, animação, elevação e alcances ilimitados são aproximados |
 

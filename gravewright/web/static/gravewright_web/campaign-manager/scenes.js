@@ -1,7 +1,7 @@
 /** Build a native scene edit without changing the revision captured by its editor. */
 export function sceneUpdatePayload(scene, values) {
   return { mapId: scene.id, version: scene.version, settings: {
-    name: values.name.trim(), visibility: values.visibility, gridSize: Number(values.gridSize),
+    name: values.name.trim(), visibility: values.visibility, gridType: values.gridType, gridSize: Number(values.gridSize),
   } };
 }
 
@@ -74,12 +74,16 @@ export function mountManagedScenes({ root, api, transport, http, t, report,
         { name: 'visibility', label: t('Visibility'), value: snapshot.visibility, options: [
           { value: 'gm', label: t('GM only') }, { value: 'players', label: t('Players') },
         ] },
+        { name: 'gridType', label: t('Grid type'), value: snapshot.gridType ?? 'square', options: [
+          { value: 'square', label: t('Square') }, { value: 'hex-vertical', label: t('Vertical hexagons') },
+          { value: 'hex-horizontal', label: t('Horizontal hexagons') },
+        ] },
         { name: 'gridSize', label: t('Grid size'), type: 'number', value: snapshot.gridSize ?? 70, required: true },
       ], async form => {
         await transport.check();
         const payload = sceneUpdatePayload(snapshot, {
           name: form.elements.name.value, visibility: form.elements.visibility.value,
-          gridSize: form.elements.gridSize.value,
+          gridType: form.elements.gridType.value, gridSize: form.elements.gridSize.value,
         });
         const fingerprint = JSON.stringify(payload);
         if (attempt?.fingerprint !== fingerprint) attempt = { fingerprint, requestId: crypto.randomUUID() };

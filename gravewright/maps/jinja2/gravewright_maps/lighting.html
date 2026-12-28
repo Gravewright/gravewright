@@ -49,7 +49,7 @@
           </div>
           <strong data-visibility-text="Shape">{{ tr('Shape') }}</strong>
           <div class="visibility-panel__row">
-            {% for shape,name,symbol in [('circle','Circle','Circle'),('square','Square','Square'),('polygon','Polygon','Polygon')] %}
+            {% for shape,name,symbol in [('hex','Hexagon','Hexagon'),('circle','Circle','Circle'),('square','Square','Square'),('polygon','Polygon','Polygon')] %}
             <button data-shape="{{ shape }}">{{ icon(symbol) }}<span data-visibility-text="{{ name }}">{{ tr(name) }}</span></button>
             {% endfor %}
           </div>

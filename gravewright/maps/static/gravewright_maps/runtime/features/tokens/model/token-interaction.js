@@ -1,4 +1,5 @@
 // features/tokens/model/token-interaction.js
+import { hexPlace, hexSteps, isHex } from "/static/gravewright_maps/hex-grid.js";
 function hitToken(point, tokens, cell) {
   return [...tokens].reverse().find((t) => point.x >= t.gridX * cell && point.x <= (t.gridX + t.cells) * cell && point.y >= t.gridY * cell && point.y <= (t.gridY + (t.heightCells ?? t.cells)) * cell);
 }
@@ -6,8 +7,27 @@ function inMarquee(token, a, b, cell) {
   const x = (token.gridX + token.cells / 2) * cell, y = (token.gridY + (token.heightCells ?? token.cells) / 2) * cell;
   return x >= Math.min(a.x, b.x) && x <= Math.max(a.x, b.x) && y >= Math.min(a.y, b.y) && y <= Math.max(a.y, b.y);
 }
-function position(token, delta, cell, width, height, grid) {
+function position(token, delta, cell, width, height, grid, type = "square") {
+  if (grid && isHex(type)) {
+    const place = hexPlace(type, token.cells, { x: token.gridX + delta.x / cell, y: token.gridY + delta.y / cell }, width / cell, height / cell);
+    return { gridX: place.x, gridY: place.y };
+  }
   return { gridX: Math.max(0, Math.min(Math.max(0, width / cell - token.cells), grid ? Math.round(token.gridX + delta.x / cell) : token.gridX + delta.x / cell)), gridY: Math.max(0, Math.min(Math.max(0, height / cell - (token.heightCells ?? token.cells)), grid ? Math.round(token.gridY + delta.y / cell) : token.gridY + delta.y / cell)) };
+}
+function arrowStep(tokens, step, cell, width, height, type = "square") {
+  if (!isHex(type))
+    return tokens.map((t) => ({ ...t, ...position(t, { x: step.x * cell, y: step.y * cell }, cell, width, height, false) }));
+  const first = tokens[0], columns = width / cell, rows = height / cell;
+  if (!first) return [];
+  for (const { x, y } of hexSteps(type, { x: first.gridX + first.cells / 2, y: first.gridY + (first.heightCells ?? first.cells) / 2 }, step)) {
+    const moved = tokens.map((t) => {
+      const free = { x: t.gridX + x, y: t.gridY + y }, place = hexPlace(type, t.cells, free, columns, rows);
+      const at = Math.hypot(place.x - free.x, place.y - free.y) < 1e-3 ? place : free;
+      return { ...t, gridX: at.x, gridY: at.y };
+    });
+    if (moved.every((t) => t.gridX >= 0 && t.gridY >= 0 && t.gridX + t.cells <= columns && t.gridY + (t.heightCells ?? t.cells) <= rows))
+      return moved;
+  }
 }
 function movementBlocked(token, to, walls, cell) {
   if (token.gridX === to.gridX && token.gridY === to.gridY)
@@ -24,6 +44,7 @@ function movementBlocked(token, to, walls, cell) {
   });
 }
 export {
+  arrowStep,
   hitToken,
   inMarquee,
   movementBlocked,

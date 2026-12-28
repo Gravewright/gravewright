@@ -2,7 +2,8 @@ import {
   calculateCalibration,
   calibrationSettings,
 } from "./calibration-model.js";
-export function calibrate(surface, board, map, imageScale, done) {
+import { hexCount, hexLines, isHex } from "./hex-grid.js";
+export function calibrate(surface, board, map, imageScale, type, done) {
   const root = document
       .getElementById("map-calibration")
       .content.firstElementChild.cloneNode(true),
@@ -38,21 +39,34 @@ export function calibrate(surface, board, map, imageScale, done) {
     let error = "";
     if (samples.length === 3)
       try {
-        result = calculateCalibration(samples);
+        result = calculateCalibration(samples, type);
       } catch (e) {
         error = e.message;
       }
     if (result) {
       const paths = [],
+        grid = {
+          type,
+          cellSize: result.size,
+          offsetX: result.offsetX,
+          offsetY: result.offsetY,
+          width: map.width,
+          height: map.height,
+        },
         stride =
           Math.max(
             1,
             Math.ceil(Math.max(map.width, map.height) / result.size / 1000),
           ) * result.size;
-      for (let x = result.offsetX; x <= map.width; x += stride)
-        paths.push(`M${x} 0V${map.height}`);
-      for (let y = result.offsetY; y <= map.height; y += stride)
-        paths.push(`M0 ${y}H${map.width}`);
+      if (isHex(type)) {
+        if (hexCount(grid) <= 50_000)
+          for (const line of hexLines(grid)) paths.push(`M${line.join(" ")}`);
+      } else {
+        for (let x = result.offsetX; x <= map.width; x += stride)
+          paths.push(`M${x} 0V${map.height}`);
+        for (let y = result.offsetY; y <= map.height; y += stride)
+          paths.push(`M0 ${y}H${map.width}`);
+      }
       g.append(
         node("path", {
           d: paths.join(" "),

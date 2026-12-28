@@ -72,7 +72,7 @@ export function wallController(element, options) {
         const p = point(e);
         if (e.ctrlKey || e.metaKey)
             return p;
-        return snap(p, props.state.walls, 10 / props.viewport.scale, props.cell, e.shiftKey, drag?.type === 'node' ? drag.node : undefined);
+        return snap(p, props.state.walls, 10 / props.viewport.scale, e.shiftKey ? { type: props.gridType, cell: props.cell, ...props.origin } : undefined, drag?.type === 'node' ? drag.node : undefined);
     }
     function action(id) {
         const was = picker.value;

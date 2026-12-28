@@ -608,6 +608,8 @@ def export_map(campaign_id, user_id, scene_id):
             notes.append("UVTT does not include fog or scene drawings.")
         if any(row.kind == "images" for row in rows):
             notes.append("UVTT flattens scene images and dynamic surfaces into one raster.")
+        if scene.settings.get("gridType", "square") != "square":
+            notes.append("UVTT only describes square grids; the hexagonal grid is not included.")
         cell = scene.settings.get("gridSize", services.DEFAULTS["gridSize"]) * scene.settings.get("imageScale", 1)
         _number(cell, 1, 10000)
         ppg = round(cell)

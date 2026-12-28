@@ -507,6 +507,12 @@ export function createLayers(surface, board, map, gm, initial) {
       painting = false;
     }
   }
+  const gridProps = () => ({
+    cell: map.gridSize * map.imageScale,
+    grid: map.gridVisible,
+    gridType: map.gridType,
+    origin: { x: (map.gridOffsetX || 0) * map.imageScale, y: (map.gridOffsetY || 0) * map.imageScale },
+  });
   controller = wallController(walls, {
     props: {
       gm,
@@ -515,8 +521,7 @@ export function createLayers(surface, board, map, gm, initial) {
       tool: "managed",
       containerId: map.containerId,
       blockId: map.blockId,
-      cell: map.gridSize * map.imageScale,
-      grid: map.gridVisible,
+      ...gridProps(),
     },
     command,
     read,
@@ -576,8 +581,7 @@ export function createLayers(surface, board, map, gm, initial) {
       Object.assign(map, next);
       extra?.setMap(next);
       controller.update({
-        cell: map.gridSize * map.imageScale,
-        grid: map.gridVisible,
+        ...gridProps(),
       });
     },
     get state() {

@@ -3,6 +3,7 @@ import { onForeignDrop } from "/static/gravewright_actors/tree-drag.js";
 import { tokenController, createTokenTeleports, createTokenSnapshots, TokenCamera } from "./controller.js";
 import { getPath } from "/static/gravewright_web/vendor/datastar-1.0.3.js";
 import { node, patchSVG } from "/static/gravewright_maps/layers.js";
+import { hexesUnder, hexOutline, isHex } from "/static/gravewright_maps/hex-grid.js";
 import { clone, icon, context } from "/static/gravewright_actors/workspace.js";
 import { openSheet } from "/static/gravewright_actors/sheet.js";
 import { openPermissions } from '/static/gravewright_table/permissions.js';
@@ -128,6 +129,7 @@ export function createTokens(surface, board, map, gm, initial) {
       width: Math.max(0, map.width - g.x),
       height: Math.max(0, map.height - g.y),
       grid: map.gridVisible,
+      gridType: map.gridType || "square",
       dynamic: state.lighting.mode === "dynamic",
       measureValue: map.measureValue,
       measureUnit: map.measureUnit,
@@ -583,12 +585,17 @@ export function createTokens(surface, board, map, gm, initial) {
     }
     for (const t of v.destinations)
       group.append(
-        node("rect", {
+        node(isHex(map.gridType) ? "polygon" : "rect", {
           class: "token-workspace__destination",
-          x: t.gridX * g.cell,
-          y: t.gridY * g.cell,
-          width: t.cells * g.cell,
-          height: (t.heightCells ?? t.cells) * g.cell,
+          ...(isHex(map.gridType) ? {
+            points: hexOutline(map.gridType, hexesUnder(map.gridType, t.cells, { x: t.gridX, y: t.gridY }))
+              .map(point => `${point.x * g.cell},${point.y * g.cell}`).join(" "),
+          } : {
+            x: t.gridX * g.cell,
+            y: t.gridY * g.cell,
+            width: t.cells * g.cell,
+            height: (t.heightCells ?? t.cells) * g.cell,
+          }),
           fill: "#c09a5a0d",
           stroke: "#c09a5a",
           "stroke-width": 1 / scale,
@@ -880,6 +887,12 @@ export function createTokens(surface, board, map, gm, initial) {
       e.dataTransfer.dropEffect = "copy";
     }
   }
+  /** The server centers the token on a hexagonal grid: it knows the size on the sheet. */
+  function dropPlace(clientX, clientY) {
+    const point = board.worldAt({ x: clientX, y: clientY }), g = grid(), hex = map.gridVisible && isHex(map.gridType);
+    const snap = (v) => Math.max(0, map.gridVisible && !hex ? Math.round(v) : v);
+    return { gridX: snap((point.x - g.x) / g.cell), gridY: snap((point.y - g.y) / g.cell), ...(hex ? { snap: true } : {}) };
+  }
   async function drop(e) {
     const raw = e.dataTransfer.getData("application/x-gravewright-actor");
     if (!gm || !raw) return;
@@ -888,14 +901,7 @@ export function createTokens(surface, board, map, gm, initial) {
     try {
       const a = JSON.parse(raw);
       if (!a.actorId) return;
-      const point = board.worldAt({ x: e.clientX, y: e.clientY }),
-        g = grid(),
-        snap = (v) => (map.gridVisible ? Math.round(v) : v);
-      await command("place", {
-        actorId: a.actorId,
-        gridX: Math.max(0, snap((point.x - g.x) / g.cell)),
-        gridY: Math.max(0, snap((point.y - g.y) / g.cell)),
-      });
+      await command("place", { actorId: a.actorId, ...dropPlace(e.clientX, e.clientY) });
     } catch (error) {
       setStatus(error.message, true);
     }
@@ -908,14 +914,7 @@ export function createTokens(surface, board, map, gm, initial) {
       event.surface !== "board"
     )
       return;
-    const point = board.worldAt({ x: event.x, y: event.y }),
-      g = grid(),
-      snap = (v) => (map.gridVisible ? Math.round(v) : v);
-    command("place", {
-      actorId: event.subject.id,
-      gridX: Math.max(0, snap((point.x - g.x) / g.cell)),
-      gridY: Math.max(0, snap((point.y - g.y) / g.cell)),
-    }).catch((error) => {
+    command("place", { actorId: event.subject.id, ...dropPlace(event.x, event.y) }).catch((error) => {
       setStatus(error.message, true);
     });
   });

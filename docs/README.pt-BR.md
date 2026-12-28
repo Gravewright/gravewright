@@ -25,6 +25,7 @@ Inglês é o idioma principal da documentação. Cada guia tem uma versão corre
 | [Direção dos Objetos Inteligentes](pt-BR/smart-objects-direction.md) | Etapas entregues do editor de nós, capacidades dos elementos, referências e extensões propostas |
 | [Direção do tempo real](pt-BR/realtime-direction.md) | Etapas aprovadas para faixas do socket, contenção recuperável, um envelope por commit, envio só do que mudou e presença |
 | [Direção das masmorras procedurais](pt-BR/procedural-dungeons-direction.md) | Etapas entregues do gerador e doze tipos de mapa, com propostas restantes identificadas separadamente |
+| [Direção do hexcrawl](pt-BR/hexcrawl-direction.md) | Regra de coordenadas e etapas das cenas hexagonais, exploração e viagem, com a etapa entregue identificada |
 | [Arquitetura](pt-BR/architecture.md) | Requisições, persistência, autorização e tempo real |
 | [Mapa do código](pt-BR/code-map.md) | Responsabilidade de cada domínio e onde alterar |
 | [Desenvolvimento](pt-BR/development.md) | Fluxo de contribuição, convenções e contratos |

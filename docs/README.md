@@ -25,6 +25,7 @@ English is the primary documentation. Each guide has a corresponding Portuguese 
 | [Smart Objects direction](en/smart-objects-direction.md) | Delivered node-editor stages, element capabilities, references and proposed extensions |
 | [Realtime direction](en/realtime-direction.md) | Approved stages for socket lanes, recoverable contention, one envelope per commit, changed-only delivery and presence |
 | [Procedural dungeons direction](en/procedural-dungeons-direction.md) | Delivered generator stages and twelve map types, with remaining design proposals identified separately |
+| [Hexcrawl direction](en/hexcrawl-direction.md) | Coordinate rule and stages for hexagonal scenes, exploration and travel, with the delivered stage identified |
 | [Architecture](en/architecture.md) | Request flow, persistence, authorization and realtime |
 | [Code map](en/code-map.md) | What each domain does and where to make changes |
 | [Development](en/development.md) | Contributor workflow, source conventions and contracts |

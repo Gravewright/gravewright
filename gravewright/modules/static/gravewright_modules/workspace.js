@@ -173,7 +173,7 @@ if (table) {
     const map = window.gravewrightMaps?.current;
     if (!map) return {};
     const scale = map.imageScale ?? 1;
-    return { sceneId: map.id, width: map.width * scale, height: map.height * scale, grid: { size: map.gridSize * scale, distance: map.measureValue, unit: map.measureUnit || "m", offsetX: (map.gridOffsetX || 0) * scale, offsetY: (map.gridOffsetY || 0) * scale } };
+    return { sceneId: map.id, width: map.width * scale, height: map.height * scale, grid: { type: map.gridType || "square", size: map.gridSize * scale, distance: map.measureValue, unit: map.measureUnit || "m", offsetX: (map.gridOffsetX || 0) * scale, offsetY: (map.gridOffsetY || 0) * scale } };
   }, scene = function() {
     const map = window.gravewrightMaps?.current, board = window.gravewrightMaps?.board, surface = document.querySelector(".game-board__surface");
     const key = JSON.stringify(sceneContext());

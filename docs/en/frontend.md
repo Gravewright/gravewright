@@ -1017,7 +1017,8 @@ The standalone `tests/web/firefox_webgl_browser.py` scenario serves built assets
 
 The **New scene** chooser includes **Empty map**. Its form asks for the scene
 name, background color and width and height in pixels. It also offers the same
-creation settings as an uploaded map: grid size, scale, distance per cell, unit,
+creation settings as an uploaded map: grid type (square, vertical or horizontal
+hexagons), grid size, scale, distance per cell, unit,
 grid visibility/color/opacity, folder and player/GM visibility. The current
 folder is preselected; it can be changed or cleared. Both paths use the shared
 scene-settings validation. Activation after creation remains optional.
@@ -1645,7 +1646,8 @@ A direct player door gesture requires at least one visible token they control in
 that scene, within one grid cell of the door segment. Reach uses the nearest
 point of the token footprint, including snapshot size, grid scale and offsets;
 it also works with the grid hidden. Tokens outside the door's vertical bounds
-cannot supply reach. The server reads saved positions and actor ownership inside
+cannot supply reach. On a hexagonal grid, reach covers the doors on the sides of the
+token's hexagons and of their neighbors. The server reads saved positions and actor ownership inside
 the command transaction. Selection and client-supplied coordinates grant no
 permission. GMs retain unrestricted distance; streamers remain read-only.
 
@@ -1752,6 +1754,9 @@ and door collision checks as dragging. Opposite arrows cancel their axis; key
 repeat uses the arrows still held. Releasing one arrow continues along the other
 axis on the next repeat. Mouse dragging and Ctrl-click routes accept diagonal
 segments, with the usual grid snapping and Alt override.
+
+On a hexagonal grid the same keys reach the six neighbors, and routes and the ruler
+count hexagons: see the [hexcrawl direction](hexcrawl-direction.md#tokens-and-distance).
 
 Keyboard input coalesces each frame and buffers at most one repeat while a save
 is in flight. Blur, editor focus, tool/selection changes and disposal clear held

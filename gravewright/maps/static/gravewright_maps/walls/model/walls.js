@@ -1,3 +1,46 @@
+// ../static/gravewright_maps/hex-grid.js
+var HEX_TYPES = Object.freeze(["hex-vertical", "hex-horizontal"]);
+var GRID_TYPES = Object.freeze(["square", ...HEX_TYPES]);
+var isHex = (type) => HEX_TYPES.includes(type);
+var HEX_RADIUS = 1 / Math.sqrt(3);
+var HEX_ROW = Math.sqrt(3) / 2;
+var flat = (type) => type === "hex-horizontal";
+var zero = (value) => value || 0;
+function hexCenter(type, { q, r }) {
+  if (flat(type)) {
+    const { x, y } = hexCenter("hex-vertical", { q: r, r: q });
+    return { x: y, y: x };
+  }
+  return { x: 0.5 + q + r / 2, y: HEX_RADIUS + r * HEX_ROW };
+}
+function hexAt(type, { x, y }) {
+  if (flat(type)) {
+    const { q: q2, r: r2 } = hexAt("hex-vertical", { x: y, y: x });
+    return { q: r2, r: q2 };
+  }
+  const row = (y - HEX_RADIUS) / HEX_ROW, column = x - 0.5 - row / 2, third = -row - column;
+  let q = Math.floor(column + 0.5), r = Math.floor(row + 0.5);
+  const s = Math.floor(third + 0.5), dq = Math.abs(q - column), dr = Math.abs(r - row), ds = Math.abs(s - third);
+  if (dq > dr && dq > ds) q = -r - s;
+  else if (dr > ds) r = -q - s;
+  return { q: zero(q), r: zero(r) };
+}
+function hexCorners(type) {
+  if (flat(type)) return hexCorners("hex-vertical").map(({ x, y }) => ({ x: y, y: x })).reverse();
+  const side = HEX_RADIUS / 2;
+  return [[0, -HEX_RADIUS], [0.5, -side], [0.5, side], [0, HEX_RADIUS], [-0.5, side], [-0.5, -side]].map(([x, y]) => ({ x, y }));
+}
+var nearest = (point, places) => places.reduce((best, place) => Math.hypot(place.x - point.x, place.y - point.y) < Math.hypot(best.x - point.x, best.y - point.y) ? place : best);
+var cornersAt = (type, hex) => {
+  const center = hexCenter(type, hex);
+  return hexCorners(type).map((corner) => ({ x: center.x + corner.x, y: center.y + corner.y }));
+};
+function snapPoint({ type, cell, x = 0, y = 0 }, point, to = "center") {
+  const local = { x: (point.x - x) / cell, y: (point.y - y) / cell }, hex = isHex(type) && hexAt(type, local);
+  const place = !hex ? { x: Math.round(local.x), y: Math.round(local.y) } : to === "corner" ? nearest(local, cornersAt(type, hex)) : hexCenter(type, hex);
+  return { x: x + place.x * cell, y: y + place.y * cell };
+}
+
 // shared/config/i18n/text.js
 var listeners = /* @__PURE__ */ new Set();
 function notifyTextChange() {
@@ -100,9 +143,9 @@ function hitNode(p, walls, tolerance, exclude) {
     }
   return best;
 }
-function snap(p, walls, tolerance, cell, grid, exclude) {
+function snap(p, walls, tolerance, grid, exclude) {
   const node = hitNode(p, walls, tolerance, exclude);
-  return node ? { x: node.x, y: node.y } : grid ? { x: Math.round(p.x / cell) * cell, y: Math.round(p.y / cell) * cell } : p;
+  return node ? { x: node.x, y: node.y } : grid ? snapPoint(grid, p, "corner") : p;
 }
 function enclosed(w, a, b) {
   return [1, 2].every((n) => w[`x${n}`] >= Math.min(a.x, b.x) && w[`x${n}`] <= Math.max(a.x, b.x) && w[`y${n}`] >= Math.min(a.y, b.y) && w[`y${n}`] <= Math.max(a.y, b.y));

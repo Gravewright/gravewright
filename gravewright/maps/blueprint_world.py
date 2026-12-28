@@ -11,6 +11,7 @@ import uuid
 from django.db import transaction
 from django.db.models import F
 
+from . import hexgrid
 from .services import MapError
 
 
@@ -195,12 +196,35 @@ def set_quest_status(scene, who, node):
     return {"journalId": str(quest.pk), "status": node["status"], "version": result["version"], "changed": True}
 
 
+def _stops(data, token):
+    return not (data.get("movement_behavior") == "pass" or data["kind"] == "door" and data["door_state"] == "open"
+                or data.get("vertical_bottom") is not None and token.elevation < data["vertical_bottom"]
+                or data.get("vertical_top") is not None and token.elevation > data["vertical_top"])
+
+
+def _wall_blocks_hexes(wall, token, kind, under, middle, grid):
+    """A wall along an outer edge is valid; one inside a hexagon or through the token is not."""
+    data, (cell, ox, oy) = wall.data, grid
+    if not _stops(data, token):
+        return False
+    segment = ((data["x1"] - ox) / cell, (data["y1"] - oy) / cell, (data["x2"] - ox) / cell, (data["y2"] - oy) / cell)
+    centers = [hexgrid.center(kind, q, r) for q, r in under]
+    return (any(hexgrid.segment_distance(*center, *segment) < .5 - 1e-3 for center in [middle, *centers])
+            or len(centers) > 1 and any(_cross(middle, center, segment[:2], segment[2:]) for center in centers))
+
+
+def _cross(a, b, c, d):
+    def side(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    start, end = side(a, b, c), side(a, b, d)
+    # A wall on the same line as both points is measured by its distance instead.
+    return (start or end) and start * end <= 0 and side(c, d, a) * side(c, d, b) <= 0
+
+
 def _wall_blocks(wall, token, left, top, right, bottom):
     from .zones import Geometry
     data = wall.data
-    if (data.get("movement_behavior") == "pass" or data["kind"] == "door" and data["door_state"] == "open"
-            or data.get("vertical_bottom") is not None and token.elevation < data["vertical_bottom"]
-            or data.get("vertical_top") is not None and token.elevation > data["vertical_top"]):
+    if not _stops(data, token):
         return False
     # A wall on the footprint boundary is valid; a segment through its interior is not.
     epsilon = 1e-7
@@ -213,7 +237,7 @@ def _wall_blocks(wall, token, left, top, right, bottom):
 
 
 def _placement(scene, token, region):
-    from gravewright.tokens.services import geometry, position, presentation
+    from gravewright.tokens.services import geometry, hex_grid, position, presentation
     cell, ox, oy, width, height = geometry(scene)
     size = presentation(token)["token"]["size"]
     rect = region.data["geometry"]
@@ -224,11 +248,32 @@ def _placement(scene, token, region):
                  for other in scene.tokens.exclude(pk=token.pk).select_related("actor")]
     walls = list(scene.elements.filter(kind="walls"))
     attempts = 0
+
+    def attempt():
+        nonlocal attempts
+        attempts += 1
+        if attempts > 40_000 or attempts * max(1, len(occupants) + len(walls)) > 2_000_000:
+            raise MapError("The teleport destination has no available placement.")
+
+    if kind := hex_grid(scene):
+        taken = set().union(*(hexgrid.footprint(kind, footprint, px, py) for px, py, footprint in occupants))
+        for x, y in hexgrid.places(kind, size, max(0, (rect["x"] - ox) / cell), max(0, (rect["y"] - oy) / cell),
+                                   (min(width, rect["x"] + rect["width"]) - ox) / cell,
+                                   (min(height, rect["y"] + rect["height"]) - oy) / cell):
+            attempt()
+            try:
+                position(token, x, y)
+            except MapError:
+                continue
+            under = hexgrid.footprint(kind, size, x, y)
+            if under & taken or any(_wall_blocks_hexes(wall, token, kind, under, (x + size / 2, y + size / 2), (cell, ox, oy))
+                                    for wall in walls):
+                continue
+            return x, y
+        raise MapError("The teleport destination has no available placement.")
     for y in range(max(0, first_y), last_y + 1):
         for x in range(max(0, first_x), last_x + 1):
-            attempts += 1
-            if attempts > 40_000 or attempts * max(1, len(occupants) + len(walls)) > 2_000_000:
-                raise MapError("The teleport destination has no available placement.")
+            attempt()
             try:
                 position(token, x, y)
             except MapError:

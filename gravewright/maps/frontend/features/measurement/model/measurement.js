@@ -1,3 +1,4 @@
+import { hexAt, hexDistance, hexLength, isHex } from '../../../../static/gravewright_maps/hex-grid.js';
 import { formatNumber, text as gwText } from "../../../shared/config/i18n/text.js";
 export const unitsPerPixel = (cell, value) => (Number.isFinite(value) && value > 0 ? value : 1) / (Number.isFinite(cell) && cell > 0 ? cell : 70);
 export function measureHandles(m) {
@@ -9,7 +10,9 @@ export function measureHandles(m) {
 }
 
 // Handles are rendered in the measurement's rotated local coordinate space.
-export function resizeMeasure(m, end, handle = 'end', constrain = false) {
+/** Shift turns by 45 degrees; hexagonal grids by 30, toward sides and corners. */
+const turn = (angle, step) => Math.round(angle / step) * step;
+export function resizeMeasure(m, end, handle = 'end', constrain = false, step = 45) {
     const radians = m.direction * Math.PI / 180;
     const dx = end.x - m.origin.x, dy = end.y - m.origin.y;
     let x = dx * Math.cos(radians) + dy * Math.sin(radians);
@@ -19,7 +22,7 @@ export function resizeMeasure(m, end, handle = 'end', constrain = false) {
     if (m.points) {
         const anchor = m.points.at(-2) ?? { x: 0, y: 0 };
         if (constrain) {
-            const angle = Math.round(Math.atan2(y - anchor.y, x - anchor.x) / (Math.PI / 4)) * Math.PI / 4;
+            const angle = turn(Math.atan2(y - anchor.y, x - anchor.x), step * Math.PI / 180);
             const length = Math.hypot(x - anchor.x, y - anchor.y);
             x = anchor.x + Math.cos(angle) * length; y = anchor.y + Math.sin(angle) * length;
         }
@@ -33,17 +36,17 @@ export function resizeMeasure(m, end, handle = 'end', constrain = false) {
     }
     const length = Math.max(1, Math.hypot(dx, dy));
     let direction = Math.atan2(dy, dx) * 180 / Math.PI;
-    if (constrain) direction = Math.round(direction / 45) * 45;
+    if (constrain) direction = turn(direction, step);
     return { ...m, length, direction, width: m.kind === 'wide-cone' ? m.width * length / m.length : m.width };
 }
 
-export function dragMeasure(seed, end, constrain = false) {
+export function dragMeasure(seed, end, constrain = false, step = 45) {
     if (seed.kind === 'line' && seed.points) {
         const anchor = seed.points.at(-1);
         let dx = end.x - seed.origin.x - anchor.x, dy = end.y - seed.origin.y - anchor.y;
         const distance = Math.hypot(dx, dy);
         if (constrain) {
-            const angle = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * Math.PI / 4;
+            const angle = turn(Math.atan2(dy, dx), step * Math.PI / 180);
             dx = Math.cos(angle) * distance;
             dy = Math.sin(angle) * distance;
         }
@@ -62,7 +65,7 @@ export function dragMeasure(seed, end, constrain = false) {
     }
     let direction = Math.atan2(dy, dx) * 180 / Math.PI;
     if (constrain)
-        direction = Math.round(direction / 45) * 45;
+        direction = turn(direction, step);
     const length = Math.hypot(dx, dy);
     return { ...seed, length, direction, width: seed.kind === 'wide-cone' ? length / 3 : seed.width };
 }
@@ -97,11 +100,28 @@ export function area(m) {
     const alpha = Math.acos(-r / c), ty = r * Math.sqrt(Math.max(0, 1 - r * r / (c * c)));
     return c * ty + r * r * alpha;
 }
-export function summary(m, factor, unit) {
+/** Points of a line on the map, with its rotation. */
+function linePoints(m) {
+    const radians = m.direction * Math.PI / 180, cos = Math.cos(radians), sin = Math.sin(radians);
+    return (m.points ?? [{ x: 0, y: 0 }, { x: m.length, y: 0 }]).map(p => ({ x: m.origin.x + p.x * cos - p.y * sin, y: m.origin.y + p.x * sin + p.y * cos }));
+}
+/** Hexagons from the first to the last point of a line, or undefined for anything else. */
+export function hexLine(m, grid) {
+    if (m.kind !== 'line' || !isHex(grid?.type)) return;
+    const hexes = linePoints(m).map(p => hexAt(grid.type, { x: (p.x - (grid.x ?? 0)) / grid.cell, y: (p.y - (grid.y ?? 0)) / grid.cell }));
+    return hexes.slice(1).reduce((total, hex, i) => total + hexDistance(hexes[i], hex), 0);
+}
+/** Length for the exact field: along a line, the hexagons its direction crosses. */
+export function exactLength(m, grid) {
+    if (m.kind !== 'line' || !isHex(grid?.type)) return m.length;
+    const points = linePoints(m);
+    return points.slice(1).reduce((total, p, i) => total + hexLength(grid.type, p.x - points[i].x, p.y - points[i].y), 0);
+}
+export function summary(m, factor, unit, grid) {
     const n = formatNumber;
     const length = m.length * factor, width = m.width * factor, measure = (v) => `${n(v)} ${unit}`.trim();
     if (m.kind === 'line')
-        return measure(length);
+        return measure(isHex(grid?.type) ? hexLine(m, grid) * grid.cell * factor : length);
     if (m.kind === 'circle')
         return `R ${measure(length)} · Ø ${measure(length * 2)} · ${n(area(m) * factor * factor)} ${unit}²`;
     if (m.kind === 'rect')

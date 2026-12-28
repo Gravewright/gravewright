@@ -15,6 +15,7 @@ from gravewright.campaigns.variants import resolve as variant_policy
 from gravewright.campaigns.read_scope import scope as read_scope
 from gravewright.campaigns.systems import resolve_system_id
 from gravewright.journals.services import JournalError, identifier, member
+from gravewright.maps import hexgrid
 from gravewright.maps import services as maps
 from gravewright.maps.models import Receipt, SceneState
 from gravewright.maps.objects import boolean, choice, number
@@ -255,6 +256,18 @@ def geometry(scene):
     )
 
 
+def hex_grid(scene):
+    """The hexagonal grid type of a scene, or None on a square grid."""
+    kind = scene.settings.get("gridType")
+    return kind if kind in hexgrid.HEX_TYPES else None
+
+
+def room(scene):
+    """Columns and rows between the grid origin and the end of the map, in cells."""
+    cell, ox, oy, w, h = geometry(scene)
+    return (w - ox) / cell, (h - oy) / cell
+
+
 @read_scope()
 def vision(scene, who):
     cell, ox, oy, _, _ = geometry(scene)
@@ -425,7 +438,13 @@ def _write_command(campaign, user, action, raw, request_id):
         t = Token(
             scene=scene, actor=actor, linked=linked, snapshot={} if linked else snapshot
         )
-        t.grid_x, t.grid_y = position(t, raw.get("gridX"), raw.get("gridY"))
+        x, y = raw.get("gridX"), raw.get("gridY")
+        kind = hex_grid(scene)
+        if kind and boolean(raw.get("snap", False)):
+            # The browser sends the drop point; only the sheet knows the size that centers it.
+            size = presentation(t)["token"]["size"]
+            x, y = hexgrid.place(kind, size, number(x, 0) - size / 2, number(y, 0) - size / 2, *room(scene))
+        t.grid_x, t.grid_y = position(t, x, y)
         t.save()
         created = [str(t.pk)]
         presence(t, None, (t.grid_x, t.grid_y, t.elevation))
@@ -487,10 +506,13 @@ def _write_command(campaign, user, action, raw, request_id):
                 t.version = 1
                 t.sheet_version = 1
                 t.death_marker = None  # A copy is a new creature.
-                cell, ox, oy, w, h = geometry(scene)
+                width, height = room(scene)
                 size = presentation(t)["token"]["size"]
-                t.grid_x = min(t.grid_x + 1, max(0, (w - ox) / cell - size))
-                t.grid_y = min(t.grid_y + 1, max(0, (h - oy) / cell - size))
+                if kind := hex_grid(scene):
+                    t.grid_x, t.grid_y = hexgrid.beside(kind, size, t.grid_x, t.grid_y, width, height)
+                else:
+                    t.grid_x = min(t.grid_x + 1, max(0, width - size))
+                    t.grid_y = min(t.grid_y + 1, max(0, height - size))
                 created.append(str(t.pk))
             elif action == "hidden":
                 t.hidden = boolean(raw.get("hidden"))

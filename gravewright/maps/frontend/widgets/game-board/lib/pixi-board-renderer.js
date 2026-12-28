@@ -13,6 +13,7 @@ import * as engine from "pixi.js";
 import { BOARD_STACK } from "../model/board-renderer.js";
 import { AssetReferencePool } from "../model/asset-reference-pool.js";
 import { pieceDisc } from "../model/piece-disc.js";
+import { hexCount, hexLines, isHex } from "../../../../static/gravewright_maps/hex-grid.js";
 /**
  * The one file that knows the board is drawn by Pixi. Everything above it speaks `BoardRenderer`,
  * so swapping the engine touches nothing else.
@@ -27,6 +28,8 @@ const PIECE_GROUND = "#181d23";
 Assets.setPreferences({ preferWorkers: false });
 /** Pixi Assets is process-wide, so references are shared across every board renderer too. */
 const pieceAssets = new AssetReferencePool(async (url) => await Assets.load({ src: url, parser: "loadTextures" }), async (url) => await Assets.unload(url));
+/** Beyond this many, the outlines merge into a fill and cost more memory than they are worth. */
+const MAX_GRID_HEXES = 200_000;
 /** What a piece shows when it has no art: the initials of its name, at most two letters. */
 function initials(label) {
     const words = label.trim().split(/\s+/).filter(Boolean);
@@ -200,6 +203,15 @@ export class PixiBoardRenderer {
         this.invalidate();
         if (!grid.visible || grid.cellSize <= 0 || grid.opacity <= 0)
             return;
+        const stroke = { width: Math.max(.5, grid.cellSize / 140), color: grid.color, alpha: grid.opacity };
+        if (isHex(grid.type)) {
+            if (hexCount(grid) > MAX_GRID_HEXES)
+                return;
+            for (const line of hexLines(grid))
+                this.#grid.poly(line, false);
+            this.#grid.stroke(stroke);
+            return;
+        }
         // Refuse pathological density: below this threshold the lines merge into a fill and cost tens
         // of thousands of segments without conveying a grid.
         const columns = Math.floor(grid.width / grid.cellSize);
@@ -210,7 +222,7 @@ export class PixiBoardRenderer {
             this.#grid.moveTo(x, 0).lineTo(x, grid.height);
         for (let y = (grid.offsetY ?? 0) % grid.cellSize; y <= grid.height; y += grid.cellSize)
             this.#grid.moveTo(0, y).lineTo(grid.width, y);
-        this.#grid.stroke({ width: Math.max(.5, grid.cellSize / 140), color: grid.color, alpha: grid.opacity });
+        this.#grid.stroke(stroke);
     }
     createLayer(id, order) {
         const existing = this.#layers.get(id);

@@ -28,7 +28,7 @@ jogadores e histórico/lixeira de diários. Cenas, fichas, arquivos e outras
 ferramentas nativas continuam disponíveis nesse espaço.
 
 1. Crie uma campanha e abra sua mesa.
-2. Crie/importe uma cena de mapa e configure grade e visão inicial. **Ativar para jogadores** torna a cena visível e a transmite. Abrir uma cena em particular não a compartilha.
+2. Crie/importe uma cena de mapa e configure grade e visão inicial. **Tipo de grade** oferece quadrados, hexágonos verticais (uma ponta para cima) e hexágonos horizontais (um lado reto para cima). Nos hexágonos, o **Tamanho da grade** é a largura entre dois lados retos opostos. Para acompanhar uma grade impressa, abra **Mapear grade** nas configurações da cena e desenhe uma caixa em volta de três células em linhas e colunas diferentes. Nos hexágonos, os tokens encaixam nos centros, e as rotas e a régua contam hexágonos. **Ativar para jogadores** torna a cena visível e a transmite. Abrir uma cena em particular não a compartilha.
 3. Crie atores, anexe fichas PDF quando necessário e coloque seus tokens na cena. Dados do ator e estado do token são relacionados, mas distintos; o token representa o ator em um mapa específico.
 4. Prepare diários, materiais e recursos, concedendo acesso intencionalmente. Confira em uma sessão separada de jogador antes de compartilhar.
 5. Convide os jogadores, use controles de lobby/prontidão quando habilitados e transmita a cena desejada.

@@ -1,3 +1,4 @@
+import { snapPoint } from '../../../../static/gravewright_maps/hex-grid.js';
 import { text as gwText } from '../../../shared/config/i18n/text.js';
 const solid = { movement: 'block', vision: 'block', light: 'block', sound: 'block' };
 export const wallPresets = [
@@ -26,5 +27,6 @@ export function hitNode(p, walls, tolerance, exclude) {
         }
     return best;
 }
-export function snap(p, walls, tolerance, cell, grid, exclude) { const node = hitNode(p, walls, tolerance, exclude); return node ? { x: node.x, y: node.y } : grid ? { x: Math.round(p.x / cell) * cell, y: Math.round(p.y / cell) * cell } : p; }
+/** An existing node nearby, else a corner of the grid when asked for. */
+export function snap(p, walls, tolerance, grid, exclude) { const node = hitNode(p, walls, tolerance, exclude); return node ? { x: node.x, y: node.y } : grid ? snapPoint(grid, p, 'corner') : p; }
 export function enclosed(w, a, b) { return [1, 2].every(n => w[`x${n}`] >= Math.min(a.x, b.x) && w[`x${n}`] <= Math.max(a.x, b.x) && w[`y${n}`] >= Math.min(a.y, b.y) && w[`y${n}`] <= Math.max(a.y, b.y)); }

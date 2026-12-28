@@ -1,4 +1,5 @@
 // features/measurement/model/measurement.js
+import { hexAt, hexDistance, hexLength, isHex } from "/static/gravewright_maps/hex-grid.js";
 import { formatNumber, text as gwText } from "../../../shared/config/i18n/text.js";
 var unitsPerPixel = (cell, value) => (Number.isFinite(value) && value > 0 ? value : 1) / (Number.isFinite(cell) && cell > 0 ? cell : 70);
 function measureHandles(m) {
@@ -8,7 +9,8 @@ function measureHandles(m) {
   if (m.kind === "cone") handles.push({ id: "spread", x: m.length, y: m.length * Math.tan(m.angle * Math.PI / 360) });
   return handles;
 }
-function resizeMeasure(m, end, handle = "end", constrain = false) {
+var turn = (angle, step) => Math.round(angle / step) * step;
+function resizeMeasure(m, end, handle = "end", constrain = false, step = 45) {
   const radians = m.direction * Math.PI / 180;
   const dx = end.x - m.origin.x, dy = end.y - m.origin.y;
   let x = dx * Math.cos(radians) + dy * Math.sin(radians);
@@ -18,7 +20,7 @@ function resizeMeasure(m, end, handle = "end", constrain = false) {
   if (m.points) {
     const anchor = m.points.at(-2) ?? { x: 0, y: 0 };
     if (constrain) {
-      const angle = Math.round(Math.atan2(y - anchor.y, x - anchor.x) / (Math.PI / 4)) * Math.PI / 4;
+      const angle = turn(Math.atan2(y - anchor.y, x - anchor.x), step * Math.PI / 180);
       const length3 = Math.hypot(x - anchor.x, y - anchor.y);
       x = anchor.x + Math.cos(angle) * length3;
       y = anchor.y + Math.sin(angle) * length3;
@@ -33,16 +35,16 @@ function resizeMeasure(m, end, handle = "end", constrain = false) {
   }
   const length = Math.max(1, Math.hypot(dx, dy));
   let direction = Math.atan2(dy, dx) * 180 / Math.PI;
-  if (constrain) direction = Math.round(direction / 45) * 45;
+  if (constrain) direction = turn(direction, step);
   return { ...m, length, direction, width: m.kind === "wide-cone" ? m.width * length / m.length : m.width };
 }
-function dragMeasure(seed, end, constrain = false) {
+function dragMeasure(seed, end, constrain = false, step = 45) {
   if (seed.kind === "line" && seed.points) {
     const anchor = seed.points.at(-1);
     let dx2 = end.x - seed.origin.x - anchor.x, dy2 = end.y - seed.origin.y - anchor.y;
     const distance = Math.hypot(dx2, dy2);
     if (constrain) {
-      const angle = Math.round(Math.atan2(dy2, dx2) / (Math.PI / 4)) * Math.PI / 4;
+      const angle = turn(Math.atan2(dy2, dx2), step * Math.PI / 180);
       dx2 = Math.cos(angle) * distance;
       dy2 = Math.sin(angle) * distance;
     }
@@ -61,7 +63,7 @@ function dragMeasure(seed, end, constrain = false) {
   }
   let direction = Math.atan2(dy, dx) * 180 / Math.PI;
   if (constrain)
-    direction = Math.round(direction / 45) * 45;
+    direction = turn(direction, step);
   const length = Math.hypot(dx, dy);
   return { ...seed, length, direction, width: seed.kind === "wide-cone" ? length / 3 : seed.width };
 }
@@ -95,11 +97,25 @@ function area(m) {
   const alpha = Math.acos(-r / c), ty = r * Math.sqrt(Math.max(0, 1 - r * r / (c * c)));
   return c * ty + r * r * alpha;
 }
-function summary(m, factor, unit) {
+function linePoints(m) {
+  const radians = m.direction * Math.PI / 180, cos = Math.cos(radians), sin = Math.sin(radians);
+  return (m.points ?? [{ x: 0, y: 0 }, { x: m.length, y: 0 }]).map((p) => ({ x: m.origin.x + p.x * cos - p.y * sin, y: m.origin.y + p.x * sin + p.y * cos }));
+}
+function hexLine(m, grid) {
+  if (m.kind !== "line" || !isHex(grid?.type)) return;
+  const hexes = linePoints(m).map((p) => hexAt(grid.type, { x: (p.x - (grid.x ?? 0)) / grid.cell, y: (p.y - (grid.y ?? 0)) / grid.cell }));
+  return hexes.slice(1).reduce((total, hex, i) => total + hexDistance(hexes[i], hex), 0);
+}
+function exactLength(m, grid) {
+  if (m.kind !== "line" || !isHex(grid?.type)) return m.length;
+  const points = linePoints(m);
+  return points.slice(1).reduce((total, p, i) => total + hexLength(grid.type, p.x - points[i].x, p.y - points[i].y), 0);
+}
+function summary(m, factor, unit, grid) {
   const n = formatNumber;
   const length = m.length * factor, width = m.width * factor, measure = (v) => `${n(v)} ${unit}`.trim();
   if (m.kind === "line")
-    return measure(length);
+    return measure(isHex(grid?.type) ? hexLine(m, grid) * grid.cell * factor : length);
   if (m.kind === "circle")
     return `R ${measure(length)} \xB7 \xD8 ${measure(length * 2)} \xB7 ${n(area(m) * factor * factor)} ${unit}\xB2`;
   if (m.kind === "rect")
@@ -109,6 +125,8 @@ function summary(m, factor, unit) {
 export {
   area,
   dragMeasure,
+  exactLength,
+  hexLine,
   measureHandles,
   measurePath,
   resizeMeasure,

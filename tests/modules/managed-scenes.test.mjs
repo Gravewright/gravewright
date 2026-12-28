@@ -86,7 +86,7 @@ test('scene edits keep the opening revision, numeric settings and logical retry 
   const dialog = f.dialogs[0];
   assert.equal(dialog.title, 'translated:Edit scene');
   assert.equal(dialog.node.controls['[name="name"]'].maxLength, 120);
-  const form = { elements: { name: { value: '  New name  ' }, visibility: { value: 'players' }, gridSize: { value: '80.5' } } };
+  const form = { elements: { name: { value: '  New name  ' }, visibility: { value: 'players' }, gridType: { value: 'hex-horizontal' }, gridSize: { value: '80.5' } } };
   let requests = 0;
   f.api.maps.update = async (payload, options) => {
     f.calls.push(['update', structuredClone(payload), options]);
@@ -98,7 +98,7 @@ test('scene edits keep the opening revision, numeric settings and logical retry 
   form.elements.name.value = 'A different logical change';
   await dialog.save(form);
   const updates = f.calls.filter(call => call[0] === 'update');
-  assert.deepEqual(updates[0][1], { mapId: 'scene', version: 8, settings: { name: 'New name', visibility: 'players', gridSize: 80.5 } });
+  assert.deepEqual(updates[0][1], { mapId: 'scene', version: 8, settings: { name: 'New name', visibility: 'players', gridType: 'hex-horizontal', gridSize: 80.5 } });
   assert.equal(updates[0][2].requestId, updates[1][2].requestId);
   assert.notEqual(updates[1][2].requestId, updates[2][2].requestId);
   f.state.maps[0].version = 12;
@@ -173,8 +173,8 @@ test('destroying during a lazy editor import prevents late modal creation and fu
 });
 
 test('public payload and project URL helpers retain native names and escape only URL segments', () => {
-  assert.deepEqual(sceneUpdatePayload({ id: 'scene', version: 3 }, { name: ' Name ', visibility: 'gm', gridSize: '70' }), {
-    mapId: 'scene', version: 3, settings: { name: 'Name', visibility: 'gm', gridSize: 70 },
+  assert.deepEqual(sceneUpdatePayload({ id: 'scene', version: 3 }, { name: ' Name ', visibility: 'gm', gridType: 'hex-vertical', gridSize: '70' }), {
+    mapId: 'scene', version: 3, settings: { name: 'Name', visibility: 'gm', gridType: 'hex-vertical', gridSize: 70 },
   });
   assert.equal(builderProjectUrl('campaign/slash', 'project?one'), '/game/campaign%2Fslash/map-builder?project=project%3Fone');
 });

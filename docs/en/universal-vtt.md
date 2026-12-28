@@ -112,6 +112,7 @@ receipts or stored artwork.
 | Dynamic floors and walls | Flattened with their current material, mask, opacity, rotation and layer erasure |
 | Door artwork | Current appearance, including the open quarter-turn around an explicit start, center or end anchor |
 | Grid and origin | Cell size and coordinate alignment; fractional pixel cell sizes are rounded and the raster resampled, with a warning |
+| Hexagonal grid | Not included, with a warning: the format describes only square grids |
 | Walls and doors | Wall segments and portals reflecting current open/closed state |
 | Enabled native lights | Position, color, intensity and range; cones, animation, elevation and unlimited ranges are approximated |
 

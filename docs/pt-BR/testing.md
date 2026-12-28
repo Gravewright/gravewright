@@ -455,7 +455,7 @@ salvamentos pendentes e falha/nova tentativa com persistência real. Também ace
 | Tempo real e permissões | `realtime.py`, `lighting_realtime.py`, `manual_fog.py`, `dark_objects.py`, `map_prefetch.py` |
 | HTTPS, WSS e confiança em proxies | `https.py`; testes Django em `config` e `gravewright.realtime` |
 | Executor Windows local | `runner.py`; testes Django em `config.test_runner` e `config.test_frontend_preparation`; workflow do executor CMD Windows |
-| Tabuleiro, tokens e fichas PDF | `maps.py`, `tokens_pdf.py`, `token_routes.py`, `mixed_selection.py` |
+| Tabuleiro, tokens e fichas PDF | `maps.py`, `hex_grid.py`, `hex_tokens.py`, `tokens_pdf.py`, `token_routes.py`, `mixed_selection.py` |
 | Map Builder | `map_builder.py`, `map_builder_studio.py`, `map_builder_expansion.py`, `map_builder_dungeons.py`, `map_builder_bundled_assets.py`, `map_builder_object_spray.py`, `map_builder_module_packs.py`; Django `gravewright.maps.tests.test_builder_projects`, `test_dungeons`, `test_builder_expansion`, `test_builder_update`, `test_builder_render_expansion`, `test_builder_door_art` e `gravewright.administration.test_builder_archives` |
 | Efeitos e renderização | `effects.py`, `effect_editor.py`, `effect_pixels.py`, `light_rendering.py` |
 | Diários e dados | `journals.py`, `journal_types.py`, `dice.py`, `dice_validation.py` |

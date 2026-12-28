@@ -34,7 +34,8 @@ export function createTools(surface, board, map, gm, api, stateAPI) {
         surface.append(host);
     }
     const common = { HttpClient, command: api.command, read: api.read };
-    const base = () => ({ viewport: board.viewport(), containerId: map.containerId, blockId: map.blockId, cell: map.gridSize * map.imageScale, grid: map.gridVisible });
+    const base = () => ({ viewport: board.viewport(), containerId: map.containerId, blockId: map.blockId, cell: map.gridSize * map.imageScale, grid: map.gridVisible, gridType: map.gridType || 'square',
+        origin: { x: (map.gridOffsetX || 0) * map.imageScale, y: (map.gridOffsetY || 0) * map.imageScale } });
     let measureRows=state.markers||[],selection, sharedMeasurements;
     const measureError = document.createElement('p');
     measureError.className = 'selection-workspace__error';

@@ -28,7 +28,7 @@ previews and journal history/trash there. Scenes, character sheets, files and
 other native tools remain available from that workspace.
 
 1. Create a campaign and open its table.
-2. Create/import a map scene and configure its grid and initial view. **Activate for players** makes that scene player-visible and broadcasts it. Opening a scene privately does not share it.
+2. Create/import a map scene and configure its grid and initial view. **Grid type** offers squares, vertical hexagons (a corner points up) and horizontal hexagons (a flat side faces up). For hexagons, **Grid size** is the width between two opposite flat sides. To match a printed grid, open **Map grid** in the scene settings and draw a box around three cells in different rows and columns. On hexagons, tokens rest on the centers, and routes and the ruler count hexagons. **Activate for players** makes that scene player-visible and broadcasts it. Opening a scene privately does not share it.
 3. Create actors, attach PDF sheets when needed, and place their tokens in the scene. Actor data and placed token state are related but distinct; a token represents an actor on a particular map.
 4. Prepare journals, handouts and resources, granting access intentionally. Check with a separate player session before sharing.
 5. Invite players, use the lobby/readiness controls where enabled, and broadcast the intended scene.

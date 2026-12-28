@@ -8,10 +8,12 @@ import * as engine from "/static/gravewright_maps/vendor/pixi.js";
 import { BOARD_STACK } from "../model/board-renderer.js";
 import { AssetReferencePool } from "../model/asset-reference-pool.js";
 import { pieceDisc } from "../model/piece-disc.js";
+import { hexCount, hexLines, isHex } from "/static/gravewright_maps/hex-grid.js";
 var MAX_RESOLUTION = 2;
 var PIECE_GROUND = "#181d23";
 Assets.setPreferences({ preferWorkers: false });
 var pieceAssets = new AssetReferencePool(async (url) => await Assets.load({ src: url, parser: "loadTextures" }), async (url) => await Assets.unload(url));
+var MAX_GRID_HEXES = 2e5;
 function initials(label) {
   const words = label.trim().split(/\s+/).filter(Boolean);
   if (!words.length)
@@ -177,6 +179,15 @@ var PixiBoardRenderer = class {
     this.invalidate();
     if (!grid.visible || grid.cellSize <= 0 || grid.opacity <= 0)
       return;
+    const stroke = { width: Math.max(0.5, grid.cellSize / 140), color: grid.color, alpha: grid.opacity };
+    if (isHex(grid.type)) {
+      if (hexCount(grid) > MAX_GRID_HEXES)
+        return;
+      for (const line of hexLines(grid))
+        this.#grid.poly(line, false);
+      this.#grid.stroke(stroke);
+      return;
+    }
     const columns = Math.floor(grid.width / grid.cellSize);
     const rows = Math.floor(grid.height / grid.cellSize);
     if (columns + rows > 2e4)
@@ -185,7 +196,7 @@ var PixiBoardRenderer = class {
       this.#grid.moveTo(x, 0).lineTo(x, grid.height);
     for (let y = (grid.offsetY ?? 0) % grid.cellSize; y <= grid.height; y += grid.cellSize)
       this.#grid.moveTo(0, y).lineTo(grid.width, y);
-    this.#grid.stroke({ width: Math.max(0.5, grid.cellSize / 140), color: grid.color, alpha: grid.opacity });
+    this.#grid.stroke(stroke);
   }
   createLayer(id, order) {
     const existing = this.#layers.get(id);

@@ -1,7 +1,13 @@
+import { HEX_ROW, hexLength, isHex } from '../../../../static/gravewright_maps/hex-grid.js';
 import { movementBlocked } from './token-interaction.js';
 import { routeMeasurements } from './token-route.js';
+const SQUARE_STEPS = [-1, 0, 1].flatMap(x => [-1, 0, 1].map(y => [x, y])).filter(([x, y]) => x || y);
+const HEX_STEPS = [[1, 0], [-1, 0], [.5, HEX_ROW], [-.5, HEX_ROW], [.5, -HEX_ROW], [-.5, -HEX_ROW]];
+/** Neighboring cells and the cost of a displacement on each grid. */
+const movement = type => !isHex(type) ? { steps: SQUARE_STEPS, reach: Math.SQRT2, cost: Math.hypot }
+    : { steps: type === 'hex-vertical' ? HEX_STEPS : HEX_STEPS.map(([x, y]) => [y, x]), reach: 1 + 1e-4, cost: (x, y) => hexLength(type, x, y) };
 /** A bounded A* search; exact existing movement tests remain authoritative for every edge. */
-export function suggestTokenRoute(route, walls, cell, width, height, limits = {}) {
+export function suggestTokenRoute(route, walls, cell, width, height, limits = {}, type = 'square') {
     if (route.length < 2 || !(cell > 0) || !Number.isFinite(width + height + cell))
         return;
     const first = route[0], last = route.at(-1);
@@ -21,7 +27,7 @@ export function suggestTokenRoute(route, walls, cell, width, height, limits = {}
         movementBlocked(route[i][j], token, walls, cell)));
     // A valid detour is useful even when the drawn straight line cuts through a wall.
     const shorter = (candidate) => candidate.length <= 512 &&
-        (chosenBlocked || routeMeasurements(candidate, 1).total + 1e-6 < routeMeasurements(route, 1).total) ? candidate : undefined;
+        (chosenBlocked || routeMeasurements(candidate, 1, type).total + 1e-6 < routeMeasurements(route, 1, type).total) ? candidate : undefined;
     if (clear(0, 0, dx, dy))
         return shorter([first, last]);
     const heap = [];
@@ -54,11 +60,16 @@ export function suggestTokenRoute(route, walls, cell, width, height, limits = {}
         }
         return result;
     };
-    const key = (x, y) => `${x},${y}`;
+    const hex = isHex(type), { steps, reach, cost } = movement(type);
+    // Rows of hexagons lie on fractions of a cell; sums of them must still meet.
+    const key = hex ? (x, y) => `${Math.round(x * 1e4)},${Math.round(y * 1e4)}` : (x, y) => `${x},${y}`;
+    const goal = key(dx, dy), arrived = hex ? node => key(node.x, node.y) === goal : node => node.x === dx && node.y === dy;
+    // Many hexagonal routes have the same length: look first at the ones closer to the end.
+    const ahead = (x, y) => cost(dx - x, dy - y) * (hex ? 1.0001 : 1);
     const best = new Map([[key(0, 0), 0]]);
     const deadline = performance.now() + (limits.milliseconds ?? 100);
     const budget = limits.nodes ?? 12000;
-    push({ x: 0, y: 0, g: 0, f: Math.hypot(dx, dy) });
+    push({ x: 0, y: 0, g: 0, f: ahead(0, 0) });
     let explored = 0;
     while (heap.length && explored++ < budget) {
         if (performance.now() > deadline)
@@ -66,7 +77,7 @@ export function suggestTokenRoute(route, walls, cell, width, height, limits = {}
         const current = pop();
         if (current.g !== best.get(key(current.x, current.y)))
             continue;
-        if (current.x === dx && current.y === dy) {
+        if (arrived(current)) {
             const points = [];
             for (let n = current; n; n = n.parent)
                 points.push(n);
@@ -81,20 +92,16 @@ export function suggestTokenRoute(route, walls, cell, width, height, limits = {}
             compact.push(current);
             return shorter(compact.map(n => rows(n.x, n.y)));
         }
-        const neighbors = [];
-        for (let x = -1; x <= 1; x++)
-            for (let y = -1; y <= 1; y++)
-                if (x || y)
-                    neighbors.push([current.x + x, current.y + y]);
+        const neighbors = steps.map(([x, y]) => [current.x + x, current.y + y]).filter(([x, y]) => !hex || key(x, y) !== goal);
         // Exact final click can be fractional (Alt/no snapping); do not round it away.
-        if (Math.hypot(current.x - dx, current.y - dy) <= Math.SQRT2)
+        if (Math.hypot(current.x - dx, current.y - dy) <= reach)
             neighbors.push([dx, dy]);
         for (const [x, y] of neighbors) {
-            const g = current.g + Math.hypot(x - current.x, y - current.y), id = key(x, y);
+            const g = current.g + cost(x - current.x, y - current.y), id = key(x, y);
             if (g >= (best.get(id) ?? Infinity) || !inside(x, y) || !clear(current.x, current.y, x, y))
                 continue;
             best.set(id, g);
-            push({ x, y, g, f: g + Math.hypot(dx - x, dy - y), parent: current });
+            push({ x, y, g, f: g + ahead(x, y), parent: current });
         }
     }
 }

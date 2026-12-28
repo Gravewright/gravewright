@@ -1,3 +1,4 @@
+import { snapPoint } from '../../../../static/gravewright_maps/hex-grid.js';
 import { modalText } from '/static/gravewright_table/form-modal.js';
 import { text as gwText } from '../../../shared/config/i18n/text.js';
 import DirectoryContextMenu from '../../../shared/ui/directory/DirectoryContextMenu.native.js';
@@ -48,7 +49,7 @@ export default widget([{"tag": "svg", "attrs": {"ref": "root", "class": "image-w
         return; e.stopPropagation(); move(e); const original = drag.image; const resizing = !!drag.corner; const image = preview.value; release(); if (!image || (image.x === original.x && image.y === original.y && image.scale === original.scale)) {
         show();
         return;
-    } const cell = props.cell; void save({ ...image, x: !resizing && props.grid && !e.altKey ? Math.round(image.x / cell) * cell : image.x, y: !resizing && props.grid && !e.altKey ? Math.round(image.y / cell) * cell : image.y }); }
+    } void save({ ...image, ...(!resizing && props.grid && !e.altKey ? snapPoint({ type: props.gridType, cell: props.cell, ...props.origin }, image) : {}) }); }
     function resizeKey(e, image, corner) {
         if (busy.value || props.tool !== 'select' || !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
         e.preventDefault(); e.stopPropagation();

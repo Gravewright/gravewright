@@ -7,9 +7,11 @@ from django.db import transaction
 from gravewright.accounts.models import UserPreference
 from gravewright.campaigns.models import Campaign
 from gravewright.journals.services import member, identifier
+from .hexgrid import GRID_TYPES
 from .models import Scene, Folder, Broadcast, Receipt, SceneNavigation
 
 DEFAULTS = {
+    "gridType": "square",
     "gridSize": 70,
     "gridOffsetX": 0,
     "gridOffsetY": 0,
@@ -62,6 +64,10 @@ def settings(raw, previous=None):
         ):
             raise MapError(f"Invalid {key}.")
         result[key] = value
+    if "gridType" in raw:
+        if raw["gridType"] not in GRID_TYPES:
+            raise MapError("Invalid grid type.")
+        result["gridType"] = raw["gridType"]
     if "measureUnit" in raw:
         if not isinstance(raw["measureUnit"], str) or len(raw["measureUnit"]) > 24:
             raise MapError("Invalid measurement unit.")

@@ -1085,7 +1085,8 @@ O cenário independente `tests/web/firefox_webgl_browser.py` serve recursos comp
 
 O seletor **Nova cena** inclui **Mapa Vazio**. O formulário pede o nome da cena,
 a cor de fundo e a largura e a altura em pixels. Também oferece as mesmas opções
-de criação de um mapa de imagem: tamanho da grade, escala, distância por célula,
+de criação de um mapa de imagem: tipo de grade (quadrada, hexágonos verticais ou
+horizontais), tamanho da grade, escala, distância por célula,
 unidade, visibilidade/cor/opacidade da grade, pasta e visibilidade para jogadores
 ou somente GM. A pasta atual vem selecionada e pode ser trocada ou removida.
 Ambos os fluxos usam a validação compartilhada de configurações de cena.
@@ -1753,7 +1754,8 @@ Uma interação direta do jogador com uma porta exige pelo menos um token visív
 que ele controle na mesma cena, a até uma célula de distância do segmento da
 porta. O alcance usa o ponto mais próximo da área do token, considerando tamanho
 da cópia, escala e deslocamentos da grade; também funciona com a grade oculta.
-Tokens fora dos limites verticais da porta não concedem alcance. O servidor lê
+Tokens fora dos limites verticais da porta não concedem alcance. Na grade hexagonal, o
+alcance cobre as portas nos lados dos hexágonos do token e dos vizinhos. O servidor lê
 posições salvas e permissões do personagem dentro da transação do comando.
 Seleção e coordenadas enviadas pelo cliente não concedem permissão. O GM continua
 sem limite de distância; streamers continuam somente leitura.
@@ -1870,6 +1872,9 @@ de paredes e portas usadas no arraste. Setas opostas anulam seu eixo; a repetiç
 usa as setas ainda pressionadas. Soltar uma seta mantém o outro eixo na próxima
 repetição. O arraste com o mouse e as rotas com Ctrl+clique aceitam segmentos
 diagonais, preservando o encaixe na grade e a exceção com Alt.
+
+Na grade hexagonal, as mesmas teclas alcançam os seis vizinhos, e as rotas e a régua
+contam hexágonos: veja a [direção do hexcrawl](hexcrawl-direction.md#tokens-e-distância).
 
 O teclado combina eventos por quadro e guarda no máximo uma repetição enquanto
 um movimento é salvo. Perder foco, focar um editor, trocar ferramenta/seleção e

@@ -1,11 +1,13 @@
+import { hexLength, isHex } from '../../../../static/gravewright_maps/hex-grid.js';
 import { distancePerCell } from './token-vision.js';
-/** Measure the displayed anchor's actual path, including diagonals and return trips. */
-export function routeMeasurements(route, measureValue) {
+/** Measure the displayed anchor's path, with diagonals and return trips. Hexagonal grids count hexagons. */
+export function routeMeasurements(route, measureValue, type = 'square') {
     const scale = distancePerCell(measureValue);
     const segments = route.slice(1).map((step, index) => {
         const from = route[index][0], to = step[0];
         return {
-            distance: Math.hypot(to.gridX - from.gridX, to.gridY - from.gridY) * scale,
+            distance: (isHex(type) ? Math.round(hexLength(type, to.gridX - from.gridX, to.gridY - from.gridY))
+                : Math.hypot(to.gridX - from.gridX, to.gridY - from.gridY)) * scale,
             x: (from.gridX + from.cells / 2 + to.gridX + to.cells / 2) / 2,
             y: (from.gridY + (from.heightCells ?? from.cells) / 2 + to.gridY + (to.heightCells ?? to.cells) / 2) / 2,
         };

@@ -45,6 +45,7 @@ function updateBuilderButton() {
 }
 const defaults = {
   name: "",
+  gridType: "square",
   gridSize: 70,
   gridOffsetX: 0,
   gridOffsetY: 0,
@@ -385,6 +386,7 @@ function settings(map) {
       board,
       map,
       Number(el.elements.imageScale.value),
+      el.elements.gridType.value,
       (result) => {
         if (result)
           for (const [key, value] of Object.entries(result)) {
@@ -745,6 +747,7 @@ async function navigate(map, privateView = true) {
     ]);
     if (version !== generation) return;
     const grid = {
+      type: map.gridType,
       width: manifest.width,
       height: manifest.height,
       cellSize: map.gridSize * map.imageScale,

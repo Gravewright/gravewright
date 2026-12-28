@@ -383,6 +383,9 @@ what. During a concealed combatant's turn, players keep seeing the last visible
 combatant as current. If that combatant is theirs, **Next** stays available and
 the server refuses it with "It is not your turn."
 
+`gridType` selects a square or hexagonal scene grid. Positions are cells in both: the
+[hexcrawl direction](hexcrawl-direction.md) records the coordinate rule.
+
 #### Which tokens a player receives
 
 `tokens/visibility.py` is the only rule for tokens outside a player's sight. Token

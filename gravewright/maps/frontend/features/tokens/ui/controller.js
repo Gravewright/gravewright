@@ -8,7 +8,7 @@ export { TokenCamera } from "../model/token-camera.js";
 export { createTokenSnapshots } from "../model/token-snapshots.js";
 import { renderingPreferences } from "../../../shared/rendering/render-profile.js";
 import { LONG_PRESS_MS } from "../../../widgets/game-board/model/board-input.js";
-import { hitToken, inMarquee, position, movementBlocked, } from "../model/token-interaction.js";
+import { arrowStep, hitToken, inMarquee, position, movementBlocked, } from "../model/token-interaction.js";
 export function tokenController(element, options) {
     const props = { ...options.props }, emit = options.emit, nextTick = () => Promise.resolve();
     const box = (initial) => {
@@ -186,7 +186,7 @@ export function tokenController(element, options) {
     }, 250);
     const route = box([]), walking = box(false);
     let routeFrame = 0;
-    const routeMeasurement = derive(() => routeMeasurements(route.value, props.measureValue));
+    const routeMeasurement = derive(() => routeMeasurements(route.value, props.measureValue, props.gridType));
     function formatDistance(value) {
         return `${formatNumber(value)} ${props.measureUnit || gwText("units")}`;
     }
@@ -200,18 +200,18 @@ export function tokenController(element, options) {
     const suggested = derive(() => {
         if (walking.value) return undefined;
         // DOM paint reads this more than once. A* runs only when its inputs change.
-        const inputs = [route.value, props.walls, props.cell, props.width, props.height];
+        const inputs = [route.value, props.walls, props.cell, props.width, props.height, props.gridType];
         if (inputs.every((value, i) => value === suggestionInputs[i])) return suggestionValue;
         suggestionInputs = inputs;
         const key = JSON.stringify(inputs);
         if (key !== suggestionKey) {
             suggestionKey = key;
-            suggestionValue = suggestTokenRoute(route.value, props.walls, props.cell, props.width, props.height);
+            suggestionValue = suggestTokenRoute(route.value, props.walls, props.cell, props.width, props.height, {}, props.gridType);
         }
         return suggestionValue;
     });
     const suggestedMeasurement = derive(() => suggested.value
-        ? routeMeasurements(suggested.value, props.measureValue)
+        ? routeMeasurements(suggested.value, props.measureValue, props.gridType)
         : undefined);
     const suggestedLine = derive(() => suggested.value
         ?.map((step) => {
@@ -260,7 +260,7 @@ export function tokenController(element, options) {
         };
         const next = previous.map((t) => ({
             ...t,
-            ...position(t, delta, props.cell, props.width, props.height, props.grid && !free),
+            ...position(t, delta, props.cell, props.width, props.height, props.grid && !free, props.gridType),
         }));
         if (next.every((t, i) => t.gridX === previous[i].gridX && t.gridY === previous[i].gridY))
             return;
@@ -584,7 +584,7 @@ export function tokenController(element, options) {
                 ? next
                     .map((t) => ({
                     ...t,
-                    ...position(t, { x: 0, y: 0 }, props.cell, props.width, props.height, true),
+                    ...position(t, { x: 0, y: 0 }, props.cell, props.width, props.height, true, props.gridType),
                 }))
                     .filter((t, i) => (props.gm && !props.restrictGmMovement) ||
                     !movementBlocked(next[i], t, props.walls, props.cell))
@@ -607,7 +607,7 @@ export function tokenController(element, options) {
             const target = d.current.map((t) => {
                 const snapped = {
                     ...t,
-                    ...position(t, { x: 0, y: 0 }, props.cell, props.width, props.height, props.grid && !e.altKey),
+                    ...position(t, { x: 0, y: 0 }, props.cell, props.width, props.height, props.grid && !e.altKey, props.gridType),
                 };
                 return (!props.gm || props.restrictGmMovement) && movementBlocked(t, snapped, props.walls, props.cell)
                     ? t
@@ -815,11 +815,9 @@ export function tokenController(element, options) {
         if (closed || props.externalMixed || !interactive.value || route.value.length ||
             !selection.value.length || drag) return;
         if (busy.value) return false;
-        const direction = { x: step.x * props.cell, y: step.y * props.cell };
-        const from = selection.value.filter((t) => t.canControl && !t.locked), to = from.map((t) => ({
-            ...t,
-            ...position(t, direction, props.cell, props.width, props.height, false),
-        }));
+        const from = selection.value.filter((t) => t.canControl && !t.locked);
+        const to = arrowStep(from, step, props.cell, props.width, props.height, props.gridType);
+        if (!to) return;
         if ((!props.gm || props.restrictGmMovement) &&
             to.some((t, i) => movementBlocked(from[i], t, props.walls, props.cell))) {
             error.value = gwText("Movement blocked by a wall.");

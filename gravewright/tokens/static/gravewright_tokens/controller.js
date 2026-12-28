@@ -46,6 +46,73 @@ if (typeof window !== "undefined") {
   }
 }
 
+// ../static/gravewright_maps/hex-grid.js
+var HEX_TYPES = Object.freeze(["hex-vertical", "hex-horizontal"]);
+var GRID_TYPES = Object.freeze(["square", ...HEX_TYPES]);
+var isHex = (type) => HEX_TYPES.includes(type);
+var HEX_RADIUS = 1 / Math.sqrt(3);
+var HEX_ROW = Math.sqrt(3) / 2;
+var flat = (type) => type === "hex-horizontal";
+var zero = (value) => value || 0;
+function hexCenter(type, { q, r }) {
+  if (flat(type)) {
+    const { x, y } = hexCenter("hex-vertical", { q: r, r: q });
+    return { x: y, y: x };
+  }
+  return { x: 0.5 + q + r / 2, y: HEX_RADIUS + r * HEX_ROW };
+}
+function hexAt(type, { x, y }) {
+  if (flat(type)) {
+    const { q: q2, r: r2 } = hexAt("hex-vertical", { x: y, y: x });
+    return { q: r2, r: q2 };
+  }
+  const row = (y - HEX_RADIUS) / HEX_ROW, column = x - 0.5 - row / 2, third = -row - column;
+  let q = Math.floor(column + 0.5), r = Math.floor(row + 0.5);
+  const s = Math.floor(third + 0.5), dq = Math.abs(q - column), dr = Math.abs(r - row), ds = Math.abs(s - third);
+  if (dq > dr && dq > ds) q = -r - s;
+  else if (dr > ds) r = -q - s;
+  return { q: zero(q), r: zero(r) };
+}
+function hexLength(type, x, y) {
+  if (flat(type)) return hexLength("hex-vertical", y, x);
+  const r = y / HEX_ROW, q = x - r / 2;
+  return Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
+}
+function hexCorners(type) {
+  if (flat(type)) return hexCorners("hex-vertical").map(({ x, y }) => ({ x: y, y: x })).reverse();
+  const side = HEX_RADIUS / 2;
+  return [[0, -HEX_RADIUS], [0.5, -side], [0.5, side], [0, HEX_RADIUS], [-0.5, side], [-0.5, -side]].map(([x, y]) => ({ x, y }));
+}
+var cornersAt = (type, hex) => {
+  const center = hexCenter(type, hex);
+  return hexCorners(type).map((corner) => ({ x: center.x + corner.x, y: center.y + corner.y }));
+};
+var settle = (value) => Math.round(value * 1e6) / 1e6;
+function hexPlace(type, size, { x, y }, width, height) {
+  const room = { x: Math.max(0, width - size), y: Math.max(0, height - size) }, half = size / 2;
+  const free = { x: Math.min(room.x, Math.max(0, x)), y: Math.min(room.y, Math.max(0, y)) };
+  const middle = hexAt(type, { x: free.x + half, y: free.y + half }), even = Math.floor(size + 0.5) % 2 === 0;
+  let best, distance = Infinity;
+  for (let q = -2; q <= 2; q++) for (let r = -2; r <= 2; r++) {
+    const hex = { q: middle.q + q, r: middle.r + r };
+    for (const place of even ? cornersAt(type, hex) : [hexCenter(type, hex)]) {
+      const left = settle(place.x - half), top = settle(place.y - half), away = Math.hypot(left - free.x, top - free.y);
+      if (left < 0 || top < 0 || left > room.x || top > room.y || away >= distance - 1e-6) continue;
+      best = { x: left, y: top };
+      distance = away;
+    }
+  }
+  return best ?? free;
+}
+function hexSteps(type, center, { x, y }) {
+  if (flat(type)) return hexSteps("hex-vertical", { x: center.y, y: center.x }, { x: y, y: x }).map((step) => ({ x: step.y, y: step.x }));
+  if (!x && !y) return [];
+  if (!y) return [{ x, y: 0 }];
+  if (x) return [{ x: x / 2, y: y * HEX_ROW }];
+  const side = Math.floor((center.y - HEX_RADIUS) / HEX_ROW + 0.5) & 1 ? -0.5 : 0.5;
+  return [{ x: side, y: y * HEX_ROW }, { x: -side, y: y * HEX_ROW }];
+}
+
 // features/tokens/model/token-interaction.js
 function hitToken(point, tokens, cell) {
   return [...tokens].reverse().find((t) => point.x >= t.gridX * cell && point.x <= (t.gridX + t.cells) * cell && point.y >= t.gridY * cell && point.y <= (t.gridY + (t.heightCells ?? t.cells)) * cell);
@@ -54,8 +121,27 @@ function inMarquee(token, a, b, cell) {
   const x = (token.gridX + token.cells / 2) * cell, y = (token.gridY + (token.heightCells ?? token.cells) / 2) * cell;
   return x >= Math.min(a.x, b.x) && x <= Math.max(a.x, b.x) && y >= Math.min(a.y, b.y) && y <= Math.max(a.y, b.y);
 }
-function position(token, delta, cell, width, height, grid) {
+function position(token, delta, cell, width, height, grid, type = "square") {
+  if (grid && isHex(type)) {
+    const place = hexPlace(type, token.cells, { x: token.gridX + delta.x / cell, y: token.gridY + delta.y / cell }, width / cell, height / cell);
+    return { gridX: place.x, gridY: place.y };
+  }
   return { gridX: Math.max(0, Math.min(Math.max(0, width / cell - token.cells), grid ? Math.round(token.gridX + delta.x / cell) : token.gridX + delta.x / cell)), gridY: Math.max(0, Math.min(Math.max(0, height / cell - (token.heightCells ?? token.cells)), grid ? Math.round(token.gridY + delta.y / cell) : token.gridY + delta.y / cell)) };
+}
+function arrowStep(tokens, step, cell, width, height, type = "square") {
+  if (!isHex(type))
+    return tokens.map((t) => ({ ...t, ...position(t, { x: step.x * cell, y: step.y * cell }, cell, width, height, false) }));
+  const first = tokens[0], columns = width / cell, rows = height / cell;
+  if (!first) return [];
+  for (const { x, y } of hexSteps(type, { x: first.gridX + first.cells / 2, y: first.gridY + (first.heightCells ?? first.cells) / 2 }, step)) {
+    const moved = tokens.map((t) => {
+      const free = { x: t.gridX + x, y: t.gridY + y }, place = hexPlace(type, t.cells, free, columns, rows);
+      const at = Math.hypot(place.x - free.x, place.y - free.y) < 1e-3 ? place : free;
+      return { ...t, gridX: at.x, gridY: at.y };
+    });
+    if (moved.every((t) => t.gridX >= 0 && t.gridY >= 0 && t.gridX + t.cells <= columns && t.gridY + (t.heightCells ?? t.cells) <= rows))
+      return moved;
+  }
 }
 function movementBlocked(token, to, walls, cell) {
   if (token.gridX === to.gridX && token.gridY === to.gridY)
@@ -78,12 +164,12 @@ function distancePerCell(value) {
 }
 
 // features/tokens/model/token-route.js
-function routeMeasurements(route, measureValue) {
+function routeMeasurements(route, measureValue, type = "square") {
   const scale = distancePerCell(measureValue);
   const segments = route.slice(1).map((step, index) => {
     const from = route[index][0], to = step[0];
     return {
-      distance: Math.hypot(to.gridX - from.gridX, to.gridY - from.gridY) * scale,
+      distance: (isHex(type) ? Math.round(hexLength(type, to.gridX - from.gridX, to.gridY - from.gridY)) : Math.hypot(to.gridX - from.gridX, to.gridY - from.gridY)) * scale,
       x: (from.gridX + from.cells / 2 + to.gridX + to.cells / 2) / 2,
       y: (from.gridY + (from.heightCells ?? from.cells) / 2 + to.gridY + (to.heightCells ?? to.cells) / 2) / 2
     };
@@ -111,7 +197,10 @@ function routePosition(route, lengths, distance) {
 }
 
 // features/tokens/model/token-pathfinding.js
-function suggestTokenRoute(route, walls, cell, width, height, limits = {}) {
+var SQUARE_STEPS = [-1, 0, 1].flatMap((x) => [-1, 0, 1].map((y) => [x, y])).filter(([x, y]) => x || y);
+var HEX_STEPS = [[1, 0], [-1, 0], [0.5, HEX_ROW], [-0.5, HEX_ROW], [0.5, -HEX_ROW], [-0.5, -HEX_ROW]];
+var movement = (type) => !isHex(type) ? { steps: SQUARE_STEPS, reach: Math.SQRT2, cost: Math.hypot } : { steps: type === "hex-vertical" ? HEX_STEPS : HEX_STEPS.map(([x, y]) => [y, x]), reach: 1 + 1e-4, cost: (x, y) => hexLength(type, x, y) };
+function suggestTokenRoute(route, walls, cell, width, height, limits = {}, type = "square") {
   if (route.length < 2 || !(cell > 0) || !Number.isFinite(width + height + cell))
     return;
   const first = route[0], last = route.at(-1);
@@ -126,7 +215,7 @@ function suggestTokenRoute(route, walls, cell, width, height, limits = {}) {
     return;
   const clear = (x, y, nx, ny) => first.every((t) => !movementBlocked({ ...t, gridX: t.gridX + x, gridY: t.gridY + y }, { gridX: t.gridX + nx, gridY: t.gridY + ny }, walls, cell));
   const chosenBlocked = route.slice(1).some((step, i) => step.some((token, j) => movementBlocked(route[i][j], token, walls, cell)));
-  const shorter = (candidate) => candidate.length <= 512 && (chosenBlocked || routeMeasurements(candidate, 1).total + 1e-6 < routeMeasurements(route, 1).total) ? candidate : void 0;
+  const shorter = (candidate) => candidate.length <= 512 && (chosenBlocked || routeMeasurements(candidate, 1, type).total + 1e-6 < routeMeasurements(route, 1, type).total) ? candidate : void 0;
   if (clear(0, 0, dx, dy))
     return shorter([first, last]);
   const heap = [];
@@ -159,11 +248,14 @@ function suggestTokenRoute(route, walls, cell, width, height, limits = {}) {
     }
     return result;
   };
-  const key = (x, y) => `${x},${y}`;
+  const hex = isHex(type), { steps, reach, cost } = movement(type);
+  const key = hex ? (x, y) => `${Math.round(x * 1e4)},${Math.round(y * 1e4)}` : (x, y) => `${x},${y}`;
+  const goal = key(dx, dy), arrived = hex ? (node) => key(node.x, node.y) === goal : (node) => node.x === dx && node.y === dy;
+  const ahead = (x, y) => cost(dx - x, dy - y) * (hex ? 1.0001 : 1);
   const best = /* @__PURE__ */ new Map([[key(0, 0), 0]]);
   const deadline = performance.now() + (limits.milliseconds ?? 100);
   const budget = limits.nodes ?? 12e3;
-  push({ x: 0, y: 0, g: 0, f: Math.hypot(dx, dy) });
+  push({ x: 0, y: 0, g: 0, f: ahead(0, 0) });
   let explored = 0;
   while (heap.length && explored++ < budget) {
     if (performance.now() > deadline)
@@ -171,7 +263,7 @@ function suggestTokenRoute(route, walls, cell, width, height, limits = {}) {
     const current = pop();
     if (current.g !== best.get(key(current.x, current.y)))
       continue;
-    if (current.x === dx && current.y === dy) {
+    if (arrived(current)) {
       const points = [];
       for (let n = current; n; n = n.parent)
         points.push(n);
@@ -185,19 +277,15 @@ function suggestTokenRoute(route, walls, cell, width, height, limits = {}) {
       compact.push(current);
       return shorter(compact.map((n) => rows(n.x, n.y)));
     }
-    const neighbors = [];
-    for (let x = -1; x <= 1; x++)
-      for (let y = -1; y <= 1; y++)
-        if (x || y)
-          neighbors.push([current.x + x, current.y + y]);
-    if (Math.hypot(current.x - dx, current.y - dy) <= Math.SQRT2)
+    const neighbors = steps.map(([x, y]) => [current.x + x, current.y + y]).filter(([x, y]) => !hex || key(x, y) !== goal);
+    if (Math.hypot(current.x - dx, current.y - dy) <= reach)
       neighbors.push([dx, dy]);
     for (const [x, y] of neighbors) {
-      const g = current.g + Math.hypot(x - current.x, y - current.y), id = key(x, y);
+      const g = current.g + cost(x - current.x, y - current.y), id = key(x, y);
       if (g >= (best.get(id) ?? Infinity) || !inside(x, y) || !clear(current.x, current.y, x, y))
         continue;
       best.set(id, g);
-      push({ x, y, g, f: g + Math.hypot(dx - x, dy - y), parent: current });
+      push({ x, y, g, f: g + ahead(x, y), parent: current });
     }
   }
 }
@@ -539,7 +627,7 @@ function tokenController(element, options) {
   }, 250);
   const route = box([]), walking = box(false);
   let routeFrame = 0;
-  const routeMeasurement = derive(() => routeMeasurements(route.value, props.measureValue));
+  const routeMeasurement = derive(() => routeMeasurements(route.value, props.measureValue, props.gridType));
   function formatDistance(value) {
     return `${formatNumber(value)} ${props.measureUnit || text("units")}`;
   }
@@ -550,17 +638,17 @@ function tokenController(element, options) {
   let suggestionKey, suggestionValue, suggestionInputs = [];
   const suggested = derive(() => {
     if (walking.value) return void 0;
-    const inputs = [route.value, props.walls, props.cell, props.width, props.height];
+    const inputs = [route.value, props.walls, props.cell, props.width, props.height, props.gridType];
     if (inputs.every((value, i) => value === suggestionInputs[i])) return suggestionValue;
     suggestionInputs = inputs;
     const key2 = JSON.stringify(inputs);
     if (key2 !== suggestionKey) {
       suggestionKey = key2;
-      suggestionValue = suggestTokenRoute(route.value, props.walls, props.cell, props.width, props.height);
+      suggestionValue = suggestTokenRoute(route.value, props.walls, props.cell, props.width, props.height, {}, props.gridType);
     }
     return suggestionValue;
   });
-  const suggestedMeasurement = derive(() => suggested.value ? routeMeasurements(suggested.value, props.measureValue) : void 0);
+  const suggestedMeasurement = derive(() => suggested.value ? routeMeasurements(suggested.value, props.measureValue, props.gridType) : void 0);
   const suggestedLine = derive(() => suggested.value?.map((step) => {
     const t = step[0];
     return `${(t.gridX + t.cells / 2) * props.cell},${(t.gridY + (t.heightCells ?? t.cells) / 2) * props.cell}`;
@@ -602,7 +690,7 @@ function tokenController(element, options) {
     };
     const next = previous.map((t) => ({
       ...t,
-      ...position(t, delta, props.cell, props.width, props.height, props.grid && !free)
+      ...position(t, delta, props.cell, props.width, props.height, props.grid && !free, props.gridType)
     }));
     if (next.every((t, i) => t.gridX === previous[i].gridX && t.gridY === previous[i].gridY))
       return;
@@ -890,7 +978,7 @@ function tokenController(element, options) {
     }
     destinations.value = props.grid && !e.altKey ? next.map((t) => ({
       ...t,
-      ...position(t, { x: 0, y: 0 }, props.cell, props.width, props.height, true)
+      ...position(t, { x: 0, y: 0 }, props.cell, props.width, props.height, true, props.gridType)
     })).filter((t, i) => props.gm && !props.restrictGmMovement || !movementBlocked(next[i], t, props.walls, props.cell)) : [];
     present(merged(next));
     publish(next);
@@ -910,7 +998,7 @@ function tokenController(element, options) {
       const target = d.current.map((t) => {
         const snapped = {
           ...t,
-          ...position(t, { x: 0, y: 0 }, props.cell, props.width, props.height, props.grid && !e.altKey)
+          ...position(t, { x: 0, y: 0 }, props.cell, props.width, props.height, props.grid && !e.altKey, props.gridType)
         };
         return (!props.gm || props.restrictGmMovement) && movementBlocked(t, snapped, props.walls, props.cell) ? t : snapped;
       });
@@ -1101,11 +1189,9 @@ function tokenController(element, options) {
   function moveArrows(step) {
     if (closed || props.externalMixed || !interactive.value || route.value.length || !selection.value.length || drag) return;
     if (busy.value) return false;
-    const direction = { x: step.x * props.cell, y: step.y * props.cell };
-    const from = selection.value.filter((t) => t.canControl && !t.locked), to = from.map((t) => ({
-      ...t,
-      ...position(t, direction, props.cell, props.width, props.height, false)
-    }));
+    const from = selection.value.filter((t) => t.canControl && !t.locked);
+    const to = arrowStep(from, step, props.cell, props.width, props.height, props.gridType);
+    if (!to) return;
     if ((!props.gm || props.restrictGmMovement) && to.some((t, i) => movementBlocked(from[i], t, props.walls, props.cell))) {
       error.value = text("Movement blocked by a wall.");
       return;
