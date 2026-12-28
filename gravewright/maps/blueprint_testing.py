@@ -222,7 +222,8 @@ def run_draft(campaign_id, user_id, payload):
         document = clean_document(payload["document"], who, scene_id=source_scene_id)
         scene = Scene.objects.create(id=uuid.uuid5(request_id, "blueprint-rehearsal"), campaign=who.campaign,
             name=document["name"], visibility="gm", width=document["columns"]*document["cellSize"],
-            height=document["rows"]*document["cellSize"], settings=services.settings({"gridSize": document["cellSize"]}))
+            height=document["rows"]*document["cellSize"], settings=services.settings({
+                "gridType": document.get("gridType", "square"), "gridSize": document["cellSize"]}))
         rows = native_objects(document, scene)
         rows.extend(_draft_surfaces(document, scene))
         remap_native_blueprints(rows, document)

@@ -19,6 +19,7 @@ import { createFloorPainter } from './floor-painter.js';
 import { createTerrainPainter } from './terrain-painter.js';
 import { createWallControls } from './wall-controls.js';
 import { addWall, snapWallPoint } from './wall-edit.js';
+import { createHexTiles, hexGrid, snapToHex } from './hex-tiles.js';
 import { wallProperties, nativeWallProperties, wallPropertyFields } from './wall-properties.js';
 import { torchChildren, torchOwner, torchComponentState } from './torch-model.js';
 import { createRegion, regionInstance } from './region-model.js';
@@ -40,7 +41,7 @@ import { mountNativeEffects } from './native-effects.js';
 import { applyBuilderLimits, builderLimits } from './limits.js';
 import { isNativeKind, nativeFactory, nativeCatalog, presetName } from './native-controls.js';
 
-import { clone, clamp, round, length, newDocument, normalizeDocument, nearestWall, doorFits, removeObject, fitsBounds, history, objectKinds, translateSelection, rotateSelection, duplicateSelection, objectsInRectangle, familyAssetIds, sampleAssetId, snapWallSegment, floorBrushCells, sampleFloor, floorFreeContours, floorContainsPoint, documentEditingMode, setEditingMode, setBackgroundImage, documentBounds } from './model.js';
+import { clone, clamp, round, length, newDocument, normalizeDocument, documentGridType, setGridType, nearestWall, doorFits, removeObject, fitsBounds, history, objectKinds, translateSelection, rotateSelection, duplicateSelection, objectsInRectangle, familyAssetIds, sampleAssetId, snapWallSegment, floorBrushCells, sampleFloor, floorFreeContours, floorContainsPoint, documentEditingMode, setEditingMode, setBackgroundImage, documentBounds } from './model.js';
 
 const root = document.querySelector('[data-map-builder]');
 const svgNS = 'http://www.w3.org/2000/svg';
@@ -476,7 +477,10 @@ function mountWorkspace(root) {
         $('[data-builder-editing-mode]').value = mode;
         $('[data-builder-editing-mode]').disabled = busy || state.preview;
         $('[data-builder-tile-tools]').hidden = painting || state.tool !== 'floor';
-        $('[data-builder-stamp-shape]').hidden = painting || state.tool !== 'floor' || state.paintMode !== 'brush';
+        const hexes = Boolean(hexGrid(state.document));
+        // Whole hexagons always use the round brush; other snapped objects use centers and corners.
+        $('[data-builder-stamp-shape]').hidden = painting || state.tool !== 'floor' || state.paintMode !== 'brush' || hexes && state.snap;
+        root.dataset.gridType = documentGridType(state.document);
         $('[data-builder-terrain-controls]').hidden = !painting || state.tool !== 'floor';
         $('.map-builder__painting-layer').hidden = !['room', 'floor', 'wall', 'door', 'decoration', 'light', 'particle', 'shader', 'region'].includes(state.tool);
         for (const [field, selector] of [['hardness', '[data-builder-terrain-hardness]'], ['intensity', '[data-builder-terrain-intensity]']]) {
@@ -892,7 +896,7 @@ function mountWorkspace(root) {
     }
     function applyPreviewControls() {
         $('[data-builder-collection-filter]').disabled = busy || state.preview;
-        for (const control of root.querySelectorAll('[data-builder-room-shape], [data-builder-room-material], [data-builder-quick-name], [data-builder-quick-tool], [data-builder-import], [data-builder-included-packs], [data-builder-module-packs], [data-family-name], [data-builder-tool], [data-builder-dock-tool], [data-builder-category], [data-builder-role], [data-builder-form] input, [data-builder-properties] input, [data-builder-properties] select, [data-builder-properties] textarea, [data-builder-properties] button, [data-builder-upload], [data-builder-classify] input, [data-builder-asset-role], [data-asset-id], [data-builder-material-id], [data-builder-brush-material], [data-builder-paint-mode], [data-builder-layer-list] input, [data-builder-layer-list] button, [data-builder-layer-add], [data-builder-layer-name], [data-builder-create-first-layer], [data-builder-brush], [data-builder-native-preset], [data-builder-light-preset], [data-builder-particle-preset], [data-builder-shader-preset], [data-builder-snap-step], [data-builder-duplicate], [data-builder-rotate], [data-builder-select-all], [data-builder-toggle-grid], [data-builder-toggle-snap]')) {
+        for (const control of root.querySelectorAll('[data-builder-room-shape], [data-builder-room-material], [data-builder-quick-name], [data-builder-quick-tool], [data-builder-import], [data-builder-included-packs], [data-builder-module-packs], [data-family-name], [data-builder-tool], [data-builder-dock-tool], [data-builder-category], [data-builder-role], [data-builder-form] input, [data-builder-form] select, [data-builder-properties] input, [data-builder-properties] select, [data-builder-properties] textarea, [data-builder-properties] button, [data-builder-upload], [data-builder-classify] input, [data-builder-asset-role], [data-asset-id], [data-builder-material-id], [data-builder-brush-material], [data-builder-paint-mode], [data-builder-layer-list] input, [data-builder-layer-list] button, [data-builder-layer-add], [data-builder-layer-name], [data-builder-create-first-layer], [data-builder-brush], [data-builder-native-preset], [data-builder-light-preset], [data-builder-particle-preset], [data-builder-shader-preset], [data-builder-snap-step], [data-builder-duplicate], [data-builder-rotate], [data-builder-select-all], [data-builder-toggle-grid], [data-builder-toggle-snap]')) {
             control.disabled = state.preview || busy || control.matches('[data-builder-material-id]') && !selected()
                 || control.matches('[data-builder-brush-material]') && !['floor', 'wall', 'door', 'decoration'].includes(state.tool);
             control.disabled ||= control.dataset.builderFilterDisabled === 'true';
@@ -942,6 +946,7 @@ function mountWorkspace(root) {
     function renderForm() {
         for (const name of ['name', 'columns', 'rows', 'cellSize', 'background']) form.elements[name].value = state.document[name];
         quickName.value = state.document.name;
+        form.elements.gridType.value = documentGridType(state.document);
         form.elements.grid.checked = state.grid; form.elements.snap.checked = state.snap;
         const folder = $('[data-builder-folder]'); if (folder) folder.hidden = state.folderId !== originalFolder;
     }
@@ -1040,6 +1045,7 @@ function mountWorkspace(root) {
         commit(); renderCanvas(); renderLayers(); renderProperties();
     }
     function bounded(point, cell = false, snapping = state.snap) {
+        if (snapping && hexGrid(state.document)) return snapToHex(state.document, point);
         const step = cell ? 1 : state.snapStep, bounds = documentBounds(state.document);
         const snap = value => snapping ? Math.round(value / step) * step : round(value);
         return { x: clamp(snap(point.x), 0, bounds.width), y: clamp(snap(point.y), 0, bounds.height) };
@@ -1150,8 +1156,8 @@ function mountWorkspace(root) {
                 if (!isNativeKind(target.kind) && target.kind !== 'regions') setRole(roleForKind(target.kind), false);
             }
             gesture = !target || event.shiftKey || state.boxSelect ? { before, start: point, point, marquee: true, previous,
-                additive: event.shiftKey, dragged: false } : { before, start: bounded(point), rawStart: point,
-                    snapWalls: state.snap && selectionRefs().some(ref => ref.kind === 'walls'), refs: [...selectionRefs()] };
+                additive: event.shiftKey, dragged: false } : { before, start: grabbed(point), rawStart: point,
+                    snapWalls: state.snap && !hexGrid(state.document) && selectionRefs().some(ref => ref.kind === 'walls'), refs: [...selectionRefs()] };
             return true;
         }
         if (state.tool === 'erase') {
@@ -1167,8 +1173,9 @@ function mountWorkspace(root) {
         if (!layerVisible(layer) || layer.locked) { notify(t('Choose a visible, unlocked layer before painting.'), [], 'error'); return false; }
         if (state.tool === 'room') {
             setSelection([]); renderSelection(); viewport.focus({ preventScroll: true });
-            gesture = { before, tool: 'room', start: point, point, roomOptions: {
-                shape: state.roomShape, snap: state.snap, thickness: state.brush.thickness,
+            const hexes = state.snap && hexGrid(state.document);
+            gesture = { before, tool: 'room', start: hexes ? bounded(point) : point, point, hexes, roomOptions: {
+                shape: state.roomShape, snap: state.snap && !hexes, thickness: state.brush.thickness,
                 floorAssetId: sampleAssetId(brushAssetIds('floor')), wallAssetId: sampleAssetId(brushAssetIds('wall')),
                 layerId: state.activeLayer, maxObjects: state.limits.maxObjects || 2000 } };
             move(point); return true;
@@ -1177,7 +1184,7 @@ function mountWorkspace(root) {
             setSelection([]); renderSelection();
             viewport.focus({ preventScroll: true });
             return terrainMode() ? terrainPainter.start(point)
-                : floorPainter.start(['brush', 'fill'].includes(state.paintMode) ? point : bounded(point, false, floorSnap()));
+                : floorPainter.start(floorPoint(point));
         }
         if (state.tool !== 'wall' && allRefs().length >= (state.limits.maxObjects || 2000)) {
             notify(t('This map has reached the object limit.'), [], 'error'); return false;
@@ -1186,7 +1193,7 @@ function mountWorkspace(root) {
             notify(t('This map has reached the region limit.'), [], 'error'); return false;
         }
         gesture = { before, id: crypto.randomUUID(), start: bounded(point), point: bounded(point), tool: state.tool, layerId: state.activeLayer,
-            assetId: state.tool === 'region' || isNativeKind(kindForTool(state.tool)) ? null : sampleAssetId(brushAssetIds(state.tool)) };
+            raw: point, assetId: state.tool === 'region' || isNativeKind(kindForTool(state.tool)) ? null : sampleAssetId(brushAssetIds(state.tool)) };
         if (state.tool === 'wall') {
             gesture.rawStart = point; gesture.snap = state.snap;
             const wall = snapWallSegment(state.document, point, point, { snap: gesture.snap });
@@ -1195,25 +1202,40 @@ function mountWorkspace(root) {
             gesture.point = { ...gesture.start };
             gesture.rawStart = { ...gesture.start };
         }
+        if (state.tool === 'door' && state.snap && hexGrid(state.document)) {
+            gesture.hexes = true; gesture.start = snapToHex(state.document, point, 'corner'); gesture.point = { ...gesture.start };
+        }
+        gesture.latest = point;
         ghost(); return true;
+    }
+    /** A selection moves by whole hexagons, so everything in it stays aligned with the grid. */
+    function grabbed(point) {
+        return state.snap && hexGrid(state.document) ? snapToHex(state.document, point, 'center') : bounded(point);
+    }
+    /** Hexagonal cells are chosen by their centers, so their areas follow the pointer. */
+    function floorPoint(point) {
+        return ['brush', 'fill'].includes(state.paintMode) || floorSnap() && hexGrid(state.document) ? point : bounded(point, false, floorSnap());
     }
     function brushObject() {
         const { start, point, tool, layerId } = gesture;
         const base = { id: gesture.id, layerId, assetId: gesture.assetId };
         if (tool === 'region') return { ...createRegion(state.document, start, point,
-            { id: gesture.id, layerId, name: t('Region'), snap: state.snap }) };
+            { id: gesture.id, layerId, name: t('Region'), snap: state.snap && !hexGrid(state.document) }) };
         if (tool === 'light') return { ...nativeFactory(tool, state.nativeChoices[tool], point.x, point.y), id: base.id, layerId, brightRadius: state.brush.lightRadius,
             dimRadius: state.brush.lightDimRadius, color: state.brush.lightColor, intensity: state.brush.lightIntensity,
             enabled: true, rotation: state.brush.lightRotation, angle: state.brush.lightAngle,
             animation: state.brush.lightAnimation, elevation: state.brush.lightElevation };
         if (['particle', 'shader'].includes(tool)) return { ...nativeFactory(tool, state.nativeChoices[tool], point.x, point.y), id: base.id, layerId };
         if (tool === 'decoration') {
-            const dragged = Math.hypot(point.x - start.x, point.y - start.y) > .1, bounds = documentBounds(state.document);
-            const dimensions = brushDimensions(gesture.assetId);
+            // A click on a hexagonal map puts the object in the middle of the hexagon.
+            const hexes = state.snap && hexGrid(state.document), bounds = documentBounds(state.document);
+            const dragged = hexes ? Math.hypot(gesture.latest.x - gesture.raw.x, gesture.latest.y - gesture.raw.y) > .25 && start.x !== point.x && start.y !== point.y
+                : Math.hypot(point.x - start.x, point.y - start.y) > .1;
+            const dimensions = brushDimensions(gesture.assetId), center = hexes && snapToHex(state.document, gesture.raw, 'center');
             const width = Math.min(bounds.width, dragged ? Math.max(.05, Math.abs(point.x - start.x)) : dimensions.width);
             const height = Math.min(bounds.height, dragged ? Math.max(.05, Math.abs(point.y - start.y)) : dimensions.height);
-            const object = { ...base, x: clamp(dragged ? Math.min(start.x, point.x) : start.x, 0, bounds.width - width),
-                y: clamp(dragged ? Math.min(start.y, point.y) : start.y, 0, bounds.height - height), width, height, rotation: state.brush.rotation };
+            const object = { ...base, x: clamp(dragged ? Math.min(start.x, point.x) : center ? center.x - width / 2 : start.x, 0, bounds.width - width),
+                y: clamp(dragged ? Math.min(start.y, point.y) : center ? center.y - height / 2 : start.y, 0, bounds.height - height), width, height, rotation: state.brush.rotation };
             return object.assetId ? object : { ...object, empty: true, name: t('Empty Object'), lever: { state: 'off' } };
         }
         return { ...base, x1: start.x, y1: start.y, x2: point.x, y2: point.y, thickness: state.brush.thickness,
@@ -1260,9 +1282,11 @@ function mountWorkspace(root) {
             gesture = undefined;
             start(pending.point, pending.event, true); move(point); return;
         }
-        if (floorPainter.active) { floorPainter.move(['brush', 'fill'].includes(state.paintMode) ? point : bounded(point, false, floorSnap())); return; }
+        if (floorPainter.active) { floorPainter.move(floorPoint(point)); return; }
         if (!gesture) return;
+        gesture.latest = point;
         if (gesture.tool === 'room') {
+            if (gesture.hexes) point = bounded(point);
             if (gesture.candidate && gesture.point.x === point.x && gesture.point.y === point.y) return;
             gesture.point = point;
             gesture.candidate = createRoom(gesture.before, gesture.start, point, gesture.roomOptions);
@@ -1280,9 +1304,10 @@ function mountWorkspace(root) {
             ghost(); return;
         }
         const wall = gesture.tool === 'wall' && snapWallSegment(state.document, gesture.rawStart, point, { snap: gesture.snap });
-        let next = wall ? { x: wall.x2, y: wall.y2 } : bounded(point, gesture.tool === 'floor');
+        let next = wall ? { x: wall.x2, y: wall.y2 } : gesture.tool ? bounded(point, gesture.tool === 'floor') : grabbed(point);
+        if (gesture.tool === 'door' && gesture.hexes) next = snapToHex(state.document, point, 'corner');
         if (wall) {
-            if (gesture.snap) {
+            if (gesture.snap && !hexGrid(state.document)) {
                 if (Math.abs(point.x - gesture.start.x) >= Math.abs(point.y - gesture.start.y)) next.y = gesture.start.y;
                 else next.x = gesture.start.x;
             }
@@ -1302,11 +1327,11 @@ function mountWorkspace(root) {
         if (brushResize) { resizeBrush(event); finishBrushResize(); return; }
         if (wallControls?.active) { wallControls.end(point); return; }
         if (terrainPainter?.active) { terrainPainter.end(point); return; }
-        if (floorPainter.active) { floorPainter.end(['brush', 'fill'].includes(state.paintMode) ? point : bounded(point, false, floorSnap())); return; }
+        if (floorPainter.active) { floorPainter.end(floorPoint(point)); return; }
         if (!gesture) return;
         move(point);
         if(gesture?.scatter){gesture=undefined;if(productivity.finishBrush()){recordUsage(selectionRefs());commit();renderCanvas();renderLayers();renderProperties();}return;}
-        if (floorPainter.active) { floorPainter.end(['brush', 'fill'].includes(state.paintMode) ? point : bounded(point, false, floorSnap())); return; }
+        if (floorPainter.active) { floorPainter.end(floorPoint(point)); return; }
         if (!gesture) return;
         if (gesture.areaRadius) {
             gesture = undefined; commit(); renderCanvas(); renderProperties(); return;
@@ -1431,7 +1456,7 @@ function mountWorkspace(root) {
         const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
         if (wallControls.armed) { if (!viewport.hasPointerCapture(event.pointerId)) wallControls.move(point); return; }
         if (!['floor', 'decoration'].includes(state.tool) || brushResize) return;
-        if (floorPainter.polygon) floorPainter.move(bounded(point, false, floorSnap()));
+        if (floorPainter.polygon) floorPainter.move(floorPoint(point));
         else if (!floorPainter.active && !terrainPainter.active && !gesture && !viewport.classList.contains('is-panning')) renderBrushCursor(point);
     }, { signal });
     function renderBrushCursor(point, metadata) {
@@ -1445,11 +1470,12 @@ function mountWorkspace(root) {
                 r: objectSprayRadius(state.objectBrush), fill: 'none', stroke: '#e4bf76',
                 'stroke-width': 1, 'stroke-dasharray': '4 3', 'vector-effect': 'non-scaling-stroke',
                 'pointer-events': 'none', 'data-builder-spray-cursor': '' }));
-            const spraying = state.objectBrush?.enabled, anchor = bounded(point);
+            const spraying = state.objectBrush?.enabled, hexes = state.snap && hexGrid(state.document);
+            const anchor = hexes ? snapToHex(state.document, point, 'center') : bounded(point);
             const width = spraying ? state.brush.width : Math.min(bounds.width, state.brush.width);
             const height = spraying ? state.brush.height : Math.min(bounds.height, state.brush.height);
-            const x = spraying ? anchor.x - width / 2 : clamp(anchor.x, 0, bounds.width - width);
-            const y = spraying ? anchor.y - height / 2 : clamp(anchor.y, 0, bounds.height - height);
+            const x = spraying ? anchor.x - width / 2 : clamp(hexes ? anchor.x - width / 2 : anchor.x, 0, bounds.width - width);
+            const y = spraying ? anchor.y - height / 2 : clamp(hexes ? anchor.y - height / 2 : anchor.y, 0, bounds.height - height);
             guide.append(svg('rect', { x, y, width, height,
                 transform: `rotate(${state.brush.rotation} ${x + width / 2} ${y + height / 2})`, fill: '#e4bf7629', stroke: '#e4bf76',
                 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none', 'data-builder-brush-cursor': '' }));
@@ -1479,7 +1505,8 @@ function mountWorkspace(root) {
         if (!floorSnap()) return;
         const cells = floorBrushCells(state.document, point, point, state.paintMode === 'brush' ? state.brush.floorSize : 1,
             { shape: state.brushShape, anchor: state.brushShape === 'circle' ? 'center' : 'corner' });
-        guide.append(svg('path', { d: cells.map(cell => `M${cell.x} ${cell.y}h${Math.min(1, bounds.width - cell.x)}v${Math.min(1, bounds.height - cell.y)}h${-Math.min(1, bounds.width - cell.x)}Z`).join(' '),
+        const hexes = createHexTiles(state.document);
+        guide.append(svg('path', { d: cells.map(cell => hexes ? ringPath(hexes.ring(cell)) : `M${cell.x} ${cell.y}h${Math.min(1, bounds.width - cell.x)}v${Math.min(1, bounds.height - cell.y)}h${-Math.min(1, bounds.width - cell.x)}Z`).join(' '),
             fill: erase ? '#e08b8029' : '#e4bf7629', stroke: erase ? '#e08b80' : '#e4bf76',
             'stroke-width': 1, 'vector-effect': 'non-scaling-stroke', 'data-builder-brush-cursor': '', 'data-builder-brush-operation': state.paintOperation }));
     }
@@ -1927,6 +1954,7 @@ function mountWorkspace(root) {
             notify(t('Keep existing objects inside the map and the output image within {megapixels} megapixels.',
                 { megapixels: Math.floor(builderLimits.maxPixels / 1_000_000) }), [], 'error'); return false;
         }
+        setGridType(next, form.elements.gridType.value);
         state.document = next; commit(); renderCanvas(); camera.resize(next.columns, next.rows, next.cellSize, false); return true;
     }
     function selectionFieldsValid(report = false) {

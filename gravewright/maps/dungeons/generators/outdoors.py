@@ -5,6 +5,7 @@ import math
 from ..fields import Field
 from ..capacity import grid
 from ..geometry import _reduce, area, chaikin, organic
+from ..hexes import OVERLAP, HexMap
 from ..graphs import assign_roles, connect, poisson_disk, voronoi
 from ..layout import LAYOUT_ATTEMPTS, Layout, Search, components, rect_room
 from ..noise import Simplex
@@ -294,6 +295,7 @@ def world(recipe, streams):
     Variants move the sea level (archipelagos), the cold (frozen worlds) and the
     dryness (arid worlds). Coasts and biome edges are rounded so nothing follows
     the grid; capitals, peaks and forests can carry symbols from the library.
+    On a hexagonal grid, land, biomes and provinces are made of whole hexagons.
     """
     columns, rows, count = recipe["columns"], recipe["rows"], recipe["rooms"]
     look = theme(recipe)
@@ -342,8 +344,16 @@ def world(recipe, streams):
             layout.zone[key] = zone
     _majority(layout, land, 2)
     _absorb_specks(layout, land, 6)
+    if recipe.get("gridType"):
+        layout.hexes = HexMap(recipe["gridType"], columns, rows)
+        layout.hexes.read(land, layout.zone, height, lambda value: (value - sea) / span, requested_water)
+        layout.hexes.smooth(1 + round((1 - recipe.get("detail", 1)) * 4))
+        if requested_water is None:
+            for path in _rivers(height, land, columns, rows, sea, rng, max(1, count // 3)):
+                layout.hexes.flood(path)
+        layout.hexes.write(layout, land)
     # Low land on the coast is beach.
-    for key in range(columns * rows):
+    for key in range(columns * rows) if not layout.hexes else ():
         x, y = key % columns, key // columns
         if (land[key] and layout.zone[key] in (60_002, 60_003, 60_004, 60_005)
                 and (height[key] - sea) / span < .2
@@ -353,7 +363,9 @@ def world(recipe, streams):
     # A permanent base surface remains underneath every optional biome.
     layout.extra_floors.append({"box": (0, 0, columns, rows), "paint": look["sea"], "slot": "water", "order": "under"})
     base_land = [key for key in range(columns * rows) if land[key]]
-    if base_land:
+    if layout.hexes:
+        layout.extra_floors = [{"box": (0, 0, columns, rows), "paint": "#698453", "slot": "ground", "order": "under"}]
+    elif base_land:
         layout.extra_floors.append({"cells": base_land, "paint": "#698453", "slot": "ground", "order": "under"})
     if not base_land:
         layout.lights = []
@@ -399,7 +411,7 @@ def world(recipe, streams):
                 and any(land[(key // columns + dy) * columns + key % columns + dx]
                         for dx in (-2, -1, 0, 1, 2) for dy in (-2, -1, 0, 1, 2)
                         if 0 <= key % columns + dx < columns and 0 <= key // columns + dy < rows)]
-    if shallows and detail and requested_water is None:
+    if shallows and detail and requested_water is None and not layout.hexes:
         layout.extra_floors.append({"cells": shallows, "paint": _lighter(look["sea"]), "label": "shallows",
                                     "order": "under", "organic": rounding, "opacity": .8, "blocks": 8, "slot": "water"})
     # Each biome reaches one cell into its land neighbours, so rounded edges overlap instead of
@@ -409,6 +421,12 @@ def world(recipe, streams):
     merged = {60_001: 60_002, 60_005: 60_003} if not detail else {}
     for zone, (label, paint) in BIOMES.items():
         if zone in merged:
+            continue
+        if layout.hexes:
+            tiles = [cell for cell in layout.hexes.cells if merged.get(layout.hexes.zone[cell], layout.hexes.zone[cell]) == zone]
+            if tiles:
+                layout.extra_floors.append({"polygons": layout.hexes.outlines(tiles, OVERLAP), "paint": paint, "label": label,
+                                            "order": "under", "slot": label, "blocks": 8})
             continue
         members = {key for key in land_cells if merged.get(layout.zone[key], layout.zone[key]) == zone}
         if not members:
@@ -422,7 +440,7 @@ def world(recipe, streams):
         layout.extra_floors.append({"polygons": natural_outlines(layout, grown, epsilon=rounding[1]),
                                     "paint": paint, "label": label, "order": "under", "slot": label, "blocks": 8})
     rivers = Field(columns, rows)
-    for path in _rivers(height, land, columns, rows, sea, rng, max(1, count // 3)) if requested_water is None else ():
+    for path in _rivers(height, land, columns, rows, sea, rng, max(1, count // 3)) if requested_water is None and not layout.hexes else ():
         points = chaikin([(key % columns + .5, key // columns + .5) for key in path], 3, False)
         rivers.stroke(points, [.35 + .45 * index / max(1, len(points) - 1) for index in range(len(points))])
     loops = rivers.loops(.5)
@@ -432,6 +450,8 @@ def world(recipe, streams):
     layout.skip_zones = set(BIOMES)
     layout.lights = []
     _symbols(layout, rng, provinces, detail)
+    if layout.hexes:
+        layout.hexes.center_symbols(layout)
     return layout
 
 

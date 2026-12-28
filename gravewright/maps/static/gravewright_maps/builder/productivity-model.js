@@ -1,4 +1,5 @@
 /** Atomic editing helpers; scene state and authored identities remain untouched on failure. */
+import { hexGrid, snapToHex } from './hex-tiles.js';
 import { clone, objectKinds, selectionBounds, translateSelection, rotateSelection, fitsBounds, doorFits, documentBounds, decorationCorners, sampleAssetId } from './model.js';
 import { expandTorchSelection, torchOwner } from './torch-model.js';
 import { moveSelectionToLayer } from './layer-model.js';
@@ -137,7 +138,8 @@ export function createObjectSpray(document, options, random=Math.random) {
             const angle=random()*Math.PI*2,distance=attempts?Math.sqrt(random())*radius:0;
             let center={x:point.x+Math.cos(angle)*distance,y:point.y+Math.sin(angle)*distance};
             attempts++;
-            if(snap)center={x:Math.round(center.x/snapStep)*snapStep,y:Math.round(center.y/snapStep)*snapStep};
+            if(snap&&hexGrid(document))center=snapToHex(document,center,'center');
+            else if(snap)center={x:Math.round(center.x/snapStep)*snapStep,y:Math.round(center.y/snapStep)*snapStep};
             if(!contains(center))continue;
             const bx=Math.floor(center.x/spacing),by=Math.floor(center.y/spacing);
             let clear=true;

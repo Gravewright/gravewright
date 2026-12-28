@@ -4,6 +4,7 @@ import { createWallArtCache } from './wall-art.js';
 import { wallJoinGeometry } from './wall-joins.js';
 import { torchComponentState } from './torch-model.js';
 import { blueprintAppearance } from './blueprint-model.js';
+import { hexGrid, hexPattern, hexTexture, tileArtBounds } from './hex-tiles.js';
 import { isNativeKind } from './native-controls.js';
 import { length, wallSegments, doorDisplaySegment, objectKinds, doorRotationPoint, floorShapeRings } from './model.js';
 
@@ -33,6 +34,11 @@ export function createCanvasRenderer({ root, getDocument, getView, assetById, on
             onWallArtReady(id);
         },
     });
+    // Textures work without this measure, and a missing image is reported when it is used.
+    const tileArt = createWallArtCache({ measure: tileArtBounds, onError: () => {}, onReady: id => {
+        if (!disposed) ensureTexturePatterns(new Set([...$('[data-builder-defs]').querySelectorAll('[data-texture]')]
+            .map(item => item.dataset.texture).filter(key => key.startsWith(id))));
+    } });
     function svg(tag, attrs = {}) {
         const element = svgDocument.createElementNS('http://www.w3.org/2000/svg', tag);
         for (const [key, value] of Object.entries(attrs)) if (value !== undefined) element.setAttribute(key, value);
@@ -63,6 +69,11 @@ export function createCanvasRenderer({ root, getDocument, getView, assetById, on
             if (item.paint) attrs.opacity = item.paint.opacity;
             if (!item.shape && !item.brush) return svg('rect', { ...attrs, x: item.x, y: item.y, width: item.width, height: item.height, fill });
             const group = svg('g', { ...attrs, 'data-builder-free-floor': '' }), defs = svg('defs');
+            if (!item.brush && item.shape.contours.length === 1 && !item.shape.cuts?.length) {
+                // One plain outline needs no mask, which matters on maps with a floor per hexagon.
+                group.append(svg('path', { d: ringPath(floorShapeRings(item)[0]), fill, 'fill-rule': 'evenodd' }));
+                return group;
+            }
             let shape = svg('rect', { x: item.x, y: item.y, width: item.width, height: item.height, fill });
             if (item.brush) {
                 const id = `floor-brush-${item.id}`, raster = terrainMasks.get(item, doc.cellSize);
@@ -166,14 +177,31 @@ export function createCanvasRenderer({ root, getDocument, getView, assetById, on
     }
     function ensureTexturePatterns(keys, prune = false) {
         const defs = $('[data-builder-defs]');
-        const existing = new Map([...defs.querySelectorAll('[data-texture]')].map(item => [item.dataset.texture, item]));
+        const existing = new Map([...defs.querySelectorAll('[data-texture]')].map(item => [item.dataset.texture, item])), grid = hexGrid(getDocument());
         if (prune) for (const [key, element] of existing) if (!keys.has(key)) element.remove();
         for (const key of keys) {
             const split = key.lastIndexOf('-'), id = key.slice(0, split), rotation = Number(key.slice(split + 1));
-            const asset = assetById(id); if (!asset || existing.has(key)) continue;
-            const pattern = svg('pattern', { id: `texture-${key}`, 'data-texture': key, width: 1, height: 1, patternUnits: 'userSpaceOnUse', patternTransform: `rotate(${rotation})` });
+            const asset = assetById(id); if (!asset) continue;
+            const bounds = grid && tileArt.get(asset).bounds, form = bounds ? JSON.stringify(grid) : 'square';
+            if (existing.get(key)?.dataset.textureForm === form) continue;
+            existing.get(key)?.remove();
+            if (bounds) { defs.append(tilePattern(key, asset, tileArt.get(asset), hexTexture(grid, bounds, rotation), rotation, form)); continue; }
+            const pattern = svg('pattern', { id: `texture-${key}`, 'data-texture': key, 'data-texture-form': form, width: 1, height: 1, patternUnits: 'userSpaceOnUse', patternTransform: `rotate(${rotation})` });
             pattern.append(svg('image', { href: asset.url, x: 0, y: 0, width: 1, height: 1, preserveAspectRatio: 'none' })); defs.append(pattern);
         }
+    }
+    /** A tile image stands on every hexagon instead of repeating in squares. */
+    function tilePattern(key, asset, { width, height, bounds }, texture, rotation, form) {
+        const pattern = svg('pattern', { id: `texture-${key}`, 'data-texture': key, 'data-texture-form': form, patternUnits: 'userSpaceOnUse',
+            x: texture.x, y: texture.y, width: texture.width, height: texture.height });
+        for (const { x, y } of texture.images) {
+            const group = svg('g', rotation ? { transform: `rotate(${rotation} ${x} ${y})` } : {});
+            const crop = svg('svg', { x: x - texture.imageWidth / 2, y: y - texture.imageHeight / 2, width: texture.imageWidth, height: texture.imageHeight,
+                viewBox: `${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}`, preserveAspectRatio: 'none', overflow: 'hidden' });
+            crop.append(svg('image', { href: asset.url, x: 0, y: 0, width, height, preserveAspectRatio: 'none' }));
+            group.append(crop); pattern.append(group);
+        }
+        return pattern;
     }
     function wallPatternKey(item) { return `${item.assetId}-${item.thickness}`; }
     function wallTexture(item) {
@@ -268,10 +296,11 @@ export function createCanvasRenderer({ root, getDocument, getView, assetById, on
         if (grid) {
             const scale = doc.sceneGeometry?.imageScale ?? 1;
             const size = (doc.sceneGeometry?.gridSize || doc.cellSize) * scale / doc.cellSize;
-            grid.setAttribute('width', size); grid.setAttribute('height', size);
+            const hex = hexGrid(doc), pattern = hex ? hexPattern(hex.type, size) : { width: size, height: size, path: `M ${size} 0 L 0 0 0 ${size}` };
+            grid.setAttribute('width', pattern.width); grid.setAttribute('height', pattern.height);
             grid.setAttribute('x', (doc.sceneGeometry?.gridOffsetX || 0) * scale / doc.cellSize);
             grid.setAttribute('y', (doc.sceneGeometry?.gridOffsetY || 0) * scale / doc.cellSize);
-            grid.querySelector('path').setAttribute('d', `M ${size} 0 L 0 0 0 ${size}`);
+            grid.querySelector('path').setAttribute('d', pattern.path);
         }
         $('[data-builder-background-name]').textContent = backgroundAsset ? backgroundAsset.name : '';
         $('[data-builder-background-remove]').hidden = !doc.backgroundImage;
@@ -280,7 +309,7 @@ export function createCanvasRenderer({ root, getDocument, getView, assetById, on
         return doc;
     }
     function renderSelection(refs, scale) {
-        const doc = getDocument();
+        const doc = getDocument(), hex = hexGrid(doc);
         const container = $('[data-builder-selection]'); container.replaceChildren();
         for (const ref of refs) {
             const source = doc[ref.kind]?.find(item => item.id === ref.id), item = isNativeKind(ref.kind) ? torchComponentState(doc, ref.kind, source) : source;
@@ -305,6 +334,9 @@ export function createCanvasRenderer({ root, getDocument, getView, assetById, on
                 }
             } else if (isNativeKind(ref.kind)) {
                 container.append(svg('circle', { cx: item.x, cy: item.y, r: .22, ...style }));
+            } else if (hex && ref.kind === 'floors' && item.shape && !item.brush) {
+                // Boxes around neighbouring hexagons would overlap.
+                container.append(svg('path', { d: floorShapeRings(item).map(ringPath).join(' '), ...style }));
             } else {
                 const shape = svg('rect', { x: item.x, y: item.y, width: item.width, height: item.height, ...style });
                 if (ref.kind === 'decorations') shape.setAttribute('transform', `rotate(${(item.rotation || 0) + (item.torch?.state === 'on' ? 90 : 0)} ${item.x + item.width / 2} ${item.y + item.height / 2})`);
@@ -346,7 +378,7 @@ export function createCanvasRenderer({ root, getDocument, getView, assetById, on
         dispose() {
             if (disposed) return;
             disposed = true;
-            terrainMasks.dispose(); wallArt.dispose(); wallPatterns.clear(); wallMeshes.clear();
+            terrainMasks.dispose(); wallArt.dispose(); tileArt.dispose(); wallPatterns.clear(); wallMeshes.clear();
         },
     };
 }

@@ -154,6 +154,13 @@ def merge_scene_geometry(document, baseline, scene):
         local[key] = merge_field(before, local.get(key, 1), remote)
         previous[key] = deepcopy(remote)
         changed = True
+    before, remote = baseline.get("gridType", "square"), options["gridType"]
+    if before != remote:
+        for source, value in ((document, merge_field(before, document.get("gridType", "square"), remote)), (baseline, remote)):
+            source.pop("gridType", None)
+            if value != "square":
+                source["gridType"] = value
+        changed = True
     return changed
 
 

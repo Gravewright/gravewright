@@ -215,6 +215,7 @@
               <label>Map name<input name="name" type="text" maxlength="120" value="{{ tr('Untitled map') }}" autocomplete="off" translate="no" required></label>
               {% if folder %}<p class="map-builder__folder" data-builder-folder><span>Folder</span><strong translate="no">{{ folder.label }}</strong></p>{% endif %}
               <fieldset><legend>Dimensions in cells</legend><div class="map-builder__fields"><label>Width<input name="columns" type="number" min="1" max="200" step="1" required value="40" inputmode="numeric"></label><label>Height<input name="rows" type="number" min="1" max="200" step="1" required value="30" inputmode="numeric"></label></div></fieldset>
+              <label>Grid type<select name="gridType"><option value="square">Square</option><option value="hex-vertical">Vertical hexagons</option><option value="hex-horizontal">Horizontal hexagons</option></select></label>
               <div class="map-builder__fields"><label>Cell size (px)<input name="cellSize" type="number" min="16" max="256" step="1" required value="70" inputmode="numeric"></label><label>Background<input name="background" type="color" value="#253038"></label></div>
               <div class="map-builder__view-settings"><label class="map-builder__check"><input name="grid" type="checkbox" checked>Show grid</label><label class="map-builder__check"><input name="snap" type="checkbox" checked>Snap to grid</label></div>
             </form>
@@ -321,6 +322,7 @@
           </div>
 
           <div class="map-builder__fields"><label>Width (cells)<input name="columns" type="number" min="12" max="200" step="1" required inputmode="numeric"></label><label>Height (cells)<input name="rows" type="number" min="12" max="200" step="1" required inputmode="numeric"></label></div>
+          <label data-builder-dungeon-grid hidden>Grid type<select name="gridType"><option value="square">Square</option><option value="hex-vertical">Vertical hexagons</option><option value="hex-horizontal">Horizontal hexagons</option></select></label>
           <div class="map-builder__fields"><label><span data-builder-dungeon-room-label>Rooms</span><select name="rooms" required aria-describedby="builder-dungeon-capacity"></select></label><label><span data-builder-dungeon-loop-label>Extra connections</span><select name="loops" required></select></label></div>
           <p id="builder-dungeon-capacity" class="map-builder-import__hint" data-builder-dungeon-capacity role="status" aria-live="polite"></p>
           <button type="button" data-builder-dungeon-capacity-retry hidden>Retry</button>

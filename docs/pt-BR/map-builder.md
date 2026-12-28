@@ -575,7 +575,9 @@ atualizado como um trabalho feito à mão.
    segue o tipo: cavernas, clareiras numa floresta e os maiores edifícios numa
    cidade. Os controles usam esses nomes e aparecem apenas nos tipos que os
    utilizam. Mapas-múndi não têm opções de salas ou corredores; suas províncias
-   são geradas automaticamente. Castelos e templos aceitam uma única sala e
+   são geradas automaticamente. **Tipo de grade** faz biomas, costas, rios e
+   fronteiras seguirem hexágonos, e aplicar o mapa dá essa grade ao projeto; os
+   outros tipos são quadrados. Castelos e templos aceitam uma única sala e
    usam disposições compactas em mapas pequenos. Contornos de
    floresta e biomas de mapas-múndi mantêm as curvas, inclusive quando você
    define uma porcentagem específica de água.
@@ -960,6 +962,27 @@ ocupa uma etapa de desfazer. **Escape** cancela o gesto em andamento.
 
 O encaixe alinha à grade os pontos que delimitam a sala, preservando as curvas
 dos círculos e ovais. Sem encaixe, os limites acompanham o ponteiro livremente.
+
+### Projetos hexagonais
+
+**Tipo de grade**, em **Configuração do mapa**, oferece **Quadrada**, **Hexágonos
+verticais** (uma ponta para cima) e **Hexágonos horizontais** (um lado reto para cima). A
+largura e a altura continuam em células: uma célula é a largura do hexágono entre dois
+lados retos. A cena gerada recebe a mesma grade.
+
+Com **Encaixar na grade** ativado:
+
+- Pincel, retângulo, círculo, polígono, balde e borracha de piso trabalham com hexágonos
+  inteiros. Uma forma pega os hexágonos cujo centro ela cobre. O pincel é sempre redondo:
+  o tamanho 1 pinta um hexágono e o tamanho 3 pinta sete.
+- Paredes e portas encaixam nos cantos dos hexágonos, e objetos colocados, nos centros.
+- Arrastar uma seleção a move por hexágonos inteiros.
+
+Uma imagem de piso recortada como tile, com os cantos vazios, aparece inteira em cada
+hexágono de qualquer piso, inclusive nos biomas de um mapa-múndi. Imagens que preenchem o
+retângulo continuam sendo texturas contínuas.
+
+Trocar o tipo de grade mantém o que já está desenhado no lugar, sem converter.
 
 ### Tamanho e spray de objetos
 
@@ -2596,6 +2619,9 @@ dimensões do raster nativo também, pois exigem um fundo novo em vez de esticar
 silenciosamente a imagem salva no projeto.
 Portas e decorações podem guardar `interactionEnabled` booleano estrito;
 ausência mantém o padrão habilitado sem reescrever documentos antigos.
+`gridType: "hex-vertical" | "hex-horizontal"` opcional torna a grade hexagonal; a
+ausência significa quadrada. A [direção do hexcrawl](hexcrawl-direction.md#map-builder)
+registra a geometria.
 `editingMode: "tiles" | "paint"` opcional escolhe a área de trabalho; a ausência
 usa Tiles sem reescrever projetos antigos. Traços de terreno podem armazenar
 `floor.brush: {operation, points, radius, hardness}`. Cada ponto contém

@@ -9,11 +9,14 @@ from PIL import Image, ImageChops, ImageDraw, ImageMath
 
 from .models import MapAsset
 from .services import MapError
+from . import hexgrid
 from .wall_joins import wall_join_geometry
 from .terrain_brush import terrain_brush_mask
-from .builder_geometry import canvas_size
+from .builder_geometry import canvas_size, scene_options
 
 _rendering = threading.Lock()
+# Source angles increase clockwise, as on the native board.
+TURNS = {90: Image.Transpose.ROTATE_270, 180: Image.Transpose.ROTATE_180, 270: Image.Transpose.ROTATE_90}
 
 
 def _wall_image(row):
@@ -38,6 +41,31 @@ def _wall_image(row):
                 return cropped.convert("RGBA")
     except (OSError, ValueError) as error:
         raise MapError(f"Unable to read map asset: {row.name}.") from error
+
+
+def _tile_bounds(image):
+    """The drawn part of an image cut out as one tile, or None for a texture that fills its rectangle.
+
+    Tiles are recognized by four empty corners. ``tileArtBounds`` in
+    ``builder/hex-tiles.js`` must give the same answer for the editor.
+    """
+    with image.getchannel("A") as alpha, alpha.point(lambda value: 255 if value >= 128 else 0) as visible:
+        bounds = visible.getbbox()
+        if bounds is None:
+            return None
+        left, top, right, bottom = bounds
+        corners = ((left + int((right - left) * u), top + int((bottom - top) * v)) for u in (1 / 12, 11 / 12) for v in (1 / 12, 11 / 12))
+        return None if any(visible.getpixel(point) for point in corners) else bounds
+
+
+def _tile_size(kind, width, height):
+    """Size of a tile image over a hexagon: hexagonal art fills it, other shapes keep their proportions."""
+    box = (2 * hexgrid.RADIUS, 1) if kind == "hex-horizontal" else (1, 2 * hexgrid.RADIUS)
+    scale = box[0] / width, box[1] / height
+    if max(scale) / min(scale) > 1.15:
+        scale = (min(scale),) * 2
+    # A little larger than the hexagon, so the soft edge of the art leaves no line between tiles.
+    return width * scale[0] * 1.02, height * scale[1] * 1.02
 
 
 def _wall_strip(image, length, thickness, phase, repeated=None):
@@ -157,7 +185,12 @@ def _render_document(doc, campaign_id, *, selection=None, crop=None, mask=False)
     canvas = Image.new("RGBA" if selection is not None else "RGB",
                        (extent[2] - extent[0], extent[3] - extent[1]),
                        (0, 0, 0, 0) if selection is not None else doc["background"])
-    textures = {}
+    textures, stamps = {}, {}
+    options = scene_options(doc)
+    hexes = options["gridType"] if options["gridType"] != "square" else None
+    scale = options.get("imageScale", 1)
+    period = options["gridSize"] * scale
+    origin = options.get("gridOffsetX", 0) * scale, options.get("gridOffsetY", 0) * scale
     wall_image = None
     wall_asset_id = None
     wall_repeat = None
@@ -197,12 +230,44 @@ def _render_document(doc, campaign_id, *, selection=None, crop=None, mask=False)
                         raise MapError("A map asset exceeds the image pixel limit.")
                     decoded = image.convert("RGBA")
                     try:
+                        bounds = _tile_bounds(decoded) if hexes else None
+                        if bounds:
+                            stamps[asset_id] = decoded.crop(bounds)
                         textures[asset_id] = decoded.resize((cell, cell), Image.Resampling.LANCZOS)
                     finally:
                         decoded.close()
             except (OSError, ValueError) as error:
                 raise MapError(f"Unable to read map asset: {row.name}.") from error
         return textures[asset_id]
+
+    def stamp(asset_id, rotation):
+        """The image of one hexagon, for tiles that repeat by hexagons instead of squares."""
+        key = asset_id, rotation
+        if key not in stamps:
+            source = stamps[asset_id]
+            if rotation:
+                source = source.transpose(TURNS[rotation])
+            size = _tile_size(hexes, *source.size)
+            stamps[key] = source.resize([max(1, math.ceil(value * period)) for value in size], Image.Resampling.LANCZOS)
+            if rotation:
+                source.close()
+        return stamps[key]
+
+    def paint_hexes(patch, image, left, top):
+        """Put a tile image on every hexagon that shows in the patch."""
+        flat = hexes == "hex-horizontal"
+        # Edges of the patch in cells, first along the lines of hexagons and then across them.
+        spans = [((start - offset) / period, (start - offset + length) / period)
+                 for start, offset, length in ((left, origin[0], patch.width), (top, origin[1], patch.height))]
+        (low, high), (near, far) = reversed(spans) if flat else spans
+        for line in range(math.floor((near - 2 * hexgrid.RADIUS) / hexgrid.ROW) - 1, math.ceil(far / hexgrid.ROW) + 2):
+            for step in range(math.floor(low - line / 2) - 2, math.ceil(high - line / 2) + 2):
+                x, y = hexgrid.center(hexes, *((line, step) if flat else (step, line)))
+                x = round(origin[0] + x * period - image.width / 2) - left
+                y = round(origin[1] + y * period - image.height / 2) - top
+                box = max(0, -x), max(0, -y), min(image.width, patch.width - x), min(image.height, patch.height - y)
+                if box[0] < box[2] and box[1] < box[3]:
+                    patch.alpha_composite(image, (x + box[0], y + box[1]), box)
 
     def paint(bounds, asset_id, fallback, polygon=None, rotation=0, floor_shape=None, floor_paint=None,
               floor_brush=None, target=None, target_origin=(0, 0)):
@@ -220,12 +285,12 @@ def _render_document(doc, campaign_id, *, selection=None, crop=None, mask=False)
         mask = None
         try:
             tile = None if erasing else texture(asset_id)
-            if tile is not None:
+            if tile is not None and asset_id in stamps:
+                patch.paste((0, 0, 0, 0), (0, 0, *size))
+                paint_hexes(patch, stamp(asset_id, rotation), left, top)
+            elif tile is not None:
                 if rotation:
-                    # Source angles increase clockwise, as on the native board.
-                    operation = {90: Image.Transpose.ROTATE_270, 180: Image.Transpose.ROTATE_180,
-                                 270: Image.Transpose.ROTATE_90}[rotation]
-                    rotated = tile.transpose(operation)
+                    rotated = tile.transpose(TURNS[rotation])
                     tile = rotated
                 for y in range(-(top % cell), size[1], cell):
                     for x in range(-(left % cell), size[0], cell):
@@ -420,7 +485,7 @@ def _render_document(doc, campaign_id, *, selection=None, crop=None, mask=False)
         return ContentFile(output.getvalue(), name="map-builder.png")
     finally:
         canvas.close()
-        for tile in textures.values():
+        for tile in (*textures.values(), *stamps.values()):
             tile.close()
         if wall_image is not None:
             wall_image.close()

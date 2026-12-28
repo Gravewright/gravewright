@@ -5,7 +5,7 @@
 ## Status and purpose
 
 This document records the agreed stages for hexagonal scenes and for exploring a
-region hex by hex. Every stage belongs to 0.5.x. Stages 1 and 2 are implemented; the
+region hex by hex. Every stage belongs to 0.5.x. Stages 1 to 3 are implemented; the
 others are planned.
 
 The application provides the map, the record of what was explored and the travel
@@ -33,7 +33,7 @@ and `tests/fixtures/hex-grid.json` checks both.
 | --- | --- | --- |
 | 1. Scene | Grid type at creation and in the settings, drawing, calibration over a printed map | Implemented |
 | 2. Tokens and distance | Snapping, keyboard in six directions, routes and rulers counted in hexagons, token sizes, door reach, manual fog by hexagon | Implemented |
-| 3. Map Builder | Hexagonal projects, and a hexagonal version of the procedural world map; dungeons stay square | Planned |
+| 3. Map Builder | Hexagonal projects, and a hexagonal version of the procedural world map; dungeons stay square | Implemented |
 | 4. Hex contents | Terrain, name, GM notes, points of interest and links to journals, quests and scenes | Planned |
 | 5. Exploration | Unknown, sighted and explored hexagons, in one record shared by the party | Planned |
 | 6. Travel | Party token, route cost and time, confirmed by the GM, with a travel log | Planned |
@@ -64,10 +64,28 @@ sighted one.
 - **Snapping.** Shift takes walls to the corners of the hexagons. Images and the ruler's
   **Snap to grid** use their centers.
 
+## Map Builder
+
+- **Project grid.** The project document stores `gridType` only when it is not square, so
+  square projects keep their earlier document. `columns` and `rows` stay the map size in
+  cells, and hexagons are cut at the edges of the map, as in any hexagonal scene.
+- **Painting.** Each painted hexagon is an ordinary floor whose shape is its six corners,
+  grown by 0.015 cell so that neighbors leave no seam.
+- **Tile images.** An image whose drawn part has four empty corners is a tile: it repeats
+  on the hexagons instead of in squares, without its padding. `tileArtBounds`
+  (`builder/hex-tiles.js`) and `_tile_bounds` (`builder_render.py`) hold the same rule.
+- **Scene.** Generating or updating a scene gives it the project's grid type. A grid type
+  changed only in the scene is kept while the project's stays the same.
+- **World map.** The recipe accepts `gridType` for the type `world` only. The generator
+  runs on squares, and each hexagon takes the terrain found at its middle. Biomes, coasts,
+  rivers and borders then follow whole hexagons (`gravewright/maps/dungeons/hexes.py`).
+
+The controls are described in the [Map Builder guide](map-builder.md#hexagonal-projects).
+
 ## Current limits
 
-- Map Builder projects are square. Generating a scene again from its project makes it
-  square.
+- Changing the grid type of a project does not convert what is already drawn.
+- Applying a square procedural map to a hexagonal project makes the project square.
 - Universal VTT describes only square grids. The export says that the hexagonal grid
   is not included.
 - The board draws the grid up to 200,000 hexagons per scene.

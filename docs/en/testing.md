@@ -434,7 +434,7 @@ failure/retry with real persistence. It also accepts `--browser-executable`.
 | HTTPS, WSS and proxy trust | `https.py`; Django tests in `config` and `gravewright.realtime` |
 | Local Windows runner | `runner.py`; Django tests in `config.test_runner` and `config.test_frontend_preparation`; Windows CMD runner workflow |
 | Board, tokens and PDF sheets | `maps.py`, `hex_grid.py`, `hex_tokens.py`, `tokens_pdf.py`, `token_routes.py`, `mixed_selection.py` |
-| Map Builder | `map_builder.py`, `map_builder_studio.py`, `map_builder_expansion.py`, `map_builder_dungeons.py`, `map_builder_bundled_assets.py`, `map_builder_object_spray.py`, `map_builder_module_packs.py`; Django `gravewright.maps.tests.test_builder_projects`, `test_dungeons`, `test_builder_expansion`, `test_builder_update`, `test_builder_render_expansion`, `test_builder_door_art` and `gravewright.administration.test_builder_archives` |
+| Map Builder | `map_builder.py`, `map_builder_studio.py`, `map_builder_expansion.py`, `map_builder_dungeons.py`, `map_builder_hexes.py`, `map_builder_bundled_assets.py`, `map_builder_object_spray.py`, `map_builder_module_packs.py`; Django `gravewright.maps.tests.test_builder_projects`, `test_dungeons`, `test_builder_hexes`, `test_builder_expansion`, `test_builder_update`, `test_builder_render_expansion`, `test_builder_door_art` and `gravewright.administration.test_builder_archives` |
 | Effects and rendering | `effects.py`, `effect_editor.py`, `effect_pixels.py`, `light_rendering.py` |
 | Journals and dice | `journals.py`, `journal_types.py`, `dice.py`, `dice_validation.py` |
 | SDK and table modules | `frontend_api.py`, `table_modules.py`, `management.py`, `marketplace.py`, `modal_flush.py` |

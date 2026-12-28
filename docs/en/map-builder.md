@@ -552,7 +552,9 @@ scene and updated like hand-drawn work.
    type: caverns in caves, clearings in a forest and the largest buildings in a
    city. Controls use these names and only appear for types that use them.
    World maps have no room or corridor settings; their provinces are generated
-   automatically. Castles and temples support a single chamber and use compact
+   automatically. **Grid type** makes the biomes, coasts, rivers and borders follow
+   hexagons, and applying the map gives the project that grid; the other types are
+   square. Castles and temples support a single chamber and use compact
    layouts on small maps. Forest contours and world biomes keep smooth outlines,
    including when you set a specific water percentage.
 3. A labyrinth also offers **Maze algorithm**: randomized Prim grows the maze
@@ -912,6 +914,27 @@ one undo step. **Escape** cancels the unfinished gesture.
 
 Grid snapping aligns the room's bounding handles, preserving curved circle and
 ellipse outlines. With snapping disabled, the bounds follow the pointer freely.
+
+### Hexagonal projects
+
+**Grid type**, in **Map settings**, offers **Square**, **Vertical hexagons** (a corner
+points up) and **Horizontal hexagons** (a flat side faces up). The width and height stay
+in cells: one cell is the width of a hexagon between two flat sides. The generated scene
+receives the same grid.
+
+With **Snap to the grid** enabled:
+
+- The brush, rectangle, circle, polygon, bucket fill and floor eraser work on whole
+  hexagons. A shape takes the hexagons whose center it covers. The brush is always round:
+  size 1 paints one hexagon and size 3 paints seven.
+- Walls and doors rest on the corners of the hexagons, and placed objects on their centers.
+- Dragging a selection moves it by whole hexagons.
+
+A floor image cut out as a tile, with empty corners, stands whole on every hexagon in any
+floor, including the biomes of a world map. Images that fill their rectangle remain
+continuous textures.
+
+Changing the grid type keeps everything already drawn where it is, without converting it.
 
 ### Object size and spray
 
@@ -2475,6 +2498,9 @@ changes conflict because they require a fresh background, rather than silently
 stretching the saved source image.
 Doors and decorations optionally store strict Boolean `interactionEnabled`;
 absence retains the enabled default without rewriting older documents.
+Optional `gridType: "hex-vertical" | "hex-horizontal"` makes the grid hexagonal; an
+omitted value is square. The [hexcrawl direction](hexcrawl-direction.md#map-builder)
+records its geometry.
 Optional `editingMode: "tiles" | "paint"` selects the workspace; an omitted value
 defaults to Tiles without rewriting an older source. Terrain strokes optionally
 store `floor.brush: {operation, points, radius, hardness}`. Each point contains

@@ -9,6 +9,8 @@ import { validateRegionGeometry } from './region-model.js';
 import { upgradeBlueprint, validateBlueprintImageTargets } from './blueprint-model.js';
 import { documentBounds } from './document-bounds.js';
 import { builderLimits } from './limits.js';
+import { GRID_TYPES } from '../hex-grid.js';
+import { createHexTiles, hexGrid, snapToHex } from './hex-tiles.js';
 export { documentBounds } from './document-bounds.js';
 export { floorContainsPoint, floorShapeRings, floorFreeContours, floorShapeLimits } from './floor-geometry.js';
 
@@ -33,6 +35,15 @@ function validSceneGeometry(document) {
         && Number.isFinite(geometry.gridSize) && geometry.gridSize >= 1 && geometry.gridSize <= 10000
         && (!Object.hasOwn(geometry, 'imageScale') || Number.isFinite(geometry.imageScale) && geometry.imageScale >= .01 && geometry.imageScale <= 100)
         && ['gridOffsetX', 'gridOffsetY'].every(key => Number.isFinite(geometry[key]) && Math.abs(geometry[key]) <= 1000000);
+}
+/** Projects saved before hexagonal grids omit the field and stay square. */
+export function documentGridType(document) {
+    return document.gridType ?? 'square';
+}
+export function setGridType(document, type) {
+    if (document.schemaVersion !== 3 || !GRID_TYPES.includes(type) || documentGridType(document) === type) return false;
+    if (type === 'square') delete document.gridType; else document.gridType = type;
+    return true;
 }
 function mapGeometry(value, limits = {}) {
     const bounds = { ...mapLimits(), ...limits };
@@ -139,6 +150,8 @@ export function normalizeDocument(document) {
     if (Object.hasOwn(result, 'backgroundImage') && (result.schemaVersion !== 3 || !result.backgroundImage
         || Object.keys(result.backgroundImage).length !== 1 || !imageIdentifier(result.backgroundImage.assetId))) throw new TypeError('Choose a map image.');
     if (Object.hasOwn(result, 'sceneGeometry') && !validSceneGeometry(result)) throw new TypeError('Invalid imported scene geometry.');
+    if (Object.hasOwn(result, 'gridType') && (result.schemaVersion !== 3 || !GRID_TYPES.includes(result.gridType)))
+        throw new TypeError('Invalid grid type.');
     for (const kind of ['walls', 'doors']) for (const item of result[kind] || []) {
         if (Object.hasOwn(item, 'artwork') && (result.schemaVersion !== 3 || typeof item.artwork !== 'boolean'))
             throw new TypeError('Invalid wall artwork setting.');
@@ -204,6 +217,10 @@ export function sampleAssetId(assetIds, random = Math.random) {
 }
 /** Draw new walls on cell boundaries; disabling snap retains free segment geometry. */
 export function snapWallSegment(document, start, end, { snap = true } = {}) {
+    if (snap && hexGrid(document)) {
+        const from = snapToHex(document, start, 'corner'), to = snapToHex(document, end, 'corner');
+        return { x1: from.x, y1: from.y, x2: to.x, y2: to.y };
+    }
     const coordinate = snap ? Math.round : round, { width, height } = documentBounds(document);
     const x1 = clamp(coordinate(start.x), 0, width), y1 = clamp(coordinate(start.y), 0, height);
     let x2 = clamp(coordinate(end.x), 0, width), y2 = clamp(coordinate(end.y), 0, height);
@@ -225,6 +242,8 @@ function cellKey(cell) { return `${cell.x}:${cell.y}`; }
 export function floorBrushCells(document, start, end = start, size = 1, { shape = 'square', anchor = 'corner' } = {}) {
     if (!floorGrid(document) || !finitePoint(start) || !finitePoint(end) || !Number.isFinite(size)
         || !['square', 'circle'].includes(shape) || !['corner', 'center'].includes(anchor)) return [];
+    const hexes = createHexTiles(document);
+    if (hexes) return hexes.brush(start, end, size);
     size = clamp(Math.floor(size), 1, 200);
     const cells = new Map();
     function stamp(x, y) {
@@ -264,6 +283,8 @@ export function floorBrushCells(document, start, end = start, size = 1, { shape 
 }
 export function floorRectangleCells(document, start, end = start, size = 1) {
     if (!floorGrid(document) || !finitePoint(start) || !finitePoint(end) || !Number.isFinite(size)) return [];
+    const hexes = createHexTiles(document);
+    if (hexes) return hexes.rectangle(start, end);
     const x = clamp(Math.floor(Math.min(start.x, end.x)), 0, document.columns - 1);
     const y = clamp(Math.floor(Math.min(start.y, end.y)), 0, document.rows - 1);
     const right = Math.min(document.columns, x + Math.max(1, Math.floor(size), Math.ceil(Math.max(start.x, end.x)) - x));
@@ -277,6 +298,8 @@ export function floorCircleCells(document, start, end) {
     if (!floorGrid(document) || !finitePoint(start) || !finitePoint(end)) return [];
     const radius = Math.hypot(end.x - start.x, end.y - start.y), cells = [];
     if (!Number.isFinite(radius)) return [];
+    const hexes = createHexTiles(document);
+    if (hexes) return hexes.circle(start, end);
     const left = Math.max(0, Math.floor(start.x - radius)), right = Math.min(document.columns, Math.ceil(start.x + radius));
     const top = Math.max(0, Math.floor(start.y - radius)), bottom = Math.min(document.rows, Math.ceil(start.y + radius));
     for (let y = top; y < bottom; y++) for (let x = left; x < right; x++) {
@@ -306,6 +329,8 @@ export function floorPolygonCells(document, points) {
         }
         return inside;
     }
+    const hexes = createHexTiles(document);
+    if (hexes) return hexes.polygon(contains);
     for (let y = top; y < bottom; y++) for (let x = left; x < right; x++) if (contains(x + .5, y + .5)) cells.push({ x, y });
     return cells;
 }
@@ -411,6 +436,37 @@ function matchingFloorCells(document, active, matches) {
         return floorRegionCoveredBy([[[cell.x, cell.y], [right, cell.y], [right, bottom], [cell.x, bottom]]], candidates, matches);
     };
 }
+/** A painted hexagon answers for its own cell; the overlap of its neighbors does not count. */
+function matchingHexes(hexes, active, matches) {
+    const painted = new Map(), others = [];
+    for (const [index, item] of active.entries()) {
+        if (item.paint?.opacity === 0) continue;
+        const cell = hexes.read(item);
+        if (cell) painted.set(cellKey(cell), { item, index }); else others.push({ item, index });
+    }
+    return cell => {
+        const own = painted.get(cellKey(cell)), above = others.filter(entry => !own || entry.index > own.index);
+        if (!above.length) return Boolean(own) && matches(own.item);
+        // The saved hexagon already covers its cell, whatever its rounded coordinates say.
+        return Boolean(own) && matches(own.item) && above.every(entry => matches(entry.item) || !floorRegionHasArea(
+            floorShapeRings(entry.item), floorShapeRings(entry.item, 'cuts'), [hexes.ring(cell)]))
+            || floorRegionCoveredBy([hexes.ring(cell)], own ? [own.item, ...above.map(entry => entry.item)] : above.map(entry => entry.item), matches);
+    };
+}
+/** Whole painted hexagons are replaced; every other floor loses the area of the cells. */
+function hexRemainders(hexes, cells, overlap) {
+    const keys = new Set(cells.map(cellKey)), contours = hexes.contours(cells, overlap);
+    return item => {
+        const own = hexes.read(item);
+        if (own) return keys.has(cellKey(own)) ? [] : null;
+        const result = cutFloorContours(item, contours);
+        return result === item ? null : result ? [result] : [];
+    };
+}
+function validCell(document, hexes, cell) {
+    return Boolean(cell) && Number.isInteger(cell.x) && Number.isInteger(cell.y)
+        && (hexes ? hexes.has(cell) : cell.x >= 0 && cell.y >= 0 && cell.x < document.columns && cell.y < document.rows);
+}
 function fragmentId(item, piece, index, ids, makeId) {
     if (!index) return item.id;
     const key = JSON.stringify([item.id, piece.x, piece.y, piece.width, piece.height]);
@@ -438,19 +494,25 @@ export function sampleFloor(document, point, { layerId } = {}) {
     }
     return null;
 }
-/** Four-neighbor bucket area, comparing the topmost floor family/material and texture rotation. */
+/** Bucket area joined through cell sides, comparing the topmost floor family/material and texture rotation. */
 export function floodFloorCells(document, point, { layerId } = {}) {
     const bounds = documentBounds(document), partial = bounds.width !== document.columns || bounds.height !== document.rows;
     if (!floorGrid(document) || !finitePoint(point) || !floorLayer(document, layerId)
         || point.x < 0 || point.y < 0 || point.x >= bounds.width || point.y >= bounds.height) return [];
-    const { columns, rows } = document, grid = new Uint16Array(columns * rows), signatures = new Map();
+    const { columns, rows } = document, signatures = new Map();
     const families = new Map((document.assets || []).filter(asset => asset.role === 'floor' && typeof asset.family === 'string' && asset.family)
         .map(asset => [asset.assetId, asset.family]));
+    const look = item => JSON.stringify([families.has(item.assetId) ? ['family', families.get(item.assetId)] : ['asset', item.assetId ?? null],
+        item.rotation || 0, paintSignature(item)]);
+    const hexes = createHexTiles(document);
+    if (hexes) return hexes.flood(point, document.floors.filter(item => (item.layerId || document.layers[0].id) === layerId
+        && item.paint?.opacity !== 0), (item, sample) => item.brush?.operation !== 'erase' ? look(item)
+        : terrainBrushAlpha(item, sample) * (item.paint?.opacity ?? 1) === 1 ? null : undefined);
+    const grid = new Uint16Array(columns * rows);
     for (const item of document.floors || []) {
         if ((item.layerId || document.layers[0].id) !== layerId) continue;
         if (item.paint?.opacity === 0) continue;
-        const signature = JSON.stringify([families.has(item.assetId) ? ['family', families.get(item.assetId)] : ['asset', item.assetId ?? null],
-            item.rotation || 0, paintSignature(item)]);
+        const signature = look(item);
         if (!signatures.has(signature)) signatures.set(signature, signatures.size + 1);
         if (partial) {
             const right = Math.min(columns, Math.ceil(item.x + item.width)), bottom = Math.min(rows, Math.ceil(item.y + item.height));
@@ -493,18 +555,18 @@ export function eraseFloorCells(document, cells, { layerId, maxObjects = builder
     if (!floorGrid(document) || !Array.isArray(cells) || !Number.isInteger(maxObjects) || maxObjects < 1 || maxObjects > builderLimits.maxObjects)
         return failure('Invalid floor erase area.');
     if (!floorLayer(document, layerId)) return failure('Choose a visible, unlocked layer before painting.');
-    const unique = new Map();
+    const unique = new Map(), hexes = createHexTiles(document);
     for (const cell of cells) {
-        if (!cell || !Number.isInteger(cell.x) || !Number.isInteger(cell.y) || cell.x < 0 || cell.y < 0
-            || cell.x >= document.columns || cell.y >= document.rows) return failure('Invalid floor erase area.');
+        if (!validCell(document, hexes, cell)) return failure('Invalid floor erase area.');
         unique.set(cellKey(cell), cell);
     }
     if (!unique.size) return { ok: true, changed: false };
     const countOther = objectKinds.filter(kind => kind !== 'floors').reduce((sum, kind) => sum + (document[kind]?.length || 0), 0);
-    const rows = paintRows(unique.values()), contours = cellContours(rows), floors = [], ids = new Map(fragmentIds);
+    const rows = hexes ? null : paintRows(unique.values()), contours = hexes ? null : cellContours(rows), floors = [], ids = new Map(fragmentIds);
+    const remainders = hexes ? hexRemainders(hexes, [...unique.values()], true) : item => floorRemainders(item, rows, true, contours);
     let changed = false;
     for (const item of document.floors || []) {
-        const pieces = (item.layerId || document.layers[0].id) === layerId ? floorRemainders(item, rows, true, contours) : null;
+        const pieces = (item.layerId || document.layers[0].id) === layerId ? remainders(item) : null;
         if (pieces === false) return failure('This erase would leave a floor fragment smaller than 0.05 cells.');
         if (pieces === null) floors.push(item);
         else { changed = true; pieces.forEach((piece, index) => floors.push({ ...piece, id: fragmentId(item, piece, index, ids, makeId) })); }
@@ -526,17 +588,16 @@ export function paintFloorCells(document, cells, { layerId, assetIds = [null], r
         || !Number.isInteger(maxObjects) || maxObjects < 1 || maxObjects > builderLimits.maxObjects) return false;
     const layer = document.layers?.find(value => value.id === layerId);
     if (!layer || layer.locked || layer.visible === false) return false;
-    const unique = new Map();
+    const unique = new Map(), hexes = createHexTiles(document);
     for (const cell of cells) {
-        if (!cell || !Number.isInteger(cell.x) || !Number.isInteger(cell.y) || cell.x < 0 || cell.y < 0
-            || cell.x >= document.columns || cell.y >= document.rows) return false;
+        if (!validCell(document, hexes, cell)) return false;
         unique.set(cellKey(cell), cell);
     }
     if (!unique.size) return false;
     const active = (document.floors || []).filter(item => (item.layerId || document.layers[0].id) === layerId);
     const matches = floorBrushMatches(assetIds, rotation);
     if (active.some(matches)) {
-        const covered = matchingFloorCells(document, active, matches);
+        const covered = hexes ? matchingHexes(hexes, active, matches) : matchingFloorCells(document, active, matches);
         try { for (const [key, cell] of unique) if (covered(cell)) unique.delete(key); }
         catch (cause) {
             if (!(cause instanceof RangeError) || cause.message !== 'The map floor shapes are too complex.') throw cause;
@@ -547,9 +608,10 @@ export function paintFloorCells(document, cells, { layerId, assetIds = [null], r
     if (unique.size > maxObjects) return false;
     const countOther = objectKinds.filter(kind => kind !== 'floors').reduce((sum, kind) => sum + (document[kind]?.length || 0), 0);
     if (countOther + unique.size > maxObjects) return false;
-    const rows = paintRows(unique.values()), contours = cellContours(rows), floors = [], ids = new Map(fragmentIds);
+    const rows = hexes ? null : paintRows(unique.values()), contours = hexes ? null : cellContours(rows), floors = [], ids = new Map(fragmentIds);
+    const remainders = hexes ? hexRemainders(hexes, [...unique.values()], false) : item => floorRemainders(item, rows, false, contours);
     for (const item of document.floors || []) {
-        const pieces = (item.layerId || document.layers[0].id) === layerId ? floorRemainders(item, rows, false, contours) : null;
+        const pieces = (item.layerId || document.layers[0].id) === layerId ? remainders(item) : null;
         if (pieces === null) floors.push(item);
         else pieces.forEach((piece, index) => floors.push({ ...piece, id: fragmentId(item, piece, index, ids, makeId) }));
         if (countOther + floors.length + unique.size > maxObjects) return false;
@@ -557,7 +619,7 @@ export function paintFloorCells(document, cells, { layerId, assetIds = [null], r
     const additions = new Map(), bounds = documentBounds(document);
     for (const [key, cell] of unique) {
         const width = Math.min(1, bounds.width - cell.x), height = Math.min(1, bounds.height - cell.y);
-        const geometry = width < .05 || height < .05 ? floorShapeFromRings([[[cell.x, cell.y], [cell.x + width, cell.y],
+        const geometry = hexes ? hexes.geometry(cell) : width < .05 || height < .05 ? floorShapeFromRings([[[cell.x, cell.y], [cell.x + width, cell.y],
             [cell.x + width, cell.y + height], [cell.x, cell.y + height]]]) : { ...cell, width, height };
         if (!geometry) return false;
         const choice = choices.get(key) || { id: makeId(), assetId: sampleAssetId(assetIds, random) };

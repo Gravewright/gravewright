@@ -960,6 +960,12 @@ def _walls(out, layout, outlines, chambers):
 
 def _province_borders(out, layout):
     """Province borders are thin lines that block nothing."""
+    if layout.hexes:
+        for pair, lines in layout.hexes.borders(layout.borders).items():
+            for index, (start, end) in enumerate(lines):
+                out.wall(f"border/{pair[0]}/{pair[1]}/{index}", start, end, behavior=PASS_ALL,
+                         thickness=BORDER_THICKNESS, slot=False)
+        return
     columns, labels = layout.columns, layout.borders
     pairs = {}
     for y in range(layout.rows):

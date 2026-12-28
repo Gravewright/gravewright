@@ -63,6 +63,7 @@ def _source_document(scene):
     return {"schemaVersion": 3, "name": scene.name,
             "columns": math.ceil(scene.width / cell), "rows": math.ceil(scene.height / cell),
             "cellSize": cell, "background": "#253038", "assets": [],
+            **({"gridType": options["gridType"]} if options["gridType"] != "square" else {}),
             "layers": [{"id": layer_id, "name": "Imported objects", "visible": True, "locked": False}],
             "sceneGeometry": {"width": scene.width, "height": scene.height,
                               **{key: options[key] for key in ("gridSize", "gridOffsetX", "gridOffsetY", "imageScale")}},

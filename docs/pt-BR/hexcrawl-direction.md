@@ -5,7 +5,7 @@
 ## Estado e objetivo
 
 Este documento registra as etapas combinadas para cenas hexagonais e para explorar uma
-região hexágono a hexágono. Todas as etapas pertencem à 0.5.x. As etapas 1 e 2 estão
+região hexágono a hexágono. Todas as etapas pertencem à 0.5.x. As etapas 1 a 3 estão
 implementadas; as outras estão planejadas.
 
 O aplicativo oferece o mapa, o registro do que foi explorado e as ferramentas de
@@ -33,7 +33,7 @@ superior esquerdo da caixa em volta do hexágono `(0, 0)`. `gravewright/maps/hex
 | --- | --- | --- |
 | 1. Cena | Tipo de grade na criação e nas configurações, desenho, calibração sobre um mapa impresso | Implementada |
 | 2. Tokens e distância | Encaixe, teclado em seis direções, rotas e réguas contadas em hexágonos, tamanhos de token, alcance de portas, névoa manual por hexágono | Implementada |
-| 3. Map Builder | Projetos hexagonais e uma versão hexagonal do mapa-múndi procedural; masmorras continuam quadradas | Planejada |
+| 3. Map Builder | Projetos hexagonais e uma versão hexagonal do mapa-múndi procedural; masmorras continuam quadradas | Implementada |
 | 4. Conteúdo dos hexágonos | Terreno, nome, notas do mestre, pontos de interesse e ligações com diários, missões e cenas | Planejada |
 | 5. Exploração | Hexágonos desconhecidos, avistados e explorados, em um registro único do grupo | Planejada |
 | 6. Viagem | Token do grupo, custo e tempo da rota, confirmados pelo mestre, com registro do percurso | Planejada |
@@ -63,10 +63,30 @@ envia só o terreno.
 - **Ajuste à grade.** Shift leva as paredes aos cantos dos hexágonos. Imagens e o
   **Ajustar à grade** da régua usam os centros.
 
+## Map Builder
+
+- **Grade do projeto.** O documento do projeto guarda `gridType` só quando a grade não é
+  quadrada, então projetos quadrados mantêm o documento de antes. `columns` e `rows`
+  continuam sendo o tamanho do mapa em células, e os hexágonos são cortados nas bordas do
+  mapa, como em qualquer cena hexagonal.
+- **Pintura.** Cada hexágono pintado é um piso comum cuja forma são os seus seis cantos,
+  aumentada em 0,015 célula para não deixar emenda entre vizinhos.
+- **Imagens de tile.** Uma imagem cuja parte desenhada tem os quatro cantos vazios é um
+  tile: ela se repete nos hexágonos, e não em quadrados, sem a margem transparente.
+  `tileArtBounds` (`builder/hex-tiles.js`) e `_tile_bounds` (`builder_render.py`) têm a
+  mesma regra.
+- **Cena.** Gerar ou atualizar uma cena aplica nela o tipo de grade do projeto. Um tipo
+  trocado só na cena é mantido enquanto o do projeto não mudar.
+- **Mapa-múndi.** A receita aceita `gridType` apenas no tipo `world`. O gerador trabalha
+  em quadrados, e cada hexágono recebe o terreno que está no seu meio. Biomas, costas,
+  rios e fronteiras seguem hexágonos inteiros (`gravewright/maps/dungeons/hexes.py`).
+
+Os controles estão no [guia do Map Builder](map-builder.md#projetos-hexagonais).
+
 ## Limites atuais
 
-- Projetos do Map Builder são quadrados. Gerar de novo uma cena a partir do projeto a
-  deixa quadrada.
+- Trocar o tipo de grade de um projeto não converte o que já está desenhado.
+- Aplicar um mapa procedural quadrado em um projeto hexagonal deixa o projeto quadrado.
 - O Universal VTT só descreve grades quadradas. A exportação avisa que a grade hexagonal
   não foi incluída.
 - O tabuleiro desenha a grade até 200.000 hexágonos por cena.

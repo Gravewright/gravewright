@@ -6,6 +6,7 @@ import re
 
 from django.conf import settings
 
+from ..hexgrid import GRID_TYPES
 from ..services import MapError
 
 # Version 5 adds shaped rooms, smoother terrain and an optional background color.
@@ -67,7 +68,7 @@ BASE_SLOTS = {kind: "ground" if kind in ("forest", "city", "world", "ruins") els
 OPTIONAL = frozenset(SLOTS)
 FIELDS = ("seed", "type", "variant", "columns", "rows", "cellSize", "rooms", "loops", "doors", "lighting", "theme",
           "algorithm", "traps", "omit", "entrance", "waterPercent", "mechanisms", "entranceStyle", "waterBanks",
-          "waterDepth", "dryRoutes", "waterCrossings", "backgroundColor", "collection")
+          "waterDepth", "dryRoutes", "waterCrossings", "backgroundColor", "collection", "gridType")
 MAX_RECIPE_BYTES = 16_384
 LIMITS = {
     "minRooms": 1, "maxRooms": 32, "maxLoops": 8,
@@ -137,6 +138,9 @@ def clean_recipe(raw, *, stored=False):
     variant = raw.get("variant", variants(kind)[0])
     if not isinstance(variant, str) or variant not in variants(kind):
         raise MapError("Choose a variant of this map type.")
+    grid = raw.get("gridType", "square")
+    if not isinstance(grid, str) or grid not in GRID_TYPES or grid != "square" and kind != "world":
+        raise MapError("Only world maps can use hexagons.")
     background = raw.get("backgroundColor")
     collection = raw.get("collection")
     if collection is not None:
@@ -213,6 +217,8 @@ def clean_recipe(raw, *, stored=False):
         "theme": {slot: clean_slot(theme.get(slot)) for slot in dict.fromkeys((*TYPE_SLOTS[kind], *theme))},
         "algorithm": algorithm,
         "traps": traps and kind not in NO_TRAPS,
+        # Square maps keep the recipe they had before hexagonal ones.
+        **({"gridType": grid} if grid != "square" else {}),
     }
     if stored:
         return recipe

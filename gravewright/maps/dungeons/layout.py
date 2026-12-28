@@ -45,6 +45,7 @@ class Layout:
         self.skip_zones = set()      # zones painted by extra floors instead of their own floor
         self.verify = True           # world maps have no rooms to walk between
         self.borders = None          # province labels drawn as pass-through border lines
+        self.hexes = None            # the hexagons of a world map on a hexagonal grid
         self.extra_outlines = {}
         self.mechanisms = []         # planned pressure plates and shortcuts: door index, cell and room
         self.walkthrough = []        # puzzle steps: key room, then the two rooms its door joins

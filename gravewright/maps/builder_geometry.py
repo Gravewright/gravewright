@@ -9,8 +9,8 @@ def canvas_size(document):
 
 
 def scene_options(document):
-    geometry = document.get("sceneGeometry")
+    geometry, grid = document.get("sceneGeometry"), document.get("gridType", "square")
     if geometry:
-        return {**{key: geometry[key] for key in ("gridSize", "gridOffsetX", "gridOffsetY")},
+        return {"gridType": grid, **{key: geometry[key] for key in ("gridSize", "gridOffsetX", "gridOffsetY")},
                 "imageScale": geometry.get("imageScale", 1)}
-    return {"gridSize": document["cellSize"]}
+    return {"gridType": grid, "gridSize": document["cellSize"]}

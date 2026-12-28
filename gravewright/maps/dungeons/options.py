@@ -4,7 +4,7 @@ from collections import deque
 import math
 
 from .geometry import area
-from . import access, shore
+from . import access, hexes, shore
 from .noise import Simplex
 from .recipe import DungeonError
 from .rng import element_id
@@ -55,6 +55,8 @@ def coverage(layout, recipe, look, rng):
         layout.extra_floors = [extra for extra in layout.extra_floors if extra.get("slot") != "water"]
         layout.glows = [item for item in layout.glows if item.get("slot") != "water"]
         return 0.0
+    if layout.hexes:
+        return hexes.surfaces(layout, recipe, look)
     if layout.kind == "world":
         wet = {key for key in range(total) if not layout.floor[key]}
         if recipe["waterPercent"] is None:

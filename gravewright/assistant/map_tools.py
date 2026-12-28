@@ -190,6 +190,7 @@ def read(who, args):
               'sceneId': str(row.scene_id) if row.scene_id else None,
               'sceneVersion': saved['sceneVersion'], 'canUpdateScene': saved['canUpdate'],
               'dimensions': {key: doc[key] for key in ('columns', 'rows', 'cellSize')},
+              'gridType': doc.get('gridType', 'square'),
               'coordinateUnit': 'grid cells', 'layers': doc.get('layers', []),
               'rooms': doc.get('procedural', {}).get('rooms', []),
               'recipe': doc.get('procedural', {}).get('recipe')}

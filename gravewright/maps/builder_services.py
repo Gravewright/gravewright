@@ -17,6 +17,7 @@ from gravewright.campaigns.models import Campaign
 from gravewright.journals.services import identifier, member
 
 from . import objects, services, tiling
+from .hexgrid import GRID_TYPES
 from .models import MapAsset, MapBuilderProject, Receipt, Scene, SceneNavigation, SceneObject, SceneState, Tile
 from .terrain_brush import clean_floor_brush, terrain_brush_cost
 from .element_names import clean_name, copy_name
@@ -495,7 +496,7 @@ def validate_imported_projects(campaign):
 
 def clean_document(raw, who, *, scene_id=None):
     """Normalize a finite, bounded, campaign-scoped document in grid cells."""
-    fields(raw, ("schemaVersion", "name", "columns", "rows", "cellSize", "background", "backgroundImage", "floors", "walls", "doors", "assets", "layers", "decorations", "lights", "particles", "shaders", "regions", "editingMode", "sceneGeometry", "procedural"), "map project")
+    fields(raw, ("schemaVersion", "name", "columns", "rows", "cellSize", "background", "backgroundImage", "floors", "walls", "doors", "assets", "layers", "decorations", "lights", "particles", "shaders", "regions", "editingMode", "gridType", "sceneGeometry", "procedural"), "map project")
     try:
         if len(json.dumps(raw, allow_nan=False)) > LIMITS["maxDocumentBytes"]:
             raise services.MapError("The map project is too large.")
@@ -520,6 +521,12 @@ def clean_document(raw, who, *, scene_id=None):
         if not expanded or raw["editingMode"] not in ("tiles", "paint"):
             raise services.MapError("Invalid map editing mode.")
         doc["editingMode"] = raw["editingMode"]
+    if "gridType" in raw:
+        if not expanded or raw["gridType"] not in GRID_TYPES:
+            raise services.MapError("Invalid grid type.")
+        # Square projects keep the form they had before hexagonal grids.
+        if raw["gridType"] != "square":
+            doc["gridType"] = raw["gridType"]
     if "sceneGeometry" in raw:
         geometry = raw["sceneGeometry"]
         fields(geometry, ("width", "height", "gridSize", "gridOffsetX", "gridOffsetY", "imageScale"), "imported scene geometry")
@@ -1371,9 +1378,11 @@ def update_target(source, who, payload, doc):
     external_regions = sum(str(row.pk) not in owned for row in presence_rows(scene))
     if external_regions + source_presence_count(doc) > MAX_REGIONS:
         raise services.MapError("The scene has too many presence regions.")
+    # Tokens and objects keep their pixels when only the shape of the cells changes.
+    before, after = scene_options(manifest.get("sourceDocument") or doc), scene_options(doc)
     changing_geometry = ((scene.width, scene.height) != canvas_size(doc)
                          or manifest.get("cellSize") != doc["cellSize"]
-                         or scene_options(manifest.get("sourceDocument") or doc) != scene_options(doc))
+                         or {**before, "gridType": None} != {**after, "gridType": None})
     if changing_geometry:
         env = SceneState.objects.filter(scene=scene).first()
         if (scene.tokens.exists() or scene.elements.exclude(pk__in=owned).exists()
@@ -1644,6 +1653,9 @@ def update(campaign_id, user_id, project_id, payload):
             if (initial_manifest.get("cellSize") != doc["cellSize"]
                     or scene_options(initial_manifest.get("sourceDocument") or doc) != scene_options(doc)):
                 options = scene_options(doc)
+                if initial_manifest.get("sourceDocument", {}).get("gridType") == doc.get("gridType"):
+                    # A grid type chosen in the scene stays until the project changes its own.
+                    options.pop("gridType")
                 if (initial_manifest.get("sourceDocument", {}).get("sceneGeometry")
                         and not doc.get("sceneGeometry")):
                     options.update(imageScale=1, gridOffsetX=0, gridOffsetY=0)

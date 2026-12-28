@@ -1,5 +1,6 @@
 /** Editable wall nodes; the workspace owns the document, camera and undo history. */
 import { clone, round, snapWallSegment } from './model.js';
+import { hexGrid, snapToHex } from './hex-tiles.js';
 import { wallNodes, moveWallNode, splitWall, extendWall, snapWallPoint } from './wall-edit.js';
 import { builderLimits } from './limits.js';
 
@@ -47,11 +48,13 @@ export function createWallControls({ getDocument, setDocument, getScale, getSnap
         const current = gesture;
         current.moved ||= distance(point, current.down) > 4 / getScale();
         if (!current.moved && !current.armed) return;
-        let next = getSnap() ? { x: Math.round(point.x), y: Math.round(point.y) } : { x: round(point.x), y: round(point.y) };
+        const hexes = getSnap() && hexGrid(current.before);
+        let next = hexes ? snapToHex(current.before, point, 'corner')
+            : getSnap() ? { x: Math.round(point.x), y: Math.round(point.y) } : { x: round(point.x), y: round(point.y) };
         if (current.action === 'extend') {
             const segment = snapWallSegment(current.before, current.node, point, { snap: getSnap() });
             next = { x: segment.x2, y: segment.y2 };
-            if (getSnap()) {
+            if (getSnap() && !hexes) {
                 if (Math.abs(point.x - current.node.x) >= Math.abs(point.y - current.node.y)) next.y = current.node.y;
                 else next.x = current.node.x;
             }

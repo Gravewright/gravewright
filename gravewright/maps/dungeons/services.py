@@ -220,7 +220,7 @@ def build(recipe, project_id, assets, labels, dimensions=None):
     if count > max_objects():
         raise DungeonError("The dungeon needs {count} objects; the limit is {limit}. Use a smaller map or fewer rooms.",
                            count=count, limit=max_objects())
-    if paint_cost(parts, recipe["cellSize"]) > paint_budget():
+    if not _paintable(parts, recipe):
         raise DungeonError("The generated map is too detailed. Use a smaller map or another seed.")
     report = {
         "type": recipe["type"], "variant": recipe["variant"], "seed": recipe["seed"], "columns": recipe["columns"],
@@ -251,7 +251,13 @@ def paint_budget():
 
 def _fits(parts, recipe):
     """Whether the document stays within the object limit and the builder's paint budget."""
-    return _count(parts) <= max_objects() and paint_cost(parts, recipe["cellSize"]) <= paint_budget()
+    return _count(parts) <= max_objects() and _paintable(parts, recipe)
+
+
+def _paintable(parts, recipe):
+    """Whether the builder accepts the painted area and the number of outline points."""
+    points = sum(len(ring) for row in parts["floors"] for kind in ("contours", "cuts") for ring in row.get("shape", {}).get(kind, []))
+    return paint_cost(parts, recipe["cellSize"]) <= paint_budget() and points <= BUILDER_LIMITS["maxFloorDocumentPoints"]
 
 
 def paint_cost(parts, cell):
@@ -322,6 +328,7 @@ def preview(campaign_id, user_id, payload):
         "doors": parts["doors"], "decorations": parts["decorations"], "lights": parts["lights"], "particles": [],
         "shaders": [],
         "regions": parts["regions"], "editingMode": "tiles",
+        **({"gridType": recipe["gridType"]} if "gridType" in recipe else {}),
     }
     document = clean_document(document, who)
     document["procedural"] = {"generator": dict(GENERATOR), "recipe": recipe, "rooms": parts["rooms"],

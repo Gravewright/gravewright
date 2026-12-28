@@ -1,5 +1,18 @@
-/** Measure wall artwork once, retaining only its visible bounds between renders. */
-export function createWallArtCache({ onReady, onError }) {
+/** Bounds of the pixels at least this opaque, or null when nothing shows. */
+export function visibleBounds(pixels, width, height, threshold) {
+    let left = width, top = height, right = -1, bottom = -1;
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+        if (pixels[(y * width + x) * 4 + 3] < threshold) continue;
+        left = Math.min(left, x); right = Math.max(right, x);
+        top = Math.min(top, y); bottom = Math.max(bottom, y);
+    }
+    return right < left ? null : { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
+}
+// Match the server's alpha threshold, excluding invisible export noise.
+const wallBounds = (pixels, width, height) => visibleBounds(pixels, width, height, 8) || { x: 0, y: 0, width, height };
+
+/** Measure artwork once, retaining only its bounds between renders. */
+export function createWallArtCache({ onReady, onError, measure = wallBounds }) {
     const entries = new Map();
     let disposed = false;
     return {
@@ -22,16 +35,7 @@ export function createWallArtCache({ onReady, onError }) {
                     const context = canvas.getContext('2d', { willReadFrequently: true });
                     context.drawImage(image, 0, 0);
                     const pixels = context.getImageData(0, 0, width, height).data;
-                    let left = width, top = height, right = -1, bottom = -1;
-                    // Match the server's alpha threshold, excluding invisible export noise.
-                    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
-                        if (pixels[(y * width + x) * 4 + 3] < 8) continue;
-                        left = Math.min(left, x); right = Math.max(right, x);
-                        top = Math.min(top, y); bottom = Math.max(bottom, y);
-                    }
-                    Object.assign(entry, { status: 'ready', width, height,
-                        bounds: right < left ? { x: 0, y: 0, width, height }
-                            : { x: left, y: top, width: right - left + 1, height: bottom - top + 1 } });
+                    Object.assign(entry, { status: 'ready', width, height, bounds: measure(pixels, width, height) });
                 } catch (error) {
                     entry.status = 'error'; onError(asset, error);
                 } finally {

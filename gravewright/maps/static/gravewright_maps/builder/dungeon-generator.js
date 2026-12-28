@@ -230,7 +230,8 @@ export function createDungeonGenerator({ root, state, t, locale, signal, isBusy,
         return { type: 'dungeon', variant: VARIANTS.dungeon[0][0], columns: Math.max(12, state.document.columns),
             rows: Math.max(12, state.document.rows), rooms: 8, loops: 1, doors: true, traps: false, algorithm: 'prim',
             lighting: 'sparse', backgroundColor: null, mechanisms: true, entrance: 'none', entranceStyle: 'path', waterPercent: null,
-            waterBanks: true, waterDepth: true, dryRoutes: false, waterCrossings: 'none', collection: state.libraryCollection || null, seed: randomSeed(), theme: {}, included: {}, ...restored };
+            waterBanks: true, waterDepth: true, dryRoutes: false, waterCrossings: 'none', collection: state.libraryCollection || null, seed: randomSeed(), theme: {}, included: {}, ...restored,
+            gridType: restored.gridType || state.document.gridType || 'square' };
     }
     function labels() {
         return Object.fromEntries(Object.entries(LABELS).map(([key, text]) => [key, t(text)]));
@@ -297,6 +298,7 @@ export function createDungeonGenerator({ root, state, t, locale, signal, isBusy,
             renderSlots();
         }, listen);
         field('algorithm').value = values.algorithm || 'prim';
+        field('gridType').value = values.gridType || 'square';
         field('themeBackground').checked = !values.backgroundColor;
         field('backgroundColor').value = values.backgroundColor || '#20242b';
         field('entrance').value = values.entrance || 'none';
@@ -383,6 +385,9 @@ export function createDungeonGenerator({ root, state, t, locale, signal, isBusy,
             field('mechanisms').disabled = kind !== 'puzzle' || !field('doors').checked || included.wall === false || working;
             field('loops').disabled = NO_LOOPS.includes(kind) || working;
             field('lighting').disabled = kind === 'world' || working;
+            // Rooms and streets follow square cells; only the world map has a hexagonal form.
+            modal.querySelector('[data-builder-dungeon-grid]').hidden = kind !== 'world';
+            field('gridType').disabled = kind !== 'world' || working;
             field('columns').min = field('rows').min = '12';
             modal.querySelector('[data-builder-dungeon-entrance]').hidden = OPEN_TYPES.includes(kind);
             field('entrance').disabled = OPEN_TYPES.includes(kind) || working || included.wall === false;
@@ -478,7 +483,7 @@ export function createDungeonGenerator({ root, state, t, locale, signal, isBusy,
                 waterBanks: field('waterBanks').checked, waterDepth: field('waterDepth').checked,
                 dryRoutes: hasWater && kind !== 'world' && field('dryRoutes').checked,
                 waterCrossings: !hasWater || kind === 'world' ? 'none' : field('waterCrossings').value,
-                lighting: field('lighting').value,
+                lighting: field('lighting').value, gridType: field('gridType').value,
                 backgroundColor: field('themeBackground').checked ? null : field('backgroundColor').value, seed: field('seed').value.trim(), theme: { ...theme },
                 included: { ...included } };
         }
@@ -614,6 +619,7 @@ export function createDungeonGenerator({ root, state, t, locale, signal, isBusy,
         const controls = controlsFor(values.type);
         if (!controls.rooms) delete recipe.rooms;
         if (!controls.loops) delete recipe.loops;
+        if (values.type !== 'world' || values.gridType === 'square') delete recipe.gridType;
         const { theme, omit } = recipeMaterials(values.type, values.variant, values.theme, included || {});
         return api('/dungeons/preview', {
             projectId: state.id, name: state.document.name, background: state.document.background,
