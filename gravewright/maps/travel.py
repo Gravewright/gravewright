@@ -3,7 +3,8 @@
 One token stands for the party on each map that uses travel (the scene setting
 ``travel``). A player draws a route and the GM decides: the token then walks it, for one
 travel turn or to its end, and the campaign's clock and log record it. The clock is the
-same on every map, so a day in the forest is a day on the continent.
+same on every map, so a day in the forest is a day on the continent. What the party meets
+on the way (encounters.py) reaches the GM alone.
 
 Crossing a cell costs what its region says, or its terrain (terrain.py), or one. A route
 costs the sum of the cells it enters; divided by the pace of the map, that is its length in
@@ -21,7 +22,7 @@ from django.db.models import F
 
 from gravewright.journals.services import identifier
 
-from . import exploration, fog, hexcrawl, hexgrid, terrain
+from . import encounters, exploration, fog, hexcrawl, hexgrid, terrain
 from .models import HexMap, HexRegion, HexTerrain, Travel, TravelClock, TravelEntry
 from .services import MapError, manage
 
@@ -163,7 +164,10 @@ def view(scene, who):
         result["tokenId"] = str(row.token) if row.token else None
         result["tokens"] = [{"id": str(token.pk), "name": token.actor.name}
                             for token in scene.tokens.select_related("actor").order_by("actor__name", "pk")]
-        result["terrains"] = _terrains(scene)
+        tables = encounters.tables(scene.campaign_id)
+        result["terrains"] = _terrains(scene, tables)
+        result.update(tables=encounters.listed(tables), table=str(row.table) if row.table in tables else None,
+                      chance=row.chance, checks=row.checks, stops=row.stops)
     return result
 
 
@@ -184,12 +188,13 @@ def _route(scene, who, row, cell):
     return {"cells": held["cells"], "by": name or "", "player": held["player"], "mine": held["userId"] == str(who.user_id)}
 
 
-def _terrains(scene):
+def _terrains(scene, tables):
     hexes = HexMap.objects.filter(scene=scene).first()
     held = hexes.terrain if hexes else {}
     count = {key: sum(last - first + 1 for _, first, last in runs) for key, runs in held.items()}
     rows = [{"id": str(row.pk), "name": row.name, "color": row.color, "cost": row.cost,
-             "imageId": str(row.image_id) if row.image_id else None, "cells": count[str(row.pk)]}
+             "imageId": str(row.image_id) if row.image_id else None, "cells": count[str(row.pk)],
+             "table": str(row.table) if row.table in tables else None, "chance": row.chance}
             for row in HexTerrain.objects.filter(campaign_id=scene.campaign_id, pk__in=held)]
     return sorted(rows, key=lambda row: (-row["cells"], row["name"]))
 
@@ -209,6 +214,7 @@ def _log(scene, who, clock, seen):
                  "place": names.get(cells[-1], "") if here and cells else ""}
         if gm:
             entry["map"] = row.scene.name if row.scene else ""
+            entry["encounters"] = [{key: met[key] for key in ("table", "name", "result")} for met in row.encounters]
         result.append(entry)
     return result
 
@@ -274,6 +280,15 @@ def configure(scene, who, row, p):
                 raise MapError("Token is not in this scene.", "not_found")
             row.token = token.pk
         row.route = {}
+    encounters.assign(row, who.campaign_id, p, none=False)
+    if "checks" in p:
+        if p["checks"] not in encounters.CHECKS:
+            raise MapError("Invalid encounter settings.")
+        row.checks = p["checks"]
+    if "stops" in p:
+        if type(p["stops"]) is not bool:
+            raise MapError("Invalid encounter settings.")
+        row.stops = p["stops"]
     if "enabled" in p:
         if type(p["enabled"]) is not bool:
             raise MapError("Invalid travel settings.")
@@ -294,12 +309,14 @@ def _hero(scene):
 
 
 def price(scene, who, row, p):
-    """Give a terrain its cost on every map of the campaign."""
+    """Give a terrain its cost and its encounters on every map of the campaign."""
     target = HexTerrain.objects.filter(campaign_id=who.campaign_id, pk=identifier(p.get("terrainId"))).first()
     if target is None:
         raise MapError("Terrain not found.", "not_found")
-    target.cost = hexcrawl.cost(p.get("cost"))
-    target.save(update_fields=["cost"])
+    if "cost" in p:
+        target.cost = hexcrawl.cost(p["cost"])
+    encounters.assign(target, who.campaign_id, p)
+    target.save(update_fields=["cost", "table", "chance"])
     _tick(who.campaign_id)
 
 
@@ -380,25 +397,29 @@ def go(scene, who, row, p):
     steps, spent = [cells[0]], 0
     turn = clock.elapsed * clock.turns
     room = (math.floor(turn + SLACK) + 1 - turn) * row.pace
+    checks = encounters.Checks(scene, who, row)
     for cell in cells[1:]:
         cost = prices.get(cell, 1)
         # One cell may take more than a whole turn; the party still gets there.
         if until == "turn" and len(steps) > 1 and spent + cost > room + SLACK:
             break
+        before = math.floor(turn + spent / row.pace + SLACK)
         steps.append(cell)
         spent += cost
+        if checks.happen(cell, 1 if row.checks == "cell" else math.floor(turn + spent / row.pace + SLACK) - before):
+            break
     size = _size(token)
     places = [_stand(scene, size, cell) for cell in steps[1:]]
     _walk(scene, who, token, places)
     days = spent / row.pace / clock.turns
-    _write(scene, who, clock, days, steps, spent)
+    _write(scene, who, clock, days, steps, spent, checks.found)
     left = cells[len(steps) - 1:]
     token = _token(scene, row)
     row.route = {}
     # Something on the way may have taken the party elsewhere.
     if len(left) > 1 and token and _cell(scene, token) == left[0]:
         _keep(scene, row, left, author, player)
-    return {"steps": len(steps) - 1}
+    return {"steps": len(steps) - 1, "encounters": checks.told}
 
 
 def _walk(scene, who, token, places):
@@ -411,9 +432,10 @@ def _walk(scene, who, token, places):
     scene.refresh_from_db()
 
 
-def _write(scene, who, clock, days, cells=(), cost=0):
+def _write(scene, who, clock, days, cells=(), cost=0, found=()):
     TravelEntry.objects.create(campaign_id=who.campaign_id, scene=scene, start=clock.elapsed, days=days, cost=cost,
-                               cells=[list(cell) for cell in cells], square=hexcrawl.square(scene))
+                               cells=[list(cell) for cell in cells], square=hexcrawl.square(scene),
+                               encounters=list(found))
     old = TravelEntry.objects.filter(campaign_id=who.campaign_id).values_list("pk", flat=True)[MAX_ENTRIES:]
     TravelEntry.objects.filter(pk__in=list(old)).delete()
     _tick(who.campaign_id, elapsed=round(clock.elapsed + days, 9))
@@ -424,9 +446,21 @@ def rest(scene, who, row, p):
     clock = _clock(who.campaign_id)
     if p.get("until") not in ("turn", "day"):
         raise MapError("Invalid travel command.")
-    parts = clock.turns if p["until"] == "turn" else 1
-    end = (math.floor(clock.elapsed * parts + SLACK) + 1) / parts
-    _write(scene, who, clock, end - clock.elapsed)
+    turn = math.floor(clock.elapsed * clock.turns + SLACK) + 1
+    last = turn if p["until"] == "turn" else (math.floor(clock.elapsed + SLACK) + 1) * clock.turns
+    checks, token = encounters.Checks(scene, who, row), _token(scene, row)
+    while not (token and checks.happen(_cell(scene, token), int(row.checks == "turn"))) and turn < last:
+        turn += 1
+    _write(scene, who, clock, turn / clock.turns - clock.elapsed, found=checks.found)
+    return {"encounters": checks.told}
+
+
+def meet(scene, who, row, p):
+    """Roll the encounters of the cell where the party stands, whatever its chance."""
+    token = _token(scene, row)
+    if token is None:
+        raise MapError("Choose the party's token.")
+    return {"encounters": [encounters.Checks(scene, who, row).roll(_cell(scene, token))]}
 
 
 def forget(scene, who, row, p):
@@ -437,7 +471,7 @@ def forget(scene, who, row, p):
 
 
 OPERATIONS = {"configure": configure, "terrain": price, "clock": adjust, "propose": propose, "cancel": cancel,
-              "go": go, "rest": rest, "forget": forget}
+              "go": go, "rest": rest, "encounter": meet, "forget": forget}
 
 
 # --- archives
@@ -449,6 +483,9 @@ def validate(record):
         _number(fields["pace"], .1, 1000, "Invalid movement per turn.")
         if fields["token"] is not None:
             identifier(fields["token"])
+        encounters.validate(fields)
+        if fields["checks"] not in encounters.CHECKS or type(fields["stops"]) is not bool:
+            raise MapError("Invalid encounter settings.")
         route = fields["route"]
         if route and (not isinstance(route, dict) or route.keys() != {"cells", "square", "userId", "player"}
                       or type(route["square"]) is not bool or type(route["player"]) is not bool
@@ -460,7 +497,8 @@ def validate(record):
     else:
         for key in ("start", "days", "cost"):
             _number(fields[key], 0, 1e9, "Invalid travel log.")
-        if type(fields["square"]) is not bool or fields["cells"] and not _pairs(fields["cells"]):
+        if (type(fields["square"]) is not bool or fields["cells"] and not _pairs(fields["cells"])
+                or not encounters.recorded(fields["encounters"])):
             raise MapError("Invalid travel log.")
 
 

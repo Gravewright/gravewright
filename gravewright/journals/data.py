@@ -328,6 +328,8 @@ def _normalize_roll_table_entry(raw: object, fallback_order: int) -> dict:
         "result": _markdown(raw.get("result")),
         "active": _bool(raw.get("active")) if "active" in raw else True,
         "drawn": _bool(raw.get("drawn")),
+        # Drawn by a roll that only the GM knows of; players still see it as available.
+        **({"drawnSecretly": True} if _bool(raw.get("drawn")) and _bool(raw.get("drawnSecretly")) else {}),
         "sortOrder": _int(raw.get("sortOrder"), fallback_order),
     }
 

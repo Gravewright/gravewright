@@ -2,7 +2,7 @@
 import { openFormModal } from '/static/gravewright_table/form-modal.js';
 import { openReference, pickReference } from '/static/gravewright_table/references.js';
 import { cellOf, encode, keyOf, pointValues } from './model.js';
-import { costInput, createWindow, icon, node } from './window.js';
+import { costInput, createWindow, encounterInput, icon, node } from './window.js';
 
 const COLORS = ['#c98b4c', '#6f9ad3', '#79b06a', '#b36fc0', '#d0c05a', '#c96565', '#5fb3ad', '#9a8f80'];
 
@@ -17,6 +17,8 @@ export function createHexPanel(ctx) {
     }, closed() { lifetime.abort(); } });
   const { button, small, field, heading, fail, clear, close, refresh, draw: render } = frame;
   const act = action => () => Promise.resolve().then(action).catch(fail);
+  /** Saves of one form in turn: each one needs the version that the one before it brought. */
+  const series = () => { let last = Promise.resolve(); return action => (last = last.catch(() => {}).then(action)); };
   const show = options => { if (ctx.tool) frame.open(options); };
 
   function slider(label, name, min, max, step, value, shown) {
@@ -81,8 +83,10 @@ export function createHexPanel(ctx) {
     modal.querySelector('[name=name]').maxLength = 120;
   }
   function regionForm(row) {
-    const save = values => run('region-update', { regionId: row.id, version: row.version, ...values }).then(({ region }) => {
-      Object.assign(row, { version: region.version, name: region.name, color: region.color, notes: region.notes, shown: region.shown, cost: region.cost });
+    const inTurn = series();
+    const save = values => inTurn(async () => {
+      const { region } = await run('region-update', { regionId: row.id, version: row.version, ...values });
+      Object.assign(row, { version: region.version, name: region.name, color: region.color, notes: region.notes, shown: region.shown, cost: region.cost, table: region.table, chance: region.chance });
       ctx.redraw();
     });
     const change = name => event => act(() => save({ [name]: event.target.value }))();
@@ -93,7 +97,9 @@ export function createHexPanel(ctx) {
           showing(row.shown, act(() => save({ shown: !row.shown }).then(render))))),
         field('Color', node('input', { type: 'color', name: 'region-color', value: row.color, onchange: change('color') }))),
       field('Notes', node('textarea', { name: 'region-notes', rows: 3, maxlength: 20000, value: row.notes, onchange: change('notes') })),
-      ctx.travel.enabled && field('Travel cost', costInput(row.cost, cost => act(() => save({ cost }).then(render))(), { name: 'region-cost', empty: t('By terrain'), blocked: t('Cannot be crossed') })),
+      ctx.travel.enabled && field('Travel cost', costInput(row.cost, cost => act(() => save({ cost }).then(refresh))(), { name: 'region-cost', empty: t('By terrain'), blocked: t('Cannot be crossed') })),
+      ctx.travel.enabled && node('div', { class: 'hex-panel__field' }, node('span', {}, t('Encounters')),
+        encounterInput(row, ctx.state.tables, values => act(() => save(values).then(refresh))(), { name: 'region', t, unset: t('By terrain') })),
       mapRow(row.layerId, { regionId: row.id }, row.name),
     ].filter(Boolean);
   }
@@ -153,16 +159,16 @@ export function createHexPanel(ctx) {
   function place(key, focusPoint) {
     const { state } = ctx, saved = state.places.get(key), { q, r } = cellOf(key);
     const draft = { version: saved?.version ?? 0, name: saved?.name ?? '', notes: saved?.notes ?? '', shown: saved?.shown ?? false, points: structuredClone(saved?.points ?? []) };
-    const points = node('div', { class: 'hex-points' });
+    const points = node('div', { class: 'hex-points' }), inTurn = series();
     /** A point needs a name before it can be saved. */
-    const save = act(async () => {
+    const save = act(() => inTurn(async () => {
       const { place: result } = await run('place-save', { q, r, version: draft.version, name: draft.name, notes: draft.notes, shown: draft.shown,
         points: draft.points.filter(point => point.name.trim()).map(pointValues) });
       if (result) { state.places.set(keyOf({ q, r }), result); draft.version = result.version; } else { state.places.delete(key); draft.version = 0; }
       const unnamed = draft.points.filter(point => !point.name.trim());
       draft.points = [...structuredClone(result?.points ?? []), ...unnamed];
       ctx.redraw(); list();
-    });
+    }));
     function list(focus) {
       const focused = points.contains(points.ownerDocument.activeElement) ? points.ownerDocument.activeElement.dataset.point : undefined;
       points.replaceChildren(...draft.points.map((point, index) => node('div', { class: 'hex-points__point' },

@@ -117,3 +117,12 @@ body[data-interface-mode=classic] .game-panel--hexes:not(.game-panel--minimized,
 .hex-panel .travel-log .travel-log__entry { display: grid; flex: 1; grid-template-columns: auto minmax(0, 1fr); justify-content: start; gap: var(--space-half) var(--space-2); min-width: 0; padding: var(--space-1) var(--space-2); text-align: start; }
 .travel-log__entry span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .travel-log__entry small { grid-column: 1 / -1; color: var(--text-muted); font-size: 12px; }
+.hex-encounter label { display: flex; flex: 0 0 76px; align-items: center; gap: var(--space-1); color: var(--text-muted); }
+.hex-panel .hex-encounter select { flex: 1; min-width: 0; }
+.travel-terrain { display: grid; gap: var(--space-1); }
+.travel-terrain + .travel-terrain { padding-top: var(--space-1); border-top: 1px solid var(--border); }
+.travel-met { display: flex; gap: var(--space-2); padding: var(--space-2); border-left: 2px solid var(--accent); background: var(--surface-field); overflow-wrap: anywhere; }
+.travel-met > svg { flex-shrink: 0; width: 18px; height: 18px; color: var(--accent); }
+.travel-met > div { display: grid; min-width: 0; }
+.travel-met small { color: var(--text-muted); font-size: 12px; }
+.travel-met p { max-height: 160px; overflow-y: auto; white-space: pre-line; }

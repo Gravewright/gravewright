@@ -15,7 +15,7 @@ from django.db.models import F
 from gravewright.journals import services as journals
 from gravewright.journals.services import identifier
 
-from . import exploration, hexgrid, layers
+from . import encounters, exploration, hexgrid, layers
 from .models import HexMap, HexPlace, HexRegion, Scene, Travel
 from .services import DEFAULTS, MapError, color, manage, title
 
@@ -113,19 +113,20 @@ def view(scene, who):
     places = list(HexPlace.objects.filter(scene=scene, square=squares).order_by("r", "q"))
     regions = list(HexRegion.objects.filter(scene=scene, square=squares))
     known = {str(pk) for pk in Scene.objects.filter(campaign_id=who.campaign_id).values_list("pk", flat=True)}
-    labels = _journals(places, who)
+    labels, tables = _journals(places, who), encounters.tables(who.campaign_id)
     return {
         "sceneId": str(scene.pk),
         "version": hexes.version if hexes else 0,
-        "regions": [_region(row) for row in regions],
+        "regions": [_region(row, tables) for row in regions],
+        "tables": encounters.listed(tables),
         "places": [_place(row, known, labels) for row in places],
     }
 
 
-def _region(row):
+def _region(row, tables):
     return {"id": str(row.pk), "name": row.name, "color": row.color, "notes": row.notes, "cells": row.cells,
             "layerId": str(row.layer_id) if row.layer_id else None, "shown": row.shown, "cost": row.cost,
-            "version": row.version}
+            "table": str(row.table) if row.table in tables else None, "chance": row.chance, "version": row.version}
 
 
 def _place(row, known, labels):
@@ -220,7 +221,7 @@ def region_create(scene, who, hexes, p):
                     square=square(scene))
     _take(scene, row, cells)
     row.save()
-    return {"region": _region(row)}
+    return {"region": _region(row, encounters.tables(who.campaign_id))}
 
 
 def region_update(scene, who, hexes, p):
@@ -236,9 +237,10 @@ def region_update(scene, who, hexes, p):
         row.shown = shown(p)
     if "cost" in p:
         row.cost = cost(p["cost"], none=True)
+    encounters.assign(row, who.campaign_id, p)
     row.version += 1
     row.save()
-    return {"region": _region(row)}
+    return {"region": _region(row, encounters.tables(who.campaign_id))}
 
 
 def region_cells(scene, who, hexes, p):
@@ -253,7 +255,7 @@ def region_cells(scene, who, hexes, p):
     _take(scene, row, added)
     row.cells = encode(cells)
     row.save()
-    return {"region": _region(row)}
+    return {"region": _region(row, encounters.tables(who.campaign_id))}
 
 
 def _take(scene, row, cells):
@@ -381,6 +383,7 @@ def validate_record(record):
         title(fields["name"], 60)
         color(fields["color"])
         cost(fields["cost"])
+        encounters.validate(fields)
     elif name == "hexmap":
         if not isinstance(fields["terrain"], dict) or len(fields["terrain"]) > MAX_TERRAINS:
             raise MapError("Invalid terrain.")
@@ -398,6 +401,7 @@ def validate_record(record):
         notes(fields["notes"])
         decode(fields["cells"])
         cost(fields.get("cost"), none=True)
+        encounters.validate(fields)
     elif name == "hexplace":
         text(fields["name"], 120, "Invalid cells.")
         notes(fields["notes"])

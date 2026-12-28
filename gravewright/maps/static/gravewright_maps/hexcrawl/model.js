@@ -118,6 +118,6 @@ export function createHexState(value) {
   const regionAt = new Map();
   const regions = new Map(value.regions.map(row => [row.id, { ...row, keys: new Set(decode(row.cells)) }]));
   for (const region of regions.values()) for (const key of region.keys) regionAt.set(key, region.id);
-  return { version: value.version, regions, regionAt,
+  return { version: value.version, regions, regionAt, tables: value.tables,
     places: new Map(value.places.map(row => [keyOf(row), row])) };
 }

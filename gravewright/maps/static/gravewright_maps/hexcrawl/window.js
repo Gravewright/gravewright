@@ -25,6 +25,19 @@ export function costInput(value, change, { name, empty = '', label, blocked: tit
       onclick: () => change(closed ? empty ? null : 1 : 0) }, icon('Prohibit')));
 }
 
+/** A roll table and its chance in percent. ``unset`` names where they come from when empty. */
+export function encounterInput(row, tables, change, { name, t, unset, own = true }) {
+  const table = node('select', { name: `${name}-table`, 'aria-label': t('Encounter table'), onchange: event => change({ table: event.target.value || null }) },
+    new Option(unset, ''), ...tables.map(({ id, title }) => new Option(title, id)));
+  table.value = row.table ?? '';
+  return node('div', { class: 'hex-panel__row hex-encounter' }, table,
+    node('label', { title: t('Encounter chance') }, node('input', { type: 'number', name: `${name}-chance`, 'aria-label': t('Encounter chance'), min: 0, max: 100, value: row.chance ?? '',
+      onchange: event => {
+        if (event.target.value === '' && !own) event.target.value = row.chance;
+        else change({ chance: event.target.value === '' ? null : Number(event.target.value) });
+      } }), '%'));
+}
+
 /** ``render(body)`` fills the window; new data waits while a field has the focus. */
 export function createWindow({ id, title, symbol, height, translator, detachWindow, render, closed }) {
   const { t } = translator;

@@ -142,6 +142,9 @@ def project(journal, who, clean):
         if clean['resultVisibility'] == 'gm' and not gm:
             # Entries, weights and what was drawn describe what the GM prepared.
             return {'roll_table': {'resultVisibility': 'gm'}}
+        if not gm:
+            for entry in clean['entries']:
+                if entry.pop('drawnSecretly', False): entry['drawn'] = False
         total = sum(e['weight'] for e in clean['entries'] if e['active'] and (clean['withReplacement'] or not e['drawn']))
         return {'roll_table': {**clean, 'totalWeight': total}}
     return {}
@@ -184,6 +187,11 @@ def clean_type(raw, clean, journal, who):
             # This editor receives no entries, so saving the title keeps them all.
             return existing
         clean['resultVisibility'] = existing['resultVisibility']
+        secret = {entry['id'] for entry in existing['entries'] if entry.get('drawnSecretly')}
+        for entry in clean['entries']:
+            # This editor was not told that the entry was drawn, so saving must not undo it.
+            entry.pop('drawnSecretly', None)
+            if entry['id'] in secret: entry.update(drawn=True, drawnSecretly=True)
     return clean
 
 
@@ -256,11 +264,16 @@ def apply(journal, who, action, payload):
             raise JournalError('Only the GM can roll or reset a table.')
         table = shapes.normalize_roll_table_data(journal.data)
         if action == 'reset':
-            for entry in table['entries']: entry['drawn'] = False
+            for entry in table['entries']:
+                entry['drawn'] = False
+                entry.pop('drawnSecretly', None)
         else:
             eligible = [e for e in table['entries'] if e['active'] and (table['withReplacement'] or not e['drawn'])]
             total = sum(e['weight'] for e in eligible)
-            if not total: raise JournalError('This table has no available entries.')
+            if not total: raise JournalError('This table has no available entries.', 'empty')
+            # A private roll reaches the GM alone, whatever the table does with its own.
+            private = payload.get('private') is True
+            visibility = 'gm' if private else table['resultVisibility']
             # Reuse the chat flood limit across sockets and roll types.
             locked = Membership.objects.select_for_update().get(pk=who.pk)
             try: consume_limit(locked)
@@ -270,10 +283,12 @@ def apply(journal, who, action, payload):
             for entry in eligible:
                 cursor -= entry['weight']
                 if cursor <= 0: break
-            if not table['withReplacement']: entry['drawn'] = True
+            if not table['withReplacement']:
+                entry['drawn'] = True
+                if private: entry['drawnSecretly'] = True
             roll = {'kind':'journal.roll_table', 'title':journal.title, 'journalId':str(journal.pk),
                     'entry':deepcopy(entry), 'ticket':ticket, 'totalWeight':total,
-                    'secret':table['resultVisibility']=='gm'}
+                    'secret':visibility=='gm'}
             expression = f'1d{total}'
             roll.update({'expression':expression, 'result':{'value':{'kind':'number','value':ticket},
                 'rolls':[{'sourceSpan':{'start':0,'end':len(expression)},
@@ -283,7 +298,7 @@ def apply(journal, who, action, payload):
             try: scene = scene_for(who, payload.get('mapId'), payload.get('block_id'))
             except AuthError: raise JournalError('Scene not found or access denied.') from None
             message = Message.objects.create(campaign_id=who.campaign_id, author_id=who.user_id, scene=scene,
-                author_name=who.user.name, request_id=uuid.uuid4(), text=f"{journal.title} — {entry['name']}: {entry['result']}", visibility=table['resultVisibility'], roll=roll)
+                author_name=who.user.name, request_id=uuid.uuid4(), text=f"{journal.title} — {entry['name']}: {entry['result']}", visibility=visibility, roll=roll)
             if roll['secret']:
                 Recipient.objects.bulk_create([Recipient(message=message, user_id=pk) for pk in Membership.objects.filter(
                     campaign_id=who.campaign_id, role='gm').values_list('user_id',flat=True)])

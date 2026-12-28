@@ -5,7 +5,7 @@ import { detachWindow } from '/static/gravewright_table/window-controls.js';
 import { cellUnder, decode, gridOf, inside, keyOf, middle, outline } from './model.js';
 import { projector, shape } from './labels.js';
 import { findRoute, MAX_ROUTE, measure, readCosts, rounded } from './travel-model.js';
-import { costInput, createWindow, node } from './window.js';
+import { costInput, createWindow, encounterInput, icon, node } from './window.js';
 
 export function travelWorkspace(surface, board, map, gm) {
   const translator = createTranslator(), t = translator.t, scope = new AbortController(), { signal } = scope;
@@ -18,7 +18,7 @@ export function travelWorkspace(surface, board, map, gm) {
   // What the board says, and what the server answered about it.
   let summary = { enabled: false }, state, costs = new Map(), known, grid = gridOf(map), received, active = false, closed = false;
   // The legs of the route being drawn; each one starts where the one before it ends.
-  let legs = [], entry, loading, frame = 0, pending = 0, queue = Promise.resolve(), configuring = false;
+  let legs = [], met = [], entry, loading, frame = 0, pending = 0, queue = Promise.resolve(), configuring = false;
 
   const party = () => state?.cell && { q: state.cell[0], r: state.cell[1] };
   const draft = () => legs.flatMap((leg, index) => index ? leg.slice(1) : leg);
@@ -43,13 +43,15 @@ export function travelWorkspace(surface, board, map, gm) {
   }
   /** Send one operation after the ones before it. Pressing twice must not travel twice. */
   async function run(op, data = {}) {
-    if (pending && ['go', 'propose', 'rest'].includes(op)) return;
+    if (pending && ['go', 'propose', 'rest', 'encounter'].includes(op)) return;
     pending++;
     const sent = queue.then(() => window.gravewrightRealtime.mapCommand('travel', { ...data, op, mapId: map.id }));
     queue = sent.catch(() => {});
     try {
-      await sent;
+      const result = await sent;
       panel.clear();
+      // What a walk or a rest met is in the log.
+      if (op === 'encounter') met = result.encounters; else if (['go', 'rest'].includes(op)) met = [];
       if (['go', 'propose'].includes(op)) legs = [];
       if (summary.enabled) void load();
     } catch (error) { panel.fail(error); if (summary.enabled) void load(); else panel.draw(); }
@@ -128,7 +130,7 @@ export function travelWorkspace(surface, board, map, gm) {
   // Window
 
   const panel = createWindow({ id: 'map-travel', title: t('Travel'), symbol: 'Steps', height: 640, translator, detachWindow, render(body) {
-    const rows = !summary.enabled ? gm ? [enable()] : [] : !state ? [] : [date(), ...journey(), ...log(), gm && settings()];
+    const rows = !summary.enabled ? gm ? [enable()] : [] : !state ? [] : [date(), ...encountered(met), ...journey(), gm && state.cell && state.tables.length > 0 && roll(), ...log(), gm && settings()];
     body.append(...rows.filter(Boolean));
   } });
   const { button, small, field, heading } = panel;
@@ -137,6 +139,9 @@ export function travelWorkspace(surface, board, map, gm) {
   const date = () => node('div', { class: 'hex-panel__row travel-date' }, node('strong', { 'data-date': true }, when(state)),
     gm && state.turns > 1 && button('Pass turn', () => run('rest', { until: 'turn' }), { 'data-rest': 'turn' }),
     gm && button('Pass day', () => run('rest', { until: 'day' }), { 'data-rest': 'day' }));
+  const encountered = found => found.map(({ table, name, result }) => node('div', { class: 'travel-met', 'data-met': true }, icon('Skull'),
+    node('div', { translate: 'no' }, node('small', {}, table), node('strong', {}, name), result && node('p', {}, result))));
+  const roll = () => button('Roll encounter', () => run('encounter'), { 'data-encounter': true }, 'Skull');
   /** Numbers of a route. With unknown cells they are the least it can take. */
   function figures({ cells, cost, days, unknown }) {
     const least = unknown ? '≥ ' : '';
@@ -166,6 +171,9 @@ export function travelWorkspace(surface, board, map, gm) {
     const token = node('select', { name: 'token', onchange: event => run('configure', { tokenId: event.target.value || null }) },
       new Option('', ''), ...state.tokens.map(row => new Option(row.name, row.id)));
     token.value = state.tokenId ?? '';
+    const checks = node('select', { name: 'checks', onchange: event => run('configure', { checks: event.target.value }) },
+      new Option(t('Each cell'), 'cell'), new Option(t('Each turn'), 'turn'));
+    checks.value = state.checks;
     return node('details', { class: 'travel-settings', open: configuring, ontoggle: event => { configuring = event.currentTarget.open; } },
       node('summary', {}, t('Settings')), node('div', {}, enable(), field('Party token', token),
       node('div', { class: 'travel-pair' },
@@ -173,14 +181,17 @@ export function travelWorkspace(surface, board, map, gm) {
         number('Turns per day', 'turns', state.turns, turns => run('clock', { turns }), { min: 1, max: 24 }),
         number('Day', 'day', state.day, day => run('clock', { day }), { min: 1, max: 1000000 }),
         state.turns > 1 && number('Turn', 'turn', state.turn, turn => run('clock', { turn }), { min: 1, max: state.turns })),
+      heading('Encounters'), encounterInput(state, state.tables, values => run('configure', values), { name: 'map', t, unset: t('No table'), own: false }),
+      field('Check', checks), panel.check('Stop at encounters', 'stops', state.stops, stops => run('configure', { stops })),
       ...state.terrains.length ? [heading('Terrain'), node('div', { class: 'travel-terrains' }, ...state.terrains.map(terrain))] : []));
   }
   function terrain(row) {
     const swatch = node('i', { 'aria-hidden': 'true' });
     swatch.style.backgroundColor = row.color;
     if (row.imageId) swatch.style.backgroundImage = `url(/game/map-assets/${row.imageId})`;
-    return node('div', { class: 'hex-panel__row', 'data-terrain': row.id }, swatch, node('span', { translate: 'no', title: row.name }, row.name),
-      costInput(row.cost, cost => run('terrain', { terrainId: row.id, cost }), { name: `cost-${row.id}`, label: t('Travel cost'), blocked: t('Cannot be crossed') }));
+    return node('div', { class: 'travel-terrain', 'data-terrain': row.id }, node('div', { class: 'hex-panel__row' }, swatch, node('span', { translate: 'no', title: row.name }, row.name),
+      costInput(row.cost, cost => run('terrain', { terrainId: row.id, cost }), { name: `cost-${row.id}`, label: t('Travel cost'), blocked: t('Cannot be crossed') })),
+    state.tables.length > 0 && encounterInput(row, state.tables, values => run('terrain', { terrainId: row.id, ...values }), { name: `terrain-${row.id}`, t, unset: t('By map') }));
   }
   function log() {
     if (!state.log.length) return [];
@@ -188,10 +199,11 @@ export function travelWorkspace(surface, board, map, gm) {
       const place = row.steps ? row.place || row.map : '', text = [node('strong', {}, when(row)), node('span', { translate: place ? 'no' : undefined }, place || (row.steps ? '' : t('Rest')))];
       const amount = state.turns > 1 ? t('Turns: {count}', { count: rounded(row.days * state.turns) }) : t('Days: {count}', { count: rounded(row.days) });
       const about = node('small', {}, row.steps ? `${t('Cells: {count}', { count: row.steps })} · ${amount}` : amount);
-      return node('div', { class: 'hex-panel__row' }, row.cells.length
+      const line = node('div', { class: 'hex-panel__row' }, row.cells.length
         ? node('button', { type: 'button', class: 'travel-log__entry', 'data-entry': row.id, 'aria-pressed': String(row.id === entry), onclick: () => { entry = row.id === entry ? undefined : row.id; panel.draw(); draw(); } }, ...text, about)
         : node('div', { class: 'travel-log__entry', 'data-entry': row.id }, ...text, about),
       gm && small('Remove from log', 'Trash', () => run('forget', { entryId: row.id })));
+      return row.encounters?.length ? node('div', {}, line, ...encountered(row.encounters)) : line;
     }))];
   }
 
@@ -209,6 +221,8 @@ export function travelWorkspace(surface, board, map, gm) {
   tool?.addEventListener('click', () => { if (active) panel.open(); }, { signal });
   window.addEventListener('gravewright:map-viewport', draw, { signal });
   window.addEventListener('gravewright:connected', () => { if (summary.enabled) void load(); }, { signal });
+  // Roll tables are journals.
+  if (gm) window.addEventListener('gravewright:journals', () => { if (summary.enabled && !pending) void load(); }, { signal });
 
   // In the classic interface both columns read as one panel, so they share the height.
   const rail = document.querySelector('.game-dock');

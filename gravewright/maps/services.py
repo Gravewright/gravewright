@@ -359,6 +359,8 @@ def _command(campaign_id, user_id, action, payload, rid):
             patch_scene = scene(payload.get('mapId'), who)
             patch_receipt = rows.receipt(payload)
         if receipt:
+            if action == 'travel' and who.role != 'gm' and receipt.result:
+                raise MapError('Only the GM can read what the party met.', 'forbidden')
             if shared_patch:
                 if receipt.result != patch_receipt:
                     raise MapError('The request identifier belongs to another operation.', 'conflict')

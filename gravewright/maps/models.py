@@ -246,6 +246,10 @@ class HexTerrain(models.Model):
     image = models.ForeignKey(MapAsset, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     # How many times harder than open ground; zero cannot be crossed.
     cost = models.FloatField(default=1)
+    # Its roll table of encounters and the chance of a check, in percent; null leaves what
+    # the map says. The table is a journal that may have been deleted since.
+    table = models.UUIDField(null=True, blank=True)
+    chance = models.PositiveSmallIntegerField(null=True, blank=True)
     version = models.PositiveIntegerField(default=1)
 
     class Meta:
@@ -283,6 +287,10 @@ class HexRegion(models.Model):
     shown = models.BooleanField(default=False)
     # Travel cost of its cells: null leaves the terrain's, zero cannot be crossed.
     cost = models.FloatField(null=True, blank=True)
+    # Its roll table of encounters and the chance of a check, in percent; null leaves what
+    # the terrain or the map say. The table is a journal that may have been deleted since.
+    table = models.UUIDField(null=True, blank=True)
+    chance = models.PositiveSmallIntegerField(null=True, blank=True)
     version = models.PositiveIntegerField(default=1)
 
     class Meta:
@@ -338,6 +346,12 @@ class Travel(models.Model):
     pace = models.FloatField(default=4)
     # The route waiting for the GM: cells from the party on, and who drew it.
     route = models.JSONField(default=dict, blank=True)
+    # Encounters (encounters.py): the table and the chance of cells without their own, what
+    # is checked, "cell" or "turn", and whether an encounter interrupts the journey.
+    table = models.UUIDField(null=True, blank=True)
+    chance = models.PositiveSmallIntegerField(default=20)
+    checks = models.CharField(max_length=4, default="cell")
+    stops = models.BooleanField(default=True)
     version = models.PositiveIntegerField(default=1)
 
 
@@ -366,6 +380,8 @@ class TravelEntry(models.Model):
     cells = models.JSONField(default=list)
     square = models.BooleanField(default=False)
     cost = models.FloatField(default=0)
+    # What the party met, for the GM alone: cell, table, name and result.
+    encounters = models.JSONField(default=list)
     created_at = models.DateTimeField(default=timezone.now)
 
     class Meta:

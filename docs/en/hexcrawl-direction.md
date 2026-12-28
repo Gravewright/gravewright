@@ -5,7 +5,7 @@
 ## Status and purpose
 
 This document records the agreed stages for hexagonal scenes and for exploring a
-region hex by hex. Every stage belongs to 0.5.x. Stages 1 to 6 are implemented; the
+region hex by hex. Every stage belongs to 0.5.x. Stages 1 to 7 are implemented; the
 others are planned.
 
 The application provides the map, the record of what was explored and the travel
@@ -37,7 +37,7 @@ and `tests/fixtures/hex-grid.json` checks both.
 | 4. Map contents | Regions, name, GM notes, points of interest, links to journals, quests and scenes, and maps inside maps | Implemented |
 | 5. Exploration | Unknown, sighted and explored cells, in one record shared by the party | Implemented |
 | 6. Travel | Party token, route cost and time, confirmed by the GM, with a travel log | Implemented |
-| 7. Encounters | Journal roll tables by terrain or region, with the result only for the GM | Planned |
+| 7. Encounters | Journal roll tables by terrain or region, with the result only for the GM | Implemented |
 | 8. Generation and systems | Automatic terrain, and a contract for system packages to add their travel rules | Planned |
 
 ## Tokens and distance
@@ -168,6 +168,28 @@ character's, and the GM may choose another.
   place appear only while the player may see those cells.
 - **Copies.** Travel is part of a campaign copy. A scene imported from a compendium brings
   the costs, but not the party, the date or the log.
+
+## Encounters
+
+While travel is on, the GM may give the map a journal roll table and a chance in percent
+(`gravewright/maps/encounters.py`).
+
+- **Where.** A region or a terrain may have its own table and its own chance. Each of the two
+  is looked up separately: the region's, then the terrain's, then the map's. A chance of zero
+  makes a place safe. A cell without any table has no encounters.
+- **When.** The map is checked on every cell entered or at the end of every travel turn. When
+  it is checked by turn, resting is checked as well.
+- **Interruption.** By default an encounter stops the party in that cell, and the rest of the
+  route waits. Otherwise a walk ends at its tenth encounter.
+- **By hand.** **Roll encounter** rolls for the cell where the party stands, whatever its
+  chance.
+- **The roll.** It is the table's own roll, with its weights and its entries already drawn. A
+  table that is exhausted or deleted gives no encounter on the way.
+- **Only for the GM.** The result goes to the GM's chat and travel log even when the table is
+  public. Players do not receive the encounter, the table, the chance or, in a table without
+  replacement, that an entry was drawn this way. They do see the party stop.
+- **Copies.** Encounters are part of a campaign copy. Rules about what an encounter is belong
+  to the system packages.
 
 ## Maps inside maps
 

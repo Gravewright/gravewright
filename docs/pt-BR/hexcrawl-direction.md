@@ -5,7 +5,7 @@
 ## Estado e objetivo
 
 Este documento registra as etapas combinadas para cenas hexagonais e para explorar uma
-região hexágono a hexágono. Todas as etapas pertencem à 0.5.x. As etapas 1 a 6 estão
+região hexágono a hexágono. Todas as etapas pertencem à 0.5.x. As etapas 1 a 7 estão
 implementadas; as outras estão planejadas.
 
 O aplicativo oferece o mapa, o registro do que foi explorado e as ferramentas de
@@ -37,7 +37,7 @@ superior esquerdo da caixa em volta do hexágono `(0, 0)`. `gravewright/maps/hex
 | 4. Conteúdo do mapa | Regiões, nome, notas do mestre, pontos de interesse, ligações com diários, missões e cenas, e mapas dentro de mapas | Implementada |
 | 5. Exploração | Células desconhecidas, avistadas e exploradas, em um registro único do grupo | Implementada |
 | 6. Viagem | Token do grupo, custo e tempo da rota, confirmados pelo mestre, com registro do percurso | Implementada |
-| 7. Encontros | Tabelas de rolagem dos diários por terreno ou região, com o resultado só para o mestre | Planejada |
+| 7. Encontros | Tabelas de rolagem dos diários por terreno ou região, com o resultado só para o mestre | Implementada |
 | 8. Geração e sistemas | Terreno automático e um contrato para os pacotes de sistema acrescentarem suas regras de viagem | Planejada |
 
 ## Tokens e distância
@@ -171,6 +171,28 @@ de jogador, e o mestre pode escolher outro.
   nome de um lugar só aparecem enquanto o jogador pode ver aquelas células.
 - **Cópias.** A viagem vai na cópia da campanha. Uma cena importada de um compêndio traz os
   custos, mas não o grupo, a data nem o registro.
+
+## Encontros
+
+Com a viagem ligada, o mestre pode dar ao mapa uma tabela de rolagem dos diários e uma
+chance em porcentagem (`gravewright/maps/encounters.py`).
+
+- **Onde.** Uma região ou um terreno pode ter a sua tabela e a sua chance. Cada uma das duas é
+  procurada em separado: a da região, depois a do terreno, depois a do mapa. Chance zero torna
+  o lugar seguro. Uma célula sem nenhuma tabela não tem encontros.
+- **Quando.** O mapa é verificado a cada célula em que o grupo entra ou no fim de cada turno
+  de viagem. Quando é por turno, o descanso também é verificado.
+- **Interrupção.** Por padrão, um encontro para o grupo naquela célula, e o resto da rota
+  espera. Sem isso, uma caminhada termina no décimo encontro.
+- **À mão.** **Rolar encontro** rola para a célula onde o grupo está, qualquer que seja a
+  chance.
+- **A rolagem.** É a da própria tabela, com os seus pesos e as entradas já sorteadas. Uma
+  tabela esgotada ou apagada não gera encontro no caminho.
+- **Só para o mestre.** O resultado vai para o chat e o registro de viagem do mestre, mesmo
+  quando a tabela é pública. O jogador não recebe o encontro, a tabela, a chance nem, em uma
+  tabela sem reposição, que uma entrada saiu desse modo. Ele vê o grupo parar.
+- **Cópias.** Os encontros vão na cópia da campanha. As regras sobre o que é um encontro
+  pertencem aos pacotes de sistema.
 
 ## Mapas dentro de mapas
 

@@ -81,18 +81,18 @@ class TravelRules(TravelScene):
         self.assertTrue(self.seen()["route"]["mine"])
         self.assertEqual(self.seen(self.master)["route"]["by"], self.player.name)
         self.refused("go", self.player, until="end")
-        self.assertEqual(self.run_travel("go", until="turn"), {"steps": 2})
+        self.assertEqual(self.run_travel("go", until="turn"), {"steps": 2, "encounters": []})
         self.assertEqual(tuple(self.seen()["cell"]), (4, 2))
         self.assertEqual(self.seen()["route"]["cells"], self.line(3, 4))
         self.assertEqual((self.seen()["day"], self.seen()["turn"]), (2, 1))
-        self.assertEqual(self.run_travel("go", until="end"), {"steps": 3})
+        self.assertEqual(self.run_travel("go", until="end")["steps"], 3)
         self.assertIsNone(self.seen()["route"])
         log = self.seen()["log"]
         self.assertEqual([(row["day"], row["steps"], row["cost"], row["days"]) for row in log], [(2, 3, 3, 1.5), (1, 2, 2, 1)])
         self.assertNotIn("map", log[0])
         self.assertEqual(self.seen(self.master)["log"][0]["map"], self.scene.name)
         # Half of a turn is left, so the next one stops at the next cell.
-        self.assertEqual(self.run_travel("go", cells=self.line(4, 7), until="turn"), {"steps": 1})
+        self.assertEqual(self.run_travel("go", cells=self.line(4, 7), until="turn")["steps"], 1)
 
     def test_the_token_really_moves(self):
         self.run_travel("go", cells=self.line(3), until="end")
@@ -295,12 +295,14 @@ class HorizontalTravel(TravelRules, TestCase):
 
 class ArchiveTests(SimpleTestCase):
     def test_impossible_records_are_refused(self):
-        good = {"travel": {"pace": 4, "token": None, "route": {}}, "travelclock": {"elapsed": 1.5, "turns": 2},
-                "travelentry": {"start": 0, "days": 1, "cost": 2, "square": False, "cells": [[0, 0], [1, 0]]}}
+        good = {"travel": {"pace": 4, "token": None, "route": {}, "table": None, "chance": 20, "checks": "cell", "stops": True}, "travelclock": {"elapsed": 1.5, "turns": 2},
+                "travelentry": {"start": 0, "days": 1, "cost": 2, "square": False, "cells": [[0, 0], [1, 0]],
+                                "encounters": [{"cell": [1, 0], "table": "Roads", "name": "Bandits", "result": ""}]}}
         for name, fields in good.items():
             travel.validate({"model": f"gravewright_maps.{name}", "fields": fields})
         for name, wrong in (("travel", {"pace": 0}), ("travel", {"token": "x"}), ("travel", {"route": {"cells": []}}), ("travel", {"route": [1]}),
                             ("travelclock", {"elapsed": -1}), ("travelclock", {"turns": 0}), ("travelentry", {"cells": [[0, 0]]}),
-                            ("travelentry", {"cells": [[0, "1"], [0, 1]]}), ("travelentry", {"days": float("inf")})):
+                            ("travelentry", {"cells": [[0, "1"], [0, 1]]}), ("travelentry", {"days": float("inf")}), ("travel", {"checks": "x"}), ("travel", {"chance": 101}),
+                            ("travel", {"table": "x"}), ("travelentry", {"encounters": [{"name": "Bandits"}]}), ("travelentry", {"encounters": {}})):
             with self.assertRaises(Exception, msg=wrong):
                 travel.validate({"model": f"gravewright_maps.{name}", "fields": {**good[name], **wrong}})
