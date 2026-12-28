@@ -33,7 +33,7 @@ def message(campaign_id, message_id):
 # first, then directories and the scene list, then dependent resources (audio and
 # combat last). `chat.history` is reloaded with the scene list it depends on.
 PROJECTIONS = (
-    'maps.layers', 'tokens', 'actors', 'journals', 'maps', 'chat.history',
+    'maps.layers', 'maps.hexes', 'tokens', 'actors', 'journals', 'maps', 'chat.history',
     'resources:items', 'resources:cards', 'resources:compendiums', 'resources:clocks',
     'resources:clues', 'resources:mindmaps', 'resources:audio', 'resources:combat',
 )
@@ -41,7 +41,7 @@ SHARED_RESOURCES = ('items', 'combat', 'cards', 'audio', 'compendiums')
 # Commits that change nothing beyond the projections they refresh. A recipient whose
 # projection stayed the same has nothing to read again. Any other commit may also change
 # data that modules read separately, such as an actor's sheet, and always notifies.
-STATE_ONLY = frozenset({('tokens', 'move'), ('tokens', 'teleport'), ('maps', 'objects')})
+STATE_ONLY = frozenset({('tokens', 'move'), ('tokens', 'teleport'), ('maps', 'objects'), ('maps', 'hexes')})
 PLAYBACK = frozenset({'play', 'pause', 'stop', 'seek', 'volume'})
 
 
@@ -96,8 +96,13 @@ def refreshes(campaign_id, resource, action, result):
     elif resource == 'maps':
         if action == 'objects':
             names = {'maps.layers', 'resources:audio'}
+        elif action == 'hexes':
+            # Only the GM is told (deliver_hexes); the scene list shows which map holds which.
+            names = {'maps.hexes', 'maps'} if result.get('layers') else {'maps.hexes'}
         else:
             names = {'maps', 'chat.history'}
+            if action in ('delete', 'folder-delete') or result.get('layers'):
+                names.add('maps.hexes')
             if action == 'update':
                 names |= {'maps.layers', 'resources:audio'}
     elif resource == 'journals':

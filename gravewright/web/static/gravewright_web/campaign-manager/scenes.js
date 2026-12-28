@@ -16,7 +16,7 @@ export function builderProjectUrl(campaignId, projectId) {
  * their requests retain permissions, revisions and the management lifetime.
  */
 export function mountManagedScenes({ root, api, transport, http, t, report,
-  selectedScene, onSelect, load = path => import(path) }) {
+  selectedScene, onSelect, arrange = maps => maps.map(map => ({ map, depth: 0 })), load = path => import(path) }) {
   const document = root.ownerDocument, scope = new AbortController();
   const signal = transport.signal ? AbortSignal.any([scope.signal, transport.signal]) : scope.signal;
   const campaignId = api.context?.tableId || root.dataset.tableId;
@@ -147,8 +147,9 @@ export function mountManagedScenes({ root, api, transport, http, t, report,
       host.append(element('p', 'campaign-manager__empty', t('No scenes yet.')));
       return;
     }
-    for (const scene of state.maps) {
+    for (const { map: scene, depth } of arrange(state.maps)) {
       const row = element('article', 'campaign-manager__row'); row.dataset.sceneId = scene.id;
+      if (depth) row.style.setProperty('--layer-depth', depth);
       const info = element('div', 'campaign-manager__row-info');
       const name = element('strong', '', scene.name); name.setAttribute('translate', 'no');
       info.append(name, element('small', '', `${t(scene.visibility === 'gm' ? 'GM only' : 'Players')} · ${scene.width} × ${scene.height}`));

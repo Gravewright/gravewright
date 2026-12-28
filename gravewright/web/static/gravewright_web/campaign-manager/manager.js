@@ -5,6 +5,7 @@ import { createTranslator } from '/static/gravewright_modules/i18n.js';
 import { mergePatch } from '/static/gravewright_web/vendor/datastar-1.0.3.js';
 import { sceneRestored, clearContent } from '/static/gravewright_table/content-state.js';
 import { openFormModal } from '/static/gravewright_table/form-modal.js';
+import { layerOrder } from '/static/gravewright_maps/map-layers.js';
 import { managementTransport } from './transport.js';
 import { mountManagedScenes } from './scenes.js';
 import { mountPreparation } from './preparation.js';
@@ -108,7 +109,7 @@ window.gravewrightMindMaps = window.gravewrightMindmaps = {
   async open(id, nodeId) { await selectSection('mindmaps'); return mindmapsWidget?.open(id, nodeId); },
   showDirectory() { return selectSection('mindmaps'); },
 };
-const scenes = mountManagedScenes({ root, api, transport, http, t, report,
+const scenes = mountManagedScenes({ arrange: layerOrder, root, api, transport, http, t, report,
   selectedScene: () => selectedScene, onSelect: id => selectScene(id) });
 // Opens a referenced document in its native manager editor.
 async function openDocument(ref) {

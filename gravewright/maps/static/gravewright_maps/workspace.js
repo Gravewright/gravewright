@@ -1,10 +1,11 @@
 import { openPermissions } from '/static/gravewright_table/permissions.js';
 import { detachWindow, restoreWindow } from '/static/gravewright_table/window-controls.js';
 import { mountModal } from '/static/gravewright_table/modal.js';
-import { mountFormTabs, modalText } from '/static/gravewright_table/form-modal.js';
+import { mountFormTabs, modalText, openFormModal } from '/static/gravewright_table/form-modal.js';
 import '/static/gravewright_table/realtime.js';
 import { initialContent, sceneRestored, afterContentReady } from '/static/gravewright_table/content-state.js';
 import { directoryView } from "./directory.js";
+import { canContain, layerPath, layersBelow, MAX_LAYERS } from "./map-layers.js";
 import { openUniversalVtt } from './universal-vtt.js';
 import { createSceneBuilder } from './scene-builder.js';
 import { HttpClient } from '/static/gravewright_modules/http-client.js';
@@ -26,7 +27,7 @@ const editWithBuilder = createSceneBuilder({ campaignId: campaign, signal: build
   },
 });
 const interchangeTranslator = createTranslator();
-const interchangeText = key => interchangeTranslator.t(key);
+const interchangeText = (key, values) => interchangeTranslator.t(key, values);
 const labels = JSON.parse(
   document.getElementById("map-text")?.textContent || "{}",
 );
@@ -84,6 +85,9 @@ const sceneText = {
   ready: interchangeText('Preloaded'),
   editBuilder: interchangeText('Edit with MapBuilder'),
   exportUniversal: interchangeText('Export Universal VTT'),
+  addLayer: interchangeText('Create map inside'),
+  moveLayer: interchangeText('Move into another map'),
+  detachLayer: interchangeText('Separate from the larger map'),
 };
 let preloadTask, preloadAbort, preloadGeneration = 0, preparing, prepared, preparedTimer;
 function cancelPreparation() {
@@ -117,6 +121,15 @@ async function prepare(map) {
   } catch (cause) { if (revision === preloadGeneration && cause.name !== 'AbortError') error(cause.message); }
   finally { if (revision === preloadGeneration) { preparing = undefined; tree(); } }
 }
+const layersKey = `gravewright.layers.${campaign}`;
+/** Whether the layers of a map are listed: the last choice, or the way to the current map. */
+const expandedLayers = (map) => {
+  try {
+    const saved = localStorage.getItem(layersKey + "." + map.id);
+    if (saved) return saved === "true";
+  } catch { /* Without storage only the current map opens its way. */ }
+  return Boolean(current) && layerPath(state.maps, current.id).slice(0, -1).some((row) => row.id === map.id);
+};
 const closedKey = `gravewright.directory.${campaign}.scenes`;
 const expandedFolder = (id) => {
   try {
@@ -209,21 +222,86 @@ function csrf() {
       .join("=") || ""
   );
 }
-function createScene(groupId = "") {
+/**
+ * Create a map inside another one. `opener` names the region or point that will open
+ * it; without one it only becomes a layer.
+ */
+function createLayer(parentId, { name, opener } = {}) {
+  const parent = state.maps.find(map => map.id === parentId);
+  if (!parent) return;
+  if (!opener && layerPath(state.maps, parentId).length >= MAX_LAYERS) { error(interchangeText('Maps support at most {count} layers.', { count: MAX_LAYERS })); return; }
+  createScene(parent.groupId || "", { parent, opener, name: name || "",
+    attach: mapId => opener ? command('hexes', { op: 'link', mapId: parentId, ...opener, sceneId: mapId }) : command('layer', { mapId, parentId }) });
+}
+/** Show a map that was just created, after it has its place among the others. */
+async function created(result, activate, layer) {
+  state.maps = state.maps.filter(map => map.id !== result.id).concat(layer ? { ...result, parentId: layer.parent.id } : result);
+  following = activate;
+  if (activate) state.activeMapId = result.id;
+  try { await layer?.attach(result.id); } finally { void navigate(result, false); }
+}
+const layerDefaults = layer => layer ? { name: layer.name, activate: false, gridType: layer.parent.gridType || 'square',
+  measureUnit: layer.parent.measureUnit || '' } : {};
+let dragged;
+/**
+ * Where the scene or folder being dragged would go: inside the map under the pointer, or
+ * in the folder around it. Nothing when it cannot go there or is already there.
+ */
+function dropPlace(root, event) {
+  if (!dragged || !event.dataTransfer.types.includes("application/x-gravewright-scene")) return;
+  const folder = event.target.closest("[data-map-folder]") || root, folderId = folder.dataset.mapFolder || "";
+  if (!dragged.mapId) return folderId === dragged.folderId ? undefined : { element: folder, folderId };
+  const map = state.maps.find((row) => row.id === dragged.mapId);
+  // The arrow and the space around the layers belong to the map that contains them.
+  const entry = event.target.closest(".game-directory__scene") || event.target.closest(".game-scene-map")?.querySelector(".game-directory__scene");
+  if (!map) return;
+  if (entry && state.is_gm) {
+    const parentId = entry.dataset.sceneId;
+    return parentId !== map.parentId && canContain(state.maps, parentId, map.id) ? { element: entry, parentId } : undefined;
+  }
+  return map.parentId || (map.groupId || "") !== folderId ? { element: folder, folderId } : undefined;
+}
+/** Choose the map that contains this one. */
+function chooseParent(map) {
+  const below = new Set(layersBelow(state.maps, map.id));
+  openFormModal(interchangeText('Move into another map'), [
+    { name: 'parent', label: interchangeText('Map'), required: true, value: map.parentId || '', options: [{ label: '', value: '' },
+      ...state.maps.filter(row => row.id !== map.id && !below.has(row)).map(row => ({ label: row.name, value: row.id }))] },
+  ], form => command('layer', { mapId: map.id, parentId: form.elements.parent.value }),
+  { key: 'map-layer', submitLabel: interchangeText('Move') });
+}
+function createScene(groupId = "", layer) {
   if (!state.is_gm) return;
   if (dialog?.close) dialog.close(); else dialog?.remove();
   const el = clone("create");
   dialog = el;
   el.querySelector("header button").onclick = () => el.close();
-  el.querySelector('[data-map-create="upload"]').onclick = () => upload(groupId);
-  el.querySelector('[data-map-create="empty"]').onclick = () => emptyMap(groupId);
+  el.querySelector('[data-map-create="upload"]').onclick = () => upload(groupId, layer);
+  el.querySelector('[data-map-create="empty"]').onclick = () => emptyMap(groupId, layer);
   el.querySelector('[data-map-create="uvtt"]').onclick = () => {
-    el.close(); dialog = openUniversalVtt({ campaignId: campaign, folderId: groupId, t: interchangeText });
+    el.close(); dialog = openUniversalVtt({ campaignId: campaign, folderId: groupId, t: interchangeText, name: layer?.name,
+      onImported: layer && (result => layer.attach(result.scene.id)) });
   };
   const builder = new URL(`/game/${campaign}/map-builder`, window.location.origin);
   if (groupId) builder.searchParams.set("folder", groupId);
-  el.querySelector('[data-map-create="builder"]').href = builder.href;
+  const link = el.querySelector('[data-map-create="builder"]');
+  link.href = builder.href;
+  if (layer) link.onclick = async event => {
+    event.preventDefault();
+    if (link.ariaBusy === 'true') return;
+    link.ariaBusy = 'true';
+    try { await buildLayer(layer); } catch (cause) { el.close(); error(cause.message); } finally { link.ariaBusy = 'false'; }
+  };
   mountModal(el);
+}
+/** Open a new Map Builder project whose scene will take its place inside the larger map. */
+async function buildLayer({ parent, opener, name }) {
+  const { newDocument } = await import('./builder/model.js'), project = crypto.randomUUID();
+  const document = newDocument(name || interchangeText('Untitled map'), { layerName: interchangeText('Layer 1') });
+  if (parent.gridType?.startsWith('hex-')) document.gridType = parent.gridType;
+  await builderHttp.post(`/api/containers/${campaign}/map-builder/projects/${project}`, { request_id: crypto.randomUUID(),
+    expected_version: 0, folder_id: parent.groupId || null, document, layer: { parentId: parent.id, ...opener } });
+  window.location.assign(`/game/${campaign}/map-builder?project=${project}`);
 }
 function activateSelected(map) {
   const el = form('activate', async el => {
@@ -254,21 +332,18 @@ function playerDot(player) {
   dot.title = player.name; dot.setAttribute('role', 'img'); dot.setAttribute('aria-label', player.name);
   return dot;
 }
-function emptyMap(groupId = "") {
+function emptyMap(groupId = "", layer) {
   let signature, requestId;
   const el = form("empty", async el => {
     const payload = values(el);
     const next = JSON.stringify(payload);
     if (next !== signature) { signature = next; requestId = crypto.randomUUID(); }
     const result = await builderHttp.post(`/api/containers/${campaign}/scene-empty`, { ...payload, requestId });
-    following = payload.activate;
-    state.maps = state.maps.filter(map => map.id !== result.id).concat(result);
-    if (payload.activate) state.activeMapId = result.id;
-    void navigate(result, false);
+    await created(result, payload.activate, layer);
   });
-  populate(el, { ...defaults, name: interchangeText('Empty map'), color: '#354b66', width: 1400, height: 1400, groupId });
+  populate(el, { ...defaults, name: interchangeText('Empty map'), color: '#354b66', width: 1400, height: 1400, ...layerDefaults(layer), groupId });
 }
-function upload(groupId = "") {
+function upload(groupId = "", layer) {
   const el = form(
     "upload",
     (form) =>
@@ -307,19 +382,13 @@ function upload(groupId = "") {
             reject(new Error(result.error || labels.mapFailed));
             return;
           }
-          following = data.activate;
-          state.maps = state.maps
-            .filter((m) => m.id !== result.id)
-            .concat(result);
-          if (data.activate) state.activeMapId = result.id;
-          void navigate(result, false);
-          resolve(result);
+          created(result, data.activate, layer).then(() => resolve(result), reject);
         };
         xhr.onerror = () => reject(new Error("Could not upload the map."));
         xhr.send(body);
       }),
   );
-  populate(el, { ...defaults, groupId });
+  populate(el, { ...defaults, ...layerDefaults(layer), groupId });
   const input = el.querySelector("input[type=file]"),
     button = el.querySelector("button[type=submit]");
   button.disabled = true;
@@ -465,6 +534,7 @@ function context(event, items) {
     [sceneText.preload]: 'DownloadSimple',
     [labels.editScene]: "PencilSimple",
     [sceneText.editBuilder]: "PencilSimple",
+    [sceneText.addLayer]: "Stack",
     [labels.removeScene]: "Trash",
   };
   for (const [label, action, hook] of items) {
@@ -566,7 +636,13 @@ function tree() {
     state.maps.map((m) => ({ ...m, folderId: m.groupId })),
     query,
   );
-  const maps = state.maps.filter((m) => view.visibleEntries.has(m.id)),
+  // A map and its layers count as one.
+  const counts = directoryView(state.folders.map((f) => ({ ...f, name: f.label })),
+    state.maps.filter((m) => !state.maps.some((other) => other.id === m.parentId)).map((m) => ({ ...m, folderId: m.groupId })), "").counts;
+  // A layer that matches the search brings the maps that contain it.
+  const shown = new Set(state.maps.filter((m) => view.visibleEntries.has(m.id))
+    .flatMap((m) => layerPath(state.maps, m.id).map((row) => row.id)));
+  const maps = state.maps.filter((m) => shown.has(m.id)),
     visible = view.visibleFolders;
   function draw(host, parent = "", depth = 0) {
     host.dataset.mapFolder = parent;
@@ -579,7 +655,7 @@ function tree() {
       el.style.setProperty("--folder-color", f.color);
       el.dataset.mapFolder = f.id;
       el.querySelector(".gw-folder__label").textContent = f.label;
-      el.querySelector(".gw-folder__count").textContent = view.counts.get(f.id);
+      el.querySelector(".gw-folder__count").textContent = counts.get(f.id);
       const toggle = el.querySelector(".gw-folder__toggle"),
         expanded = !!query || expandedFolder(f.id);
       toggle.setAttribute("aria-expanded", String(expanded));
@@ -592,11 +668,10 @@ function tree() {
         tree();
       };
       toggle.draggable = true;
-      toggle.ondragstart = (e) =>
-        e.dataTransfer.setData(
-          "application/x-gravewright-scene",
-          JSON.stringify({ folderId: f.id }),
-        );
+      toggle.ondragstart = (e) => {
+        dragged = { folderId: f.id };
+        e.dataTransfer.setData("application/x-gravewright-scene", JSON.stringify(dragged));
+      };
       const buttons = el.querySelectorAll(".gw-folder__actions button");
       buttons[0].title = labels.newScene;
       buttons[0].onclick = () => createScene(f.id);
@@ -616,10 +691,14 @@ function tree() {
     const list = document.createElement("div");
     list.className = "game-scene-list";
     host.append(list);
-    for (const map of maps.filter((m) => (m.groupId || "") === parent)) {
+    entries(list, maps.filter((m) => (m.groupId || "") === parent && !shown.has(m.parentId)));
+  }
+  function entries(list, rows) {
+    for (const map of rows) {
       const el = clone("entry");
       el.dataset.sceneId = map.id;
       el.onclick = () => navigate(map);
+      if (state.is_gm) el.onpointerenter = () => approach(map);
       el.querySelector("strong").textContent = map.name;
       el.querySelector("strong").title = map.name;
       const builderProjectId = state.is_gm ? map.builderProjectId : null;
@@ -648,11 +727,10 @@ function tree() {
       }
       el.classList.toggle("gw-folder-item--active", map.id === current?.id);
       el.draggable = true;
-      el.ondragstart = (e) =>
-        e.dataTransfer.setData(
-          "application/x-gravewright-scene",
-          JSON.stringify({ mapId: map.id }),
-        );
+      el.ondragstart = (e) => {
+        dragged = { mapId: map.id };
+        e.dataTransfer.setData("application/x-gravewright-scene", JSON.stringify(dragged));
+      };
       el.oncontextmenu = (e) =>
         context(e, [
           [
@@ -671,6 +749,11 @@ function tree() {
             try { return await editWithBuilder(map); }
             finally { button.disabled = false; button.removeAttribute('aria-busy'); }
           }, 'sceneBuilderEdit']] : []),
+          ...(state.is_gm ? [
+            [sceneText.addLayer, () => createLayer(map.id)],
+            [sceneText.moveLayer, () => chooseParent(map)],
+            ...(map.parentId ? [[sceneText.detachLayer, () => command('layer', { mapId: map.id, parentId: null })]] : []),
+          ] : []),
           ["Permissions", () => openPermissions('scenes', map.id)],
           [
             labels.removeScene,
@@ -689,24 +772,133 @@ function tree() {
           el.oncontextmenu(event);
         }
       };
-      list.append(el);
+      const layers = maps.filter((m) => m.parentId === map.id);
+      if (!layers.length) { list.append(el); continue; }
+      const box = document.createElement("div"), toggle = document.createElement("button"), open = !!query || expandedLayers(map);
+      box.className = "game-scene-map";
+      toggle.type = "button"; toggle.className = "game-scene-map__toggle"; toggle.dataset.mapLayers = map.id;
+      toggle.title = interchangeText('Map layers'); toggle.setAttribute("aria-label", `${interchangeText('Map layers')}: ${map.name}`);
+      toggle.setAttribute("aria-expanded", String(open));
+      toggle.append(mapIcon("CaretRight"));
+      toggle.onclick = () => {
+        try { localStorage.setItem(layersKey + "." + map.id, String(!open)); } catch { /* Kept as it is. */ }
+        tree();
+      };
+      box.append(toggle, el);
+      if (open) {
+        const inner = document.createElement("div"); inner.className = "game-scene-list";
+        entries(inner, layers); box.append(inner);
+      }
+      list.append(box);
     }
   }
   draw(root);
+  trail();
 }
-async function navigate(map, privateView = true) {
+const mapIcon = (name) => document.getElementById("map-icons").content.querySelector(`[data-map-icon="${name}"]`).firstElementChild.cloneNode(true);
+let deepest, trailed;
+/**
+ * The way from the largest map to the current one. After going up, the maps below stay
+ * in it, so that going back down takes one click. Each arrow lists the maps inside.
+ */
+function trail() {
+  const nav = document.querySelector("[data-map-trail]");
+  if (!nav) return;
+  if (!layerPath(state.maps, deepest).some((map) => map.id === current?.id)) deepest = current?.id;
+  const path = current && state.is_gm ? layerPath(state.maps, deepest) : [];
+  const inside = (map) => state.maps.filter((row) => row.parentId === map.id);
+  // Rebuilding only on a change keeps the focus and the hover.
+  const shown = JSON.stringify([current?.id, path.map((map) => [map.id, map.name, inside(map).length])]);
+  if (shown === trailed) return;
+  trailed = shown;
+  const focused = nav.contains(document.activeElement) ? document.activeElement.dataset.trailMap : undefined;
+  nav.hidden = path.length < 2 && !(path[0] && inside(path[0]).length);
+  nav.replaceChildren();
+  if (nav.hidden) return;
+  let below = false;
+  for (const map of path) {
+    const button = document.createElement("button"), text = document.createElement("span");
+    button.type = "button"; button.title = text.textContent = map.name; button.append(text);
+    button.dataset.trailMap = map.id; button.translate = false;
+    button.toggleAttribute("data-trail-below", below);
+    button.onclick = () => { if (map.id !== current?.id) void navigate(map); };
+    button.onpointerenter = button.onfocus = () => approach(map);
+    if (map.id === current.id) { button.setAttribute("aria-current", "page"); below = true; }
+    nav.append(button);
+    if (!inside(map).length) continue;
+    const arrow = document.createElement("button"), label = interchangeText('Maps inside {name}', { name: map.name });
+    arrow.type = "button"; arrow.title = label; arrow.setAttribute("aria-label", label); arrow.setAttribute("aria-haspopup", "menu");
+    arrow.dataset.trailLayers = map.id; arrow.append(mapIcon("CaretRight"));
+    arrow.onclick = (event) => {
+      const box = arrow.getBoundingClientRect(), rows = inside(map);
+      context({ currentTarget: arrow, clientX: box.left, clientY: box.bottom + 4, preventDefault() { event.preventDefault(); }, stopPropagation() { event.stopPropagation(); } },
+        rows.map((row) => [row.name, () => { if (row.id !== current?.id) return navigate(row); }]));
+      menu.querySelectorAll("button").forEach((item, index) => { item.onpointerenter = () => approach(rows[index]); });
+    };
+    nav.append(arrow);
+  }
+  if (focused) nav.querySelector(`[data-trail-map="${focused}"]`)?.focus();
+}
+// What was last fetched ahead of a click, and where the GM left each map.
+const early = new Map(), views = new Map();
+let moving, still;
+const viewOf = map => {
+  const left = views.get(map.id);
+  return left?.version === map.version ? left.view : map.initialView;
+};
+const readMap = async (map, path) => {
+  const response = await fetch(`/api/maps/${map.id}/${path}`, {cache: 'no-store'});
+  if (!response.ok) throw Error(labels.mapFailed);
+  return response.json();
+};
+/** Fetch a map that the pointer or the focus is on, so that opening it takes no wait. */
+function approach(map) {
+  if (!map || map.id === current?.id || performance.now() - early.get(map.id)?.at < 4000) return;
+  const entry = { at: performance.now(), manifest: readMap(map, 'manifest'), state: readMap(map, 'state') };
+  early.set(map.id, entry);
+  // Speculation may fail; opening the map reads it again.
+  entry.state.catch(() => early.delete(map.id));
+  Promise.all([entry.manifest, import('./vendor/board.js')]).then(([manifest, { preloadScene }]) => {
+    const frame = document.querySelector('.game-table__scene-frame');
+    return preloadScene(manifest, { width: frame.clientWidth, height: frame.clientHeight }, viewOf(map)).done;
+  }).catch(() => {});
+}
+/** Keep the picture of the map that is leaving until the next one is drawn. */
+function freeze() {
+  const surface = boardNode?.querySelector('.game-board__surface'), picture = board?.still();
+  if (!picture) return;
+  still?.remove();
+  still = document.createElement('div');
+  still.className = 'map-still'; still.inert = true; still.setAttribute('aria-hidden', 'true');
+  for (const child of surface.children) still.append(child.tagName === 'CANVAS' ? picture : child.cloneNode(true));
+}
+/** Going down a layer moves into the old picture, going up moves away from it. */
+async function reveal(from, to, at) {
+  const leaving = still;
+  if (!leaving) return;
+  await board?.settled();
+  if (leaving !== still) return;
+  still = undefined;
+  const down = from && layerPath(state.maps, to.id).some(map => map.id === from.id), up = from && layerPath(state.maps, from.id).some(map => map.id === to.id);
+  if (at) {
+    const box = leaving.getBoundingClientRect();
+    leaving.style.transformOrigin = `${at.x - box.left}px ${at.y - box.top}px`;
+  }
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  leaving.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: calm ? 'none' : down ? 'scale(1.6)' : up ? 'scale(.7)' : 'none' }],
+    { duration: 260, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {}).finally(() => leaving.remove());
+}
+async function navigate(map, privateView = true, at) {
   if (!panel) return;
   cancelPreparation();
   if (prepared?.id === map?.id) { prepared = undefined; clearTimeout(preparedTimer); }
-  if (privateView && state.is_gm) {
-    try {
-      await command("navigate", {
-        mapId: map?.id === state.activeMapId ? null : (map?.id || null),
-      });
-    } catch (cause) {
-      error(cause.message);
-      return;
-    }
+  const previous = { current, following }, asked = privateView && state.is_gm;
+  // The map is read while the server records the choice, and the trail answers at once.
+  const recorded = asked ? command("navigate", { mapId: map?.id === state.activeMapId ? null : (map?.id || null) }) : undefined;
+  if (asked) {
+    const choice = moving = { id: map?.id };
+    const done = () => { if (moving === choice) moving = undefined; };
+    recorded.then(done, done);
   }
   calibration?.();
   calibration = undefined;
@@ -717,6 +909,7 @@ async function navigate(map, privateView = true) {
   mergePatch({ _hasMap: !!map });
   tree();
   const version = ++generation;
+  try { if (!map) await recorded; } catch (cause) { error(cause.message); }
   if (!map) {
     sceneRestored();
     window.dispatchEvent(new CustomEvent("gravewright:module-scene"));
@@ -736,14 +929,17 @@ async function navigate(map, privateView = true) {
   }
   try {
     // Network reads and module loading are independent; avoid a startup waterfall.
-    const read = async path => {
-      const response = await fetch(`/api/maps/${map.id}/${path}`, {cache: 'no-store'});
-      if (!response.ok) throw Error(labels.mapFailed);
-      return response.json();
-    };
+    const ahead = early.get(map.id);
+    early.delete(map.id);
+    const read = performance.now() - ahead?.at < 4000 ? path => ahead[path].catch(() => readMap(map, path)) : path => readMap(map, path);
     const [manifest, layerState, {createBoard}, {createLayers}, {createTokens}] = await Promise.all([
       read('manifest'), read('state'), import('./vendor/board.js'), import('./layers.js'),
       import('/static/gravewright_tokens/workspace.js'),
+      recorded?.catch(cause => {
+        // The map on the screen is still the previous one.
+        if (version === generation) { ({ current, following } = previous); updateBuilderButton(); window.gravewrightRealtime.chatScope(current?.id); tree(); }
+        throw cause;
+      }),
     ]);
     if (version !== generation) return;
     const grid = {
@@ -762,7 +958,7 @@ async function navigate(map, privateView = true) {
       grid,
       state: layerState,
       label: state.is_gm ? map.name : interchangeText('Scene'),
-      initialView: map.initialView,
+      initialView: state.is_gm ? viewOf(map) : map.initialView,
       gm: state.is_gm,
       interactivePieces: false,
       tool: getPath("_tool"),
@@ -777,6 +973,9 @@ async function navigate(map, privateView = true) {
       window.dispatchEvent(new Event("gravewright:module-scene"));
       return;
     }
+    const leaving = state.maps.find(row => row.id === boardMapId);
+    if (leaving && board?.viewport()) views.set(leaving.id, { version: leaving.version, view: { ...board.viewport() } });
+    freeze();
     tokens?.destroy();
     tokens=undefined;
     layers?.destroy();
@@ -787,6 +986,7 @@ async function navigate(map, privateView = true) {
     boardMapId = undefined;
     boardNode?.remove();
     boardNode = clone("board");
+    if (still) boardNode.append(still);
     document.querySelector(".game-table__scene-frame").append(boardNode);
     show(document.querySelector(".game-table__empty-scene"), false);
     if (version !== generation) return;
@@ -820,7 +1020,9 @@ async function navigate(map, privateView = true) {
     window.gravewrightRealtime.mapLayers(map.id);
     sceneRestored();
     window.dispatchEvent(new Event("gravewright:module-scene"));
+    void reveal(leaving, map, at);
   } catch (cause) {
+    if (version === generation) { still?.remove(); still = undefined; }
     if (version === generation) { error(cause.message); sceneRestored(); }
   }
 }
@@ -841,18 +1043,31 @@ if (panel) {
   };
   panel.querySelector("input[type=search]").oninput = tree;
   const root = panel.querySelector("[data-map-tree]");
-  root.ondragover = (e) => e.preventDefault();
+  const aim = (place) => {
+    for (const el of root.parentElement.querySelectorAll("[data-scene-drop]")) if (el !== place?.element) delete el.dataset.sceneDrop;
+    if (place) place.element.dataset.sceneDrop = place.parentId ? "map" : "folder";
+  };
+  root.ondragover = (e) => {
+    const place = dropPlace(root, e);
+    aim(place);
+    if (!place) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = "move";
+  };
+  root.ondragleave = (e) => { if (!root.contains(e.relatedTarget)) aim(); };
+  root.ondragend = () => { dragged = undefined; aim(); };
   root.ondrop = async (e) => {
+    const place = dropPlace(root, e), data = dragged;
+    dragged = undefined; aim();
+    if (!place) return;
     e.preventDefault();
     try {
-      const data = JSON.parse(
-        e.dataTransfer.getData("application/x-gravewright-scene"),
-      );
-      const target =
-        e.target.closest("[data-map-folder]")?.dataset.mapFolder || "";
-      await command(data.mapId ? "move" : "folder-update", {
+      if (place.parentId) {
+        // The map that receives another one opens, so the result is in sight.
+        try { localStorage.setItem(layersKey + "." + place.parentId, "true"); } catch { /* It stays closed. */ }
+        await command("layer", { mapId: data.mapId, parentId: place.parentId });
+      } else await command(data.mapId ? "move" : "folder-update", {
         ...data,
-        ...(data.mapId ? { groupId: target } : { parentId: target }),
+        ...(data.mapId ? { groupId: place.folderId } : { parentId: place.folderId }),
       });
     } catch (cause) {
       error(cause.message);
@@ -893,6 +1108,15 @@ window.gravewrightMaps = {
   get board() {
     return board;
   },
+  /** The maps of the campaign, for the GM's tools. */
+  get scenes() {
+    return state.is_gm ? state.maps : [];
+  },
+  createLayer,
+  /** The map being dragged from the scene list, while it is dragged. */
+  get dragged() { return state.is_gm && state.maps.find(map => map.id === dragged?.mapId) || undefined; },
+  report(message) { error(message); },
+  approach(id) { approach(state.maps.find(map => map.id === id)); },
 };
 window.addEventListener("gravewright:map-ping", (event) => {
   const p = event.detail;
@@ -906,6 +1130,11 @@ window.addEventListener("gravewright:connected", () => {
 function receiveState(nextState) {
   if (!panel) return;
   state = nextState;
+  if (moving && state.is_gm) {
+    // This state may be older than the choice that is on its way to the server.
+    state.followingActiveMap = !moving.id || moving.id === state.activeMapId;
+    state.navigatingMapId = state.followingActiveMap ? null : moving.id;
+  }
   mergePatch({ _hasScenes: state.maps.length > 0 });
   following = state.followingActiveMap ?? true;
   const next = state.maps.find(
@@ -981,7 +1210,7 @@ window.addEventListener('gravewright:scene.viewport.ready', ({detail}) => {
 
 window.addEventListener('gravewright:open-scene', ({detail}) => {
   const map=state.maps.find(row=>row.id===detail.id);
-  if(map)void navigate(map);
+  if(map)void navigate(map,true,detail.at);
 });
 window.addEventListener('gravewright:locate-journal-marker', async ({detail}) => {
   try {

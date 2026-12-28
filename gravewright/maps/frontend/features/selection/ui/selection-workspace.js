@@ -62,7 +62,7 @@ export function createSelection(surface,board,map,gm,api,stateAPI,measurements){
  function select(keys){selected=keys;window.dispatchEvent(new CustomEvent('gravewright:mixed-selection',{detail:{ids:chosen().filter(o=>o.kind==='token').map(o=>o.id),mixed:mixed()}}));paint();}
  function cancel(){clearTimeout(timer);clearTimeout(pingTimer);cancelAnimationFrame(rangeFrame);rangeFrame=undefined;if(drag&&surface.hasPointerCapture(drag.id))surface.releasePointerCapture(drag.id);drag=undefined;preview=undefined;if(rangePreview){if(rangePreview.kind==='light')void board.update({state});rangePreview=undefined;}if(resizePreview){resizePreview=undefined;void previewBoardImage(board,state);}menu?.remove();menu=undefined;publish();}
  // Dedicated image controls own their gestures; capture listeners must let them through.
- const ignored=e=>e.target.closest('button,input,textarea,select,dialog,.gw-window,.directory-context-menu,.game-dock,.door-controls,.smart-image-controls,.image-workspace,.card-placement');
+ const ignored=e=>e.target.closest('button,input,textarea,select,dialog,.gw-window,.directory-context-menu,.game-dock,.hex-labels,.door-controls,.smart-image-controls,.image-workspace,.card-placement');
  function down(e){
   if(!active()||busy||e.button!==0||ignored(e))return;
   if(gm&&e.target.closest('[data-radius-resize]')){const o=chosen()[0];if(!['light','sound'].includes(o?.kind)||selected.length!==1)return;stop(e);cancel();const p=point(e);drag={id:e.pointerId,from:p,to:p,moving:true,source:{...o.data,kind:o.kind}};surface.setPointerCapture(e.pointerId);return;}

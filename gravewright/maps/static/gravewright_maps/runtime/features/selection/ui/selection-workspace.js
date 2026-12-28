@@ -111,7 +111,7 @@ function createSelection(surface, board, map, gm, api, stateAPI, measurements) {
     menu = void 0;
     publish();
   }
-  const ignored = (e) => e.target.closest("button,input,textarea,select,dialog,.gw-window,.directory-context-menu,.game-dock,.door-controls,.smart-image-controls,.image-workspace,.card-placement");
+  const ignored = (e) => e.target.closest("button,input,textarea,select,dialog,.gw-window,.directory-context-menu,.game-dock,.hex-labels,.door-controls,.smart-image-controls,.image-workspace,.card-placement");
   function down(e) {
     if (!active() || busy || e.button !== 0 || ignored(e)) return;
     if (gm && e.target.closest("[data-radius-resize]")) {

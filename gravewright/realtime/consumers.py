@@ -1219,6 +1219,8 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
                     await self.deliver_map_layers(notify)
                 if await self.sight_changed():
                     names |= {"tokens", "resources:combat"}
+            elif name == "maps.hexes":
+                await self.deliver_hexes()
             elif name == "tokens":
                 async with self.projection(name):
                     await self.deliver_tokens(event, notify)
@@ -1528,6 +1530,16 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
                 self.forget_projections("maps.layers")
                 self.map_layer_id = None
         await (notify or self.notify_api)('maps.layers', held, sent)
+
+    async def deliver_hexes(self):
+        """Tell the GM which version of the map's hexagons to read; nobody else learns of them."""
+        if self.member.role != "gm" or not getattr(self, "map_layer_id", None):
+            return
+        from gravewright.maps.models import HexMap
+        version = await db(HexMap.objects.filter(
+            scene_id=self.map_layer_id, scene__campaign_id=self.campaign_id
+        ).values_list("version", flat=True).first)()
+        await self.emit("maps.hexes", {"mapId": str(self.map_layer_id), "version": version or 0})
 
     async def room_maps(self, event):
         if await self.authorized():

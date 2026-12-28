@@ -2,7 +2,7 @@ import { mountModal } from '/static/gravewright_table/modal.js';
 import { HttpClient } from '/static/gravewright_modules/http-client.js';
 
 /** Interchange native geometry, optionally opening it as an editable Builder project. */
-export function openUniversalVtt({ campaignId, sceneId, folderId, builderEditable = false, t, onImported }) {
+export function openUniversalVtt({ campaignId, sceneId, folderId, builderEditable = false, name: suggested = '', t, onImported }) {
     if (!document.querySelector('link[data-uvtt-css]')) {
         const link = document.createElement('link'); link.rel = 'stylesheet'; link.dataset.uvttCss = '';
         link.href = new URL('./universal-vtt.css', import.meta.url).href; document.head.append(link);
@@ -24,6 +24,7 @@ export function openUniversalVtt({ campaignId, sceneId, folderId, builderEditabl
     const status = make('p', { role: 'status', 'data-uvtt-status': '' }), notes = make('ul', { 'data-uvtt-warnings': '' });
     const footer = make('footer'), action = make('button', { type: 'button', 'data-uvtt-submit': '' }, t(exporting ? 'Prepare export' : 'Import scene'));
     const name = make('input', { type: 'text', maxlength: '120', required: '', 'data-uvtt-name': '', translate: 'no' });
+    name.value = suggested;
     const file = make('input', { type: 'file', accept: '.uvtt,.dd2vtt,.df2vtt,application/json', required: '', 'data-uvtt-file': '' });
     if (!exporting) {
         const fileLabel = make('label'), nameLabel = make('label');

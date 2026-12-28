@@ -31,6 +31,8 @@ class Scene(models.Model):
     sound_version = models.PositiveIntegerField(default=1)
     block_id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
     folder = models.ForeignKey(Folder, null=True, blank=True, on_delete=models.SET_NULL)
+    # The map this one details. A map and its layers share one folder (layers.py).
+    parent = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="layers")
     name = models.CharField(max_length=120)
     visibility = models.CharField(
         max_length=8, default="players", choices=[("players", "Players"), ("gm", "GM")]
@@ -232,6 +234,74 @@ class AssetFolder(models.Model):
     name = models.CharField(max_length=80)
 
 
+class HexTerrain(models.Model):
+    """A kind of terrain painted on the hexagons of any map of the campaign."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    campaign = models.ForeignKey(
+        "gravewright_campaigns.Campaign", on_delete=models.CASCADE, related_name="+"
+    )
+    name = models.CharField(max_length=60)
+    color = models.CharField(max_length=7)
+    image = models.ForeignKey(MapAsset, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    # How many times harder than open ground; null cannot be crossed.
+    cost = models.FloatField(null=True, default=1)
+    version = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        ordering = ["name", "id"]
+
+
+class HexMap(models.Model):
+    """Terrain of one scene's hexagons, and the version of everything written on them.
+
+    ``terrain`` maps each terrain to runs of hexagons (hexcrawl.encode). Hexagons use the
+    axial coordinates of hexgrid.py, so they follow the grid when it is resized.
+    """
+    scene = models.OneToOneField(
+        Scene, related_name="hexes", primary_key=True, on_delete=models.CASCADE
+    )
+    terrain = models.JSONField(default=dict)
+    version = models.PositiveIntegerField(default=1)
+
+
+class HexRegion(models.Model):
+    """Named cells of a map that may open another map with their details.
+
+    ``square`` tells the cells of a square grid, (column, row), from hexagons. Each kind
+    is kept and hidden while the scene uses the other.
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    scene = models.ForeignKey(Scene, related_name="hex_regions", on_delete=models.CASCADE)
+    layer = models.ForeignKey(Scene, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    name = models.CharField(max_length=120)
+    color = models.CharField(max_length=7)
+    notes = models.TextField(blank=True, default="")
+    cells = models.JSONField(default=list)
+    square = models.BooleanField(default=False)
+    version = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        ordering = ["name", "id"]
+
+
+class HexPlace(models.Model):
+    """What the GM wrote about one cell; ``square`` as in HexRegion."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    scene = models.ForeignKey(Scene, related_name="hex_places", on_delete=models.CASCADE)
+    q = models.IntegerField()
+    r = models.IntegerField()
+    square = models.BooleanField(default=False)
+    name = models.CharField(max_length=120, blank=True, default="")
+    notes = models.TextField(blank=True, default="")
+    points = models.JSONField(default=list)
+    version = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["scene", "square", "q", "r"], name="map_unique_cell_place")
+        ]
+
+
 class MapBuilderProject(models.Model):
     """Editable cell-based source, kept separate from generated scene resources."""
 
@@ -244,6 +314,9 @@ class MapBuilderProject(models.Model):
     name = models.CharField(max_length=120)
     document = models.JSONField(default=dict)
     generation = models.JSONField(default=dict)
+    # The map that receives the scene, and the region or point that opens it, until the
+    # scene exists (gravewright/maps/layers.py).
+    layer = models.JSONField(default=dict, blank=True)
     version = models.PositiveIntegerField(default=1)
     updated_at = models.DateTimeField(auto_now=True)
     created_at = models.DateTimeField(auto_now_add=True)

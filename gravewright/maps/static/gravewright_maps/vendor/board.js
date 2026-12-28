@@ -563,7 +563,18 @@ function createBoard(element, options, emit) {
         applySceneLayers();
     }
   }
-  return { viewport, worldAt, followToken, cancelTokenFollow, drawingOverlay(active) {
+  function settled(limit = 900) {
+    const end = performance.now() + limit;
+    return new Promise((resolve) => {
+      const look = () => {
+        const drawn = ready && !loading && !tilesNeedSync && scheduler.size === 0;
+        if (drawn || disposed || performance.now() >= end) resolve();
+        else setTimeout(look, 16);
+      };
+      look();
+    });
+  }
+  return { viewport, worldAt, settled, still: () => ready ? board?.still?.() : void 0, followToken, cancelTokenFollow, drawingOverlay(active) {
     props.drawingOverlay = active;
     sceneLayers?.setDrawingOverlay(active);
   }, editingLayer(layer) {

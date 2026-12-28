@@ -5,7 +5,7 @@
 ## Estado e objetivo
 
 Este documento registra as etapas combinadas para cenas hexagonais e para explorar uma
-região hexágono a hexágono. Todas as etapas pertencem à 0.5.x. As etapas 1 a 3 estão
+região hexágono a hexágono. Todas as etapas pertencem à 0.5.x. As etapas 1 a 4 estão
 implementadas; as outras estão planejadas.
 
 O aplicativo oferece o mapa, o registro do que foi explorado e as ferramentas de
@@ -34,7 +34,7 @@ superior esquerdo da caixa em volta do hexágono `(0, 0)`. `gravewright/maps/hex
 | 1. Cena | Tipo de grade na criação e nas configurações, desenho, calibração sobre um mapa impresso | Implementada |
 | 2. Tokens e distância | Encaixe, teclado em seis direções, rotas e réguas contadas em hexágonos, tamanhos de token, alcance de portas, névoa manual por hexágono | Implementada |
 | 3. Map Builder | Projetos hexagonais e uma versão hexagonal do mapa-múndi procedural; masmorras continuam quadradas | Implementada |
-| 4. Conteúdo dos hexágonos | Terreno, nome, notas do mestre, pontos de interesse e ligações com diários, missões e cenas | Planejada |
+| 4. Conteúdo do mapa | Regiões, nome, notas do mestre, pontos de interesse, ligações com diários, missões e cenas, e mapas dentro de mapas | Implementada |
 | 5. Exploração | Hexágonos desconhecidos, avistados e explorados, em um registro único do grupo | Planejada |
 | 6. Viagem | Token do grupo, custo e tempo da rota, confirmados pelo mestre, com registro do percurso | Planejada |
 | 7. Encontros | Tabelas de rolagem dos diários por terreno ou região, com o resultado só para o mestre | Planejada |
@@ -83,8 +83,63 @@ envia só o terreno.
 
 Os controles estão no [guia do Map Builder](map-builder.md#projetos-hexagonais).
 
+## Conteúdo do mapa
+
+Em qualquer cena, o mestre tem uma segunda coluna de ferramentas ao lado da barra
+esquerda: desenhar região, pontos de interesse, criar um mapa dentro e mostrar ou esconder
+o conteúdo.
+
+- **Terreno.** É pintado no Map Builder e chega à cena na imagem dela. O servidor também
+  pode registrar um terreno com custo de viagem em cada hexágono (`HexTerrain` e
+  `HexMap`), mas nenhuma interface grava isso ainda; a etapa 6 decide como preencher.
+- **Regiões.** Um grupo de células com nome, cor, notas e um mapa. Uma célula
+  pertence a uma só região, e desenhar sobre outra a reduz.
+- **Células.** Cada hexágono ou quadrado pode ter nome, notas do mestre e até 20 pontos de
+  interesse, tudo aberto pela ferramenta de pontos de interesse. Um
+  ponto pode abrir um mapa e um diário ou missão. Uma célula sem nada escrito não é
+  guardada.
+- **Quem recebe.** Só o mestre. `GET /api/maps/<id>/hexes` responde 404 aos outros, e o
+  aviso `maps.hexes` não é enviado a eles. O que os jogadores veem é decidido na etapa 5.
+- **Armazenamento.** As células são guardadas e enviadas em faixas
+  `[r, primeiro q, último q]`. Na grade quadrada, `q` é a coluna e `r` é a linha, a partir
+  de 0. `gravewright/maps/hexcrawl.py` tem as regras, e
+  `gravewright_maps/hexcrawl/` tem a interface.
+- **Troca de grade.** O conteúdo continua ligado às coordenadas `(q, r)`. Quadrados
+  e hexágonos têm conteúdos separados (`square` em `HexRegion` e `HexPlace`): mudar o tipo
+  de grade esconde o do outro tipo, que volta junto com ele.
+
+## Mapas dentro de mapas
+
+Um mapa pode conter outros: um mundo, um continente, uma floresta, uma masmorra. Cada
+camada é uma cena, com tamanho, grade, tokens e névoa próprios, e qualquer tipo de grade.
+`Scene.parent` registra qual mapa a contém (`gravewright/maps/layers.py`).
+
+- **Lista de cenas.** Um mapa e suas camadas formam uma só entrada, que se expande. O
+  menu da cena, como a coluna de ferramentas, cria um mapa dentro dela; o menu também move a cena para outro mapa e a separa.
+- **Arrastar.** Na lista de cenas, um mapa solto sobre outro entra nele, e solto sobre uma
+  pasta ou na parte vazia da lista sai do mapa em que está. Solto no tabuleiro, vai para a
+  região sob o ponteiro, ou vira um ponto de interesse quando não há região ou ela já abre
+  um mapa. O que não pode receber o mapa não é marcado: ele mesmo, as camadas dele e o que
+  passaria do nível mais fundo.
+- **Tipos.** Uma camada pode ser um mapa vazio, uma imagem, um projeto do Map Builder ou
+  um arquivo Universal VTT. O projeto guarda o destino em `MapBuilderProject.layer`, e a
+  cena entra no mapa quando é gerada.
+- **Navegação.** Acima do mapa, o caminho vai do maior ao mais fundo já aberto, então
+  subir não perde o caminho de volta. Cada seta lista os mapas dentro do anterior a ela.
+  O nome de uma região abre o mapa dela.
+- **Troca.** O mapa anterior fica na tela até o próximo ser desenhado, e some aproximando
+  ao descer ou afastando ao subir. O mapa sob o ponteiro ou o foco é lido antes do
+  clique, e cada mapa volta ao enquadramento em que o mestre o deixou na visita.
+- **Ligação.** Ligar um mapa a uma região ou a um ponto faz dele uma camada, se ele ainda
+  não estiver dentro de outro. Duas regiões podem abrir o mesmo mapa.
+- **Limites.** Até 8 níveis, sem ciclos. As camadas ficam na mesma pasta; mover uma camada
+  para outra pasta a separa. Excluir um mapa passa as camadas dele para o mapa de cima.
+- **Jogadores.** `parentId` só existe no estado do mestre. Abrir uma camada não muda a
+  cena dos jogadores; ativá-la continua sendo uma ação do mestre.
+
 ## Limites atuais
 
+- Por mapa: 200 regiões e 5.000 células com anotações.
 - Trocar o tipo de grade de um projeto não converte o que já está desenhado.
 - Aplicar um mapa procedural quadrado em um projeto hexagonal deixa o projeto quadrado.
 - O Universal VTT só descreve grades quadradas. A exportação avisa que a grade hexagonal

@@ -255,6 +255,8 @@ function receive(event) {
     if(command){tableCommands.delete(payload.requestId);if(type==='resources.ack')command.resolve(payload.result);else command.reject(Object.assign(new Error(payload.message),{code:payload.code}));}
   } else if (type === 'maps.layers') {
     window.dispatchEvent(new CustomEvent('gravewright:map-layers',{detail:payload}));
+  } else if (type === 'maps.hexes') {
+    window.dispatchEvent(new CustomEvent('gravewright:map-hexes',{detail:payload}));
   } else if (type === 'maps.ping') {
     window.dispatchEvent(new CustomEvent('gravewright:map-ping',{detail:payload}));
   } else if (type === 'maps.cursor') {

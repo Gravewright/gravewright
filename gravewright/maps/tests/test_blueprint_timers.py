@@ -446,7 +446,6 @@ class TimerMigrationTests(TransactionTestCase):
         from gravewright.accounts.models import User
         from gravewright.campaigns.models import Campaign
         from gravewright.maps.blueprint_delays import semantic_hash
-        from gravewright.maps.models import Scene
 
         previous = ("gravewright_maps", "0011_automationdelay")
         current = ("gravewright_maps", "0012_automationdelay_timer")
@@ -456,15 +455,17 @@ class TimerMigrationTests(TransactionTestCase):
         latest = executor.loader.graph.leaf_nodes()
         executor.migrate([previous])
         try:
-            old_model = executor.loader.project_state([previous]).apps.get_model("gravewright_maps", "AutomationDelay")
+            old_apps = executor.loader.project_state([previous]).apps
+            old_model = old_apps.get_model("gravewright_maps", "AutomationDelay")
             gm = User.objects.create_user("timer-migration@example.test", "synthetic-password", name="GM")
             campaign = Campaign.objects.create(owner=gm, name="Timer migration")
             Membership.objects.create(campaign=campaign, user=gm, role="gm")
-            scene = Scene.objects.create(campaign=campaign, name="Existing wait", width=100, height=100)
+            # Later migrations added columns to scenes, so the old schema needs its own model.
+            scene = old_apps.get_model("gravewright_maps", "Scene").objects.create(campaign_id=campaign.pk, name="Existing wait", width=100, height=100)
             raw = delay_fixtures.waiting()
             historical_data = objects.wall({"x1": 0, "y1": 0, "x2": 100, "y2": 0, "kind": "door"})
             historical_data["blueprint"] = raw
-            obj = SceneObject.objects.create(scene=scene, kind="walls", data=historical_data)
+            obj = SceneObject.objects.create(scene_id=scene.pk, kind="walls", data=historical_data)
             first = evaluate_graph(raw, EVENT, "closed")
             job = old_model.objects.create(scene_id=scene.pk, element_id=obj.pk, user_id=gm.pk, role="gm",
                 chain_id=uuid.uuid4(), request_id=uuid.uuid4(), event=EVENT, node_id="wait", seconds=3,

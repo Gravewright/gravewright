@@ -4,7 +4,8 @@ import re
 from .assets import identifiers
 
 CHILDREN = {
-    'gravewright_maps.scene': {'gravewright_maps.tile','gravewright_maps.scenestate','gravewright_maps.sceneobject','gravewright_maps.mapbuilderproject','gravewright_tokens.token'},
+    'gravewright_maps.scene': {'gravewright_maps.tile','gravewright_maps.scenestate','gravewright_maps.sceneobject','gravewright_maps.mapbuilderproject','gravewright_tokens.token',
+                              'gravewright_maps.hexmap','gravewright_maps.hexregion','gravewright_maps.hexplace','gravewright_maps.scene'},
     'gravewright_actors.actor': {'gravewright_actors.asset'},
     'gravewright_journals.journal': {'gravewright_journals.asset','gravewright_journals.boardentry'},
     'gravewright_cards.deck': {'gravewright_cards.card'},
@@ -26,10 +27,15 @@ def select(rows, root):
         for field in model._meta.fields:
             if not field.is_relation or field.related_model._meta.label_lower in {'gravewright_accounts.user','gravewright_campaigns.campaign'}:
                 continue
+            # A map brings the layers below it, never the map that contains it.
+            if row['model']=='gravewright_maps.scene' and field.name=='parent':
+                continue
             value = row['pk'] if field.primary_key else row['fields'].get(field.name)
             if value is not None:
                 pending.append((field.related_model._meta.label_lower,str(value)))
         references=identifiers(row['fields'])
+        if row['model']=='gravewright_maps.hexmap':
+            references|=set(row['fields']['terrain'])
         references|={match for value in list(references) for match in re.findall(r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}',value)}
         for value in references:
             if value in by_id and not by_id[value][0].startswith('gravewright_compendiums.'):

@@ -224,6 +224,9 @@ def state(campaign_id, user_id):
         projected = view(row)
         projected.pop("builderProjectId", None)
         projected["name"] = shown_name(row, who)
+        if who.role == "gm":
+            # Players must not learn that a map belongs to a larger one, nor to which.
+            projected["parentId"] = str(row.parent_id) if row.parent_id else None
         if row.pk in builder_projects:
             projected["builderProjectId"] = builder_projects[row.pk]
         projected_maps.append(projected)
@@ -376,6 +379,9 @@ def apply(who, action, p):
         return object_command(
             row, who, p.get("area"), p.get("action"), p.get("data", {})
         )
+    if action == "hexes":
+        from .hexcrawl import apply as hex_command
+        return hex_command(scene(p.get("mapId"), who, write=True), who, p)
     if action.startswith("folder-"):
         if action == "folder-create":
             target = folder(p.get("parentId"), who)
@@ -418,6 +424,8 @@ def apply(who, action, p):
                             break
                         ids |= children
                     Scene.objects.filter(folder_id__in=ids).delete()
+                    from .hexcrawl import touch
+                    touch(who.campaign_id)
                     Folder.objects.filter(pk__in=ids).delete()
                 else:
                     Folder.objects.filter(parent=row).update(parent=row.parent)
@@ -428,6 +436,7 @@ def apply(who, action, p):
                 raise MapError("Unknown folder command.")
         return {"folderId": str(row.pk)}
     row = scene(p.get("mapId"), who, write=True)
+    from . import layers
     if action == "activate":
         from .audience import assign, broadcast
         if 'playerIds' in p:
@@ -463,7 +472,9 @@ def apply(who, action, p):
                 raise MapError("Invalid visibility.")
             row.visibility = raw["visibility"]
         if "groupId" in raw:
-            row.folder = folder(raw["groupId"], who)
+            target = folder(raw["groupId"], who)
+            if target != row.folder:
+                layers.move(row, target)
         previous_grid = tuple(row.settings.get(key, DEFAULTS[key]) for key in ("gridSize", "gridOffsetX", "gridOffsetY", "imageScale"))
         row.settings = settings(raw, row.settings)
         row.version += 1
@@ -472,11 +483,14 @@ def apply(who, action, p):
             from .regions import rebaseline
             rebaseline(row)
     elif action == "move":
-        row.folder = folder(p.get("groupId"), who)
-        row.version += 1
-        row.save()
+        layers.move(row, folder(p.get("groupId"), who))
+    elif action == "layer":
+        layers.place(row, scene(p["parentId"], who, write=True) if p.get("parentId") is not None else None)
     elif action == "delete":
-        row.delete()
+        from .hexcrawl import touch
+        layers.remove(row)
+        # Regions and points of interest of other maps no longer open this one.
+        touch(who.campaign_id)
         return {}
     else:
         raise MapError("Unknown scene command.")

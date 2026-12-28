@@ -113,6 +113,16 @@ export class PixiBoardRenderer {
     viewport() {
         return { x: this.#world.x, y: this.#world.y, scale: this.#world.scale.x };
     }
+    /** A copy of what is on the canvas, which survives this renderer. */
+    still() {
+        if (this.#destroyed) return undefined;
+        // The buffer is only readable in the task that drew it.
+        this.#application.render();
+        const { canvas } = this.#application, copy = document.createElement("canvas");
+        copy.width = canvas.width; copy.height = canvas.height;
+        copy.getContext("2d").drawImage(canvas, 0, 0);
+        return copy;
+    }
     /** Internal scene effects reuse the board's GPU without exposing it through the SDK. */
     renderToTexture(container, target) {
         if (this.#destroyed) return;

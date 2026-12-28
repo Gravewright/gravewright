@@ -930,7 +930,7 @@ def record(campaign_id, user_id, request_id, digest, response):
 
 
 def save(campaign_id, user_id, project_id, payload):
-    fields(payload, ("request_id", "expected_version", "folder_id", "document"), "map project command")
+    fields(payload, ("request_id", "expected_version", "folder_id", "document", "layer"), "map project command")
     project_id, request_id = identifier(project_id), identifier(payload.get("request_id"))
     digest = fingerprint("save", project_id, payload)
     with transaction.atomic():
@@ -948,6 +948,9 @@ def save(campaign_id, user_id, project_id, payload):
         target = services.folder(payload.get("folder_id"), who)
         if row is None:
             row = MapBuilderProject(id=project_id, campaign=who.campaign)
+            if payload.get("layer") is not None:
+                from .layers import destination
+                row.layer = destination(payload["layer"], who)
         else:
             # Delivery-one projects have no stored ownership record. Capture
             # proven native IDs before replacing their original source document.
@@ -1466,11 +1469,16 @@ def generate(campaign_id, user_id, project_id, payload):
             SceneNavigation.objects.update_or_create(membership=who, defaults={"scene": scene})
             source.scene = scene
             source.generation = generation_manifest(scene, doc, generated)
-            source.save(update_fields=["scene", "generation"])
+            target, source.layer = source.layer, {}
+            source.save(update_fields=["scene", "generation", "layer"])
+            if target:
+                from .layers import attach
+                attach(scene, target, who)
             response = {"project": view(source, who), "scene": services.view(scene)}
             record(campaign_id, user_id, request_id, digest, response)
             from gravewright.realtime.dispatch import changed
-            changed(campaign_id, user_id, "maps", "builder-generate", request_id, {"map": response["scene"]})
+            changed(campaign_id, user_id, "maps", "builder-generate", request_id,
+                    {"map": response["scene"], "layers": bool(target)})
         stored.clear()
         return response
     finally:

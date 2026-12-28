@@ -1,7 +1,7 @@
 /* Shared optical sizing for tabletop controls. Source SVGs remain unmodified. */
 :root { --table-icon-size:22px; --table-tool-icon-size:24px; }
-.game-dock { --table-icon-size:var(--table-tool-icon-size); }
-:is(.game-menubar,.game-dock,.classic-sidebar__bar,.classic-panel-menu) button svg[data-ui-icon],
+:is(.game-dock,.hex-tools) { --table-icon-size:var(--table-tool-icon-size); }
+:is(.game-menubar,.game-dock,.hex-tools,.classic-sidebar__bar,.classic-panel-menu) button svg[data-ui-icon],
 :is(.classic-tools-toggle,.classic-restore,.game-dice-tray > button) svg[data-ui-icon] {
     width:var(--table-icon-size);
     height:var(--table-icon-size);
@@ -26,14 +26,17 @@ svg[data-ui-icon="Cursor"] { --table-icon-optical-scale:1.133; }
 svg[data-ui-icon="Door"] { --table-icon-optical-scale:0.971; }
 svg[data-ui-icon="DotsThree"] { --table-icon-optical-scale:1.360; }
 svg[data-ui-icon="Eye"] { --table-icon-optical-scale:0.907; }
+svg[data-ui-icon="EyeSlash"] { --table-icon-optical-scale:0.907; }
 svg[data-ui-icon="FolderOpen"] { --table-icon-optical-scale:0.971; }
 svg[data-ui-icon="Gear"] { --table-icon-optical-scale:1.040; }
 svg[data-ui-icon="GridFour"] { --table-icon-optical-scale:1.236; }
 svg[data-ui-icon="Images"] { --table-icon-optical-scale:1.046; }
 svg[data-ui-icon="Lightbulb"] { --table-icon-optical-scale:0.971; }
 svg[data-ui-icon="MagicWand"] { --table-icon-optical-scale:1.007; }
+svg[data-ui-icon="MapPin"] { --table-icon-optical-scale:0.971; }
 svg[data-ui-icon="MaskHappy"] { --table-icon-optical-scale:1.046; }
 svg[data-ui-icon="PencilSimple"] { --table-icon-optical-scale:1.088; }
+svg[data-ui-icon="Polygon"] { --table-icon-optical-scale:0.938; }
 svg[data-ui-icon="RpgCards"] { --table-icon-optical-scale:1.080; }
 svg[data-ui-icon="RpgCombat"] { --table-icon-optical-scale:0.922; }
 svg[data-ui-icon="RpgDice"] { --table-icon-optical-scale:0.923; }
@@ -43,6 +46,7 @@ svg[data-ui-icon="RpgMap"] { --table-icon-optical-scale:0.982; }
 svg[data-ui-icon="Ruler"] { --table-icon-optical-scale:0.971; }
 svg[data-ui-icon="Sparkle"] { --table-icon-optical-scale:0.938; }
 svg[data-ui-icon="SpeakerSlash"] { --table-icon-optical-scale:0.938; }
+svg[data-ui-icon="Stack"] { --table-icon-optical-scale:0.971; }
 svg[data-ui-icon="SunHorizon"] { --table-icon-optical-scale:0.907; }
 svg[data-ui-icon="Trash"] { --table-icon-optical-scale:1.046; }
 svg[data-ui-icon="UsersThree"] { --table-icon-optical-scale:0.907; }

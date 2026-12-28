@@ -50,6 +50,7 @@
 .campaign-manager__progress-row progress { grid-column: 1 / -1; width: 100%; height: 6px; accent-color: var(--accent); }
 .campaign-manager__list { display: grid; gap: var(--space-3); }
 .campaign-manager__row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); min-width: 0; padding: var(--space-4); border: var(--border-hairline); border-radius: var(--radius-sm); background: var(--surface); }
+.campaign-manager__row[style*="--layer-depth"] { margin-inline-start: calc(var(--layer-depth) * var(--space-5)); }
 .campaign-manager__row-info { flex: 1; min-width: 100px; overflow-wrap: anywhere; }
 .campaign-manager__row-info strong { display: block; margin-bottom: var(--space-1); }
 .campaign-manager__row small, .campaign-manager__hint { color: var(--text-muted); line-height: var(--leading-relaxed); font-size: var(--text-md); }

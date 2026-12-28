@@ -1,5 +1,6 @@
 import { createTools } from "./tools.js";
 import { journalPins } from './journal-pins.js';
+import { hexWorkspace } from './hexcrawl/workspace.js';
 import { lightingWorkspace } from "./lighting.js";
 import { wallController } from "./walls/ui/walls.js";
 import { wallPresets, wallPreset } from "./walls/model/walls.js";
@@ -90,7 +91,7 @@ export function createLayers(surface, board, map, gm, initial) {
     menu,
     confirm,
     painting = false,
-    lighting, extra, pins;
+    lighting, extra, pins, hexes;
   const walls = node("svg", { class: "wall-workspace" }),
     doors = node("svg", { class: "door-controls" });
   surface.append(doors, walls);
@@ -572,6 +573,7 @@ export function createLayers(surface, board, map, gm, initial) {
   });
   pins = journalPins(surface, board, map, gm, {command, read});
   pins.update(state);
+  if (gm) hexes = hexWorkspace(surface, board, map);
   extra = createTools(surface,board,map,gm,{command,read,get state(){return state;}},{getPath,mergePatch});
   return {
     update,
@@ -580,6 +582,7 @@ export function createLayers(surface, board, map, gm, initial) {
     setMap(next) {
       Object.assign(map, next);
       extra?.setMap(next);
+      hexes?.setMap();
       controller.update({
         ...gridProps(),
       });
@@ -595,6 +598,7 @@ export function createLayers(surface, board, map, gm, initial) {
       window.removeEventListener('gravewright:selection-edit',editSelection);
       extra?.destroy();
       pins?.destroy();
+      hexes?.destroy();
       lighting?.destroy();
       controller.destroy();
       for (const name of ["picker", "editor", "menu", "confirm"])

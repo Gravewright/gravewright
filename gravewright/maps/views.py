@@ -114,6 +114,19 @@ def authorized(request, map_id):
 
 
 @require_GET
+def hexes(request, map_id):
+    """Terrain, regions and places of a hexagonal map; only the GM may read them."""
+    from . import hexcrawl
+    row = authorized(request, map_id)
+    try:
+        response = JsonResponse(hexcrawl.view(row, member(row.campaign_id, request.user.pk)))
+    except services.MapError:
+        raise Http404 from None
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+@require_GET
 def manifest(request, map_id):
     response = JsonResponse(services.manifest(authorized(request, map_id)))
     response["Cache-Control"] = "private, no-store"

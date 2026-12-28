@@ -34,6 +34,10 @@ GROUPS = {
         "gravewright_maps.tile",
         "gravewright_maps.scenestate",
         "gravewright_maps.sceneobject",
+        "gravewright_maps.hexterrain",
+        "gravewright_maps.hexmap",
+        "gravewright_maps.hexregion",
+        "gravewright_maps.hexplace",
         "gravewright_maps.mapbuilderproject",
         "gravewright_maps.builderobjectpreset",
     ],
@@ -335,6 +339,8 @@ def read_archive(raw):
                 validate_archived_clock(record['fields'])
             if record['model'] == 'gravewright_table.progressclue':
                 validate_archived_clue(record['fields'])
+            if record['model'].startswith('gravewright_maps.hex'):
+                validate_archived_hexes(record)
             mindmap_archives.validate_record(record)
             journal_archives.validate_record(record)
         if sum(record['model'] == 'gravewright_table.progressclock' for record in payload['records']) > 128:
@@ -422,6 +428,17 @@ def validate_archived_clue(fields):
             raise ValueError()
         return {{'gmNotes': 'gm_notes'}.get(key, key): value for key, value in clean.items()}
     except (MapError, KeyError, TypeError, ValueError):
+        raise AuthError('invalid_archive') from None
+
+
+def validate_archived_hexes(record):
+    """Apply the hexagon limits before importing untrusted archive fields."""
+    from gravewright.journals.services import JournalError
+    from gravewright.maps.hexcrawl import validate_record
+    from gravewright.maps.services import MapError
+    try:
+        validate_record(record)
+    except (MapError, JournalError):
         raise AuthError('invalid_archive') from None
 
 

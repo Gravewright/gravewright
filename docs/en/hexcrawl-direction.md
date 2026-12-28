@@ -5,7 +5,7 @@
 ## Status and purpose
 
 This document records the agreed stages for hexagonal scenes and for exploring a
-region hex by hex. Every stage belongs to 0.5.x. Stages 1 to 3 are implemented; the
+region hex by hex. Every stage belongs to 0.5.x. Stages 1 to 4 are implemented; the
 others are planned.
 
 The application provides the map, the record of what was explored and the travel
@@ -34,7 +34,7 @@ and `tests/fixtures/hex-grid.json` checks both.
 | 1. Scene | Grid type at creation and in the settings, drawing, calibration over a printed map | Implemented |
 | 2. Tokens and distance | Snapping, keyboard in six directions, routes and rulers counted in hexagons, token sizes, door reach, manual fog by hexagon | Implemented |
 | 3. Map Builder | Hexagonal projects, and a hexagonal version of the procedural world map; dungeons stay square | Implemented |
-| 4. Hex contents | Terrain, name, GM notes, points of interest and links to journals, quests and scenes | Planned |
+| 4. Map contents | Regions, name, GM notes, points of interest, links to journals, quests and scenes, and maps inside maps | Implemented |
 | 5. Exploration | Unknown, sighted and explored hexagons, in one record shared by the party | Planned |
 | 6. Travel | Party token, route cost and time, confirmed by the GM, with a travel log | Planned |
 | 7. Encounters | Journal roll tables by terrain or region, with the result only for the GM | Planned |
@@ -82,8 +82,62 @@ sighted one.
 
 The controls are described in the [Map Builder guide](map-builder.md#hexagonal-projects).
 
+## Map contents
+
+On every scene the GM has a second column of tools beside the left rail: draw a
+region, points of interest, create a map inside and show or hide the contents.
+
+- **Terrain.** It is painted in the Map Builder and reaches the scene in its image. The
+  server can also record a terrain with a travel cost for each hexagon (`HexTerrain` and
+  `HexMap`), but no interface writes it yet; stage 6 decides how it is filled.
+- **Regions.** A group of cells with a name, a color, notes and a map. A cell
+  belongs to one region only, and drawing over another region reduces it.
+- **Cells.** Each hexagon or square may have a name, GM notes and up to 20 points of
+  interest, all opened by the point of interest tool. A point
+  may open a map and a journal or quest. A cell with nothing written is not stored.
+- **Who receives it.** Only the GM. `GET /api/maps/<id>/hexes` answers 404 to everyone
+  else, and they are not sent the `maps.hexes` notice. Stage 5 decides what players see.
+- **Storage.** Cells are stored and sent as runs `[r, first q, last q]`. On a square grid
+  `q` is the column and `r` the row, both starting at 0.
+  `gravewright/maps/hexcrawl.py` holds the rules and `gravewright_maps/hexcrawl/` the
+  interface.
+- **Grid changes.** Contents stay attached to their `(q, r)` coordinates. Squares and
+  hexagons have separate contents (`square` in `HexRegion` and `HexPlace`): changing the
+  kind of grid hides those of the other kind, which return with it.
+
+## Maps inside maps
+
+A map may contain others: a world, a continent, a forest, a dungeon. Every layer is a
+scene with its own size, grid, tokens and fog, and any grid type. `Scene.parent` records
+the map that contains it (`gravewright/maps/layers.py`).
+
+- **Scene list.** A map and its layers are one entry that expands. The scene menu, like
+  the tool column, creates a map inside it; the menu also moves the scene into another map and separates it.
+- **Dragging.** In the scene list, a map dropped on another one goes inside it, and one
+  dropped on a folder or on the empty part of the list leaves its map. Dropped on the
+  board, it goes to the region under the pointer, or becomes a point of interest when
+  there is no region or the region already opens a map. What cannot receive the map is
+  not marked: the map itself, its own layers and anything beyond the deepest level.
+- **Types.** A layer may be an empty map, an image, a Map Builder project or a Universal
+  VTT file. The project keeps its destination in `MapBuilderProject.layer`, and the scene
+  enters the map when it is generated.
+- **Navigation.** Above the map, the trail goes from the largest map to the deepest one
+  opened, so going up keeps the way back. Each arrow lists the maps inside the one before
+  it. The name of a region opens its map.
+- **Changing maps.** The previous map stays on the screen until the next one is drawn, and
+  leaves by zooming in on the way down or out on the way up. The map under the pointer or
+  the focus is read before the click, and each map returns to the view where the GM left
+  it during the visit.
+- **Links.** Linking a map to a region or a point makes it a layer, unless it is already
+  inside another map. Two regions may open the same map.
+- **Limits.** Up to 8 levels, without cycles. Layers share one folder; moving a layer to
+  another folder separates it. Deleting a map moves its layers to the map above.
+- **Players.** `parentId` exists only in the GM's state. Opening a layer does not change
+  the players' scene; activating it is still a separate GM action.
+
 ## Current limits
 
+- Per map: 200 regions and 5,000 cells with notes.
 - Changing the grid type of a project does not convert what is already drawn.
 - Applying a square procedural map to a hexagonal project makes the project square.
 - Universal VTT describes only square grids. The export says that the hexagonal grid

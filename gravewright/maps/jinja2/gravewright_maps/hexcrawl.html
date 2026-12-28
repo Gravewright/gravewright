@@ -1,0 +1,22 @@
+<link rel="stylesheet" href="{{ static('gravewright_maps/hexcrawl/hexcrawl.css') }}">
+<nav class="hex-tools" data-hex-tools aria-label="{{ tr('Map tools') }}" hidden>
+  {% for tool,name,symbol in [('region','Draw region','Polygon'),('point','Points of interest','MapPin')] %}
+  <button class="hex-tools__item" type="button" data-hex-tool="{{ tool }}" aria-label="{{ tr(name) }}" title="{{ tr(name) }}" data-class="{'hex-tools__item--on':$_tool==='hex-{{ tool }}'}" data-attr:aria-pressed="String($_tool==='hex-{{ tool }}')" data-on:click="$_tool='hex-{{ tool }}'">{{ icon(symbol) }}</button>
+  {% endfor %}
+  <button class="hex-tools__item" type="button" data-hex-action="layer" aria-label="{{ tr('Create map inside') }}" title="{{ tr('Create map inside') }}">{{ icon('Stack') }}</button>
+  <button class="hex-tools__item" type="button" data-hex-action="overlay" aria-label="{{ tr('Show map contents') }}" title="{{ tr('Show map contents') }}" aria-pressed="true">{{ icon('Eye') }}{{ icon('EyeSlash') }}</button>
+</nav>
+<template id="map-hexes">
+<aside class="game-panel game-panel--hexes" data-movable data-window-top-boundary=".game-menubar" aria-label="{{ tr('Map contents') }}">
+  <header data-move-handle>
+    <strong class="game-panel__title">{{ icon('Stack') }}<span>{{ tr('Map contents') }}</span></strong>
+    <div>
+      <button type="button" data-hexes-action="detach" aria-label="{{ tr('Detach') }}" title="{{ tr('Detach') }}">{{ icon('ArrowsOutSimple') }}</button>
+      <button type="button" data-hexes-action="minimize" aria-label="{{ tr('Minimize') }}" title="{{ tr('Minimize') }}">{{ icon('Minus') }}</button>
+      <button type="button" data-hexes-action="close" aria-label="{{ tr('Close') }}" title="{{ tr('Close') }}">{{ icon('X') }}</button>
+    </div>
+  </header>
+  <div class="hex-panel"><p role="alert" hidden></p><div data-hexes-body></div></div>
+</aside>
+</template>
+<template id="map-hex-icons">{% for name in ['Stack','MapPin','Trash','Plus','PencilSimple','Notebook','X'] %}<span data-hex-icon="{{ name }}">{{ icon(name) }}</span>{% endfor %}</template>
