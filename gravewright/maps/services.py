@@ -78,6 +78,10 @@ def settings(raw, previous=None):
         if type(raw["gridVisible"]) is not bool:
             raise MapError("Invalid grid visibility.")
         result["gridVisible"] = raw["gridVisible"]
+    if "playerNavigation" in raw:
+        if type(raw["playerNavigation"]) is not bool:
+            raise MapError("Invalid player navigation.")
+        result["playerNavigation"] = raw["playerNavigation"]
     if "initialView" in raw:
         value = raw["initialView"]
         if value is None:
@@ -201,7 +205,7 @@ def shown_name(row, who):
 def state(campaign_id, user_id):
     who = member(campaign_id, user_id)
     from gravewright.table.ownership import resource_allows
-    from .audience import destination, players
+    from .audience import destination, players, trail
     broadcast = destination(who)
     if broadcast and who.role != "gm" and (broadcast.visibility == "gm" or not resource_allows(who, 'scenes', broadcast, default='read')):
         broadcast = None
@@ -227,6 +231,8 @@ def state(campaign_id, user_id):
         if who.role == "gm":
             # Players must not learn that a map belongs to a larger one, nor to which.
             projected["parentId"] = str(row.parent_id) if row.parent_id else None
+        else:
+            projected.pop("playerNavigation", None)
         if row.pk in builder_projects:
             projected["builderProjectId"] = builder_projects[row.pk]
         projected_maps.append(projected)
@@ -245,6 +251,8 @@ def state(campaign_id, user_id):
         "navigatingMapId": str(navigation.scene_id) if navigation else active_id,
         "followingActiveMap": navigation is None,
         **({'players': players(campaign_id)} if who.role == 'gm' else {}),
+        # The maps the GM opened to players, with their names: they form the player's trail.
+        **({'layers': layers} if who.role == 'player' and (layers := trail(who)) else {}),
         "folders": [
             {
                 "id": str(row.pk),
@@ -329,8 +337,10 @@ def _command(campaign_id, user_id, action, payload, rid):
         from gravewright.journals.services import writable
         writable(who)
         # Shared measurements and drawings authorize each row in their own module.
+        # Players move between the maps that the GM opened to them (audience.py).
+        own_move = action == 'navigate' and who.role == 'player'
         shared_patch = action == 'objects' and payload.get('action') == 'patch' and payload.get('area') in ('markers', 'drawings')
-        if not (
+        if not own_move and not (
             action == "objects"
             and (payload.get("area") == "markers" or shared_patch
                  or payload.get("area") == "walls" and payload.get("action") == "door"
@@ -366,6 +376,10 @@ def _command(campaign_id, user_id, action, payload, rid):
 
 
 def apply(who, action, p):
+    if action == "navigate" and who.role == "player":
+        from .audience import navigate
+        target = navigate(who, p.get("mapId"))
+        return {"navigatingMapId": str(target.pk) if target else None}
     if action == "navigate":
         target = scene(p["mapId"], who) if p.get("mapId") is not None else None
         SceneNavigation.objects.update_or_create(

@@ -191,6 +191,9 @@ function populate(el, data) {
     if (field.type === "checkbox") field.checked = !!data[field.name];
     else field.value = data[field.name] ?? "";
   }
+  // A map that only the GM sees cannot be opened by players; the choice is kept.
+  const open = el.querySelector("[name=playerNavigation]"), visibility = el.querySelector("[name=visibility]");
+  if (open) (visibility.onchange = () => { open.disabled = visibility.value === "gm"; })();
   const range = el.querySelector("[name=gridOpacity]");
   if (range) {
     const output = range.parentElement.querySelector("output");
@@ -693,10 +696,12 @@ function tree() {
     host.append(list);
     entries(list, maps.filter((m) => (m.groupId || "") === parent && !shown.has(m.parentId)));
   }
-  function entries(list, rows) {
+  root.toggleAttribute("data-has-layers", maps.some((m) => shown.has(m.parentId)));
+  function entries(list, rows, depth = 0) {
     for (const map of rows) {
       const el = clone("entry");
       el.dataset.sceneId = map.id;
+      el.style.setProperty("--layer-depth", depth);
       el.onclick = () => navigate(map);
       if (state.is_gm) el.onpointerenter = () => approach(map);
       el.querySelector("strong").textContent = map.name;
@@ -775,7 +780,7 @@ function tree() {
       const layers = maps.filter((m) => m.parentId === map.id);
       if (!layers.length) { list.append(el); continue; }
       const box = document.createElement("div"), toggle = document.createElement("button"), open = !!query || expandedLayers(map);
-      box.className = "game-scene-map";
+      box.className = "game-scene-map"; toggle.style.setProperty("--layer-depth", depth);
       toggle.type = "button"; toggle.className = "game-scene-map__toggle"; toggle.dataset.mapLayers = map.id;
       toggle.title = interchangeText('Map layers'); toggle.setAttribute("aria-label", `${interchangeText('Map layers')}: ${map.name}`);
       toggle.setAttribute("aria-expanded", String(open));
@@ -787,7 +792,7 @@ function tree() {
       box.append(toggle, el);
       if (open) {
         const inner = document.createElement("div"); inner.className = "game-scene-list";
-        entries(inner, layers); box.append(inner);
+        entries(inner, layers, depth + 1); box.append(inner);
       }
       list.append(box);
     }
@@ -797,6 +802,15 @@ function tree() {
 }
 const mapIcon = (name) => document.getElementById("map-icons").content.querySelector(`[data-map-icon="${name}"]`).firstElementChild.cloneNode(true);
 let deepest, trailed;
+/** The maps in the trail: every one for the GM, the ones opened to players for a player. */
+const trailMaps = () => state.is_gm ? state.maps : state.layers || [];
+/** The server answers a player with the new scene, and the board follows it. */
+async function travel(map, button) {
+  if (button.ariaBusy === 'true') return;
+  button.ariaBusy = 'true';
+  try { await command('navigate', { mapId: map.id }); }
+  catch (cause) { error(cause.message); } finally { button.ariaBusy = 'false'; }
+}
 /**
  * The way from the largest map to the current one. After going up, the maps below stay
  * in it, so that going back down takes one click. Each arrow lists the maps inside.
@@ -804,9 +818,10 @@ let deepest, trailed;
 function trail() {
   const nav = document.querySelector("[data-map-trail]");
   if (!nav) return;
-  if (!layerPath(state.maps, deepest).some((map) => map.id === current?.id)) deepest = current?.id;
-  const path = current && state.is_gm ? layerPath(state.maps, deepest) : [];
-  const inside = (map) => state.maps.filter((row) => row.parentId === map.id);
+  const maps = trailMaps(), go = (map, button) => { if (map.id !== current?.id) return state.is_gm ? navigate(map) : travel(map, button); };
+  if (!layerPath(maps, deepest).some((map) => map.id === current?.id)) deepest = current?.id;
+  const path = current ? layerPath(maps, deepest) : [];
+  const inside = (map) => maps.filter((row) => row.parentId === map.id);
   // Rebuilding only on a change keeps the focus and the hover.
   const shown = JSON.stringify([current?.id, path.map((map) => [map.id, map.name, inside(map).length])]);
   if (shown === trailed) return;
@@ -821,8 +836,8 @@ function trail() {
     button.type = "button"; button.title = text.textContent = map.name; button.append(text);
     button.dataset.trailMap = map.id; button.translate = false;
     button.toggleAttribute("data-trail-below", below);
-    button.onclick = () => { if (map.id !== current?.id) void navigate(map); };
-    button.onpointerenter = button.onfocus = () => approach(map);
+    button.onclick = () => void go(map, button);
+    if (state.is_gm) button.onpointerenter = button.onfocus = () => approach(map);
     if (map.id === current.id) { button.setAttribute("aria-current", "page"); below = true; }
     nav.append(button);
     if (!inside(map).length) continue;
@@ -832,8 +847,8 @@ function trail() {
     arrow.onclick = (event) => {
       const box = arrow.getBoundingClientRect(), rows = inside(map);
       context({ currentTarget: arrow, clientX: box.left, clientY: box.bottom + 4, preventDefault() { event.preventDefault(); }, stopPropagation() { event.stopPropagation(); } },
-        rows.map((row) => [row.name, () => { if (row.id !== current?.id) return navigate(row); }]));
-      menu.querySelectorAll("button").forEach((item, index) => { item.onpointerenter = () => approach(rows[index]); });
+        rows.map((row) => [row.name, (item) => go(row, item)]));
+      if (state.is_gm) menu.querySelectorAll("button").forEach((item, index) => { item.onpointerenter = () => approach(rows[index]); });
     };
     nav.append(arrow);
   }
@@ -879,7 +894,7 @@ async function reveal(from, to, at) {
   await board?.settled();
   if (leaving !== still) return;
   still = undefined;
-  const down = from && layerPath(state.maps, to.id).some(map => map.id === from.id), up = from && layerPath(state.maps, from.id).some(map => map.id === to.id);
+  const maps = trailMaps(), down = from && layerPath(maps, to.id).some(map => map.id === from.id), up = from && layerPath(maps, from.id).some(map => map.id === to.id);
   if (at) {
     const box = leaving.getBoundingClientRect();
     leaving.style.transformOrigin = `${at.x - box.left}px ${at.y - box.top}px`;
@@ -973,7 +988,8 @@ async function navigate(map, privateView = true, at) {
       window.dispatchEvent(new Event("gravewright:module-scene"));
       return;
     }
-    const leaving = state.maps.find(row => row.id === boardMapId);
+    // A player's state no longer has the map that was left.
+    const leaving = state.maps.find(row => row.id === boardMapId) || (previous.current?.id === boardMapId ? previous.current : undefined);
     if (leaving && board?.viewport()) views.set(leaving.id, { version: leaving.version, view: { ...board.viewport() } });
     freeze();
     tokens?.destroy();

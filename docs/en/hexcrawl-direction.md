@@ -134,6 +134,14 @@ the map that contains it (`gravewright/maps/layers.py`).
   another folder separates it. Deleting a map moves its layers to the map above.
 - **Players.** `parentId` exists only in the GM's state. Opening a layer does not change
   the players' scene; activating it is still a separate GM action.
+- **Player navigation.** The scene option "Players can navigate to this map"
+  (`playerNavigation` in the scene settings, off by default) opens a map to players. From
+  an open map a player moves by the trail to the other open maps of the same larger map;
+  a closed one has no trail. The state sent to the player has these maps in `layers`, with
+  their names, and does not mention closed maps between them. A player still reads one
+  scene at a time (`gravewright/maps/audience.py`). Activating a scene, or closing the
+  map, brings the player back to the scene the GM chose. A map with "GM only" visibility
+  is never open.
 
 ## Current limits
 

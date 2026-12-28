@@ -2,6 +2,7 @@
 export function sceneUpdatePayload(scene, values) {
   return { mapId: scene.id, version: scene.version, settings: {
     name: values.name.trim(), visibility: values.visibility, gridType: values.gridType, gridSize: Number(values.gridSize),
+    playerNavigation: values.playerNavigation,
   } };
 }
 
@@ -74,6 +75,7 @@ export function mountManagedScenes({ root, api, transport, http, t, report,
         { name: 'visibility', label: t('Visibility'), value: snapshot.visibility, options: [
           { value: 'gm', label: t('GM only') }, { value: 'players', label: t('Players') },
         ] },
+        { name: 'playerNavigation', label: t('Players can navigate to this map'), type: 'checkbox', value: snapshot.playerNavigation === true },
         { name: 'gridType', label: t('Grid type'), value: snapshot.gridType ?? 'square', options: [
           { value: 'square', label: t('Square') }, { value: 'hex-vertical', label: t('Vertical hexagons') },
           { value: 'hex-horizontal', label: t('Horizontal hexagons') },
@@ -83,6 +85,7 @@ export function mountManagedScenes({ root, api, transport, http, t, report,
         await transport.check();
         const payload = sceneUpdatePayload(snapshot, {
           name: form.elements.name.value, visibility: form.elements.visibility.value,
+          playerNavigation: form.elements.playerNavigation.checked,
           gridType: form.elements.gridType.value, gridSize: form.elements.gridSize.value,
         });
         const fingerprint = JSON.stringify(payload);

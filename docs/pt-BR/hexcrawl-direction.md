@@ -136,6 +136,14 @@ camada é uma cena, com tamanho, grade, tokens e névoa próprios, e qualquer ti
   para outra pasta a separa. Excluir um mapa passa as camadas dele para o mapa de cima.
 - **Jogadores.** `parentId` só existe no estado do mestre. Abrir uma camada não muda a
   cena dos jogadores; ativá-la continua sendo uma ação do mestre.
+- **Navegação do jogador.** A opção da cena "Players can navigate to this map"
+  (`playerNavigation` nas configurações, desligada por padrão) abre um mapa aos jogadores.
+  De um mapa aberto, o jogador vai pelo caminho aos outros mapas abertos do mesmo mapa
+  maior; em um fechado, não há caminho. O estado enviado ao jogador traz esses mapas em
+  `layers`, com os nomes, e não menciona os fechados entre eles. O jogador continua lendo
+  uma cena por vez (`gravewright/maps/audience.py`). Ativar uma cena, ou fechar o mapa,
+  leva o jogador de volta à cena que o mestre escolheu. Um mapa com visibilidade "GM only"
+  nunca fica aberto.
 
 ## Limites atuais
 
