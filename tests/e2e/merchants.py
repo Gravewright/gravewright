@@ -55,7 +55,7 @@ def check(gm, player, data, output):
         route.fulfill(response=reply)
     player.route("**/api/**", relay)
     player.reload()
-    player.wait_for_function("window.gravewrightRealtime && window.gravewrightMerchants")
+    player.wait_for_function("window.gravewrightRealtime && window.gravewrightStocks")
     state = lambda page=gm: page.evaluate("async()=>(await fetch(`/api/containers/${document.querySelector('#table-workspace').dataset.tableId}/modules-native/trade`)).json()")
 
     def until(ready):

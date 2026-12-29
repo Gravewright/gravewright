@@ -3,13 +3,19 @@ import { createTranslator } from '/static/gravewright_modules/i18n.js';
 import { registerEscapeClose } from '/static/gravewright_web/escape.js';
 import { restoreWindow } from '/static/gravewright_table/window-controls.js';
 import { openFormModal } from '/static/gravewright_table/form-modal.js';
-import { afterContentReady } from '/static/gravewright_table/content-state.js';
 import { pickImage } from './image-picker.js';
 import { arrange, createTrader } from './trader.js';
+import { createLooter, splitButton } from './looter.js';
 import { DROP_TYPES, STOCK_TYPE, droppedSource, formatAmount, fromAmount, itemSources, normalized, search, toAmount, toQuantity } from './model.js';
 
-const root = document.querySelector('#table-workspace'), toggle = root?.querySelector('[data-merchants-open]');
-if (toggle) {
+/**
+ * The window of one kind of stock: the GM's editor for it and what a player does with it.
+ * Merchants and chests share the list, the items, the image and the place on the map.
+ */
+export function stockWindow({ kind, opener, key: windowKey, glyph: symbol, text }) {
+  const root = document.querySelector('#table-workspace'), toggle = root?.querySelector(opener);
+  if (!toggle) return undefined;
+  const chest = kind === 'chest';
   const scope = new AbortController(), { signal } = scope, gm = root.dataset.role === 'gm';
   const api = gravewright.forTable(root.dataset.tableId), translator = createTranslator(), t = (key, params) => translator.t(key, params);
   const typeNames = createTranslator(root.dataset.systemId || 'gravewright');
@@ -49,7 +55,7 @@ if (toggle) {
 
   function receive(state) {
     if (signal.aborted || !Array.isArray(state?.stocks)) return;
-    stocks = state.stocks.filter(stock => stock.kind === 'merchant'); types = state.types; sheets = state.sheets ?? null;
+    stocks = state.stocks.filter(stock => stock.kind === kind); types = state.types; sheets = state.sheets ?? null;
     toggle.hidden = !gm && !stocks.length;
     if (!panel) return;
     if (!gm && !stocks.length) close(); else render();
@@ -107,13 +113,14 @@ if (toggle) {
   const labelled = (text, control) => { const label = node('label', 'trade-field'); label.append(node('span', '', text), control); return label; };
   const amount = text => toAmount(text) ?? undefined;
 
+  const face = stock => stock.image || (chest && !stock.open ? 'chest-closed' : symbol);
   function portrait(stock, className) {
     const frame = node('span', className);
     if (stock.image) { const picture = node('img'); picture.src = stock.image; picture.alt = ''; frame.append(picture); }
-    else frame.append(icon('merchant'));
+    else frame.append(icon(face(stock)));
     return frame;
   }
-  /** The GM drags a merchant from the window to the map. */
+  /** The GM drags a stock from the window to the map. */
   function draggable(element, id) {
     if (!gm) return;
     element.draggable = true;
@@ -126,25 +133,25 @@ if (toggle) {
     for (const stock of stocks) {
       const card = node('button', 'trade-merchant'); card.type = 'button'; card.dataset.merchantId = stock.id; draggable(card, stock.id);
       card.append(portrait(stock, 'trade-merchant__image'), authored(node('strong', '', stock.name)));
-      if (gm) card.append(node('small', stock.open ? 'is-open' : '', t(stock.open ? 'Open' : 'Closed')));
+      if (gm || chest) card.append(node('small', stock.open ? 'is-open' : '', t(stock.open ? 'Open' : 'Closed')));
       card.addEventListener('click', () => { shown = stock.id; report(); render(); });
       list.append(card);
     }
-    if (!stocks.length) list.append(node('p', 'trade-empty', t('No merchants.')));
+    if (!stocks.length) list.append(node('p', 'trade-empty', t(text.none)));
     parts.view.replaceChildren(...(gm ? [toolbar(), list] : [list])); parts.shop = undefined;
   }
   function toolbar() {
     const bar = node('div', 'trade-toolbar');
-    bar.append(button(t('New merchant'), () => openFormModal(t('New merchant'), [{ name: 'name', label: t('Name'), required: true }],
-      async form => { const result = await save('create', () => ({ name: form.elements.name.value })); shown = result.id; render(); },
-      { key: 'trade:create' })));
+    bar.append(button(t(text.create), () => openFormModal(t(text.create), [{ name: 'name', label: t('Name'), required: true }],
+      async form => { const result = await save('create', () => ({ kind, name: form.elements.name.value })); shown = result.id; render(); },
+      { key: `trade:create:${kind}` })));
     return bar;
   }
 
-  const trader = gm ? null : createTrader({ api, t, node, button, icon, input, authored, labelled, money, typeName, save, report, announce, signal,
+  const visitor = gm ? null : (chest ? createLooter : createTrader)({ api, t, node, button, icon, input, authored, labelled, money, typeName, save, report, announce, signal,
     collator: () => new Intl.Collator(translator.locale || 'en', { sensitivity: 'base', numeric: true }), sheets: () => sheets });
 
-  /** The shop is built once per merchant; updates change values and rows in place. */
+  /** The view is built once per stock; updates change values and rows in place. */
   function buildShop(stock) {
     const id = stock.id, now = () => stocks.find(row => row.id === id) || stock;
     const shop = { id, rows: new Map(), fields: [] }, top = node('header', 'trade-shop');
@@ -160,23 +167,27 @@ if (toggle) {
       const description = node('textarea', 'trade-shop__description'); description.maxLength = 4000; description.rows = 2;
       description.placeholder = t('Description'); description.setAttribute('aria-label', t('Description'));
       about.append(name, keep(field(authored(description), value => value.trim(), value => change(id, { description: value }), () => now().description)));
-      const settings = node('div', 'trade-shop__settings'), open = input('checkbox');
-      open._show = () => { open.checked = now().open; }; keep(open);
-      open.addEventListener('change', () => change(id, { open: open.checked }).catch(error => { open._show(); report(error); }));
-      const toggleOpen = labelled(t('Open to players'), open); toggleOpen.classList.add('trade-field--check');
+      const settings = node('div', 'trade-shop__settings');
+      const check = (name, label) => {
+        const control = input('checkbox'), line = labelled(t(label), control); line.classList.add('trade-field--check');
+        control._show = () => { control.checked = now()[name]; }; keep(control);
+        control.addEventListener('change', () => change(id, { [name]: control.checked }).catch(error => { control._show(); report(error); }));
+        return line;
+      };
       settings.append(
         labelled(t('Money'), keep(field(input('number', { min: 0, step: .01, 'data-field': 'money' }), amount, value => change(id, { money: value }), () => fromAmount(now().money)))),
         labelled(t('Currency'), keep(field(authored(input('text', { maxlength: 12, 'data-field': 'currency' })), value => value.trim(), value => change(id, { currency: value }), () => now().currency))),
-        labelled(t('Buys at (%)'), keep(field(input('number', { min: 0, max: 200, step: 1, 'data-field': 'rate' }), value => /^\d{1,3}$/.test(value) && Number(value) <= 200 ? Number(value) : undefined, value => change(id, { rate: value }), () => String(now().rate)))),
-        toggleOpen);
+        ...(chest ? [splitter(id, now, keep), check('shown', 'Visible while closed')] : [labelled(t('Buys at (%)'), keep(field(input('number', { min: 0, max: 200, step: 1, 'data-field': 'rate' }), value => /^\d{1,3}$/.test(value) && Number(value) <= 200 ? Number(value) : undefined, value => change(id, { rate: value }), () => String(now().rate))))]),
+        check('open', 'Open to players'));
+      settings.classList.toggle('trade-shop__settings--chest', chest);
       top.append(shop.portrait, about, settings);
     } else {
       shop.name = authored(node('h2', 'trade-shop__name')); shop.description = authored(node('p', 'trade-shop__description'));
       shop.money = node('p', 'trade-shop__money'); about.append(shop.name, shop.description, shop.money); top.append(shop.portrait, about);
     }
     const bar = node('div', 'trade-toolbar');
-    bar.append(button(t('Merchants'), () => { shown = null; adding = false; report(); render(); }, { glyph: 'back', className: 'trade-icon' }));
-    shop.query = input('search', { placeholder: t('Search items'), 'aria-label': t('Search items') }); shop.query.oninput = () => gm ? paintShop() : shop.trader.repaint();
+    bar.append(button(t(text.title), () => { shown = null; adding = false; report(); render(); }, { glyph: 'back', className: 'trade-icon' }));
+    shop.query = input('search', { placeholder: t('Search items'), 'aria-label': t('Search items') }); shop.query.oninput = () => gm ? paintShop() : shop.visitor.repaint();
     bar.append(shop.query);
     if (gm) {
       shop.add = button(t('Add items'), () => { adding = !adding; paintShop(); if (adding) shop.picker.querySelector('input').focus(); });
@@ -185,8 +196,8 @@ if (toggle) {
         window.dispatchEvent(new CustomEvent('gravewright:place-stock', { detail: request }));
         if (!request.placed) throw Error('No map is open.');
         report();
-      }, { glyph: 'place', className: 'trade-icon' }), button(t('Delete merchant'), () => {
-        const modal = openFormModal(t('Delete merchant'), [], async () => {
+      }, { glyph: 'place', className: 'trade-icon' }), button(t(text.remove), () => {
+        const modal = openFormModal(t(text.remove), [], async () => {
           await save('delete', () => ({ id, version: now().version })); shown = null; render();
         }, { key: 'trade:delete', submitLabel: t('Delete') });
         modal.querySelector('[data-fields]').append(authored(node('p', '', now().name)));
@@ -196,11 +207,21 @@ if (toggle) {
     shop.list = node('div', 'trade-entries');
     if (gm) {
       shop.columns = node('div', 'trade-columns');
-      shop.columns.append(node('span', '', t('Item')), node('span', '', t('Price')), node('span', '', t('Quantity')));
+      shop.columns.classList.toggle('trade-columns--chest', chest);
+      shop.columns.append(...['Item', ...(chest ? [] : ['Price']), 'Quantity'].map(label => node('span', '', t(label))));
     }
-    if (!gm) shop.trader = trader.build(id, () => stocks.find(row => row.id === id), shop.query);
-    parts.view.replaceChildren(bar, top, ...(gm ? [shop.picker, shop.columns, shop.list] : [shop.trader.element]));
+    if (!gm) shop.visitor = visitor.build(id, () => stocks.find(row => row.id === id), shop.query);
+    parts.view.replaceChildren(bar, top, ...(gm ? [shop.picker, shop.columns, shop.list] : [shop.visitor.element]));
     parts.shop = shop;
+  }
+  /** The GM can hand the money out too. */
+  function splitter(id, now, keep) {
+    const element = splitButton({ id, current: now, t, money,
+      take: async (payload, done) => { element._show(true); try { const result = await save('split', () => payload); if (result) announce(done(result)); } catch (error) { report(error); } finally { element._show(false); } },
+      act: (label, work) => { const control = node('button', 'trade-button', label); control.type = 'button'; control.addEventListener('click', event => { if (event.detail < 2) work(); }); return control; } });
+    const show = element._show, cell = node('div', 'trade-split'); cell.append(element);
+    keep({ _show: () => show(false) });
+    return cell;
   }
   function buildPicker(id) {
     const picker = node('section', 'trade-picker'), query = input('search', { placeholder: t('Search items and compendiums'), 'aria-label': t('Search items and compendiums') });
@@ -234,12 +255,13 @@ if (toggle) {
     const name = authored(button('', () => { const itemId = now()?.itemId; if (itemId) return window.gravewrightItems?.open(itemId); }, { className: 'trade-entry__name' }));
     const type = node('small'); info.append(name, type); row.append(info);
     const controls = [];
-    const price = field(input('number', { min: 0, step: .01, 'aria-label': t('Price'), title: t('Price'), 'data-field': 'price' }), amount,
+    const price = chest ? null : field(input('number', { min: 0, step: .01, 'aria-label': t('Price'), title: t('Price'), 'data-field': 'price' }), amount,
       value => changeEntry(shop.id, entryId, { price: value }), () => fromAmount(now()?.price ?? 0));
-    const quantity = field(input('number', { min: 0, step: 1, placeholder: '∞', 'aria-label': t('Quantity'), title: t('Quantity'), 'data-field': 'quantity' }), toQuantity,
+    const quantity = field(input('number', { min: chest ? 1 : 0, step: 1, ...(chest ? {} : { placeholder: '∞' }), 'aria-label': t('Quantity'), title: t('Quantity'), 'data-field': 'quantity' }), value => { const count = toQuantity(value); return chest && !count ? undefined : count; },
       value => changeEntry(shop.id, entryId, { quantity: value }), () => now()?.quantity ?? '');
     const hide = button(t('Hide from players'), () => changeEntry(shop.id, entryId, { hidden: !now().hidden }), { glyph: 'shown', className: 'trade-icon' });
-    controls.push(price, quantity); row.append(price, quantity, hide,
+    const fields = price ? [price, quantity] : [quantity];
+    controls.push(...fields); row.append(...fields, hide,
       button(t('Remove'), () => changeEntry(shop.id, entryId, {}, 'removeEntry'), { glyph: 'delete', className: 'trade-icon' }));
     row._hide = hide;
     row._paint = entry => {
@@ -255,12 +277,14 @@ if (toggle) {
   }
   function paintShop() {
     const stock = current(), shop = parts.shop;
-    if (shop._image !== stock.image) { shop._image = stock.image; shop.portrait.replaceChildren(...portrait(stock).childNodes); }
+    if (shop._face !== face(stock)) { shop._face = face(stock); shop.portrait.replaceChildren(...portrait(stock).childNodes); }
     for (const control of shop.fields) control._show();
     if (!gm) {
-      shop.name.textContent = stock.name; shop.description.textContent = stock.description; shop.description.hidden = !stock.description;
-      shop.money.replaceChildren(icon('money'), document.createTextNode(money(stock.money, stock)));
-      shop.trader.paint();
+      shop.name.textContent = stock.name; shop.description.textContent = stock.description || ''; shop.description.hidden = !stock.description;
+      // A chest that is still closed says nothing about its contents.
+      shop.money.hidden = chest && !stock.money;
+      if (!shop.money.hidden) shop.money.replaceChildren(icon('money'), document.createTextNode(money(stock.money, stock)));
+      shop.visitor.paint();
       return;
     }
     shop.columns.hidden = !stock.entries.length;
@@ -295,15 +319,15 @@ if (toggle) {
     toggle.setAttribute('aria-expanded', 'false');
   }
   async function open(id) {
-    // A merchant that has just come into view may not be in the list yet.
+    // A stock that has just come into view may not be in the list yet.
     if (id && !stocks.some(row => row.id === id)) await refresh().catch(() => {});
     if (signal.aborted) return;
     if (id) { if (shown !== id) adding = false; shown = id; }
     if (panel) { restoreWindow(panel); panel.focus(); render(); return; }
-    panel = node('section', 'gw-window trade-window'); panel.dataset.movable = ''; panel.dataset.windowKey = 'merchants'; panel.tabIndex = -1;
-    panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-labelledby', 'merchants-title');
-    const header = node('header', 'gw-window__titlebar'), title = node('strong', '', t('Merchants')), controls = node('div', 'gw-window__controls');
-    header.dataset.moveHandle = ''; title.id = 'merchants-title';
+    panel = node('section', 'gw-window trade-window'); panel.dataset.movable = ''; panel.dataset.windowKey = windowKey; panel.tabIndex = -1;
+    panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-labelledby', `${windowKey}-title`);
+    const header = node('header', 'gw-window__titlebar'), title = node('strong', '', t(text.title)), controls = node('div', 'gw-window__controls');
+    header.dataset.moveHandle = ''; title.id = `${windowKey}-title`;
     const exit = node('button', 'gw-window__control', '×'); exit.type = 'button'; exit.dataset.close = ''; exit.setAttribute('aria-label', t('Close')); exit.onclick = close;
     controls.append(exit); header.append(title, controls);
     const body = node('div', 'gw-window__body trade-window__body'), view = node('div', 'trade-window__view'), error = node('p', 'trade-error'), note = node('p', 'trade-note');
@@ -322,18 +346,15 @@ if (toggle) {
     toggle.setAttribute('aria-expanded', 'true'); render(); void refresh().catch(report);
   }
 
-  const subscribe = () => window.gravewrightRealtime?.subscribeModule('trade', null);
   toggle.hidden = !gm;
   toggle.addEventListener('click', () => { if (panel) close(); else void open(); }, { signal });
   window.addEventListener('gravewright:resources', ({ detail }) => {
     if (detail.module === 'trade') receive(detail.unavailable ? { stocks: [], types: [] } : detail.state);
   }, { signal });
   if (!gm) window.addEventListener('gravewright:stock-pins', () => void refresh().catch(report), { signal });
-  window.addEventListener('gravewright:connected', subscribe, { signal });
-  translator.onChange(() => { if (parts) { parts.shop = undefined; panel.querySelector('#merchants-title').textContent = t('Merchants'); render(); } });
+  translator.onChange(() => { if (parts) { parts.shop = undefined; panel.querySelector(`#${windowKey}-title`).textContent = t(text.title); render(); } });
   const dispose = () => { scope.abort(); close(); toggle.hidden = true; };
   window.addEventListener('gravewright:access-revoked', dispose, { once: true });
   window.addEventListener('pagehide', dispose, { once: true });
-  window.gravewrightMerchants = Object.freeze({ open });
-  afterContentReady(() => { if (!signal.aborted) subscribe(); });
+  return { open };
 }

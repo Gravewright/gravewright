@@ -84,7 +84,7 @@ class SheetRuleTests(SimpleTestCase):
     def test_whole_and_divisible_single_coins(self):
         single = [{'path': 'purse.cash', 'value': 100}]
         purse = self.purse(single, cash=10)
-        self.assertEqual(purse.step, 100)
+        self.assertEqual(sheets.step({'coins': single}), 100)
         with self.assertRaisesRegex(MapError, 'exactly'):
             purse.pay(250)
         purse = self.purse([{**single[0], 'fraction': True}], cash='10')
@@ -101,7 +101,7 @@ class SheetRuleTests(SimpleTestCase):
 
 
 @override_settings(CHANNEL_LAYERS={'default': {'BACKEND': 'channels.layers.InMemoryChannelLayer'}})
-class TradingTests(TestCase):
+class TradeCase(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.gm = User.objects.create(email='trade-gm@example.test', name='GM', role='owner')
@@ -160,6 +160,8 @@ class TradingTests(TestCase):
             call(*args, **values)
         self.assertEqual(self.snapshot(), before)
 
+
+class TradingTests(TradeCase):
     def test_the_system_gives_the_first_price_and_currency(self):
         self.install()
         shop = self.shop((self.sword, {}), (self.arrows, {'price': 5}))
@@ -209,7 +211,7 @@ class TradingTests(TestCase):
         self.refused('denied', self.buy, shop, 'Sword', user=self.other)
         self.refused('denied', self.buy, shop, 'Sword', actorId=str(uuid4()))
         self.refused('Invalid', self.buy, shop, 'Sword', actorId=None)
-        self.refused('Invalid merchant', self.buy, shop, 'Sword', discount=1)
+        self.refused('Invalid merchant or chest', self.buy, shop, 'Sword', discount=1)
         StockEntry.objects.update(price=2600)
         self.refused('enough money', self.buy, shop, 'Sword', 2)
         StockEntry.objects.update(type='spell')
@@ -269,7 +271,7 @@ class TradingTests(TestCase):
         self.refused('enough left', self.sell, shop, 'Relic', 2)
         self.refused('denied', self.sell, shop, 'Relic', user=self.other)
         self.refused('no longer in', self.sell, shop, 'Relic', itemId='zz')
-        self.refused('Invalid merchant', self.sell, shop, 'Relic', name='Relic')
+        self.refused('Invalid merchant or chest', self.sell, shop, 'Relic', name='Relic')
         Stock.objects.update(rate=0)
         self.refused('does not buy', self.sell, shop, 'Relic')
 

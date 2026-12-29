@@ -66,7 +66,7 @@ class FogTests(Placing, FogScene, TestCase):
         self.pin(far, self.far)
         self.pin(closed, 1.5 * self.cell)
         row, = self.layers()['stockPins']
-        self.assertEqual(set(row), {'id', 'stockId', 'x', 'y', 'size', 'label', 'image'})
+        self.assertEqual(set(row), {'id', 'kind', 'stockId', 'x', 'y', 'size', 'label', 'image'})
         self.assertEqual(row['stockId'], str(near.pk))
         self.assertNotIn('SECRET_', json.dumps(self.layers(), default=str))
         # The list of shops and the trades follow what the board shows.

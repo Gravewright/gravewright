@@ -1,4 +1,4 @@
-/* Merchants: the shop window, its items and the image chooser. */
+/* Merchants and chests: their window, items, map pins and the image chooser. */
 .gw-window.trade-window { position: fixed; top: 72px; left: max(16px, calc(50vw - 480px)); width: min(560px, calc(100vw - 32px)); height: min(680px, calc(100dvh - 120px)); min-width: min(320px, calc(100vw - 32px)); min-height: 200px; resize: both; }
 .trade-window__body { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; color: var(--text); font-size: var(--text-md); }
 .trade-window__body[hidden] { display: none; }
@@ -44,6 +44,8 @@ p.trade-shop__description { max-height: 120px; overflow-y: auto; }
 .trade-shop__money { display: flex; align-items: center; gap: var(--space-2); margin: auto var(--space-0) var(--space-0); color: var(--accent); font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .trade-shop__money svg { width: 20px; height: 20px; }
 .trade-shop__settings { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; align-items: end; gap: var(--space-3); }
+.trade-shop__settings--chest { grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, auto); }
+.trade-shop__settings--chest .trade-split { min-width: 0; }
 .trade-field { display: grid; gap: var(--space-1); min-width: 0; color: var(--text-muted); font-size: 12px; }
 .trade-field input { font-size: var(--text-md) !important; }
 .trade-field--check { display: flex; align-items: center; gap: var(--space-2); min-height: 32px; color: var(--text); font-size: var(--text-md); cursor: pointer; }
@@ -57,6 +59,7 @@ p.trade-shop__description { max-height: 120px; overflow-y: auto; }
 .trade-picker__row small { color: var(--text-muted); font-size: 12px; }
 
 .trade-columns { display: grid; flex-shrink: 0; grid-template-columns: minmax(0, 1fr) 88px 64px 72px; gap: var(--space-2); margin-bottom: calc(-1 * var(--space-2)); color: var(--text-muted); font-size: 12px; }
+.trade-columns--chest { grid-template-columns: minmax(0, 1fr) 64px 72px; }
 .trade-columns span:not(:first-child) { text-align: right; }
 .trade-entries { display: grid; align-content: start; }
 .trade-entry { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: var(--space-1) var(--space-0); border-bottom: 1px solid var(--border); }
@@ -87,6 +90,7 @@ p.trade-shop__description { max-height: 120px; overflow-y: auto; }
 .trade-who select { min-width: 0; max-width: 60%; min-height: 32px; padding-block: var(--space-1); padding-inline: var(--space-2) var(--space-7); border: 1px solid var(--border); border-radius: var(--radius-sm); background-color: var(--surface-field); color: var(--text); font: inherit; }
 .trade-who__money { display: flex; align-items: center; gap: var(--space-1); color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
 .trade-who__money svg { width: 18px; height: 18px; }
+.trade-coins { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: end; gap: var(--space-2); }
 .trade-sale { display: grid; grid-template-columns: minmax(0, 1fr) 96px 72px; align-items: end; gap: var(--space-3); }
 .trade-sale > .trade-entry__price { grid-column: 1 / 3; align-self: center; }
 
@@ -98,6 +102,7 @@ p.trade-shop__description { max-height: 120px; overflow-y: auto; }
 .stock-pin:focus-visible { outline: 2px solid var(--text-bright); outline-offset: 2px; }
 .stock-pin.is-closed { border-style: dashed; border-color: var(--text-muted); }
 .stock-pin.is-closed img, .stock-pin.is-closed svg { filter: grayscale(1); }
+.stock-pin.is-empty { border-color: var(--text-muted); color: var(--text-muted); }
 .stock-pin.is-covered { opacity: .45; }
 .stock-pin[aria-busy] { cursor: progress; }
 .stock-pins__status { position: absolute; bottom: 90px; left: 16px; z-index: 9; max-width: 420px; margin: var(--space-0); padding: var(--space-2); border-radius: var(--radius-sm); background: var(--surface); color: var(--danger-text, var(--danger)); }

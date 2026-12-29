@@ -2,7 +2,7 @@ import { gravewright } from '/static/gravewright_modules/frontend-api.js';
 import { openFormModal, modalText } from '/static/gravewright_table/form-modal.js';
 import { STOCK_TYPE, droppedStock } from './model.js';
 
-/** Merchants standing on the current map. They keep their size in grid cells at every zoom. */
+/** Merchants and chests standing on the current map. They keep their size in grid cells at every zoom. */
 export function stockPins(surface, board, map, gm, api) {
   const host = document.createElement('div'), status = document.createElement('p'), scope = new AbortController(), { signal } = scope;
   host.className = 'stock-pins'; status.className = 'stock-pins__status'; status.setAttribute('role', 'alert'); status.hidden = true;
@@ -28,26 +28,27 @@ export function stockPins(surface, board, map, gm, api) {
       button.style.transform = `translate(${view.x + pin.x * view.scale}px, ${view.y + pin.y * view.scale}px) translate(-50%, -50%)`;
     }
   }
-  const open = pin => window.gravewrightMerchants?.open(pin.stockId);
+  const open = pin => window.gravewrightStocks?.open(pin.kind, pin.stockId);
   const remove = pin => command('delete', { id: pin.id, version: pin.version });
 
   function edit(pin) {
-    const table = gravewright.forTable(tableId);
+    const table = gravewright.forTable(tableId), flags = [...(pin.kind === 'chest' ? [['shown', 'Visible while closed']] : []), ['open', 'Open to players']];
     modal = openFormModal(pin.label, [
       { name: 'size', type: 'number', label: modalText('Size (cells)'), value: pin.size, required: true },
-      { name: 'open', type: 'checkbox', label: modalText('Open to players'), value: pin.open },
+      ...flags.map(([name, label]) => ({ name, type: 'checkbox', label: modalText(label), value: pin[name] })),
     ], async form => {
-      const size = Number(form.elements.size.value), wanted = form.elements.open.checked;
+      const size = Number(form.elements.size.value), wanted = {};
+      for (const [name] of flags) if (form.elements[name].checked !== pin[name]) wanted[name] = form.elements[name].checked;
       if (size !== pin.size) await command('update', { id: pin.id, version: pin.version, size });
-      if (wanted !== pin.open) {
+      if (Object.keys(wanted).length) {
         const stock = await table.trade.get(pin.stockId);
-        await table.trade.update({ id: stock.id, version: stock.version, open: wanted });
+        await table.trade.update({ id: stock.id, version: stock.version, ...wanted });
       }
     }, { key: 'stock-pin' });
     modal.classList.add('journal-marker-modal');
     Object.assign(modal.querySelector('[name=size]'), { min: .5, max: 8, step: .5 });
-    const check = modal.querySelector('[name=open]'), away = document.createElement('button'), options = modal;
-    check.parentElement.prepend(check);
+    const away = document.createElement('button'), options = modal;
+    for (const check of modal.querySelectorAll('[type=checkbox]')) check.parentElement.prepend(check);
     away.type = 'button'; away.dataset.removeMarker = ''; away.textContent = modalText('Remove from map');
     away.onclick = async () => {
       away.disabled = true;
@@ -100,11 +101,12 @@ export function stockPins(surface, board, map, gm, api) {
   }
   function paint(button, pin) {
     button.className = 'stock-pin'; button.title = pin.label; button.setAttribute('aria-label', pin.label);
-    button.classList.toggle('is-closed', gm && !pin.open); button.classList.toggle('is-covered', Boolean(pin.covered));
-    if (button._image === pin.image) return;
-    button._image = pin.image;
+    button.classList.toggle('is-closed', gm && !pin.open && !pin.shown); button.classList.toggle('is-empty', pin.look === 'empty'); button.classList.toggle('is-covered', Boolean(pin.covered));
+    const symbol = pin.kind === 'chest' ? (pin.look === 'closed' ? 'chest-closed' : 'chest') : 'merchant', face = pin.image || symbol;
+    if (button._face === face) return;
+    button._face = face;
     if (pin.image) { const picture = document.createElement('img'); picture.src = pin.image; picture.alt = ''; picture.draggable = false; button.replaceChildren(picture); }
-    else button.replaceChildren(document.querySelector('#trade-icons').content.querySelector('[data-icon=merchant]').firstElementChild.cloneNode(true));
+    else button.replaceChildren(document.querySelector('#trade-icons').content.querySelector(`[data-icon="${symbol}"]`).firstElementChild.cloneNode(true));
   }
   function update(state) {
     if (signal.aborted) return;
@@ -116,7 +118,7 @@ export function stockPins(surface, board, map, gm, api) {
       paint(buttons.get(id), pin);
     }
     locate();
-    // Which merchants a player reaches depends on where they stand.
+    // Which stocks a player reaches depends on where they stand.
     const key = [...rows.values()].map(pin => pin.stockId).sort().join();
     if (key !== shown) { shown = key; window.dispatchEvent(new CustomEvent('gravewright:stock-pins', { detail: { sceneId: map.id } })); }
   }

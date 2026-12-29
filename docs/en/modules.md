@@ -384,7 +384,7 @@ register('scene.travel', {
 
 A [merchant](merchants.md) works without them, and the table then adjusts sheets by hand.
 From SDK 1.4.0, `system.trade` tells the server where the sheets keep money and items, so a
-purchase or sale changes the sheet and the merchant in one transaction:
+purchase, a sale or loot from a [chest](treasure.md) changes both sides in one transaction:
 
 ```json
 "trade": {
@@ -427,7 +427,7 @@ express is refused. A bought item joins an identical one in the list, comparing 
 except `$id`, `$source` and `$quantity`; an equipped item therefore stays apart. The host
 writes the sheet with its usual checks and revision, so an open sheet refreshes as after any
 other change. A package can also call `api.trade.goods`, `buy` and `sell` from its own
-interface; see the [API](api.md#merchants).
+interface; see the [API](api.md#merchants-and-chests).
 
 ### Token conditions editor
 

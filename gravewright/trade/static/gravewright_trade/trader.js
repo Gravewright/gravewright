@@ -1,4 +1,5 @@
-import { normalized, offer, toAmount, toCount, traders } from './model.js';
+import { createCharacters } from './characters.js';
+import { normalized, offer, toAmount, toCount } from './model.js';
 
 /** Moving a node drops its focus, so rows already in place are left alone. */
 export function arrange(list, rows) {
@@ -13,9 +14,10 @@ export function arrange(list, rows) {
  * character can sell and changes the sheet. Otherwise items are sold by name.
  */
 export function createTrader({ api, t, node, button, icon, input, authored, labelled, money, typeName, save, report, announce, signal, collator, sheets }) {
-  let actors = [], chosen = null, shop = null, reading = 0;
-  const available = () => traders(actors, sheets());
-  const actor = () => available().find(row => row.id === chosen) || available()[0];
+  let shop = null, reading = 0;
+  const characters = createCharacters({ api, t, node, authored, signal, report, sheets,
+    changed: () => { if (shop?.element.isConnected) { shop.repaint(); void read(); } } });
+  const { actor, available, payer } = characters;
 
   /** Read the character's money and items again; an older answer never replaces a newer one. */
   async function read() {
@@ -32,8 +34,6 @@ export function createTrader({ api, t, node, button, icon, input, authored, labe
       if (error?.code !== 'not_found') report(error);  // A shop that just closed is about to leave the window.
     }
   }
-  const receive = state => { if (Array.isArray(state?.actors)) { actors = state.actors; if (shop?.element.isConnected) { shop.repaint(); void read(); } } };
-  window.addEventListener('gravewright:actors.state', event => receive(event.detail), { signal });
 
   /** One line of either list. Trading waits for its answer, and a double click trades once. */
   function line(kind, id) {
@@ -60,19 +60,17 @@ export function createTrader({ api, t, node, button, icon, input, authored, labe
 
   function build(id, current, search) {
     const element = node('div', 'trade-trader'), tabs = node('div', 'trade-tabs'), who = node('div', 'trade-who'), list = node('div', 'trade-entries');
-    const select = authored(node('select')), purse = node('span', 'trade-who__money'), form = saleForm();
+    const purse = node('span', 'trade-who__money'), form = saleForm();
     const self = { id, element, goods: null, mode: 'buy', buying: new Map(), selling: new Map() };
     tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', t('Merchants'));
     for (const [mode, label] of [['buy', 'Buy'], ['sell', 'Sell']]) {
       const tab = button(t(label), () => { self.mode = mode; report(); announce(); self.repaint(); }, { className: 'trade-tab' });
       tab.dataset.mode = mode; tabs.append(tab);
     }
-    select.setAttribute('aria-label', t('Character'));
-    select.addEventListener('change', () => { chosen = select.value; self.goods = null; self.repaint(); void read(); });
+    const select = characters.control(() => { self.goods = null; self.repaint(); void read(); });
     who.append(select, purse); element.append(tabs, who, form, list);
 
     const ready = () => !sheets() || Boolean(self.goods && actor());
-    const payer = () => actor() ? { actorId: actor().id } : {};
     function buyRow(entryId) {
       const row = line('buy', entryId);
       row._trade = () => {
@@ -165,9 +163,7 @@ export function createTrader({ api, t, node, button, icon, input, authored, labe
       if (!stock.rate) self.mode = 'buy';
       const selling = self.mode === 'sell', byName = selling && !sheets();
       for (const tab of tabs.children) { tab.setAttribute('aria-pressed', String(tab.dataset.mode === self.mode)); tab.hidden = tab.dataset.mode === 'sell' && !stock.rate; }
-      const key = people.map(row => `${row.id}:${row.name}`).join('\n');
-      if (select._key !== key) { select._key = key; select.replaceChildren(...people.map(row => { const option = node('option', '', row.name); option.value = row.id; return option; })); }
-      if (actor()) select.value = actor().id;
+      select._show();
       who.hidden = !people.length; purse.hidden = !self.goods;
       if (self.goods) purse.replaceChildren(icon('money'), document.createTextNode(money(self.goods.money, stock)));
       form.hidden = !byName; list.hidden = byName;
@@ -183,7 +179,7 @@ export function createTrader({ api, t, node, button, icon, input, authored, labe
     };
     self.paint = () => { self.repaint(); void read(); };
     shop = self;
-    if (!actors.length) void api.actors.state({}, { signal }).then(receive).catch(report);
+    characters.load();
     return self;
   }
   return { build };

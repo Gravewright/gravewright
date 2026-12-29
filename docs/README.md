@@ -20,6 +20,7 @@ English is the primary documentation. Each guide has a corresponding Portuguese 
 | [Progress clocks](en/clocks.md) | Shared progress, audience controls, scene scope and pinned clocks on the table and in campaign management |
 | [Clues](en/clues.md) | Progressive discoveries, private GM notes, player revelation and MapBuilder mechanisms |
 | [Merchants](en/merchants.md) | Shops with linked items, prices, quantities, money and an image, opened to players by the GM |
+| [Treasure chests](en/treasure.md) | Chests with items and money that players take or split, with hidden items and a place on the map |
 | [Mind maps](en/mindmaps.md) | Collaborative topic graphs, permission-filtered links to 37 native resource types and MapBuilder actions |
 | [Map Builder](en/map-builder.md) | Drawn rooms, object spray, procedural maps, image library and credited packs, Smart Objects and scene updates |
 | [Universal VTT importer/exporter](en/universal-vtt.md) | Import workflows, native maps/walls/doors/lights, warnings and error recovery |

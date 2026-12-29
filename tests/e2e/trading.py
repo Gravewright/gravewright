@@ -56,7 +56,7 @@ def check(gm, player, data, output):
         route.fulfill(response=reply)
     player.route("**/api/**", relay)
     player.reload()
-    player.wait_for_function("window.gravewrightRealtime && window.gravewrightMerchants")
+    player.wait_for_function("window.gravewrightRealtime && window.gravewrightStocks")
     api = """async([method,payload])=>{const s=await import('/static/gravewright_modules/frontend-api.js');
         const api=s.gravewright.forTable(document.querySelector('#table-workspace').dataset.tableId);return method==='sheet'?api.actors.sheet(payload.id):api.trade.state();}"""
     sheet = lambda: gm.evaluate(api, ["sheet", {"id": data["hero"]}])["data"]

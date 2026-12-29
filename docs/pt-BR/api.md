@@ -56,7 +56,7 @@ Todo domínio abaixo possui `state(payload = {}, options)` e os métodos listado
 | `items` | `create`, `update`, `delete`, `duplicate`, `setPermissions`, `createFolder`, `updateFolder`, `deleteFolder` |
 | `combat` | `add`, `remove`, `configure`, `setInitiative`, `rollInitiative`, `rollInitiativeBatch`, `toggle`, `moveUp`, `moveDown`, `setTurn`, `nextRound`, `previousRound`, `start`, `stop`, `nextTurn`, `previousTurn` |
 | `clocks` | `create`, `update`, `advance`, `reset`, `delete` |
-| `trade` | `create`, `update`, `delete`, `addEntries`, `updateEntry`, `removeEntry`, `buy`, `sell`; leitura `goods` |
+| `trade` | `create`, `update`, `delete`, `addEntries`, `updateEntry`, `removeEntry`, `buy`, `sell`, `take`, `takeMoney`, `split`; leitura `goods` |
 | `clues` | `create`, `update`, `advance`, `reset`, `reveal`, `hide`, `delete` |
 | `mindmaps` | `read`, `resources`, `resolve`, `create`, `update`, `node`, `delete` |
 | `cards` | `define`, `instantiate`, `create`, `draw`, `shuffle`, `reset`, `deleteDeck`, `discard`, `return`, `give`, `place`, `take`, `flip`, `move` |
@@ -282,18 +282,21 @@ artificial no cliente. `options.timeoutMs` define um prazo; `null` o desativa.
 As coleções do Builder usam as invalidações existentes de mapas. Relógios e
 pistas possuem os eventos de coleção descritos abaixo.
 
-### Mercadores
+### Mercadores e baús
 
-O domínio `trade`, adicionado no SDK 1.4.0, fornece os [mercadores](merchants.md).
-`state()` retorna `{stocks, types, sheets, isGM}`; todo estoque tem `kind: "merchant"`.
+O domínio `trade`, adicionado no SDK 1.4.0, fornece os [mercadores](merchants.md) e os
+[baús](treasure.md). `state()` retorna `{stocks, types, sheets, isGM}`; todo estoque tem `kind: "merchant"`
+ou `"chest"`.
 `sheets` é `{actorTypes}` quando o sistema declara [regras de
 comércio](modules.md#regras-de-comércio), ou `null`. Os valores são centésimos inteiros de uma unidade de moeda: `1250` é 12,5.
 `quantity: null` nunca acaba. Jogadores recebem estoques abertos, sem entradas
-escondidas, `open`, `assetId` ou `version`.
+escondidas, `assetId` ou `version`. Um baú tem `open`, não tem `rate` e tem `split`, `{count, each}` ou
+`null`; os jogadores não recebem os preços das suas entradas. O que está `shown`, mas fechado, chega a
+eles somente como `{id, kind, name, image, open}`.
 
 | Método | Dados |
 | --- | --- |
-| `create` | `name` e qualquer um de `description`, `assetId`, `money`, `currency`, `rate`, `open` |
+| `create` | `name` e qualquer um de `kind`, `description`, `assetId`, `money`, `currency`, `open`; `rate` para um mercador, `shown` para um baú |
 | `update` | `id`, `version` e os campos a alterar |
 | `delete` | `id`, `version` |
 | `addEntries` | `id`, `sources` (1 a 100 de `{itemId}` ou `{packId, id}`) e, opcionais, `price`, `quantity`, `hidden` |
@@ -301,9 +304,14 @@ escondidas, `open`, `assetId` ou `version`.
 | `removeEntry` | `id`, `entryId`, `version` |
 | `buy` | `id`, `entryId`, `quantity`, `price` e `actorId` |
 | `sell` | `id`, `quantity`, `price` e, com regras de comércio, `actorId` e `itemId`; sem elas, `name` e um `actorId` opcional |
+| `take` | `id`, `entryId`, `quantity` e `actorId`, para um baú |
+| `takeMoney` | `id`, `amount` e `actorId`, para um baú |
+| `split` | `id` e os `count` e `each` que o baú mostrou |
 | `goods` | `id`, `actorId`; leitura |
 
-`buy` e `sell` valem para todo membro que pode editar o personagem e ver o mercador. As
+`buy`, `sell`, `take` e `takeMoney` valem para todo membro que pode editar o personagem e alcança o
+estoque aberto, e `split` para todo membro que o alcança. `actorId` é opcional em `take` e `takeMoney`
+sem regras de comércio. `split` retorna `conflict` quando as partes agora são outras. As
 outras alterações são exclusivas do mestre. Sem `price`, `addEntries` usa o preço do próprio
 item quando o sistema o declara. As alterações retornam identificadores, versões e, em uma
 troca, `quantity` e `total`, nunca o estoque.
@@ -318,12 +326,12 @@ mercador paga `price × quantity × rate / 100`, arredondado para baixo até um 
 
 Assine com `trade.changed`.
 
-Os mercadores em um mapa são os `stockPins` de `maps.layers()`: `{id, stockId, x, y, size,
-label, image}`, com `size` em células da grade, e para o mestre também `version`, `open` e
-`covered`. O mestre os altera com `maps.updateObjects({area: "stockPins", action, data})`: `create`
+Os mercadores e baús em um mapa são os `stockPins` de `maps.layers()`: `{id, kind, stockId, x, y, size,
+label, image}`, com `size` em células da grade, `look` (`closed`, `open` ou `empty`) em um baú, e para o
+mestre também `version`, `open`, `shown` e `covered`. O mestre os altera com `maps.updateObjects({area: "stockPins", action, data})`: `create`
 recebe `{stockId, x, y, size?}`, `update` recebe `{id, version}` com qualquer um de `x`, `y` e
-`size`, e `delete` recebe `{id, version}`. Para jogadores, `state()`, `goods`, `buy` e `sell`
-deixam de fora um mercador com lugar que eles não veem.
+`size`, e `delete` recebe `{id, version}`. Para jogadores, `state()`, `goods` e todas as
+trocas deixam de fora um estoque com lugar que eles não veem.
 
 ### Relógios de progresso
 
@@ -756,7 +764,7 @@ Imports e assinaturas públicas; `campaign_id`/`user_id` representam identificad
 | `api.ownership` | `state(campaign_id, user_id, kind, resource_id)`, `command(campaign_id, user_id, kind, resource_id, payload, request_id)`; [serviço do mestre para documentos, pastas e páginas](../../gravewright/table/permission_services.py) |
 | `api.journals` | `state(campaign_id, user_id)`, `command(campaign_id, user_id, action, data, request_id)`, `resources(campaign_id, user_id, **search)`, `resolve(campaign_id, user_id, reference)` |
 | `api.clocks` | `state(campaign_id, user_id, scene_id=None)`, `command(campaign_id, user_id, action, data, request_id)`; ações `create`, `update`, `advance`, `reset`, `delete` |
-| `api.trade` | `state(campaign_id, user_id, scene_id=None)`, `command(campaign_id, user_id, action, data, request_id)`; ações `create`, `update`, `delete`, `entry-add`, `entry-update`, `entry-remove`, `buy`, `sell`; `goods(campaign_id, user_id, stock_id, actor_id)` |
+| `api.trade` | `state(campaign_id, user_id, scene_id=None)`, `command(campaign_id, user_id, action, data, request_id)`; ações `create`, `update`, `delete`, `entry-add`, `entry-update`, `entry-remove`, `buy`, `sell`, `take`, `take-money`, `split`; `goods(campaign_id, user_id, stock_id, actor_id)` |
 | `api.clues` | `state(campaign_id, user_id, scene_id=None)`, `command(campaign_id, user_id, action, data, request_id)`; ações `create`, `update`, `advance`, `reset`, `reveal`, `hide`, `delete` |
 | `api.mindmaps` | `state(campaign_id, user_id, scene_id=None)`, `read(campaign_id, user_id, mindmap_id, scene_id=None)`, `resources(campaign_id, user_id, *, query='', kinds=None, limit=80, scene_id=None)`, `resolve(campaign_id, user_id, reference)`, `command(campaign_id, user_id, action, data, request_id)`; ações `create`, `update`, `node`, `delete` |
 | `api.items`, `api.combat`, `api.cards`, `api.audio`, `api.compendiums` | `state(campaign_id, user_id, scene_id=None)`, `command(campaign_id, user_id, action, data, request_id)` |

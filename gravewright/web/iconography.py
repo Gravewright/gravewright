@@ -8,6 +8,7 @@ RPG_ICONS = {
     'actors': 'comigo/Human.svg',
     'journals': 'game-icons/delapouite/spell-book.svg',
     'items': 'game-icons/lorc/locked-chest.svg',
+    'treasure': 'game-icons/skoll/open-treasure-chest.svg',
     'combat': 'game-icons/lorc/crossed-swords.svg',
     'cards': 'game-icons/lorc/poker-hand.svg',
     'dice': 'game-icons/delapouite/dice-twenty-faces-twenty.svg',
@@ -19,7 +20,7 @@ RPG_ICONS = {
     'dice-mixed': 'game-icons/delapouite/rolling-dices.svg',
 }
 RPG_GLYPHS = {
-    'RpgMap': 'scenes', 'RpgJournal': 'journals', 'RpgInventory': 'items',
+    'RpgMap': 'scenes', 'RpgJournal': 'journals', 'RpgInventory': 'items', 'RpgTreasure': 'treasure',
     'RpgCombat': 'combat', 'RpgCards': 'cards', 'RpgDice': 'dice',
     'RpgDieFour': 'die-four', 'RpgDieSix': 'die-six', 'RpgDieEight': 'die-eight',
     'RpgDieTen': 'die-ten', 'RpgDieTwelve': 'die-twelve', 'RpgDiceMixed': 'dice-mixed',

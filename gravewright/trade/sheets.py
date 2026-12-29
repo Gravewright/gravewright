@@ -101,6 +101,11 @@ def lot(rule, data):
     return max(1, min(1_000_000, math.floor(number))) if number else 1
 
 
+def step(rule):
+    """The smallest amount the system's coins can hand over."""
+    return 1 if any(coin.get('fraction') for coin in rule['coins']) else min(coin['value'] for coin in rule['coins'])
+
+
 class Purse:
     """The coins of one sheet. Paying breaks at most one coin and never changes the others."""
 
@@ -118,11 +123,6 @@ class Purse:
     @property
     def total(self):
         return math.floor(sum(held * coin['value'] for coin, held in zip(self.coins, self.held, strict=True)))
-
-    @property
-    def step(self):
-        """The smallest amount these coins can hand over."""
-        return 1 if any(coin.get('fraction') for coin in self.coins) else self.coins[-1]['value']
 
     def _take(self, index, amount):
         coin = self.coins[index]

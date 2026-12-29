@@ -30,7 +30,7 @@ def check(gm, player, data, output):
     player.route("**/api/**", relay)
     player.reload()
     for page in (gm, player):
-        page.wait_for_function("window.gravewrightMaps?.board?.viewport()?.scale > 0 && window.gravewrightMerchants")
+        page.wait_for_function("window.gravewrightMaps?.board?.viewport()?.scale > 0 && window.gravewrightStocks")
         page.keyboard.press("Escape")
     middle = gm.evaluate("""()=>{const b=document.querySelector('.game-board__surface').getBoundingClientRect(),v=gravewrightMaps.board.viewport(),m=gravewrightMaps.current;
         return {x:b.x,y:b.y,v,cell:m.gridSize*m.imageScale}}""")

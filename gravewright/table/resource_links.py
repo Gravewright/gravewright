@@ -69,7 +69,7 @@ _INTEGER = re.compile(r"[1-9][0-9]{0,18}\Z")
 _OBJECT_LABELS = {"walls": "Walls", "lights": "Lights", "particles": "Particles",
                   "images": "Images", "shaders": "Shaders", "markers": "Markers",
                   "journalPins": "Journal pins", "spatialSounds": "Spatial sounds", "zones": "Zones",
-                  "stockPins": "Merchants"}
+                  "stockPins": "Merchants and chests"}
 
 
 def _uuid(value):

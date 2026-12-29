@@ -86,7 +86,7 @@ aquele item. Streamers veem o mesmo que os jogadores.
 
 ## Integração
 
-O domínio `trade` da [API pública](api.md#mercadores) lê e altera os mesmos registros.
+O domínio `trade` da [API pública](api.md#mercadores-e-baús) lê e altera os mesmos registros.
 Exportações, snapshots e clones de campanha incluem os mercadores, e as opções de
 clone podem omiti-los com `trade: false`. O recurso adiciona a migração `0001_stocks`
 de `gravewright_trade`. Os lugares nos mapas são objetos de cena do tipo `stockPins` e não

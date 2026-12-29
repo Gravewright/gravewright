@@ -388,7 +388,7 @@ register('scene.travel', {
 
 Um [mercador](merchants.md) funciona sem elas, e a mesa ajusta as fichas à mão. A partir do
 SDK 1.4.0, `system.trade` diz ao servidor onde as fichas guardam dinheiro e itens, e assim uma
-compra ou venda muda a ficha e o mercador em uma só transação:
+compra, uma venda ou o que sai de um [baú](treasure.md) muda os dois lados em uma só transação:
 
 ```json
 "trade": {
@@ -431,7 +431,7 @@ expressar é recusado. Um item comprado se junta a um idêntico da lista, compar
 `$id`, `$source` e `$quantity`; por isso um item equipado continua separado. O host grava a
 ficha com as verificações e a revisão de sempre, e uma ficha aberta se atualiza como depois de
 qualquer outra mudança. Um pacote também pode chamar `api.trade.goods`, `buy` e `sell` na
-própria interface; veja a [API](api.md#mercadores).
+própria interface; veja a [API](api.md#mercadores-e-baús).
 
 ### Editor de condições dos tokens
 

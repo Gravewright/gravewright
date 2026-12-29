@@ -185,4 +185,4 @@ class MerchantTests(TestCase):
         for action in contract['domains']['trade'].values():
             with self.assertRaises(MapError) as caught:
                 resources.command(self.campaign.pk, self.gm.pk, 'trade', action, {}, uuid4())
-            self.assertNotEqual(str(caught.exception), 'Unknown merchant command.')
+            self.assertNotEqual(str(caught.exception), 'Unknown command.')

@@ -1,6 +1,6 @@
 """Stocks of items and money kept outside character sheets.
 
-A merchant is one kind of stock. The core knows quantities and amounts; what a coin
+A merchant sells and buys; a chest is taken from. The core knows quantities and amounts; what a coin
 is called or where a sheet keeps it belongs to the system package.
 """
 
@@ -12,7 +12,7 @@ from django.db import models
 class Stock(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     campaign = models.ForeignKey('gravewright_campaigns.Campaign', on_delete=models.CASCADE, related_name='+')
-    kind = models.CharField(max_length=12, choices=[('merchant', 'Merchant')], default='merchant')
+    kind = models.CharField(max_length=12, choices=[('merchant', 'Merchant'), ('chest', 'Chest')], default='merchant')
     name = models.CharField(max_length=120)
     description = models.TextField(max_length=4000, blank=True, default='')
     image = models.ForeignKey('gravewright_maps.MapAsset', null=True, blank=True, on_delete=models.SET_NULL,
@@ -22,16 +22,23 @@ class Stock(models.Model):
     currency = models.CharField(max_length=12, blank=True, default='')
     # Percentage of an item's price paid when buying from a character.
     rate = models.PositiveSmallIntegerField(default=50)
+    # An open stock can be used. A chest may also be shown while it is closed.
     open = models.BooleanField(default=False)
+    shown = models.BooleanField(default=False)
     version = models.PositiveIntegerField(default=1)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    @property
+    def visible(self):
+        """Whether players may know about it, before asking where it stands."""
+        return self.open or self.kind == 'chest' and self.shown
 
     class Meta:
         ordering = ['created_at', 'id']
         constraints = [
             models.CheckConstraint(condition=models.Q(money__gte=0), name='trade_stock_money'),
-            models.CheckConstraint(condition=models.Q(kind__in=['merchant']), name='trade_stock_kind'),
+            models.CheckConstraint(condition=models.Q(kind__in=['merchant', 'chest']), name='trade_stock_kind'),
         ]
 
 

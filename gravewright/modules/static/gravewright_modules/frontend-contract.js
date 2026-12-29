@@ -49,7 +49,10 @@ export const FRONTEND_CONTRACT = {
       "updateEntry": "entry-update",
       "removeEntry": "entry-remove",
       "buy": "buy",
-      "sell": "sell"
+      "sell": "sell",
+      "take": "take",
+      "takeMoney": "take-money",
+      "split": "split"
     },
     "actors": {
       "create": "actor.create",
