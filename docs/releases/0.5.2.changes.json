@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "version": "0.5.2",
+  "sdk": "1.4.0",
+  "changes": [
+    {
+      "id": "plain-http",
+      "area": "game",
+      "severity": "changes",
+      "text": {
+        "en": "Tables opened over HTTP on the local network or a VPN open the character sheets of every system. The browser flag that allowed it can be turned off.",
+        "pt-BR": "Mesas abertas por HTTP na rede local ou em uma VPN abrem as fichas de todos os sistemas. A flag do navegador que permitia isso pode ser desligada.",
+        "es": "Las mesas abiertas por HTTP en la red local o en una VPN abren las fichas de todos los sistemas. La flag del navegador que lo permitía se puede desactivar."
+      }
+    }
+  ],
+  "api": {
+    "removed": [],
+    "changed": []
+  },
+  "texts": []
+}

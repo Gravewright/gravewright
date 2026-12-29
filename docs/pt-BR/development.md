@@ -59,20 +59,20 @@ Os documentos da gramática de dados são mantidos junto à implementação. Os 
 
 ## Identificadores da versão
 
-A versão atual do projeto é **0.5.1**. Os manifests da aplicação e a release usam estes identificadores, seguindo os formatos exigidos por cada ferramenta:
+A versão atual do projeto é **0.5.2**. Os manifests da aplicação e a release usam estes identificadores, seguindo os formatos exigidos por cada ferramenta:
 
 | Local | Identificador |
 | --- | --- |
-| Nome público completo | `Gravewright 0.5.1 — Alpha` |
-| Versão da aplicação e do runtime privado | `0.5.1` |
-| Projeto Python e `uv.lock` | `0.5.1` |
-| Pacote frontend, package lock e API de atualização | `0.5.1` |
-| Tag da release | `v0.5.1` |
-| Payload interno de atualização gerenciada | `Gravewright-0.5.1-django.zip` |
+| Nome público completo | `Gravewright 0.5.2 — Alpha` |
+| Versão da aplicação e do runtime privado | `0.5.2` |
+| Projeto Python e `uv.lock` | `0.5.2` |
+| Pacote frontend, package lock e API de atualização | `0.5.2` |
+| Tag da release | `v0.5.2` |
+| Payload interno de atualização gerenciada | `Gravewright-0.5.2-django.zip` |
 
 [`pyproject.toml`](../../pyproject.toml) é a fonte da versão instalada. [`gravewright/version.py`](../../gravewright/version.py) deriva o identificador público e o rótulo; mantenha os metadados do pacote frontend alinhados ao alterá-la. Versões dos contratos de API/SDK e de módulos de terceiros têm ciclos independentes.
 
-A versão `0.5.1` segue a convenção `stable` de descoberta para identificadores numéricos; o projeto permanece em Alpha. Administração mostra o nome completo da versão, sem seletor de canal. Preferências de canal existentes e compatibilidade da API são preservadas. A versão `0.5.1` é maior que `0.3.10`, mas menor que a antiga `3.0.1`, numerada incorretamente. Instalações que informam `3.0.1` precisam de instalação ou migração manual após backup conjunto de código, configuração, banco e mídias; confira primeiro a compatibilidade do esquema em uma cópia descartável. Não execute código antigo contra um banco mais novo para forçar uma redução de versão. Preserve as notas históricas como histórico. Veja as [notas da 0.5.1](../releases/0.5.1.md) e o [guia de atualização](upgrading.md) para mudanças e migrações necessárias.
+A versão `0.5.2` segue a convenção `stable` de descoberta para identificadores numéricos; o projeto permanece em Alpha. Administração mostra o nome completo da versão, sem seletor de canal. Preferências de canal existentes e compatibilidade da API são preservadas. A versão `0.5.2` é maior que `0.3.10`, mas menor que a antiga `3.0.1`, numerada incorretamente. Instalações que informam `3.0.1` precisam de instalação ou migração manual após backup conjunto de código, configuração, banco e mídias; confira primeiro a compatibilidade do esquema em uma cópia descartável. Não execute código antigo contra um banco mais novo para forçar uma redução de versão. Preserve as notas históricas como histórico. Veja as [notas da 0.5.2](../releases/0.5.2.md) e o [guia de atualização](upgrading.md) para mudanças e migrações necessárias.
 
 O SDK tem um número só: `version` em `gravewright/modules/contracts/frontend.json`.
 A API do navegador o informa em `api.version`, e a instalação de pacotes compara
@@ -110,9 +110,9 @@ novo primeiro número do SDK. Prepare os dois arquivos com:
 
 ```bash
 # Logo depois de publicar uma release, registre a API de módulos dela.
-uv run --locked python scripts/release_changes.py baseline 0.5.1
+uv run --locked python scripts/release_changes.py baseline 0.5.2
 # Preencha `texts` a partir de dois pacotes do Translator.
-uv run --locked python scripts/release_changes.py texts 0.5.2 translator-antigo.zip translator-novo.zip
+uv run --locked python scripts/release_changes.py texts 0.5.3 translator-antigo.zip translator-novo.zip
 ```
 
 ## Gerar o pacote de uma release
