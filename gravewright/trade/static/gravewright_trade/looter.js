@@ -65,7 +65,7 @@ export function createLooter({ api, t, node, button, input, authored, labelled, 
       const wanted = entries.filter(entry => normalized(`${entry.name} ${typeName(entry.type)}`).includes(words)).sort((a, b) => order.compare(a.name, b.name))
         .map(entry => { if (!rows.has(entry.id)) rows.set(entry.id, itemRow(entry.id)); const row = rows.get(entry.id); row._show(); return row; });
       arrange(list, wanted);
-      if (!wanted.length && (!stock.money || entries.length)) list.append(node('p', 'trade-empty', t(!stock.open ? 'Closed' : entries.length ? 'No results found.' : 'Empty')));
+      if (!wanted.length && (!stock.money || entries.length)) list.append(node('p', 'trade-empty', t(!stock.open ? 'Closed chest' : entries.length ? 'No results found.' : 'Nothing here.')));
     };
     self.paint = self.repaint;
     chest = self; characters.load();

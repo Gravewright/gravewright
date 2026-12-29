@@ -112,7 +112,7 @@ tool. Each map has one record for the whole party (`gravewright/maps/exploration
 
 | Cell | What the player receives |
 | --- | --- |
-| Unknown | Nothing, not even its part of the map image |
+| Unexplored | Nothing, not even its part of the map image |
 | Sighted | Its part of the map image, dimmed, with the terrain painted on it |
 | Explored | Everything: tokens, objects, walls, lights and the names the GM shows |
 
@@ -120,7 +120,7 @@ tool. Each map has one record for the whole party (`gravewright/maps/exploration
   within the chosen range, from 0 to 10 cells. The party's token does too (see
   [Travel](#travel)). Hidden tokens and the GM's other tokens do not explore.
   The GM may turn the automatic record off and mark cells only by hand.
-- **Correcting.** The GM paints cells as explored, sighted or unknown, or changes the
+- **Correcting.** The GM paints cells as explored, sighted or unexplored, or changes the
   whole map. Hiding a cell also hides the player's token that stands on it, until the GM
   shows the cell again.
 - **Names.** Each region, cell and point of interest has a button that shows its name to

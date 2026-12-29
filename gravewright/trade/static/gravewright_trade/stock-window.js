@@ -139,7 +139,7 @@ export function stockWindow({ kinds, opener, key: windowKey, glyph: symbol, text
       const card = node('button', 'trade-merchant'); card.type = 'button'; card.dataset.merchantId = stock.id; if (placeable(stock)) draggable(card, stock.id);
       card.append(portrait(stock, 'trade-merchant__image'), authored(node('strong', '', title(stock))));
       if (stock.kind === 'drops') { card.append(authored(node('small', '', sheetName(stock)))); card.addEventListener('click', () => select(stock.id)); list.append(card); continue; }
-      if (gm || chest) card.append(node('small', stock.open ? 'is-open' : '', t(stock.open ? 'Open' : 'Closed')));
+      if (gm || chest) card.append(node('small', stock.open ? 'is-open' : '', t(chest && !gm ? (stock.open ? 'Open chest' : 'Closed chest') : stock.open ? 'Open to players' : 'Closed to players')));
       card.addEventListener('click', () => select(stock.id));
       list.append(card);
     }
@@ -232,7 +232,7 @@ export function stockWindow({ kinds, opener, key: windowKey, glyph: symbol, text
       const rows = [...actors].sort((a, b) => order.compare(a.name, b.name)), key = rows.map(row => `${row.id}:${row.name}`).join('\n');
       if (select._key !== key) {
         select._key = key;
-        const none = node('option', '', t('None')); none.value = '';
+        const none = node('option', '', t('No sheet')); none.value = '';
         select.replaceChildren(none, ...rows.map(row => { const option = node('option', '', row.name); option.value = row.id; return option; }));
       }
       if (force || select.ownerDocument.activeElement !== select || select.value !== (now().actorId || '')) select.value = now().actorId || '';

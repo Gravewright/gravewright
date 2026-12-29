@@ -49,7 +49,7 @@ def check(gm, player, data, output):
         for(const type of ['dragover','drop'])w.dispatchEvent(new DragEvent(type,{bubbles:true,cancelable:true,dataTransfer:t}))}'''
     gm.evaluate(drop, data["goblin"])
     expect(editor.get_by_label("Sheet").locator("option:checked")).to_have_text("Goblin sentry")
-    editor.get_by_label("Sheet").select_option(label="None")
+    editor.get_by_label("Sheet").select_option(label="No sheet")
     expect(editor.get_by_role("button", name="Place on map")).to_be_visible()
     expect(editor.get_by_label("Open to players")).not_to_be_checked()
     editor.get_by_label("Sheet").select_option(label="Goblin sentry")

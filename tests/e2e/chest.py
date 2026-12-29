@@ -56,7 +56,7 @@ def check(gm, player, data, output):
     player.mouse.move(5, 5)
     seen.dblclick()
     expect(view.get_by_role("heading", name="Coffer of the Drowned King")).to_be_visible()
-    expect(view.locator(".trade-entries")).to_have_text("Closed")
+    expect(view.locator(".trade-entries")).to_have_text("Closed chest")
     player.screenshot(path=str(output / "chest-closed.png"))
     text = "".join(heard)
     for secret in ("SECRET_TEXT", "Silver spear", "Healing draught", "Cracked crown", "77700"):
@@ -86,7 +86,7 @@ def check(gm, player, data, output):
     expect(view.locator(".trade-note")).to_have_text("Split among 1: 60 gp each.")
     expect(coins).to_be_hidden()
     row("Healing draught").get_by_role("button", name="Take").click()
-    expect(view.locator(".trade-entries")).to_have_text("Empty")
+    expect(view.locator(".trade-entries")).to_have_text("Nothing here.")
     expect(seen).to_have_class("stock-pin is-empty")
     expect(pin).to_have_class("stock-pin")
     after = sheet()

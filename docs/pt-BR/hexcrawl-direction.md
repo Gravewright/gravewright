@@ -116,14 +116,14 @@ O mestre liga a exploração em cada mapa, quadrado ou hexagonal, na ferramenta
 
 | Célula | O que o jogador recebe |
 | --- | --- |
-| Desconhecida | Nada: nem a parte da imagem do mapa |
+| Inexplorada | Nada: nem a parte da imagem do mapa |
 | Avistada | A parte da imagem do mapa, escurecida, com o terreno pintado nela |
 | Explorada | Tudo: tokens, objetos, paredes, luzes e os nomes que o mestre mostra |
 
 - **Andar.** Um personagem de jogador explora as células por onde passa e avista as que
   estão até o alcance escolhido, de 0 a 10 células. O token do grupo também (veja
   [Viagem](#viagem)). Tokens ocultos e os outros tokens do mestre não exploram. O mestre pode desligar o registro automático e marcar só à mão.
-- **Corrigir.** O mestre pinta células como exploradas, avistadas ou desconhecidas, ou
+- **Corrigir.** O mestre pinta células como exploradas, avistadas ou inexploradas, ou
   muda o mapa inteiro. Uma célula escondida esconde também o token do jogador que está
   nela, até o mestre mostrá-la de novo.
 - **Nomes.** Cada região, célula e ponto de interesse tem um botão que mostra o nome aos
@@ -238,13 +238,13 @@ camada é uma cena, com tamanho, grade, tokens e névoa próprios, e qualquer ti
   para outra pasta a separa. Excluir um mapa passa as camadas dele para o mapa de cima.
 - **Jogadores.** `parentId` só existe no estado do mestre. Abrir uma camada não muda a
   cena dos jogadores; ativá-la continua sendo uma ação do mestre.
-- **Navegação do jogador.** A opção da cena "Players can navigate to this map"
+- **Navegação do jogador.** A opção da cena "Jogadores podem navegar até este mapa"
   (`playerNavigation` nas configurações, desligada por padrão) abre um mapa aos jogadores.
   De um mapa aberto, o jogador vai pelo caminho aos outros mapas abertos do mesmo mapa
   maior; em um fechado, não há caminho. O estado enviado ao jogador traz esses mapas em
   `layers`, com os nomes, e não menciona os fechados entre eles. O jogador continua lendo
   uma cena por vez (`gravewright/maps/audience.py`). Ativar uma cena, ou fechar o mapa,
-  leva o jogador de volta à cena que o mestre escolheu. Um mapa com visibilidade "GM only"
+  leva o jogador de volta à cena que o mestre escolheu. Um mapa com visibilidade "Somente o mestre"
   nunca fica aberto.
 
 ## Limites atuais

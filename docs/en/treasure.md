@@ -72,7 +72,7 @@ system or a module.
 
 Changing the list does not change the loot of creatures already marked. A list without items and
 money leaves nothing. Deleting a token deletes its loot; deleting the sheet keeps its list as a
-closed chest. Choosing **None** also makes the list a closed chest again.
+closed chest. Choosing **No sheet** also makes the list a closed chest again.
 
 ## Integration
 

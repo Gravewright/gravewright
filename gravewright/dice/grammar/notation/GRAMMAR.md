@@ -97,6 +97,9 @@ more, and `clamp` requires exactly three. All arguments and return values are
 numeric. Arguments execute depth-first and left-to-right. Unknown or uppercase
 names are compilation errors; there is no runtime-mutable function registry.
 
+The chat shows every total as a whole number, rounded down as `floor` does. The
+saved result and the API keep the exact value.
+
 ## VTT Fudge extension
 
 `dF` (also `df`) uses a balanced six-face custom die: −1, −1, 0, 0, +1, +1. It supports the same modifiers; its maximum face for default explosion is +1.

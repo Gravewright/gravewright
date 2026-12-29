@@ -148,11 +148,12 @@ export function travelWorkspace(surface, board, map, gm) {
   const encountered = found => found.map(({ table, name, result }) => node('div', { class: 'travel-met', 'data-met': true }, icon('Skull'),
     node('div', { translate: 'no' }, node('small', {}, table), node('strong', {}, name), result && node('p', {}, result))));
   const roll = () => button('Roll encounter', () => run('encounter'), { 'data-encounter': true }, 'Skull');
+  const number = value => translator.number(rounded(value));
   /** Numbers of a route. With unknown cells they are the least it can take. */
   function figures({ cells, cost, days, unknown }) {
     const least = unknown ? '≥ ' : '';
-    const rows = [['Cells', cells], ['Movement', least + rounded(cost)], state.turns > 1 ? ['Turns', least + rounded(days * state.turns)] : ['Days', least + rounded(days)],
-      ...unknown ? [['Unknown', unknown]] : []];
+    const rows = [['Cells', number(cells)], ['Movement', least + number(cost)], state.turns > 1 ? ['Turns', least + number(days * state.turns)] : ['Days', least + number(days)],
+      ...unknown ? [['Unexplored cells', unknown]] : []];
     return node('dl', { class: 'travel-figures' }, ...rows.map(([label, value]) => node('div', {}, node('dt', {}, t(label)), node('dd', {}, String(value)))));
   }
   function journey() {
@@ -173,7 +174,7 @@ export function travelWorkspace(surface, board, map, gm) {
     ];
   }
   function settings() {
-    const number = (label, name, value, change, limits) => field(label, node('input', { type: 'number', name, value, ...limits, onchange: event => change(Number(event.target.value)) }));
+    const numeric = (label, name, value, change, limits) => field(label, node('input', { type: 'number', name, value, ...limits, onchange: event => change(Number(event.target.value)) }));
     const token = node('select', { name: 'token', onchange: event => run('configure', { tokenId: event.target.value || null }) },
       new Option('', ''), ...state.tokens.map(row => new Option(row.name, row.id)));
     token.value = state.tokenId ?? '';
@@ -183,10 +184,10 @@ export function travelWorkspace(surface, board, map, gm) {
     return node('details', { class: 'travel-settings', open: configuring, ontoggle: event => { configuring = event.currentTarget.open; } },
       node('summary', {}, t('Settings')), node('div', {}, enable(), field('Party token', token),
       node('div', { class: 'travel-pair' },
-        number('Movement per turn', 'pace', state.pace, pace => run('configure', { pace }), { min: .1, max: 1000, step: 'any' }),
-        number('Turns per day', 'turns', state.turns, turns => run('clock', { turns }), { min: 1, max: 24 }),
-        number('Day', 'day', state.day, day => run('clock', { day }), { min: 1, max: 1000000 }),
-        state.turns > 1 && number('Turn', 'turn', state.turn, turn => run('clock', { turn }), { min: 1, max: state.turns })),
+        numeric('Movement per turn', 'pace', state.pace, pace => run('configure', { pace }), { min: .1, max: 1000, step: 'any' }),
+        numeric('Turns per day', 'turns', state.turns, turns => run('clock', { turns }), { min: 1, max: 24 }),
+        numeric('Day', 'day', state.day, day => run('clock', { day }), { min: 1, max: 1000000 }),
+        state.turns > 1 && numeric('Turn', 'turn', state.turn, turn => run('clock', { turn }), { min: 1, max: state.turns })),
       heading('Encounters'), encounterInput(state, state.tables, values => run('configure', values), { name: 'map', t, unset: t('No table'), own: false }),
       field('Check', checks), panel.check('Stop at encounters', 'stops', state.stops, stops => run('configure', { stops })),
       ...state.terrains.length ? [heading('Terrain'), node('div', { class: 'travel-terrains' }, ...state.terrains.map(terrain))] : []));
@@ -207,7 +208,7 @@ export function travelWorkspace(surface, board, map, gm) {
     if (!state.log.length) return [];
     return [heading('Travel log'), node('div', { class: 'travel-log' }, ...state.log.map(row => {
       const place = row.steps ? row.place || row.map : '', text = [node('strong', {}, when(row)), node('span', { translate: place ? 'no' : undefined }, place || (row.steps ? '' : t('Rest')))];
-      const amount = state.turns > 1 ? t('Turns: {count}', { count: rounded(row.days * state.turns) }) : t('Days: {count}', { count: rounded(row.days) });
+      const amount = state.turns > 1 ? t('Turns: {count}', { count: number(row.days * state.turns) }) : t('Days: {count}', { count: number(row.days) });
       const about = node('small', {}, row.steps ? `${t('Cells: {count}', { count: row.steps })} · ${amount}` : amount);
       const line = node('div', { class: 'hex-panel__row' }, row.cells.length
         ? node('button', { type: 'button', class: 'travel-log__entry', 'data-entry': row.id, 'aria-pressed': String(row.id === entry), onclick: () => { entry = row.id === entry ? undefined : row.id; panel.draw(); draw(); } }, ...text, about)

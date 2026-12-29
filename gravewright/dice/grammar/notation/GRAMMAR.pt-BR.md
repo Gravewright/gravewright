@@ -101,6 +101,9 @@ são executados em profundidade e da esquerda para a direita. Nomes desconhecido
 ou em maiúsculas causam erros de compilação; não existe um registro de funções
 mutável durante a execução.
 
+O chat mostra todo total como número inteiro, arredondado para baixo como em `floor`.
+O resultado salvo e a API mantêm o valor exato.
+
 ## Extensão Fudge do VTT
 
 `dF` (também `df`) usa um dado personalizado e equilibrado de seis faces: −1, −1, 0,

@@ -1,5 +1,6 @@
 """Display dice metadata without evaluating expressions or changing saved rolls."""
 from functools import lru_cache
+from math import floor
 
 from .grammar.compiler import children, compile_expression
 from .grammar.errors import RollError
@@ -25,6 +26,11 @@ def _is_formula_label(label):
 def roll_title(label, expression):
     """A formula used as a title follows the actual roll; authored names stay intact."""
     return expression if expression and _is_formula_label(label) else label
+
+
+def roll_total(value):
+    """Totals are shown whole, rounded down like the floor function; the saved roll stays exact."""
+    return floor(value) if isinstance(value, float) else value
 
 
 def roll_icon(result):

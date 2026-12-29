@@ -72,7 +72,7 @@ módulo.
 
 Alterar a lista não muda o saque de criaturas já marcadas. Uma lista sem itens e sem dinheiro não
 deixa nada. Excluir um token exclui seu saque; excluir a ficha mantém a lista como um baú fechado.
-Escolher **Nenhuma** também devolve a lista a um baú fechado.
+Escolher **Nenhuma ficha** também devolve a lista a um baú fechado.
 
 ## Integração
 

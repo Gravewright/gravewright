@@ -13,7 +13,7 @@
   {% else %}
   <div data-v-gwresult class="dice-result__summary">
     <span data-v-gwresult class="dice-result__formula">{{ icon(roll_icon(roll.result)) }}<code data-v-gwresult translate="no">{{ roll.expression }}</code></span>
-    <strong data-v-gwresult {% if roll.result.value.value is boolean %}data-roll-text="{{ 'Yes' if roll.result.value.value else 'No' }}"{% endif %}>{{ tr('Yes' if roll.result.value.value else 'No') if roll.result.value.value is boolean else roll.result.value.value }}</strong>
+    <strong data-v-gwresult {% if roll.result.value.value is boolean %}data-roll-text="{{ 'Yes' if roll.result.value.value else 'No' }}"{% endif %}>{{ tr('Yes' if roll.result.value.value else 'No') if roll.result.value.value is boolean else roll_total(roll.result.value.value) }}</strong>
   </div>
   <details data-v-gwresult>
     <summary data-v-gwresult data-roll-text="Roll details">{{ tr('Roll details') }}</summary>

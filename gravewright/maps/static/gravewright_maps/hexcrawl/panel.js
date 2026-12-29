@@ -41,7 +41,7 @@ export function createHexPanel(ctx) {
     const check = (label, name, value) => frame.check(label, name, value, checked => change({ [name]: checked }));
     if (!enabled) return [check('Explore this map', 'enabled', false)];
     const mode = node('div', { class: 'hex-panel__row', role: 'group', 'aria-label': t('Mark as') },
-      ...[['explored', 'Explored'], ['sighted', 'Sighted'], ['unknown', 'Unknown']].map(([value, label]) =>
+      ...[['explored', 'Explored'], ['sighted', 'Sighted'], ['unknown', 'Unexplored']].map(([value, label]) =>
         button(label, () => { set({ mark: value }); render(); }, { 'aria-pressed': String(options.mark === value), 'data-mark': value })));
     const output = node('output', {}, String(sight));
     const range = node('label', { class: 'hex-panel__slider' }, node('span', {}, t('Sight range in cells'), output),
