@@ -53,6 +53,7 @@ CSRF_TRUSTED_ORIGINS = []
 INSTALLED_APPS = [
     'daphne',
     'gravewright.items',
+    'gravewright.trade.apps.TradeConfig',
     'gravewright.audio',
     'gravewright.cards',
     'gravewright.combat',

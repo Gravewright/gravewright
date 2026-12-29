@@ -19,6 +19,7 @@ Inglês é o idioma principal da documentação. Cada guia tem uma versão corre
 | [PDF System](pt-BR/pdf-system.md) | Campos manuais para PDFs não editáveis, barras do token, rolagens salvas, cálculos, mapeamentos reutilizáveis, exportação e diagnósticos |
 | [Relógios de progresso](pt-BR/clocks.md) | Progresso compartilhado, público, escopo de cena e relógios fixados na mesa e no gerenciamento |
 | [Pistas](pt-BR/clues.md) | Descobertas progressivas, notas privadas do mestre, revelação aos jogadores e mecanismos do MapBuilder |
+| [Mercadores](pt-BR/merchants.md) | Lojas com itens vinculados, preços, quantidades, dinheiro e imagem, abertas aos jogadores pelo mestre |
 | [Mapas mentais](pt-BR/mindmaps.md) | Grafos colaborativos de tópicos, vínculos autorizados com 37 tipos de recursos nativos e ações do MapBuilder |
 | [Map Builder](pt-BR/map-builder.md) | Salas desenhadas, spray de objetos, mapas procedurais, biblioteca e pacotes com créditos, Objetos Inteligentes e atualização de cenas |
 | [Importador/exportador Universal VTT](pt-BR/universal-vtt.md) | Fluxos de importação, mapas/paredes/portas/luzes nativos, avisos e recuperação de erros |

@@ -60,6 +60,7 @@ GROUPS = {
     ],
     "settings": ["gravewright_maps.broadcast"],
     "items": ["gravewright_items.folder", "gravewright_items.item"],
+    "trade": ["gravewright_trade.stock", "gravewright_trade.stockentry"],
     "audio": ["gravewright_audio.track", "gravewright_audio.playlist", "gravewright_audio.playback"],
     "cards": ["gravewright_cards.cardasset", "gravewright_cards.deckdefinition", "gravewright_cards.deck", "gravewright_cards.card"],
     "combat": ["gravewright_combat.encounter"],
@@ -114,6 +115,8 @@ def records(campaign, selected, *, snapshot=False):
             if "deck" in fields
             else "pack__campaign"
             if "pack" in fields
+            else "stock__campaign"
+            if "stock" in fields
             else "scene__campaign"
             if "scene" in fields
             else "journal__campaign"
@@ -345,6 +348,8 @@ def read_archive(raw):
                 validate_archived_clue(record['fields'])
             if record['model'].startswith(('gravewright_maps.hex', 'gravewright_maps.exploration', 'gravewright_maps.travel')):
                 validate_archived_hexes(record)
+            if record['model'] in GROUPS['trade']:
+                validate_archived_trade(record)
             mindmap_archives.validate_record(record)
             journal_archives.validate_record(record)
         if sum(record['model'] == 'gravewright_table.progressclock' for record in payload['records']) > 128:
@@ -440,6 +445,17 @@ def validate_archived_hexes(record):
     from gravewright.journals.services import JournalError
     from gravewright.maps.hexcrawl import validate_record
     from gravewright.maps.services import MapError
+    try:
+        validate_record(record)
+    except (MapError, JournalError):
+        raise AuthError('invalid_archive') from None
+
+
+def validate_archived_trade(record):
+    """Apply merchant limits before importing untrusted archive fields."""
+    from gravewright.journals.services import JournalError
+    from gravewright.maps.services import MapError
+    from gravewright.trade.services import validate_record
     try:
         validate_record(record)
     except (MapError, JournalError):
@@ -775,6 +791,8 @@ def _import_validated_campaign(payload, blobs, user, title="", *, target=None, m
                         elif record['model'] == 'gravewright_table.progressclock' and field_name in ('name', 'description'):
                             kwargs[field_name] = value
                         elif record['model'] == 'gravewright_table.progressclue' and field_name in ('name', 'content', 'gm_notes'):
+                            kwargs[field_name] = value
+                        elif record['model'] == 'gravewright_trade.stock' and field_name in ('name', 'description', 'currency'):
                             kwargs[field_name] = value
                         elif record['model'] == 'gravewright_journals.journal' and field_name == 'title':
                             kwargs[field_name] = value

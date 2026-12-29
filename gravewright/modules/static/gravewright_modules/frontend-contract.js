@@ -41,6 +41,14 @@ export const FRONTEND_CONTRACT = {
       "reset": "reset",
       "delete": "delete"
     },
+    "trade": {
+      "create": "create",
+      "update": "update",
+      "delete": "delete",
+      "addEntries": "entry-add",
+      "updateEntry": "entry-update",
+      "removeEntry": "entry-remove"
+    },
     "actors": {
       "create": "actor.create",
       "update": "actor.update",

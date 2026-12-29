@@ -23,7 +23,7 @@ action_logger = logging.getLogger('gravewright.actions')
 _current = ContextVar('realtime_metrics', default=None)
 _KINDS = frozenset({'command', 'delivery', 'ephemeral', 'presence', 'heartbeat',
                     'connect', 'disconnect', 'http'})
-_RESOURCES = frozenset({'items', 'combat', 'cards', 'audio', 'compendiums', 'clocks', 'clues', 'mindmaps'})
+_RESOURCES = frozenset({'items', 'combat', 'cards', 'audio', 'compendiums', 'clocks', 'clues', 'mindmaps', 'trade'})
 # Unknown client values never become log text. The message type still identifies
 # commands with a more specialized action than these common native verbs.
 _ACTIONS = frozenset({'create', 'update', 'delete', 'move', 'place', 'remove', 'duplicate',

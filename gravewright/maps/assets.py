@@ -17,6 +17,7 @@ from gravewright.journals.services import JournalError, identifier
 
 from . import fog, services, library_services
 from gravewright.tokens.death_markers import shows_asset as shows_marker
+from gravewright.trade.services import shows_asset as shows_merchant
 from .library_services import visible_door_art, active_scene
 from .models import AssetFolder, Broadcast, MapAsset, Scene, SceneObject, SceneState
 
@@ -109,7 +110,7 @@ def file(request, asset_id):
     try:
         asset = MapAsset.objects.get(pk=asset_id)
         member = who(request, asset.campaign_id)
-        if member.role != "gm":
+        if member.role != "gm" and not shows_merchant(member, asset.pk):
             active = active_scene(member)
             if asset.generated_for_id is not None and str(asset.generated_for_id) != str(active):
                 raise Http404

@@ -19,7 +19,7 @@ from .packages import ModuleFailure
 
 CONTRACT = json.loads((Path(__file__).parent / 'contracts/frontend.json').read_text(encoding='utf-8'))
 DOMAINS = {'actors': actors, 'tokens': tokens, 'maps': maps, 'journals': journals}
-RESOURCE_DOMAINS = {'items', 'combat', 'cards', 'audio', 'compendiums', 'clocks', 'clues', 'mindmaps'}
+RESOURCE_DOMAINS = {'items', 'combat', 'cards', 'audio', 'compendiums', 'clocks', 'clues', 'mindmaps', 'trade'}
 
 
 def invoke(campaign_id, user_id, domain, method, payload, request_id=None, scene_id=None):

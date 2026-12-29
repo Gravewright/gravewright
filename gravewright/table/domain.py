@@ -41,7 +41,7 @@ def module(name):
     if name == 'mindmaps':
         from . import mindmaps
         return mindmaps
-    if name not in ('items','combat','cards','audio','compendiums'):
+    if name not in ('items','combat','cards','audio','compendiums','trade'):
         raise MapError('Unknown table module.')
     return __import__('gravewright.'+name+'.services', fromlist=['services'])
 

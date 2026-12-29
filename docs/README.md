@@ -19,6 +19,7 @@ English is the primary documentation. Each guide has a corresponding Portuguese 
 | [PDF System](en/pdf-system.md) | Manual fields for non-editable PDFs, token bars, saved dice rolls, calculations, reusable mappings, export and diagnostics |
 | [Progress clocks](en/clocks.md) | Shared progress, audience controls, scene scope and pinned clocks on the table and in campaign management |
 | [Clues](en/clues.md) | Progressive discoveries, private GM notes, player revelation and MapBuilder mechanisms |
+| [Merchants](en/merchants.md) | Shops with linked items, prices, quantities, money and an image, opened to players by the GM |
 | [Mind maps](en/mindmaps.md) | Collaborative topic graphs, permission-filtered links to 37 native resource types and MapBuilder actions |
 | [Map Builder](en/map-builder.md) | Drawn rooms, object spray, procedural maps, image library and credited packs, Smart Objects and scene updates |
 | [Universal VTT importer/exporter](en/universal-vtt.md) | Import workflows, native maps/walls/doors/lights, warnings and error recovery |

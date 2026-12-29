@@ -56,6 +56,7 @@ Todo domínio abaixo possui `state(payload = {}, options)` e os métodos listado
 | `items` | `create`, `update`, `delete`, `duplicate`, `setPermissions`, `createFolder`, `updateFolder`, `deleteFolder` |
 | `combat` | `add`, `remove`, `configure`, `setInitiative`, `rollInitiative`, `rollInitiativeBatch`, `toggle`, `moveUp`, `moveDown`, `setTurn`, `nextRound`, `previousRound`, `start`, `stop`, `nextTurn`, `previousTurn` |
 | `clocks` | `create`, `update`, `advance`, `reset`, `delete` |
+| `trade` | `create`, `update`, `delete`, `addEntries`, `updateEntry`, `removeEntry` |
 | `clues` | `create`, `update`, `advance`, `reset`, `reveal`, `hide`, `delete` |
 | `mindmaps` | `read`, `resources`, `resolve`, `create`, `update`, `node`, `delete` |
 | `cards` | `define`, `instantiate`, `create`, `draw`, `shuffle`, `reset`, `deleteDeck`, `discard`, `return`, `give`, `place`, `take`, `flip`, `move` |
@@ -86,8 +87,8 @@ Formas adicionais:
 
 | Método | Comportamento |
 | --- | --- |
-| `actors/tokens/maps/journals/items/clocks/clues/mindmaps.list(payload, options)` | Retorna a coleção da resposta autorizada de `state` |
-| `actors/tokens/maps/journals/items/clocks/clues/mindmaps.get(id, payload, options)` | Procura na coleção projetada ou gera `not_found` |
+| `actors/tokens/maps/journals/items/clocks/clues/mindmaps/trade.list(payload, options)` | Retorna a coleção da resposta autorizada de `state` |
+| `actors/tokens/maps/journals/items/clocks/clues/mindmaps/trade.get(id, payload, options)` | Procura na coleção projetada ou gera `not_found` |
 | `actors.update(id, changes, options)` | Atalho que lê a versão atual se `changes.version` não foi fornecido |
 | `actors.sheet(id, payload, options)` | Lê ficha, inclusive com contexto de token no payload |
 | `maps.layers(payload, options)` | Lê camadas autorizadas da cena. Só o mestre recebe os nomes de paredes, luzes, partículas, shaders e imagens e as fontes de som posicional; jogadores leem os sons audíveis em `audio` |
@@ -280,6 +281,26 @@ Geração, atualização de cenas, exportação UVTT e ensaios começam sem praz
 artificial no cliente. `options.timeoutMs` define um prazo; `null` o desativa.
 As coleções do Builder usam as invalidações existentes de mapas. Relógios e
 pistas possuem os eventos de coleção descritos abaixo.
+
+### Mercadores
+
+O domínio `trade`, adicionado no SDK 1.4.0, fornece os [mercadores](merchants.md).
+`state()` retorna `{stocks, types, isGM}`; todo estoque tem `kind: "merchant"`. Os
+valores são centésimos inteiros de uma unidade de moeda: `1250` é 12,5.
+`quantity: null` nunca acaba. Jogadores recebem estoques abertos, sem entradas
+escondidas, `open`, `assetId` ou `version`.
+
+| Método | Dados |
+| --- | --- |
+| `create` | `name` e qualquer um de `description`, `assetId`, `money`, `currency`, `rate`, `open` |
+| `update` | `id`, `version` e os campos a alterar |
+| `delete` | `id`, `version` |
+| `addEntries` | `id`, `sources` (1 a 100 de `{itemId}` ou `{packId, id}`) e, opcionais, `price`, `quantity`, `hidden` |
+| `updateEntry` | `id`, `entryId`, a `version` da entrada e qualquer um de `price`, `quantity`, `hidden` |
+| `removeEntry` | `id`, `entryId`, `version` |
+
+Todos os métodos são exclusivos do mestre e retornam identificadores e versões, nunca
+o estoque. Assine com `trade.changed`.
 
 ### Relógios de progresso
 
@@ -616,7 +637,7 @@ maps.layersChanged   journals.changed     items.changed
 combat.changed       cards.changed        audio.changed
 compendiums.changed  chat.changed         chat.message
 table.presence       table.lobbyChanged   clocks.changed   clues.changed
-mindmaps.changed     tokens.deathMarker.changed
+mindmaps.changed     tokens.deathMarker.changed                trade.changed
 ```
 
 Assinaturas de mudanças em coleções fazem leitura HTTP autorizada inicialmente, após invalidações correspondentes do socket e na reconexão. Para tokens, camadas do mapa e combate da cena que a página mostra, a invalidação entrega uma cópia da projeção que essa mesma página acabou de receber, no mesmo formato; outra cena, uma apresentação de documento ou uma página sem projeção atual continuam lendo por HTTP. Um movimento de token ou uma mudança de objeto do mapa, combate, carta ou áudio que deixou essa projeção igual para este membro não chama o callback de novo. A página de um jogador não é avisada de que ela aconteceu, nem de que um token ou ator que esse jogador não pode ler foi criado, alterado ou apagado. Invalidações concorrentes são agrupadas; não representam todas as mutações intermediárias. Callbacks de ator/token/mapa/documento recebem o estado projetado e a identidade da mesa/cena; callbacks de item/combate/cartas/áudio/compêndio/relógio/pista/mapa mental recebem `{module, state, tableId, sceneId?}`. `chat.changed`, `chat.message`, presença e sala de espera encaminham payloads do socket sem ler automaticamente o estado inicial. Consulte esse estado separadamente quando necessário. `chat.changed` traz o histórico visível completo quando ele difere do último que o socket enviou, após uma troca de escopo do chat e após uma mensagem ao vivo; uma atualização de cena que não o altera não envia nada.
@@ -712,6 +733,7 @@ Imports e assinaturas públicas; `campaign_id`/`user_id` representam identificad
 | `api.ownership` | `state(campaign_id, user_id, kind, resource_id)`, `command(campaign_id, user_id, kind, resource_id, payload, request_id)`; [serviço do mestre para documentos, pastas e páginas](../../gravewright/table/permission_services.py) |
 | `api.journals` | `state(campaign_id, user_id)`, `command(campaign_id, user_id, action, data, request_id)`, `resources(campaign_id, user_id, **search)`, `resolve(campaign_id, user_id, reference)` |
 | `api.clocks` | `state(campaign_id, user_id, scene_id=None)`, `command(campaign_id, user_id, action, data, request_id)`; ações `create`, `update`, `advance`, `reset`, `delete` |
+| `api.trade` | `state(campaign_id, user_id, scene_id=None)`, `command(campaign_id, user_id, action, data, request_id)`; ações `create`, `update`, `delete`, `entry-add`, `entry-update`, `entry-remove` |
 | `api.clues` | `state(campaign_id, user_id, scene_id=None)`, `command(campaign_id, user_id, action, data, request_id)`; ações `create`, `update`, `advance`, `reset`, `reveal`, `hide`, `delete` |
 | `api.mindmaps` | `state(campaign_id, user_id, scene_id=None)`, `read(campaign_id, user_id, mindmap_id, scene_id=None)`, `resources(campaign_id, user_id, *, query='', kinds=None, limit=80, scene_id=None)`, `resolve(campaign_id, user_id, reference)`, `command(campaign_id, user_id, action, data, request_id)`; ações `create`, `update`, `node`, `delete` |
 | `api.items`, `api.combat`, `api.cards`, `api.audio`, `api.compendiums` | `state(campaign_id, user_id, scene_id=None)`, `command(campaign_id, user_id, action, data, request_id)` |
@@ -733,7 +755,7 @@ preservam as proporções dentro dos limites nativos e do mapa; posicionamentos
 impossíveis são omitidos. O projeto retornado mantém o catálogo completo de
 assets. Veja o [guia do Map Builder](map-builder.md).
 
-Use argumentos posicionais como no exemplo quando nomes de parâmetros diferirem. `resources` seleciona `items`, `combat`, `cards`, `audio`, `compendiums`, `clocks`, `clues` ou `mindmaps` pelo nome. `dice.evaluate` calcula localmente; `dice.roll` salva/publica uma rolagem. Exceções Python preservam tipos/códigos dos serviços originais, sem a normalização de sete códigos do navegador.
+Use argumentos posicionais como no exemplo quando nomes de parâmetros diferirem. `resources` seleciona `items`, `combat`, `cards`, `audio`, `compendiums`, `clocks`, `clues`, `mindmaps` ou `trade` pelo nome. `dice.evaluate` calcula localmente; `dice.roll` salva/publica uma rolagem. Exceções Python preservam tipos/códigos dos serviços originais, sem a normalização de sete códigos do navegador.
 
 ### Transações e hooks do servidor
 

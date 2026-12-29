@@ -34,7 +34,7 @@ def message(campaign_id, message_id):
 # combat last). `chat.history` is reloaded with the scene list it depends on.
 PROJECTIONS = (
     'maps.layers', 'maps.hexes', 'tokens', 'actors', 'journals', 'maps', 'chat.history',
-    'resources:items', 'resources:cards', 'resources:compendiums', 'resources:clocks',
+    'resources:items', 'resources:trade', 'resources:cards', 'resources:compendiums', 'resources:clocks',
     'resources:clues', 'resources:mindmaps', 'resources:audio', 'resources:combat',
 )
 SHARED_RESOURCES = ('items', 'combat', 'cards', 'audio', 'compendiums')
@@ -71,6 +71,12 @@ def linked_mindmaps(campaign_id, resource, action):
     if resource == 'tokens' and action in ('move', 'teleport'):
         return not providers.isdisjoint(('scene', 'audio'))
     return bool(providers)
+
+
+def trades(campaign_id):
+    """Whether this campaign has a merchant that other resources may appear in."""
+    from gravewright.trade.models import Stock
+    return Stock.objects.filter(campaign_id=campaign_id).exists()
 
 
 def refreshes(campaign_id, resource, action, result):
@@ -117,19 +123,26 @@ def refreshes(campaign_id, resource, action, result):
         if result.get('map_locations_changed') or SceneObject.objects.filter(
                 scene__campaign_id=campaign_id, kind='journalPins').exists():
             names |= {'maps.layers', 'resources:audio'}
-    elif resource in ('clocks', 'clues', 'mindmaps'):
+    elif resource in ('clocks', 'clues', 'mindmaps', 'trade'):
         names = {f'resources:{resource}'}
     elif resource == 'compendiums' and action == 'import':
         # An import can merge a whole content archive: refresh everything it may touch.
         names = {f'resources:{name}' for name in SHARED_RESOURCES}
+        if trades(campaign_id):
+            names.add('resources:trade')
         names |= {'maps.layers', 'actors', 'tokens', 'journals'}
         if result.get('kind') == 'scene':
             names |= {'maps', 'chat.history'}
+    elif resource == 'library':
+        # A deleted image leaves the merchants that showed it.
+        names = {'resources:trade'} if action == 'delete' and trades(campaign_id) else set()
     elif resource in SHARED_RESOURCES:
         # Measured with test_dispatch_dependencies: each resource changes its own
         # projection; cards on the scene, combat and the soundscape also appear in
         # the map layers. Playback alone changes only the audio projection.
         names = {f'resources:{resource}'}
+        if resource == 'items' and trades(campaign_id):
+            names.add('resources:trade')  # A shop shows the items it sells.
         if resource in ('combat', 'cards') or (resource == 'audio' and action not in PLAYBACK):
             names.add('maps.layers')
     return [name for name in PROJECTIONS if name in names]
@@ -195,7 +208,7 @@ def changed(campaign_id, user_id, resource, action, request_id, result=None, abo
     if refresh:
         # The counter commits or rolls back with the change it numbers.
         envelope = {'type': 'room.changes', 'resource': resource, 'action': action, 'refresh': refresh}
-        if (resource, action) in STATE_ONLY or resource in ('combat', 'cards', 'audio'):
+        if (resource, action) in STATE_ONLY or resource in ('combat', 'cards', 'audio', 'trade'):
             envelope['state_only'] = True
         if about is not None:
             envelope['about'] = {kind: sorted({str(value) for value in ids}) for kind, ids in about.items()}
