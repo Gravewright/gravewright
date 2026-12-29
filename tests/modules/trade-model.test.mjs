@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const source = readFileSync(new URL('../../gravewright/trade/static/gravewright_trade/model.js', import.meta.url), 'utf8');
-const { STOCK_TYPE, droppedSource, droppedStock, formatAmount, fromAmount, itemSources, offer, search, toAmount, toCount, toQuantity, traders } =
+const { ACTOR_TYPE, STOCK_TYPE, droppedActor, droppedSource, droppedStock, formatAmount, fromAmount, itemSources, offer, search, toAmount, toCount, toQuantity, traders } =
   await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
 
 test('amounts are whole hundredths in both directions', () => {
@@ -66,4 +66,10 @@ test('a merchant is placed only by a drag from its own table', () => {
   const transfer = value => ({ getData: type => type === STOCK_TYPE ? value : '' });
   assert.equal(droppedStock(transfer(JSON.stringify({ tableId: 't', id: 'm' })), 't'), 'm');
   for (const value of ['', 'x', 'null', JSON.stringify({ tableId: 'other', id: 'm' }), JSON.stringify({ tableId: 't', id: 5 })]) assert.equal(droppedStock(transfer(value), 't'), null, value);
+});
+
+test('a sheet dragged from the actor directory is recognised', () => {
+  const transfer = value => ({ getData: type => type === ACTOR_TYPE ? value : '' });
+  assert.equal(droppedActor(transfer('{"actorId":"a1"}')), 'a1');
+  for (const value of ['', '{', 'null', '{"actorId":3}']) assert.equal(droppedActor(transfer(value)), null, value);
 });

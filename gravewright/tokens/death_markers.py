@@ -223,6 +223,9 @@ def apply(who, rows, value, request_id):
         row.death_marker = value
         row.version += 1
         row.save(update_fields=["death_marker", "version"])
+    if value is not None:
+        from gravewright.trade.drops import fall
+        fall(rows)
     changes = [{"tokenId": str(row.pk), "sceneId": str(row.scene_id),
                 "state": project(value, who.campaign_id)} for row in rows]
     from gravewright.realtime.dispatch import changed, send

@@ -9,6 +9,7 @@ import { openSheet } from "/static/gravewright_actors/sheet.js";
 import { openPermissions } from '/static/gravewright_table/permissions.js';
 import { quickControls, conditionLayout, conditionTooltip, conditionDurationFields } from './quick-controls.js';
 import { markerArt, markerLabel } from './death-marker-art.js';
+import { lootMarkers } from '/static/gravewright_trade/loot-markers.js';
 import { attachTokenConditionsSurfaces } from './conditions-surface.js';
 export function createTokens(surface, board, map, gm, initial) {
   const translator = createTranslator(), text = (key, params) => translator.t(key, params);
@@ -165,6 +166,12 @@ export function createTokens(surface, board, map, gm, initial) {
       snapshots.cancel(pending);
     }
   };
+  const loot = lootMarkers(surface, gm);
+  const showLoot = (tokens, view, g) => loot.update(tokens, token => ({
+    x: view.x + (token.gridX + token.cells) * g.cell * view.scale,
+    y: view.y + (token.gridY + (token.heightCells ?? token.cells)) * g.cell * view.scale,
+    size: token.cells * g.cell * view.scale,
+  }));
   const quick = quickControls(surface, { campaign, gm, command, read, repaint,
     openSheet: token => controller.call('openSheet', token) });
   const conditionsChanged = () => repaint();
@@ -515,6 +522,7 @@ export function createTokens(surface, board, map, gm, initial) {
       x: view.x + (token.gridX + token.cells) * g.cell * scale,
       y: view.y + token.gridY * g.cell * scale,
     }));
+    showLoot(v.displayed, view, g);
     svg.classList.toggle("token-workspace--pass", !v.interactive);
     svg.classList.toggle("token-workspace--routing", !!v.route.length);
     const group = node("g", {
@@ -849,6 +857,7 @@ export function createTokens(surface, board, map, gm, initial) {
         x: next.x + (token.gridX + token.cells) * g.cell * next.scale,
         y: next.y + token.gridY * g.cell * next.scale,
       }));
+      showLoot(v.displayed, next, g);
       controller.update({ viewport: next }, false);
       // Panning only translates the existing world-coordinate hit targets.
       if (previous?.scale === next.scale && svg.firstElementChild)
@@ -940,6 +949,7 @@ export function createTokens(surface, board, map, gm, initial) {
       teleports.clear();
       snapshots.clear();
       quick.destroy();
+      loot.destroy();
       window.removeEventListener('storage', conditionsChanged);
       window.removeEventListener('gravewright:combat-state', combatChanged);
       window.removeEventListener('gravewright:condition-layout', conditionsChanged);

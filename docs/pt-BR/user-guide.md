@@ -160,7 +160,7 @@ essas ferramentas na barra lateral.
 | [PDF System](pdf-system.md) | Campos manuais em PDFs não editáveis, ações, fórmulas, modelos de mapeamento e exportação preenchida |
 | [Relógios](clocks.md) e [pistas](clues.md) | Progresso e descobertas de campanha/cena, compartilhados com o gestor e mecanismos do MapBuilder |
 | [Mercadores](merchants.md) | Uma loja com itens, preços e dinheiro, onde os jogadores compram e vendem |
-| [Baús de tesouro](treasure.md) | Itens e dinheiro que os jogadores pegam ou dividem |
+| [Baús de tesouro](treasure.md) | Itens e dinheiro que os jogadores pegam ou dividem, em baús ou de criaturas mortas |
 | [Mapas mentais](mindmaps.md) | Grafos de tópicos móveis, notas, conclusão e vínculos tipados; jogadores editores colaboram na mesa enquanto o mestre controla o acesso |
 | Chat e dados | Mensagens, projeções privadas/do mestre suportadas, rolagens e presets |
 | [Diários](journals.md) | Diários, missões, quadros de missões, tabelas ponderadas, anexos de imagem/PDF e referências a recursos da campanha |

@@ -94,12 +94,16 @@ def refreshes(campaign_id, resource, action, result):
     if resource == 'tokens' and action == 'death-marker':
         # Only the token's appearance and its turn in combat change.
         names = {'tokens', 'resources:combat'}
+        if trades(campaign_id):
+            names.add('resources:trade')  # A creature that dies may leave its loot.
     elif resource in ('actors', 'tokens'):
         # Presence handlers may change artwork and lights in the same operation.
         names = {'maps.layers', 'tokens', 'resources:audio'}
         if resource != 'tokens' or action not in ('move', 'teleport'):
             # Moves keep actor sheets and combat projections unchanged.
             names |= {'actors', 'resources:combat'}
+            if action in ('remove', 'actor.delete') and trades(campaign_id):
+                names.add('resources:trade')  # Its loot goes with a token; its drops stay as a chest.
     elif resource == 'maps':
         if action == 'objects':
             names = {'maps.layers', 'resources:audio'}
@@ -131,6 +135,8 @@ def refreshes(campaign_id, resource, action, result):
         names = {f'resources:{resource}'}
         if result.get('board'):
             names.add('maps.layers')  # The merchant stands on a map.
+        if result.get('loot'):
+            names.add('tokens')  # The creature shows whether something is left.
     elif resource == 'compendiums' and action == 'import':
         # An import can merge a whole content archive: refresh everything it may touch.
         names = {f'resources:{name}' for name in SHARED_RESOURCES}

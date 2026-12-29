@@ -13,7 +13,8 @@ from gravewright.maps.models import SceneObject
 from gravewright.maps.objects import entry, get_object, number
 from gravewright.maps.services import MapError, manage
 
-from .models import Stock, StockEntry
+from . import drops
+from .models import Stock
 
 KIND = 'stockPins'
 SIZES = (.5, 8)  # Grid cells.
@@ -48,7 +49,7 @@ def in_sight(who):
 def out_of_reach(who):
     """IDs of the stocks a player may not know about because of where they stand."""
     away = placed(who.campaign_id)
-    return away - in_sight(who) if away else set()
+    return (away - in_sight(who) if away else set()) | drops.out_of_reach(who)
 
 
 def visible(scene, who, objects):
@@ -56,13 +57,6 @@ def visible(scene, who, objects):
     if not objects:
         return []
     stocks = {str(row.pk): row for row in Stock.objects.filter(campaign_id=scene.campaign_id)}
-    # A player's empty chest may still have something hidden from them.
-    entries = StockEntry.objects.filter(stock__campaign_id=scene.campaign_id, stock__kind='chest', stock__open=True)
-    if who.role != 'gm':
-        entries = entries.filter(hidden=False)
-    filled = {key for key, row in stocks.items() if row.kind == 'chest' and row.open}
-    if filled:
-        filled = {str(pk) for pk in entries.values_list('stock_id', flat=True)} | {key for key in filled if stocks[key].money}
     from gravewright.maps import fog
     from gravewright.maps.concealment import shows_object
     cover = fog.current(scene) if who.role == 'gm' and fog.active(scene) else None
@@ -76,7 +70,7 @@ def visible(scene, who, objects):
         row.update(id=str(obj.pk), kind=stock.kind, label=stock.name,
                    image=f'/game/map-assets/{stock.image_id}' if stock.image_id else None)
         if stock.kind == 'chest':
-            row['look'] = 'closed' if not stock.open else 'open' if str(stock.pk) in filled else 'empty'
+            row['look'] = drops.look(stock, who.role == 'gm')
         if who.role == 'gm':
             row.update(version=obj.version, open=stock.open, shown=stock.shown,
                        covered=cover is not None and not cover.shape(fog.standing(scene, obj.data)))
@@ -89,7 +83,7 @@ def _clean(data, campaign_id):
     if not SIZES[0] <= size <= SIZES[1]:
         raise MapError('Invalid size.')
     from gravewright.table.domain import identifier
-    stock = Stock.objects.filter(pk=identifier(data.get('stockId')), campaign_id=campaign_id).first()
+    stock = Stock.objects.filter(pk=identifier(data.get('stockId')), campaign_id=campaign_id, kind__in=('merchant', 'chest')).first()
     if stock is None:
         raise MapError('Merchant or chest not found.', 'not_found')
     return {'stockId': str(stock.pk), 'x': number(data.get('x')), 'y': number(data.get('y')), 'size': size}

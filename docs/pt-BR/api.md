@@ -285,8 +285,9 @@ pistas possuem os eventos de coleção descritos abaixo.
 ### Mercadores e baús
 
 O domínio `trade`, adicionado no SDK 1.4.0, fornece os [mercadores](merchants.md) e os
-[baús](treasure.md). `state()` retorna `{stocks, types, sheets, isGM}`; todo estoque tem `kind: "merchant"`
-ou `"chest"`.
+[baús](treasure.md). `state()` retorna `{stocks, types, sheets, isGM}`; todo estoque tem `kind`:
+`"merchant"`, `"chest"`, `"drops"` (a lista de uma ficha, só para o mestre) ou `"loot"` (o que um token
+morto deixou).
 `sheets` é `{actorTypes}` quando o sistema declara [regras de
 comércio](modules.md#regras-de-comércio), ou `null`. Os valores são centésimos inteiros de uma unidade de moeda: `1250` é 12,5.
 `quantity: null` nunca acaba. Jogadores recebem estoques abertos, sem entradas
@@ -296,7 +297,7 @@ eles somente como `{id, kind, name, image, open}`.
 
 | Método | Dados |
 | --- | --- |
-| `create` | `name` e qualquer um de `kind`, `description`, `assetId`, `money`, `currency`, `open`; `rate` para um mercador, `shown` para um baú |
+| `create` | `name` e qualquer um de `kind`, `description`, `assetId`, `money`, `currency`, `open`; `kind` é `merchant` ou `chest`; `rate` para um mercador, `shown` e `actorId` para um baú |
 | `update` | `id`, `version` e os campos a alterar |
 | `delete` | `id`, `version` |
 | `addEntries` | `id`, `sources` (1 a 100 de `{itemId}` ou `{packId, id}`) e, opcionais, `price`, `quantity`, `hidden` |
@@ -323,6 +324,11 @@ vendido. Em uma troca, `price` é sempre o preço de um, como o membro o viu: se
 for outro, retorna `conflict`. `actorId` é opcional em `buy` sem regras de comércio. O
 mercador paga `price × quantity × rate / 100`, arredondado para baixo até um múltiplo de
 `step`.
+
+`actorId` transforma um baú nos `drops` daquela ficha, e `null` o devolve a um baú fechado. Uma ficha
+que já tem drops retorna `conflict`. Colocar uma [marca de morto](#marcadores-de-morte) cria o `loot` do
+token, e a projeção do próprio token passa a ter `loot: {stockId, look}`, para o mestre também com
+`open` e `shown`. `take`, `takeMoney` e `split` funcionam nele como em um baú.
 
 Assine com `trade.changed`.
 

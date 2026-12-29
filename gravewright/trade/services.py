@@ -16,7 +16,7 @@ from gravewright.maps.services import MapError, title
 from gravewright.table.domain import document, identifier, version
 
 from . import pins, sheets
-from .models import Stock, StockEntry
+from .models import LOOTED, Stock, StockEntry
 
 MAX_STOCKS = 200
 MAX_ENTRIES = 300
@@ -25,7 +25,7 @@ MAX_MONEY = 10 ** 14  # hundredths: exact in every browser
 MAX_QUANTITY = 1_000_000
 MAX_RATE = 200
 FIELDS = {'name', 'description', 'assetId', 'money', 'currency', 'open'}
-OWN_FIELDS = {'merchant': {'rate'}, 'chest': {'shown'}}
+OWN_FIELDS = {'merchant': {'rate'}, 'chest': {'shown', 'actorId'}, 'drops': {'shown', 'actorId'}, 'loot': {'shown'}}
 _INVALID = 'Invalid merchant or chest.'
 _NOT_FOUND = 'Merchant or chest not found.'
 
@@ -84,20 +84,24 @@ def project(row, who, entries, readable, rule):
     """A player receives an open stock and what is on display, and nothing about the rest."""
     result = {'id': str(row.pk), 'kind': row.kind, 'name': row.name,
               'image': f'/game/map-assets/{row.image_id}' if row.image_id else None}
-    if row.kind == 'chest':
+    if row.kind != 'merchant':
         result['open'] = row.open
         if who.role != 'gm' and not row.open:
             return result
-        result['split'] = share(who, row, rule)
+        result['split'] = share(who, row, rule) if row.kind in LOOTED else None
     else:
         result['rate'] = row.rate
     result.update(description=row.description, money=row.money, currency=row.currency,
                   entries=[project_entry(entry, who, readable) for entry in entries])
-    if row.kind == 'chest' and who.role != 'gm':
+    if row.kind in LOOTED and who.role != 'gm':
         for entry in result['entries']:
             del entry['price']  # What it is worth is for the characters to find out.
     if who.role == 'gm':
         result.update(open=row.open, shown=row.shown, assetId=str(row.image_id) if row.image_id else None, version=row.version)
+        if row.kind == 'drops':
+            result['actorId'] = str(row.actor_id) if row.actor_id else None
+        if row.kind == 'loot':
+            result['tokenId'] = str(row.token_id)
     return result
 
 
@@ -113,7 +117,8 @@ def _readable(who, entries):
 
 def state(who, scene_id=None):
     from gravewright.items.services import types
-    rows = Stock.objects.filter(campaign_id=who.campaign_id)
+    # A loot is out of play while its creature is not marked as dead.
+    rows = Stock.objects.filter(campaign_id=who.campaign_id).exclude(kind='loot', token__death_marker__isnull=True)
     if who.role != 'gm':
         away = pins.out_of_reach(who)
         rows = [row for row in rows if row.visible and str(row.pk) not in away]
@@ -179,6 +184,24 @@ def _assign(row, payload, who):
         setattr(row, key, value)
     if 'assetId' in payload:
         row.image = _image(payload['assetId'], who)
+    if 'actorId' in payload:
+        _link(row, payload, who)
+
+
+def _link(row, payload, who):
+    """Turn a chest into the drops of a sheet, or back into a chest that starts closed."""
+    from gravewright.actors.services import get as actor
+    if payload['actorId'] is None:
+        if row.kind == 'drops':
+            row.kind, row.actor, row.open, row.shown = 'chest', None, False, False
+        return
+    sheet = actor(payload['actorId'], who)
+    if Stock.objects.filter(actor=sheet).exclude(pk=row.pk).exists():
+        raise MapError('This sheet already has drops.', 'conflict')
+    if row.kind == 'chest':
+        # Loot is there to be taken, unless the GM asks for a closed one.
+        row.kind, row.open = 'drops', boolean(payload.get('open', True))
+    row.actor = sheet
 
 
 def _documents(who, sources):
@@ -229,9 +252,9 @@ def _entry(stock, value):
     return row
 
 
-def _shop(value, who, kind='merchant'):
+def _shop(value, who, kinds=('merchant',)):
     stock = get(value, who)
-    if stock.kind != kind or who.role != 'gm' and not stock.open:
+    if stock.kind not in kinds or who.role != 'gm' and not stock.open:
         raise MapError(_NOT_FOUND, 'not_found')
     return stock
 
@@ -282,7 +305,7 @@ def _record(who, stock, actor, action, name='', count=1, total=0, public=False):
     row = Message.objects.create(
         campaign_id=who.campaign_id, author_id=who.user_id, author_name=who.user.name, request_id=uuid4(),
         visibility='gm' if who.role == 'gm' and not public else 'public',
-        text=_TEXTS[action].format(trader=trader, count=count, item=name, stock=stock.name, total=value),
+        text=_TEXTS[action].format(trader=trader, count=count, item=name, stock=stock.name or 'the loot', total=value),
         metadata={'trade': {'action': action, 'trader': trader, 'merchant': stock.name, 'item': name,
                             'quantity': count, 'total': value}})
     if row.visibility == 'gm':
@@ -423,7 +446,7 @@ def goods(who, stock_id, actor_id):
 
 def _take(who, payload):
     _keys(payload, {'id', 'entryId', 'actorId', 'quantity'}, {'id', 'entryId', 'quantity'})
-    chest, count, rule = _shop(payload['id'], who, 'chest'), _count(payload['quantity']), sheets.rules(who.campaign)
+    chest, count, rule = _shop(payload['id'], who, LOOTED), _count(payload['quantity']), sheets.rules(who.campaign)
     entry = _entries(who, [chest]).filter(pk=identifier(payload['entryId'])).first()
     if entry is None:
         raise MapError('This item is no longer here.', 'not_found')
@@ -449,7 +472,7 @@ def _take(who, payload):
 
 def _take_money(who, payload):
     _keys(payload, {'id', 'actorId', 'amount'}, {'id', 'amount'})
-    chest, rule, total = _shop(payload['id'], who, 'chest'), sheets.rules(who.campaign), amount(payload['amount'])
+    chest, rule, total = _shop(payload['id'], who, LOOTED), sheets.rules(who.campaign), amount(payload['amount'])
     if not total:
         raise MapError('Invalid amount.')
     if total > chest.money:
@@ -509,7 +532,7 @@ def share(who, chest, rule, members=None):
 
 def _split(who, payload):
     _keys(payload, {'id', 'count', 'each'}, {'id', 'count', 'each'})
-    chest, rule = _shop(payload['id'], who, 'chest'), sheets.rules(who.campaign)
+    chest, rule = _shop(payload['id'], who, LOOTED), sheets.rules(who.campaign)
     members = party(who, rule)
     shared = share(who, chest, rule, members)
     if shared is None:
@@ -527,18 +550,20 @@ def _split(who, payload):
 
 
 def _board(stock):
-    """Tell the boards too when the stock stands on a map."""
+    """Tell the boards too when the stock stands on a map or belongs to a dead creature."""
+    if stock.kind == 'loot':
+        return {'loot': True}
     return {'board': True} if str(stock.pk) in pins.placed(stock.campaign_id) else {}
 
 
 def _look(stock):
-    """A chest on a map shows whether something is left in it."""
-    return _board(stock) if stock.kind == 'chest' else {}
+    """A chest or a dead creature on a map shows whether something is left in it."""
+    return _board(stock) if stock.kind in LOOTED else {}
 
 
 def _stored(stock, value):
     """A chest holds a number of things; only a merchant may never run out."""
-    if stock.kind == 'chest' and not value:
+    if stock.kind != 'merchant' and not value:
         raise MapError('Invalid quantity.')
     return quantity(value)
 
@@ -554,7 +579,7 @@ def command(who, action, payload):
         if kind not in ('merchant', 'chest'):
             raise MapError(_INVALID)
         _keys(payload, FIELDS | OWN_FIELDS[kind] | {'kind'}, {'name'})
-        if Stock.objects.filter(campaign_id=who.campaign_id).count() >= MAX_STOCKS:
+        if Stock.objects.filter(campaign_id=who.campaign_id).exclude(kind='loot').count() >= MAX_STOCKS:
             raise MapError(f'A campaign can have at most {MAX_STOCKS} merchants and chests.')
         row = Stock(campaign_id=who.campaign_id, kind=kind, currency=(sheets.rules(who.campaign) or {}).get('currency', ''))
         _assign(row, payload, who)
@@ -562,7 +587,7 @@ def command(who, action, payload):
         return {'id': str(row.pk), 'version': row.version}
     if action not in ('update', 'delete', 'entry-add', 'entry-update', 'entry-remove'):
         raise MapError('Unknown command.')
-    allowed = {'update': FIELDS | {'rate', 'shown', 'version'}, 'delete': {'version'},
+    allowed = {'update': FIELDS | {'rate', 'shown', 'actorId', 'version'}, 'delete': {'version'},
                'entry-add': {'sources', 'price', 'quantity', 'hidden'},
                'entry-update': {'entryId', 'version', 'price', 'quantity', 'hidden'},
                'entry-remove': {'entryId', 'version'}}[action] | {'id'}
@@ -572,9 +597,12 @@ def command(who, action, payload):
         _keys(payload, FIELDS | OWN_FIELDS[row.kind] | {'id', 'version'})
         version(row, payload)
         _assign(row, payload, who)
+        placed = _board(row)
+        if row.kind == 'drops':
+            pins.rows(who.campaign_id).filter(data__stockId=str(row.pk)).delete()
         row.version += 1
         row.save()
-        return {'id': str(row.pk), 'version': row.version, **_board(row)}
+        return {'id': str(row.pk), 'version': row.version, **placed}
     if action == 'delete':
         version(row, payload)
         result = {'id': str(row.pk), **_board(row)}
@@ -588,7 +616,7 @@ def command(who, action, payload):
         rule = sheets.rules(who.campaign)
         prices = [amount(payload['price']) if 'price' in payload else rule and sheets.price(rule, source['data']) or 0
                   for source in found]
-        values = {'quantity': _stored(row, payload.get('quantity', 1 if row.kind == 'chest' else None)),
+        values = {'quantity': _stored(row, payload.get('quantity', None if row.kind == 'merchant' else 1)),
                   'hidden': boolean(payload.get('hidden', False))}
         created = [StockEntry.objects.create(stock=row, system_id=who.campaign.system, price=price, **values, **source)
                    for source, price in zip(found, prices, strict=True)]
@@ -619,9 +647,12 @@ def validate_record(record):
         raise MapError(_INVALID)
     if record['model'] == 'gravewright_trade.stock':
         names = ('name', 'description', 'money', 'currency', 'rate', 'open', 'shown')
-        if fields.get('kind') not in ('merchant', 'chest') or set(names) - set(fields):
+        kind = fields.get('kind')
+        if (kind not in OWN_FIELDS or set(names) - set(fields) or fields.get('actor') is not None and kind != 'drops'
+                or (fields.get('token') is not None) != (kind == 'loot')):
             raise MapError(_INVALID)
-        clean({name: fields[name] for name in names})
+        # The loot of a creature whose name is masked has no name either.
+        clean({name: fields[name] for name in names if not (name == 'name' and kind == 'loot' and fields[name] == '')})
         return
     title(fields.get('name'))
     _text(fields.get('type'), 80)  # Empty for an item sold by name.

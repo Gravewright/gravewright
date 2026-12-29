@@ -174,7 +174,9 @@ def project(t, who):
         or style["bars"][k]["visibility"] == "owner" and own
     }
     # Imported here: the marker service builds on this module's token access rules.
+    from gravewright.trade.drops import on_token
     from .death_markers import project as death_marker
+    loot = on_token(t, who)
     return {
         "id": str(t.pk),
         "mapId": str(t.scene_id),
@@ -207,6 +209,7 @@ def project(t, who):
         "showTurnIndicator": style["showTurnIndicator"],
         **({"appearance": style} if gm else {}),
         "deathMarker": death_marker(t.death_marker, who.campaign_id),
+        **({"loot": loot} if loot else {}),
         "conditions": [
             deepcopy(c) for c in t.conditions if gm or c["visible_to"] == "everyone"
         ],

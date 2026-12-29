@@ -130,7 +130,12 @@ def records(campaign, selected, *, snapshot=False):
         queryset = model.objects.filter(**{lookup: campaign})
         if label in ('gravewright_table.progressclock', 'gravewright_table.progressclue', 'gravewright_table.mindmap') and not selected['scenes']:
             queryset = queryset.filter(scene__isnull=True)
+        if label in GROUPS["trade"] and not (selected["actors"] and selected["scenes"]):
+            # The loot of a creature only exists together with its token.
+            queryset = queryset.exclude(**{"kind" if label.endswith(".stock") else "stock__kind": "loot"})
         for record in serializers.serialize("python", queryset):
+            if label == "gravewright_trade.stock" and not selected["actors"] and record["fields"]["kind"] == "drops":
+                record["fields"].update(kind="chest", actor=None, open=False, shown=False)
             preparation_archives.export_record(record, snapshot=snapshot)
             mindmap_archives.export_record(record, snapshot=snapshot)
             if not selected["audio"] and label in {

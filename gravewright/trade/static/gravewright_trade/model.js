@@ -70,6 +70,15 @@ export function droppedSource(transfer, tableId) {
 }
 export const DROP_TYPES = ['application/x-gravewright-item', 'application/x-gravewright-compendium'];
 
+export const ACTOR_TYPE = 'application/x-gravewright-actor';
+/** The sheet named by a drag from the actor directory. */
+export function droppedActor(transfer) {
+  try {
+    const value = JSON.parse(transfer.getData(ACTOR_TYPE));
+    return typeof value?.actorId === 'string' ? value.actorId : null;
+  } catch { return null; }
+}
+
 export const STOCK_TYPE = 'application/x-gravewright-stock';
 /** The stock named by a drag from this table's own merchant or chest window. */
 export function droppedStock(transfer, tableId) {

@@ -49,8 +49,34 @@ Quando o sistema declara [regras de comércio](modules.md#regras-de-comércio), 
 entram nas fichas junto com o lado do baú, ou nada muda. Sem elas, a mesa ajusta as fichas à mão
 e, se não houver personagem no mapa, o dinheiro é dividido entre todos os jogadores.
 
+## Drops de uma criatura
+
+Escolha uma **Ficha** no baú, ou arraste-a de **Atores** para a janela, e o baú se torna a lista
+de drops daquela ficha: só uma lista, que os jogadores nunca veem e que não tem lugar no mapa.
+Cada ficha tem uma lista de drops.
+
+Quando um token da ficha recebe a [marca de morto](user-guide.md#marcar-um-token-como-morto), um baú aparece no canto dele, e um
+clique o abre. A marca vale seja quem for que a coloque: o mestre, o combate, o sistema ou um
+módulo.
+
+- **Cada token tem o próprio saque**, copiado da lista na primeira vez em que é marcado. Cinco
+  goblins deixam cinco saques, e pegar de um não muda os outros nem a lista.
+- **Aberto aos jogadores** vem ligado ao escolher a ficha, para o saque poder ser pego na hora. Só
+  com **Visível enquanto fechado**, o baú aparece fechado; sem nenhum dos dois, só o mestre o vê.
+- **Itens escondidos** continuam escondidos em cada saque. Para revelar um, abra o baú na criatura
+  e use o olho.
+- **Tirar a marca** deixa o saque fora de alcance. Marcar o token de novo traz o mesmo saque, sem o
+  que já foi pego. Se você excluir o saque, a próxima marca copia a lista outra vez.
+- Os jogadores só alcançam o saque enquanto veem o token morto. Ele tem o nome do token, ou nenhum
+  quando os jogadores não podem ler esse nome.
+
+Alterar a lista não muda o saque de criaturas já marcadas. Uma lista sem itens e sem dinheiro não
+deixa nada. Excluir um token exclui seu saque; excluir a ficha mantém a lista como um baú fechado.
+Escolher **Nenhuma** também devolve a lista a um baú fechado.
+
 ## Integração
 
 O domínio `trade` da [API pública](api.md#mercadores-e-baús) lê e altera os baús. Exportações,
-snapshots e clones de campanha os tratam como os mercadores. O recurso adiciona a migração
-`0002_chests` de `gravewright_trade`.
+snapshots e clones de campanha os tratam como os mercadores. O recurso adiciona as migrações
+`0002_chests` e `0003_drops` de `gravewright_trade`. Uma exportação sem atores e cenas deixa de fora
+o saque dos tokens.

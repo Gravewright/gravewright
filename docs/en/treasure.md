@@ -49,8 +49,34 @@ When the system declares [trade rules](modules.md#trade-rules), items and money 
 sheets together with the chest's side, or nothing changes. Otherwise the table adjusts the
 sheets by hand, and when no character is on the map the money is divided among all players.
 
+## Drops of a creature
+
+Choose a **Sheet** in the chest, or drag it from **Actors** onto the window, and the chest
+becomes the drops of that sheet: only a list, which players never see and which has no place on
+the map. A sheet has one list of drops.
+
+When a token of the sheet receives the [death marker](user-guide.md#mark-a-token-as-dead), a chest appears at its
+corner, and a click opens it. The marker counts whoever sets it: the GM, the combat tracker, the
+system or a module.
+
+- **Each token has its own loot**, copied from the list when it is first marked. Five goblins
+  leave five loots, and taking from one changes neither the others nor the list.
+- **Open to players** is on when the sheet is linked, so the loot can be taken at once. With
+  only **Visible while closed**, the chest appears closed; with neither, only the GM sees it.
+- **Hidden items** stay hidden in every loot. To reveal one, open the chest on the creature and
+  use the eye.
+- **Removing the marker** takes the loot out of reach. Marking the token again brings the same one
+  back, without what was already taken. Deleting the loot makes the next marking copy the list again.
+- Players reach the loot only while they see the dead token. It has the token's name, or none
+  when players cannot read that name.
+
+Changing the list does not change the loot of creatures already marked. A list without items and
+money leaves nothing. Deleting a token deletes its loot; deleting the sheet keeps its list as a
+closed chest. Choosing **None** also makes the list a closed chest again.
+
 ## Integration
 
 The `trade` domain of the [public API](api.md#merchants-and-chests) reads and changes chests.
 Campaign exports, snapshots and clones treat them like merchants. This feature adds the
-`gravewright_trade` migration `0002_chests`.
+`gravewright_trade` migrations `0002_chests` and `0003_drops`. An export without actors and scenes
+leaves the loot of tokens out.

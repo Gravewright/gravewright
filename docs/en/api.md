@@ -280,7 +280,8 @@ below.
 ### Merchants and chests
 
 The `trade` domain, added in SDK 1.4.0, serves [merchants](merchants.md) and [chests](treasure.md). `state()`
-returns `{stocks, types, sheets, isGM}`; every stock has `kind: "merchant"` or `"chest"`. `sheets` is
+returns `{stocks, types, sheets, isGM}`; every stock has `kind`: `"merchant"`, `"chest"`, `"drops"` (the list of a sheet, only for the GM)
+or `"loot"` (what a dead token left). `sheets` is
 `{actorTypes}` when the system declares [trade rules](modules.md#trade-rules), or `null`. Amounts are whole
 hundredths of one unit of currency: `1250` is 12.5. `quantity: null` never runs out.
 Players receive open stocks without hidden entries, `assetId` or `version`.
@@ -289,7 +290,7 @@ prices of its entries. One that is `shown` but closed reaches them only as `{id,
 
 | Method | Payload |
 | --- | --- |
-| `create` | `name` and any of `kind`, `description`, `assetId`, `money`, `currency`, `open`; `rate` for a merchant, `shown` for a chest |
+| `create` | `name` and any of `kind`, `description`, `assetId`, `money`, `currency`, `open`; `kind` is `merchant` or `chest`; `rate` for a merchant, `shown` and `actorId` for a chest |
 | `update` | `id`, `version` and the fields to change |
 | `delete` | `id`, `version` |
 | `addEntries` | `id`, `sources` (1–100 of `{itemId}` or `{packId, id}`) and optional `price`, `quantity`, `hidden` |
@@ -315,6 +316,11 @@ system declares one. Changes return identifiers, versions and, for a trade, `qua
 trade, `price` is always the price of one as the member saw it: a different current price
 returns `conflict`. `actorId` is optional in `buy` without trade rules. The merchant pays
 `price × quantity × rate / 100`, rounded down to a multiple of `step`.
+
+`actorId` turns a chest into the `drops` of that sheet, and `null` turns it back into a closed chest.
+A sheet with drops already returns `conflict`. Setting a [death marker](#death-markers) creates the
+token's `loot`, and the token's own projection then has `loot: {stockId, look}`, for the GM also with
+`open` and `shown`. `take`, `takeMoney` and `split` work on it like on a chest.
 
 Subscribe with `trade.changed`.
 
