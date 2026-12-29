@@ -288,6 +288,11 @@
     font-weight: 500;
     overflow-wrap: anywhere;
 }
+.chat-trade { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-half) var(--space-3); margin-top: var(--space-1); overflow-wrap: anywhere; }
+.chat-trade small { grid-column: 1 / -1; color: var(--text-muted); font-size: 12px; }
+.chat-trade strong { color: var(--text-bright); }
+.chat-trade span { grid-row: 3; grid-column: 1 / -1; color: var(--text-muted); font-size: 12px; }
+.chat-trade b { color: var(--accent); font-variant-numeric: tabular-nums; }
 .chat-roll-label {
     margin-top: var(--space-1);
     color: var(--text-bright);

@@ -162,6 +162,8 @@ Optionally declare how travel over maps starts:
 
 This object also belongs inside `system`. See [travel rules](#travel-rules).
 
+`system.trade` says where sheets keep money and items. See [trade rules](#trade-rules).
+
 The system ID and title come from the package's `id` and `name`. Each package declares one system; it cannot replace an identity registered by a bundled provider. Declare at least one actor type; item types are optional. Type IDs must be unique within each list, start with a lowercase letter, and contain only lowercase letters, digits, underscores or hyphens (80 characters maximum). Each list supports up to 64 entries with labels of 1–120 characters.
 
 Type descriptors optionally accept `labelKey` (a translation key up to 120
@@ -377,6 +379,55 @@ register('scene.travel', {
   the second attempt fails with `conflict`, so two open GM pages do not apply the same rule
   twice. An empty `text` records only the key. Prefix keys with the package's ID. An entry
   holds 8 notes of up to 500 characters.
+
+### Trade rules
+
+A [merchant](merchants.md) works without them, and the table then adjusts sheets by hand.
+From SDK 1.4.0, `system.trade` tells the server where the sheets keep money and items, so a
+purchase or sale changes the sheet and the merchant in one transaction:
+
+```json
+"trade": {
+  "currency": "gp",
+  "actorTypes": ["character"],
+  "coins": [
+    { "path": "currency.gp", "value": 100 },
+    { "path": "currency.sp", "value": 10 },
+    { "path": "currency.cp", "value": 1 }
+  ],
+  "price": { "path": "cost", "units": { "gp": 100, "sp": 10, "cp": 1 } },
+  "lot": "bundle",
+  "items": [
+    { "path": "weapons", "types": ["weapon"] },
+    { "path": "inventory", "types": ["gear", "armor"] }
+  ],
+  "entry": {
+    "id": "$id", "source": "$source", "name": "$name", "type": "$type",
+    "data": "$data", "quantity": "$quantity", "equipped": false
+  }
+}
+```
+
+Paths are dotted keys. Worth is a whole number of hundredths of the system's main unit of
+currency: here `gp` is that unit, and `value: 100` is one.
+
+| Field | Meaning |
+| --- | --- |
+| `coins` | Required. The number fields that hold money, in the actor's data, and what one of each is worth. `fraction: true` lets a field hold a part of its coin |
+| `items` | Required. The lists of owned items, in the actor's data. An item goes to the first list that accepts its type; a list without `types` accepts all |
+| `entry` | Required. What an owned item looks like. `$id`, `$source`, `$name`, `$type`, `$data` and `$quantity` are filled in; other values are kept as written. Items can be sold only if `$id`, `$name` and `$type` are present |
+| `price` | Where an item's own data has its price: a number, worth `value` each (100 when omitted), or text such as `15 gp`, with the worth of each unit in `units` |
+| `lot` | Where an item's own data has how many pieces its price buys. Missing means one |
+| `actorTypes` | The actor types that can trade; all when omitted |
+| `currency` | What new merchants show after amounts, up to 12 characters |
+
+Payment uses the largest coins that fit and breaks at most one for change. Change and
+payments to the character use coins up to the main unit. An amount that the coins cannot
+express is refused. A bought item joins an identical one in the list, comparing everything
+except `$id`, `$source` and `$quantity`; an equipped item therefore stays apart. The host
+writes the sheet with its usual checks and revision, so an open sheet refreshes as after any
+other change. A package can also call `api.trade.goods`, `buy` and `sell` from its own
+interface; see the [API](api.md#merchants).
 
 ### Token conditions editor
 

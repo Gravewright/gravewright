@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const source = readFileSync(new URL('../../gravewright/trade/static/gravewright_trade/model.js', import.meta.url), 'utf8');
-const { droppedSource, formatAmount, fromAmount, itemSources, search, toAmount, toQuantity } =
+const { droppedSource, formatAmount, fromAmount, itemSources, offer, search, toAmount, toCount, toQuantity, traders } =
   await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
 
 test('amounts are whole hundredths in both directions', () => {
@@ -14,6 +14,26 @@ test('amounts are whole hundredths in both directions', () => {
   for (const amount of [0, 1, 29, 1250, 1e14]) assert.equal(toAmount(fromAmount(amount)), amount);
   assert.equal(formatAmount(123450, 'gp', 'en'), '1,234.5 gp');
   assert.equal(formatAmount(100, '', 'pt-BR'), '1');
+});
+
+test('a merchant pays its share, rounded down to what the coins can express', () => {
+  assert.equal(offer(1500, 1, 50), 750);
+  assert.equal(offer(333, 3, 50), 499);
+  assert.equal(offer(333, 3, 50, 100), 400);
+  assert.equal(offer(1500, 2, 0), 0);
+});
+
+test('a trade has at least one item and no more than there are', () => {
+  assert.equal(toCount('3'), 3);
+  assert.equal(toCount('3', 3), 3);
+  for (const [text, available] of [['4', 3], ['0'], ['-1'], ['1.5'], [''], ['1000001'], ['1', 0]]) assert.equal(toCount(text, available), null, text);
+});
+
+test('only characters the member controls and the system accepts can trade', () => {
+  const actors = [{ id: 'a', canEdit: true, actorType: 'hero' }, { id: 'b', canEdit: true, actorType: 'beast' }, { id: 'c', canEdit: false, actorType: 'hero' }];
+  assert.deepEqual(traders(actors, { actorTypes: ['hero'] }).map(row => row.id), ['a']);
+  assert.deepEqual(traders(actors, { actorTypes: null }).map(row => row.id), ['a', 'b']);
+  assert.deepEqual(traders(actors, null).map(row => row.id), ['a', 'b']);
 });
 
 test('an empty quantity is unlimited and an invalid one is refused', () => {

@@ -11,7 +11,7 @@
 .trade-toolbar { display: flex; align-items: center; gap: var(--space-2); }
 .trade-toolbar input[type=search] { flex: 1; }
 .trade-button { display: inline-flex; align-items: center; justify-content: center; min-height: 32px; padding: var(--space-1) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-raised); color: var(--text); font: inherit; white-space: nowrap; cursor: pointer; }
-.trade-button:hover { border-color: var(--accent); color: var(--text-bright); }
+.trade-button:hover:not(:disabled) { border-color: var(--accent); color: var(--text-bright); }
 .trade-button[aria-pressed=true] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--surface)); color: var(--text-bright); }
 .trade-button[aria-busy=true] { opacity: .55; cursor: progress; }
 .trade-icon { display: inline-grid; flex: 0 0 32px; place-items: center; width: 32px; height: 32px; padding: var(--space-0); border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--text-muted); cursor: pointer; }
@@ -67,11 +67,28 @@ p.trade-shop__description { max-height: 120px; overflow-y: auto; }
 .trade-window .trade-entry__name:disabled { color: var(--text-bright); opacity: 1; cursor: default; }
 .trade-entry__name:not(:disabled) { cursor: pointer; }
 .trade-entry__name:not(:disabled):hover { color: var(--accent); }
+.trade-button:disabled { opacity: .5; cursor: default; }
 .trade-window .trade-entry input { flex: 0 0 88px; width: 88px; text-align: right; font-variant-numeric: tabular-nums; }
 .trade-window .trade-entry input[data-field=quantity] { flex-basis: 64px; width: 64px; }
 .trade-entry__quantity { color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .trade-entry__price { min-width: 72px; color: var(--accent); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.trade-entry__price.is-unpriced { color: var(--text-muted); font-weight: 400; }
+.trade-entry__price.is-short { color: var(--danger-text, var(--danger)); }
+.trade-window .trade-entry input[data-field=count] { flex-basis: 56px; width: 56px; }
 .trade-entry.is-hidden .trade-entry__info, .trade-entry.is-out { opacity: .5; }
+
+.trade-note { margin: var(--space-3) var(--space-3) var(--space-0); color: var(--success); overflow-wrap: anywhere; }
+.trade-trader { display: flex; flex-direction: column; gap: var(--space-3); }
+.trade-tabs { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; border-bottom: 1px solid var(--border); }
+.trade-tab { min-height: 36px; padding: var(--space-1) var(--space-3); border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-muted); font: inherit; font-weight: 600; cursor: pointer; }
+.trade-tab:hover { color: var(--text-bright); }
+.trade-tab[aria-pressed=true] { border-bottom-color: var(--accent); color: var(--text-bright); }
+.trade-who { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.trade-who select { min-width: 0; max-width: 60%; min-height: 32px; padding-block: var(--space-1); padding-inline: var(--space-2) var(--space-7); border: 1px solid var(--border); border-radius: var(--radius-sm); background-color: var(--surface-field); color: var(--text); font: inherit; }
+.trade-who__money { display: flex; align-items: center; gap: var(--space-1); color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
+.trade-who__money svg { width: 18px; height: 18px; }
+.trade-sale { display: grid; grid-template-columns: minmax(0, 1fr) 96px 72px; align-items: end; gap: var(--space-3); }
+.trade-sale > .trade-entry__price { grid-column: 1 / 3; align-self: center; }
 
 .trade-images { display: flex; flex-direction: column; width: min(640px, calc(100vw - 32px)); max-height: min(640px, calc(100dvh - 32px)); background: var(--surface); color: var(--text); font-size: var(--text-md); }
 .trade-images__bar { display: flex; gap: var(--space-2); padding: var(--space-3); }
@@ -89,6 +106,6 @@ p.trade-shop__description { max-height: 120px; overflow-y: auto; }
   .trade-shop__portrait { width: 72px; height: 72px; }
   .trade-shop__settings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .trade-columns { display: none; }
-  .trade-entry { flex-wrap: wrap; }
+  .trade-entry { flex-wrap: wrap; justify-content: flex-end; }
   .trade-entry__info { flex-basis: 100%; }
 }

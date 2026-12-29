@@ -5,6 +5,7 @@ import { restoreWindow } from '/static/gravewright_table/window-controls.js';
 import { openFormModal } from '/static/gravewright_table/form-modal.js';
 import { afterContentReady } from '/static/gravewright_table/content-state.js';
 import { pickImage } from './image-picker.js';
+import { arrange, createTrader } from './trader.js';
 import { DROP_TYPES, droppedSource, formatAmount, fromAmount, itemSources, normalized, search, toAmount, toQuantity } from './model.js';
 
 const root = document.querySelector('#table-workspace'), toggle = root?.querySelector('[data-merchants-open]');
@@ -12,7 +13,7 @@ if (toggle) {
   const scope = new AbortController(), { signal } = scope, gm = root.dataset.role === 'gm';
   const api = gravewright.forTable(root.dataset.tableId), translator = createTranslator(), t = (key, params) => translator.t(key, params);
   const typeNames = createTranslator(root.dataset.systemId || 'gravewright');
-  let stocks = [], types = [], shown = null, panel, parts, unregisterEscape, saving = Promise.resolve();
+  let stocks = [], types = [], sheets = null, shown = null, panel, parts, unregisterEscape, saving = Promise.resolve();
   let adding = false, sources, sourcesRead;
 
   const node = (tag, className, text) => {
@@ -39,11 +40,16 @@ if (toggle) {
   function report(error) {
     if (!panel || error?.name === 'AbortError') return;
     parts.error.textContent = error ? t(error.message) : ''; parts.error.hidden = !error;
+    if (error) announce();
+  }
+  function announce(text) {
+    if (!panel) return;
+    parts.note.textContent = text || ''; parts.note.hidden = !text;
   }
 
   function receive(state) {
     if (signal.aborted || !Array.isArray(state?.stocks)) return;
-    stocks = state.stocks.filter(stock => stock.kind === 'merchant'); types = state.types;
+    stocks = state.stocks.filter(stock => stock.kind === 'merchant'); types = state.types; sheets = state.sheets ?? null;
     toggle.hidden = !gm && !stocks.length;
     if (!panel) return;
     if (!gm && !stocks.length) close(); else render();
@@ -52,7 +58,7 @@ if (toggle) {
   // One change at a time, each with the revision the previous one left.
   function save(method, build) {
     const task = saving.then(async () => {
-      report();
+      report(); announce();
       const payload = build();
       if (!payload) return;
       try { return await api.trade[method](payload, { signal }); }
@@ -127,6 +133,9 @@ if (toggle) {
     return bar;
   }
 
+  const trader = gm ? null : createTrader({ api, t, node, button, icon, input, authored, labelled, money, typeName, save, report, announce, signal,
+    collator: () => new Intl.Collator(translator.locale || 'en', { sensitivity: 'base', numeric: true }), sheets: () => sheets });
+
   /** The shop is built once per merchant; updates change values and rows in place. */
   function buildShop(stock) {
     const id = stock.id, now = () => stocks.find(row => row.id === id) || stock;
@@ -159,7 +168,7 @@ if (toggle) {
     }
     const bar = node('div', 'trade-toolbar');
     bar.append(button(t('Merchants'), () => { shown = null; adding = false; report(); render(); }, { glyph: 'back', className: 'trade-icon' }));
-    shop.query = input('search', { placeholder: t('Search items'), 'aria-label': t('Search items') }); shop.query.oninput = () => paintShop();
+    shop.query = input('search', { placeholder: t('Search items'), 'aria-label': t('Search items') }); shop.query.oninput = () => gm ? paintShop() : shop.trader.repaint();
     bar.append(shop.query);
     if (gm) {
       shop.add = button(t('Add items'), () => { adding = !adding; paintShop(); if (adding) shop.picker.querySelector('input').focus(); });
@@ -176,7 +185,8 @@ if (toggle) {
       shop.columns = node('div', 'trade-columns');
       shop.columns.append(node('span', '', t('Item')), node('span', '', t('Price')), node('span', '', t('Quantity')));
     }
-    parts.view.replaceChildren(bar, top, ...(gm ? [shop.picker, shop.columns] : []), shop.list);
+    if (!gm) shop.trader = trader.build(id, () => stocks.find(row => row.id === id), shop.query);
+    parts.view.replaceChildren(bar, top, ...(gm ? [shop.picker, shop.columns, shop.list] : [shop.trader.element]));
     parts.shop = shop;
   }
   function buildPicker(id) {
@@ -211,29 +221,21 @@ if (toggle) {
     const name = authored(button('', () => { const itemId = now()?.itemId; if (itemId) return window.gravewrightItems?.open(itemId); }, { className: 'trade-entry__name' }));
     const type = node('small'); info.append(name, type); row.append(info);
     const controls = [];
-    if (gm) {
-      const price = field(input('number', { min: 0, step: .01, 'aria-label': t('Price'), title: t('Price'), 'data-field': 'price' }), amount,
-        value => changeEntry(shop.id, entryId, { price: value }), () => fromAmount(now()?.price ?? 0));
-      const quantity = field(input('number', { min: 0, step: 1, placeholder: '∞', 'aria-label': t('Quantity'), title: t('Quantity'), 'data-field': 'quantity' }), toQuantity,
-        value => changeEntry(shop.id, entryId, { quantity: value }), () => now()?.quantity ?? '');
-      const hide = button(t('Hide from players'), () => changeEntry(shop.id, entryId, { hidden: !now().hidden }), { glyph: 'shown', className: 'trade-icon' });
-      controls.push(price, quantity); row.append(price, quantity, hide,
-        button(t('Remove'), () => changeEntry(shop.id, entryId, {}, 'removeEntry'), { glyph: 'delete', className: 'trade-icon' }));
-      row._hide = hide;
-    } else { row._quantity = node('span', 'trade-entry__quantity'); row._price = node('span', 'trade-entry__price'); row.append(row._quantity, row._price); }
-    row._paint = (entry, stock) => {
+    const price = field(input('number', { min: 0, step: .01, 'aria-label': t('Price'), title: t('Price'), 'data-field': 'price' }), amount,
+      value => changeEntry(shop.id, entryId, { price: value }), () => fromAmount(now()?.price ?? 0));
+    const quantity = field(input('number', { min: 0, step: 1, placeholder: '∞', 'aria-label': t('Quantity'), title: t('Quantity'), 'data-field': 'quantity' }), toQuantity,
+      value => changeEntry(shop.id, entryId, { quantity: value }), () => now()?.quantity ?? '');
+    const hide = button(t('Hide from players'), () => changeEntry(shop.id, entryId, { hidden: !now().hidden }), { glyph: 'shown', className: 'trade-icon' });
+    controls.push(price, quantity); row.append(price, quantity, hide,
+      button(t('Remove'), () => changeEntry(shop.id, entryId, {}, 'removeEntry'), { glyph: 'delete', className: 'trade-icon' }));
+    row._hide = hide;
+    row._paint = entry => {
       name.textContent = entry.name; name.disabled = !entry.itemId; type.textContent = typeName(entry.type);
       for (const control of controls) control._show();
-      if (gm) {
-        row.classList.toggle('is-hidden', entry.hidden);
-        if (row._hide._hidden !== entry.hidden) {
-          row._hide._hidden = entry.hidden; row._hide.replaceChildren(icon(entry.hidden ? 'hidden' : 'shown'));
-          const label = t(entry.hidden ? 'Show to players' : 'Hide from players'); row._hide.title = label; row._hide.setAttribute('aria-label', label);
-        }
-      } else {
-        row._price.textContent = money(entry.price, stock);
-        row._quantity.textContent = entry.quantity === null ? '' : entry.quantity === 0 ? t('Sold out') : `×${entry.quantity}`;
-        row.classList.toggle('is-out', entry.quantity === 0);
+      row.classList.toggle('is-hidden', entry.hidden);
+      if (row._hide._hidden !== entry.hidden) {
+        row._hide._hidden = entry.hidden; row._hide.replaceChildren(icon(entry.hidden ? 'hidden' : 'shown'));
+        const label = t(entry.hidden ? 'Show to players' : 'Hide from players'); row._hide.title = label; row._hide.setAttribute('aria-label', label);
       }
     };
     return row;
@@ -245,12 +247,13 @@ if (toggle) {
     if (!gm) {
       shop.name.textContent = stock.name; shop.description.textContent = stock.description; shop.description.hidden = !stock.description;
       shop.money.replaceChildren(icon('money'), document.createTextNode(money(stock.money, stock)));
-    } else {
-      shop.columns.hidden = !stock.entries.length;
-      shop.add.setAttribute('aria-pressed', String(adding)); shop.picker.hidden = !adding;
-      if (adding && !shop._reading) { shop._reading = true; shop.picker._paint(); void readSources(); }
-      if (!adding) shop._reading = false;
+      shop.trader.paint();
+      return;
     }
+    shop.columns.hidden = !stock.entries.length;
+    shop.add.setAttribute('aria-pressed', String(adding)); shop.picker.hidden = !adding;
+    if (adding && !shop._reading) { shop._reading = true; shop.picker._paint(); void readSources(); }
+    if (!adding) shop._reading = false;
     const query = normalized(shop.query.value), order = new Intl.Collator(translator.locale || 'en', { sensitivity: 'base', numeric: true });
     const visible = stock.entries.filter(entry => normalized(`${entry.name} ${typeName(entry.type)}`).includes(query))
       .sort((a, b) => order.compare(a.name, b.name));
@@ -258,11 +261,9 @@ if (toggle) {
     shop.query.hidden = !stock.entries.length;
     const wanted = visible.map(entry => {
       if (!shop.rows.has(entry.id)) shop.rows.set(entry.id, buildRow(shop, entry.id));
-      const row = shop.rows.get(entry.id); row._paint(entry, stock); return row;
+      const row = shop.rows.get(entry.id); row._paint(entry); return row;
     });
-    // Moving a node drops its focus, so rows already in place are left alone.
-    for (const child of [...shop.list.children]) if (!wanted.includes(child)) child.remove();
-    wanted.forEach((row, index) => { if (shop.list.children[index] !== row) shop.list.insertBefore(row, shop.list.children[index] || null); });
+    arrange(shop.list, wanted);
     if (!wanted.length) shop.list.append(node('p', 'trade-empty', t(query ? 'No results found.' : 'No items.')));
   }
   function render() {
@@ -289,9 +290,10 @@ if (toggle) {
     header.dataset.moveHandle = ''; title.id = 'merchants-title';
     const exit = node('button', 'gw-window__control', '×'); exit.type = 'button'; exit.dataset.close = ''; exit.setAttribute('aria-label', t('Close')); exit.onclick = close;
     controls.append(exit); header.append(title, controls);
-    const body = node('div', 'gw-window__body trade-window__body'), view = node('div', 'trade-window__view'), error = node('p', 'trade-error');
-    error.setAttribute('role', 'alert'); error.hidden = true; body.append(error, view); panel.append(header, body);
-    parts = { view, error };
+    const body = node('div', 'gw-window__body trade-window__body'), view = node('div', 'trade-window__view'), error = node('p', 'trade-error'), note = node('p', 'trade-note');
+    error.setAttribute('role', 'alert'); error.hidden = true; note.setAttribute('role', 'status'); note.hidden = true;
+    body.append(error, note, view); panel.append(header, body);
+    parts = { view, error, note };
     panel.addEventListener('dragover', event => { if (dropping(event)) { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; panel.classList.add('is-dropping'); } });
     panel.addEventListener('dragleave', event => { if (!panel.contains(event.relatedTarget)) panel.classList.remove('is-dropping'); });
     panel.addEventListener('drop', event => {

@@ -162,6 +162,9 @@ Opcionalmente, declare como a viagem pelos mapas começa:
 ```
 
 Esse objeto também pertence a `system`. Veja [regras de viagem](#regras-de-viagem).
+
+`system.trade` diz onde as fichas guardam dinheiro e itens. Veja [regras de
+comércio](#regras-de-comércio).
 Para regras dinâmicas do sistema, veja [provedores de combate](#provedores-de-combate-do-sistema).
 
 O ID e o título do sistema vêm de `id` e `name` do pacote. Cada pacote declara um sistema e não pode substituir uma identidade registrada por um provedor embutido. Declare pelo menos um tipo de ator; tipos de itens são opcionais. Os IDs dos tipos devem ser únicos em cada lista, começar com letra minúscula e conter apenas letras minúsculas, dígitos, sublinhados ou hífens (máximo de 80 caracteres). Cada lista aceita até 64 entradas, com rótulos de 1–120 caracteres.
@@ -380,6 +383,55 @@ register('scene.travel', {
   vez por entrada, e a segunda tentativa falha com `conflict`; assim, duas páginas abertas do
   mestre não aplicam a mesma regra duas vezes. Um `text` vazio guarda só a chave. Comece as
   chaves pelo ID do pacote. Uma entrada guarda 8 notas de até 500 caracteres.
+
+### Regras de comércio
+
+Um [mercador](merchants.md) funciona sem elas, e a mesa ajusta as fichas à mão. A partir do
+SDK 1.4.0, `system.trade` diz ao servidor onde as fichas guardam dinheiro e itens, e assim uma
+compra ou venda muda a ficha e o mercador em uma só transação:
+
+```json
+"trade": {
+  "currency": "gp",
+  "actorTypes": ["character"],
+  "coins": [
+    { "path": "currency.gp", "value": 100 },
+    { "path": "currency.sp", "value": 10 },
+    { "path": "currency.cp", "value": 1 }
+  ],
+  "price": { "path": "cost", "units": { "gp": 100, "sp": 10, "cp": 1 } },
+  "lot": "bundle",
+  "items": [
+    { "path": "weapons", "types": ["weapon"] },
+    { "path": "inventory", "types": ["gear", "armor"] }
+  ],
+  "entry": {
+    "id": "$id", "source": "$source", "name": "$name", "type": "$type",
+    "data": "$data", "quantity": "$quantity", "equipped": false
+  }
+}
+```
+
+Caminhos são chaves separadas por ponto. Os valores são centésimos inteiros da unidade
+principal de moeda do sistema: aqui `gp` é essa unidade, e `value: 100` é uma.
+
+| Campo | Significado |
+| --- | --- |
+| `coins` | Obrigatório. Os campos numéricos que guardam dinheiro, nos dados do ator, e quanto vale uma moeda de cada. `fraction: true` permite que o campo guarde parte de uma moeda |
+| `items` | Obrigatório. As listas de itens possuídos, nos dados do ator. O item vai para a primeira lista que aceita o seu tipo; uma lista sem `types` aceita todos |
+| `entry` | Obrigatório. O formato de um item possuído. `$id`, `$source`, `$name`, `$type`, `$data` e `$quantity` são preenchidos; outros valores ficam como escritos. Os itens só podem ser vendidos se `$id`, `$name` e `$type` existirem |
+| `price` | Onde os dados do próprio item têm o preço: um número, que vale `value` cada (100 se omitido), ou um texto como `15 gp`, com o valor de cada unidade em `units` |
+| `lot` | Onde os dados do próprio item dizem quantas unidades o preço compra. Se faltar, é uma |
+| `actorTypes` | Os tipos de ator que podem negociar; todos, se omitido |
+| `currency` | O que os novos mercadores mostram depois dos valores, até 12 caracteres |
+
+O pagamento usa as maiores moedas que cabem e troca no máximo uma. O troco e os pagamentos
+ao personagem usam moedas até a unidade principal. Um valor que as moedas não conseguem
+expressar é recusado. Um item comprado se junta a um idêntico da lista, comparando tudo menos
+`$id`, `$source` e `$quantity`; por isso um item equipado continua separado. O host grava a
+ficha com as verificações e a revisão de sempre, e uma ficha aberta se atualiza como depois de
+qualquer outra mudança. Um pacote também pode chamar `api.trade.goods`, `buy` e `sell` na
+própria interface; veja a [API](api.md#mercadores).
 
 ### Editor de condições dos tokens
 

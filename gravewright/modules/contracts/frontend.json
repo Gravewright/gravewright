@@ -36,7 +36,9 @@
       "delete": "delete",
       "addEntries": "entry-add",
       "updateEntry": "entry-update",
-      "removeEntry": "entry-remove"
+      "removeEntry": "entry-remove",
+      "buy": "buy",
+      "sell": "sell"
     },
     "actors": {
       "create": "actor.create",
@@ -219,6 +221,7 @@
     "actors": ["sheet"],
     "maps": ["layers", "travel"],
     "tokens": ["deathMarkers"],
+    "trade": ["goods"],
     "ownership": ["read"]
   },
   "services": {

@@ -15,6 +15,22 @@ export function formatAmount(amount, currency = '', locale = 'en') {
   return currency ? `${number} ${currency}` : number;
 }
 
+/** What a merchant pays: its share of the price, rounded down to what the coins can express. */
+export function offer(price, quantity, rate, step = 1) {
+  const total = Math.floor(price * quantity * rate / 100);
+  return total - total % step;
+}
+
+/** A quantity to trade, from one up to what there is; `null` available means no limit. */
+export function toCount(text, available = null) {
+  const value = /^\d{1,7}$/.test(String(text).trim()) ? Number(text) : 0;
+  return value >= 1 && value <= Math.min(1_000_000, available ?? 1_000_000) ? value : null;
+}
+
+/** Characters this member can trade with; `sheets` is null when the table settles sheets by hand. */
+export const traders = (actors, sheets) => (actors || []).filter(actor => actor.canEdit
+  && (!sheets?.actorTypes || sheets.actorTypes.includes(actor.actorType)));
+
 /** An empty field means that the stock never runs out; undefined means invalid. */
 export function toQuantity(text) {
   const value = String(text ?? '').trim();

@@ -2,8 +2,9 @@
 
 [Documentação](../README.pt-BR.md) · [English](../en/merchants.md) · [Guia do usuário](user-guide.md)
 
-Um mercador guarda itens, preços e dinheiro em uma campanha. Funciona com qualquer
-sistema de jogo: o core armazena quantidades e valores e nunca lê uma ficha.
+Um mercador guarda itens, preços e dinheiro em uma campanha, e os jogadores compram dele
+e vendem para ele. Funciona com qualquer sistema de jogo. Quando o pacote do sistema
+descreve onde suas fichas guardam dinheiro e itens, a troca também muda a ficha.
 
 ## Criar um mercador
 
@@ -25,7 +26,7 @@ Uma campanha pode ter até 200 mercadores, com até 300 itens cada.
 **Adicionar itens** procura nos itens da campanha e nos compêndios. Você também pode
 arrastar um item de **Itens** ou **Compêndios** para a janela. Em cada um, defina:
 
-- **Preço**, que começa em 0.
+- **Preço**. Começa com o preço do próprio item quando o sistema o declara, ou em 0.
 - **Quantidade**. O campo vazio significa que nunca acaba.
 - **O olho**, que esconde o item dos jogadores.
 
@@ -33,6 +34,31 @@ Uma entrada ligada a um item da campanha o acompanha: renomear o item renomeia a
 entrada. Excluir o item deixa uma cópia com o mercador. Entradas de compêndio são
 copiadas ao serem adicionadas. Quando o sistema tem edições, o mercador mostra os
 itens da edição selecionada e guarda os outros para quando ela voltar.
+
+## Comprar e vender
+
+O jogador abre o mercador e usa **Comprar** ou **Vender**. Quem tem mais de um personagem
+escolhe qual deles negocia. Cada troca acontece na hora, sem aprovação do mestre, e fica
+registrada no chat com personagem, item, quantidade e total.
+
+- **Comprar** tira a quantidade do mercador e soma o preço ao dinheiro dele. O último item
+  fica com quem comprar primeiro.
+- **Vender** paga a parte do preço que o mercador oferece, arredondada para baixo. O
+  mercador recusa o que não pode pagar. O item entra à mostra pelo preço cheio, junto com um
+  idêntico, se houver. Em 0%, o mercador não compra.
+- A troca só acontece pelo preço que o jogador viu. Se ele mudou, nada é trocado.
+
+O que acontece com a ficha depende do sistema:
+
+| Sistema | Compra | Venda |
+| --- | --- | --- |
+| Declara [regras de comércio](modules.md#regras-de-comércio) | O dinheiro sai da ficha e o item entra nela, junto com o lado do mercador, ou nada muda | O jogador escolhe entre os itens da ficha; o item sai e o dinheiro entra |
+| Não declara | A ficha fica como está; a mesa a ajusta à mão | O jogador escreve o item, o preço e a quantidade; a mesa ajusta a ficha à mão |
+
+Com regras de comércio, um item sem preço não pode ser vendido, e o que é vendido em
+pacotes, como 20 flechas, sai pelo pacote completo. Trocas feitas por um mestre pela API são
+registradas só para mestres. A ficha própria de um token desvinculado não negocia; a do
+personagem, sim.
 
 ## O que os jogadores recebem
 

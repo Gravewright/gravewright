@@ -55,7 +55,7 @@ class MerchantTests(TestCase):
 
     def test_player_receives_nothing_about_a_closed_shop(self):
         shop = self.shop(description='SECRET_FENCE', money=10_000)
-        self.assertEqual(self.state(self.player), {'stocks': [], 'types': [], 'isGM': False})
+        self.assertEqual(self.state(self.player), {'stocks': [], 'types': [], 'sheets': None, 'isGM': False})
         self.assertEqual(self.state()['stocks'][0]['money'], 10_000)
         self.run_command('update', {'id': shop['id'], 'version': 1, 'open': True})
         seen = self.state(self.player)['stocks'][0]

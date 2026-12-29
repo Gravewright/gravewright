@@ -1,4 +1,4 @@
-"""Merchants: what each member may see of a stock, and the GM's changes to it.
+"""Merchants: what each member may see of a stock, the GM's changes to it and its trades.
 
 Raw membership-based helpers are called only inside table.domain, which owns the
 transaction, the receipt and the notification. Command results carry identifiers
@@ -6,12 +6,15 @@ only, so a repeated receipt never shows a stock to someone who lost access to it
 """
 
 from collections import defaultdict
+from copy import deepcopy
+from uuid import uuid4
 
 from gravewright.campaigns.variants import resolve as variant_policy
 from gravewright.maps.objects import boolean
 from gravewright.maps.services import MapError, title
 from gravewright.table.domain import document, identifier, version
 
+from . import sheets
 from .models import Stock, StockEntry
 
 MAX_STOCKS = 200
@@ -105,13 +108,16 @@ def state(who, scene_id=None):
         rows = rows.filter(open=True)
     rows = list(rows)
     if not rows:
-        return {'stocks': [], 'types': [], 'isGM': who.role == 'gm'}
+        return {'stocks': [], 'types': [], 'sheets': None, 'isGM': who.role == 'gm'}
+    rule = sheets.rules(who.campaign)
     entries = list(_entries(who, rows))
     readable, by_stock = _readable(who, entries), defaultdict(list)
     for entry in entries:
         by_stock[entry.stock_id].append(entry)
     return {'stocks': [project(row, who, by_stock[row.pk], readable) for row in rows],
-            'types': types(who.campaign.system, campaign_id=who.campaign_id), 'isGM': who.role == 'gm'}
+            'types': types(who.campaign.system, campaign_id=who.campaign_id),
+            # Without this the system keeps its own sheets and members settle them by hand.
+            'sheets': {'actorTypes': rule.get('actorTypes')} if rule else None, 'isGM': who.role == 'gm'}
 
 
 def shows_asset(member, asset_id):
@@ -210,14 +216,199 @@ def _entry(stock, value):
     return row
 
 
+def _shop(value, who):
+    stock = get(value, who)
+    if stock.kind != 'merchant':
+        raise MapError(_NOT_FOUND, 'not_found')
+    return stock
+
+
+def _count(value):
+    if type(value) is not int or not 1 <= value <= MAX_QUANTITY:
+        raise MapError('Invalid quantity.')
+    return value
+
+
+def _trader(who, value, rule):
+    """The character that trades. Without rules for its sheet it only signs the chat record."""
+    from gravewright.actors.services import get as actor
+    if value is None and rule is None:
+        return None
+    row = actor(value, who, True)
+    if rule and not sheets.trades(rule, row):
+        raise MapError('This character cannot trade.')
+    return row
+
+
+def _save_sheet(who, row, data):
+    from gravewright.actors.services import save_sheet
+    from gravewright.realtime.dispatch import changed
+    result = save_sheet(who, {'actorId': str(row.pk), 'version': row.version, 'sheetVersion': row.sheet_version,
+                              'name': row.name, 'data': data})
+    changed(who.campaign_id, who.user_id, 'actors', 'sheet.save', uuid4(), result, about={'actors': [row.pk]})
+
+
+def _record(who, stock, actor, action, name, count, total):
+    """Write the trade in the chat. What a GM trades in private stays with the GMs."""
+    from gravewright.campaigns.models import Membership
+    from gravewright.chat.models import Message, Recipient
+    from gravewright.realtime.dispatch import message as publish
+    trader = actor.name if actor else who.user.name
+    value = f'{total // 100:,}' + (f'.{total % 100:02}'.rstrip('0') if total % 100 else '')
+    value = f'{value} {stock.currency}'.strip()
+    verb, side = ('bought', 'from') if action == 'buy' else ('sold', 'to')
+    row = Message.objects.create(
+        campaign_id=who.campaign_id, author_id=who.user_id, author_name=who.user.name, request_id=uuid4(),
+        visibility='gm' if who.role == 'gm' else 'public',
+        text=f'{trader} {verb} {count} × {name} {side} {stock.name}: {value}',
+        metadata={'trade': {'action': action, 'trader': trader, 'merchant': stock.name, 'item': name,
+                            'quantity': count, 'total': value}})
+    if row.visibility == 'gm':
+        Recipient.objects.bulk_create([Recipient(message=row, user_id=pk) for pk in Membership.objects.filter(
+            campaign_id=who.campaign_id, role='gm').values_list('user_id', flat=True)])
+    publish(who.campaign_id, row.pk)
+
+
+def _agreed(payload, value):
+    """A trade happens only at the price the member saw."""
+    if amount(payload.get('price')) != value:
+        raise MapError('The price changed.', 'conflict')
+
+
+def _buy(who, payload):
+    _keys(payload, {'id', 'entryId', 'actorId', 'quantity', 'price'}, {'id', 'entryId', 'quantity', 'price'})
+    stock, count, rule = _shop(payload['id'], who), _count(payload['quantity']), sheets.rules(who.campaign)
+    entry = _entries(who, [stock]).filter(pk=identifier(payload['entryId'])).first()
+    if entry is None:
+        raise MapError('This item is no longer here.', 'not_found')
+    _agreed(payload, entry.price)
+    if entry.quantity is not None and entry.quantity < count:
+        raise MapError('There are not enough left.', 'conflict')
+    total = entry.price * count
+    if stock.money + total > MAX_MONEY:
+        raise MapError('Invalid amount.')
+    actor = _trader(who, payload.get('actorId'), rule)
+    if rule:
+        if entry.system_id != who.campaign.system:
+            raise MapError('This item does not fit this sheet.')
+        data = deepcopy(actor.data)
+        sheets.Purse(rule, data).pay(total)
+        sheets.give(rule, data, entry, count)
+        _save_sheet(who, actor, data)
+    if entry.quantity is not None:
+        entry.quantity -= count
+        entry.version += 1
+        entry.save(update_fields=['quantity', 'version'])
+    _pay(stock, total)
+    _record(who, stock, actor, 'buy', entry.name, count, total)
+    return {'id': str(stock.pk), 'entryId': str(entry.pk), 'quantity': count, 'total': total}
+
+
+def _pay(stock, total):
+    stock.money += total
+    stock.version += 1
+    stock.save(update_fields=['money', 'version', 'updated_at'])
+
+
+def _offer(stock, price, count, step=1):
+    """What the merchant pays, rounded down to what the coins can express."""
+    total = price * count * stock.rate // 100
+    return total - total % step
+
+
+def _goods(who, stock, rule, data):
+    """What this character can sell here. The price on display wins over the sheet's own."""
+    policy, shown = variant_policy(who.campaign), {}
+    for entry in _entries(who, [stock]).filter(hidden=False).defer(None):
+        shown.setdefault((entry.name, entry.type), []).append(entry)
+    for item in sheets.owned(rule, data):
+        if policy and not policy.matches(item['data']):
+            continue
+        item['entry'] = next((entry for entry in shown.get((item['name'], item['type']), ())
+                              if entry.data == item['data']), None)
+        item['price'] = item['entry'].price if item['entry'] else sheets.price(rule, item['data'])
+        yield item
+
+
+def _restock(who, stock, entry, count, **source):
+    """Put sold items on display, together with an identical entry when there is one."""
+    if entry is None:
+        if stock.entries.count() >= MAX_ENTRIES:
+            raise MapError(f'A merchant can have at most {MAX_ENTRIES} items.')
+        return StockEntry.objects.create(stock=stock, system_id=who.campaign.system, quantity=count, **source)
+    if entry.quantity is not None:
+        entry.quantity = quantity(entry.quantity + count)
+        entry.version += 1
+        entry.save(update_fields=['quantity', 'version'])
+    return entry
+
+
+def _sell(who, payload):
+    rule = sheets.rules(who.campaign)
+    named = {'actorId', 'itemId'} if rule else {'name'}
+    _keys(payload, {'id', 'actorId', 'quantity', 'price'} | named, {'id', 'quantity', 'price'} | named)
+    stock, count = _shop(payload['id'], who), _count(payload['quantity'])
+    if not stock.rate:
+        raise MapError('This merchant does not buy items.')
+    actor = _trader(who, payload.get('actorId'), rule)
+    if rule:
+        data = deepcopy(actor.data)
+        item = next((row for row in _goods(who, stock, rule, data) if row['id'] == payload['itemId']), None)
+        if item is None:
+            raise MapError('This item is no longer in the sheet.', 'not_found')
+        if item['price'] is None:
+            raise MapError('This item has no price.')
+        _agreed(payload, item['price'])
+        if item['quantity'] < count:
+            raise MapError('There are not enough left.', 'conflict')
+        purse = sheets.Purse(rule, data)
+        source, entry, step = {key: item[key] for key in ('name', 'type', 'data', 'price')}, item['entry'], purse.step
+        document(item['data'])
+    else:
+        name = title(payload['name'])
+        entry = next((row for row in _entries(who, [stock]).filter(hidden=False)
+                      if row.name.casefold() == name.casefold()), None)
+        if entry:
+            _agreed(payload, entry.price)
+        source, step = {'name': entry.name if entry else name, 'type': '', 'price': amount(payload['price'])}, 1
+    total = _offer(stock, source['price'], count, step)
+    if total > stock.money:
+        raise MapError('The merchant does not have enough money.')
+    if rule:
+        sheets.take(rule, item, count)
+        purse.receive(total)
+        _save_sheet(who, actor, data)
+    entry = _restock(who, stock, entry, count, **source)
+    _pay(stock, -total)
+    _record(who, stock, actor, 'sell', source['name'], count, total)
+    return {'id': str(stock.pk), 'entryId': str(entry.pk), 'quantity': count, 'total': total}
+
+
+def goods(who, stock_id, actor_id):
+    """The money of a character the member controls and what this merchant would pay for its items."""
+    from gravewright.actors.services import get as actor
+    stock, rule = _shop(stock_id, who), sheets.rules(who.campaign)
+    if rule is None:
+        raise MapError('This system does not trade with its sheets.', 'unavailable')
+    row = actor(actor_id, who, True)
+    if not sheets.trades(rule, row):
+        raise MapError('This character cannot trade.')
+    purse = sheets.Purse(rule, deepcopy(row.data))
+    return {'id': str(stock.pk), 'actorId': str(row.pk), 'money': purse.total, 'step': purse.step,
+            'items': [{key: item[key] for key in ('id', 'name', 'type', 'quantity', 'lot', 'price')}
+                      for item in _goods(who, stock, rule, row.data)]}
+
+
 def command(who, action, payload):
     """Apply one already serialized domain command, without bypassing its receipt."""
+    if action in ('buy', 'sell'):
+        return (_buy if action == 'buy' else _sell)(who, payload)
     _gm(who)
     if action == 'create':
         _keys(payload, FIELDS, {'name'})
         if Stock.objects.filter(campaign_id=who.campaign_id).count() >= MAX_STOCKS:
             raise MapError(f'A campaign can have at most {MAX_STOCKS} merchants.')
-        row = Stock(campaign_id=who.campaign_id)
+        row = Stock(campaign_id=who.campaign_id, currency=(sheets.rules(who.campaign) or {}).get('currency', ''))
         _assign(row, payload, who)
         row.save()
         return {'id': str(row.pk), 'version': row.version}
@@ -243,10 +434,13 @@ def command(who, action, payload):
         found = _documents(who, payload.get('sources'))
         if row.entries.count() + len(found) > MAX_ENTRIES:
             raise MapError(f'A merchant can have at most {MAX_ENTRIES} items.')
-        values = {'price': amount(payload.get('price', 0)), 'quantity': quantity(payload.get('quantity')),
+        rule = sheets.rules(who.campaign)
+        prices = [amount(payload['price']) if 'price' in payload else rule and sheets.price(rule, source['data']) or 0
+                  for source in found]
+        values = {'quantity': quantity(payload.get('quantity')),
                   'hidden': boolean(payload.get('hidden', False))}
-        created = [StockEntry.objects.create(stock=row, system_id=who.campaign.system, **values, **source)
-                   for source in found]
+        created = [StockEntry.objects.create(stock=row, system_id=who.campaign.system, price=price, **values, **source)
+                   for source, price in zip(found, prices, strict=True)]
         return {'id': str(row.pk), 'entryIds': [str(entry.pk) for entry in created]}
     entry = _entry(row, payload.get('entryId'))
     version(entry, payload)
@@ -276,7 +470,7 @@ def validate_record(record):
         clean({name: fields[name] for name in names})
         return
     title(fields.get('name'))
-    title(fields.get('type'), 80)
+    _text(fields.get('type'), 80)  # Empty for an item sold by name.
     document(fields.get('data'))
     amount(fields.get('price'))
     quantity(fields.get('quantity'))
@@ -287,6 +481,12 @@ def public_state(campaign_id, user_id, scene_id=None):
     """Authorized extension entry point; raw membership-based helpers stay internal."""
     from gravewright.table.domain import state as read
     return read(campaign_id, user_id, 'trade', scene_id)
+
+
+def public_goods(campaign_id, user_id, stock_id, actor_id):
+    """Recheck live membership and access to both the merchant and the sheet."""
+    from gravewright.journals.services import member
+    return goods(member(campaign_id, user_id), stock_id, actor_id)
 
 
 def public_command(campaign_id, user_id, action, data, request_id):

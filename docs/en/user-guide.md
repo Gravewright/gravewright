@@ -154,7 +154,7 @@ tools in its sidebar.
 | Actors and tokens | Character data, PDF field mapping, placed tokens, movement and visual state |
 | [PDF System](pdf-system.md) | Manual fields on noneditable PDFs, field actions, formulas, mapping templates and filled-PDF export |
 | [Clocks](clocks.md) and [clues](clues.md) | Campaign/scene progress and discoveries, shared with the manager and MapBuilder mechanisms |
-| [Merchants](merchants.md) | Items, prices and money of a shop that the GM opens to players |
+| [Merchants](merchants.md) | A shop with items, prices and money, where players buy and sell |
 | [Mind maps](mindmaps.md) | Movable topic graphs, notes, completion and typed campaign links; selected player editors collaborate on the table while the GM manages access |
 | Chat and dice | Shared messages, supported private/GM projections, rolls and presets |
 | [Journals](journals.md) | Diaries, quests, quest boards, weighted roll tables, image/PDF attachments and campaign resource references |

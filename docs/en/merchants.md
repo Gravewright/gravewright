@@ -2,8 +2,9 @@
 
 [Documentation](../README.md) · [Português (Brasil)](../pt-BR/merchants.md) · [User guide](user-guide.md)
 
-A merchant holds items, prices and money for a campaign. It works with any game
-system: the core stores quantities and amounts, and never reads a character sheet.
+A merchant holds items, prices and money for a campaign, and players buy from it and
+sell to it. It works with any game system. When the system's package describes where its
+sheets keep money and items, a trade changes the sheet too.
 
 ## Create a merchant
 
@@ -25,7 +26,7 @@ A campaign can have up to 200 merchants, with up to 300 items each.
 **Add items** searches the campaign's items and its compendiums. You can also drag
 an item from **Items** or **Compendiums** onto the window. For each one, set:
 
-- **Price**, starting at 0.
+- **Price**. It starts with the item's own price when the system declares one, or at 0.
 - **Quantity**. An empty field means it never runs out.
 - **The eye**, which hides the item from players.
 
@@ -33,6 +34,30 @@ An entry linked to a campaign item follows it: renaming the item renames the ent
 Deleting the item leaves a copy with the merchant. Compendium entries are copied when
 they are added. When a system has editions, a merchant shows the items of the
 selected edition and keeps the others for when it is selected again.
+
+## Buy and sell
+
+A player opens the merchant and uses **Buy** or **Sell**. With more than one character,
+they choose which one trades. Each trade happens at once, without the GM's approval, and is
+recorded in the chat with the character, item, quantity and total.
+
+- **Buying** takes the quantity from the merchant and adds the price to its money. The last
+  item goes to whoever buys it first.
+- **Selling** pays the merchant's share of the price, rounded down. The merchant refuses
+  what it cannot pay. The item goes on display at its full price, together with an identical
+  one if there is one. At 0%, the merchant does not buy.
+- A trade happens only at the price the player saw. If it changed, nothing is traded.
+
+What happens to the sheet depends on the system:
+
+| System | Buying | Selling |
+| --- | --- | --- |
+| Declares [trade rules](modules.md#trade-rules) | The money leaves the sheet and the item enters it, together with the merchant's side or not at all | The player chooses from the sheet's items; the item leaves and the money enters |
+| Does not | The sheet stays as it is; the table adjusts it by hand | The player writes the item, its price and the quantity; the table adjusts the sheet by hand |
+
+With trade rules, an item without a price cannot be sold, and one sold in packs, such as 20
+arrows, is sold by the full pack. Trades made by a GM through the API are recorded only for
+GMs. An unlinked token's own sheet cannot trade; the character can.
 
 ## What players receive
 

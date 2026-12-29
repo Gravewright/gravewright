@@ -47,7 +47,9 @@ export const FRONTEND_CONTRACT = {
       "delete": "delete",
       "addEntries": "entry-add",
       "updateEntry": "entry-update",
-      "removeEntry": "entry-remove"
+      "removeEntry": "entry-remove",
+      "buy": "buy",
+      "sell": "sell"
     },
     "actors": {
       "create": "actor.create",
@@ -243,6 +245,9 @@ export const FRONTEND_CONTRACT = {
     ],
     "tokens": [
       "deathMarkers"
+    ],
+    "trade": [
+      "goods"
     ],
     "ownership": [
       "read"

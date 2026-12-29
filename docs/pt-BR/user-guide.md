@@ -159,7 +159,7 @@ essas ferramentas na barra lateral.
 | Atores e tokens | Dados de personagem, mapeamento PDF, posicionamento, movimento e estado visual |
 | [PDF System](pdf-system.md) | Campos manuais em PDFs não editáveis, ações, fórmulas, modelos de mapeamento e exportação preenchida |
 | [Relógios](clocks.md) e [pistas](clues.md) | Progresso e descobertas de campanha/cena, compartilhados com o gestor e mecanismos do MapBuilder |
-| [Mercadores](merchants.md) | Itens, preços e dinheiro de uma loja que o mestre abre aos jogadores |
+| [Mercadores](merchants.md) | Uma loja com itens, preços e dinheiro, onde os jogadores compram e vendem |
 | [Mapas mentais](mindmaps.md) | Grafos de tópicos móveis, notas, conclusão e vínculos tipados; jogadores editores colaboram na mesa enquanto o mestre controla o acesso |
 | Chat e dados | Mensagens, projeções privadas/do mestre suportadas, rolagens e presets |
 | [Diários](journals.md) | Diários, missões, quadros de missões, tabelas ponderadas, anexos de imagem/PDF e referências a recursos da campanha |

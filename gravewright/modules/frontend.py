@@ -11,7 +11,7 @@ from uuid import UUID
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 
-from api import actors, tokens, maps, journals, resources, chat, dice, table
+from api import actors, tokens, maps, journals, resources, chat, dice, table, trade
 from api.errors import AuthError, JournalError, MapError, RollError
 from gravewright.accounts.views import read_json
 from gravewright.campaigns.views import authenticated
@@ -119,6 +119,8 @@ def invoke(campaign_id, user_id, domain, method, payload, request_id=None, scene
                 return maps.layer_state(campaign_id, user_id, scene)
             if domain == 'maps' and method == 'travel':
                 return maps.travel_state(campaign_id, user_id, scene)
+            if domain == 'trade' and method == 'goods':
+                return trade.goods(campaign_id, user_id, p.get('id'), p.get('actorId'))
             action = CONTRACT['domains'][domain].get(method)
             if action is None:
                 raise ModuleFailure('unavailable')

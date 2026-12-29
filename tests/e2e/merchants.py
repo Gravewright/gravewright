@@ -118,7 +118,7 @@ def check(gm, player, data, output):
     gm.screenshot(path=str(output / "merchant-gm.png"))
     print("GM: items from the search and by dragging, with price and quantity", flush=True)
 
-    assert state(player) == {"stocks": [], "types": [], "isGM": False}
+    assert state(player) == {"stocks": [], "types": [], "sheets": None, "isGM": False}
     menu(player)
     expect(player.locator(opener)).to_be_hidden()
     heard_closed = "".join(heard)
@@ -131,7 +131,7 @@ def check(gm, player, data, output):
     expect(seen.locator(".trade-shop__money")).to_have_text("100 gp")
     expect(seen.locator(".trade-entry")).to_have_count(3)
     expect(seen.locator(".trade-entry", has_text="Silk rope").locator(".trade-entry__price")).to_have_text("0.5 gp")
-    assert seen.locator("input:not([type=search])").count() == 0
+    assert seen.locator("[data-field=price]:visible, [data-field=quantity]").count() == 0
     player.wait_for_function("document.querySelector('.trade-shop__portrait img')?.naturalWidth>0")
     player.screenshot(path=str(output / "merchant-player.png"))
     row("Healing potion").locator("[data-field=quantity]").fill("0")
