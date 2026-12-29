@@ -13,7 +13,7 @@ function fixture(t, onCommand = () => ({})) {
         releasePointerCapture() { this.captured = false; }
         closest() { return null; }
     };
-    const element = new Element(), calls = [];
+    const element = new Element(), calls = [], asked = [];
     const walls = [
         { id: 'a', kind: 'wall', x1: 20, y1: 20, x2: 120, y2: 20 },
         { id: 'b', kind: 'wall', x1: 120, y1: 20, x2: 120, y2: 120 },
@@ -22,7 +22,8 @@ function fixture(t, onCommand = () => ({})) {
     const controller = wallController(element, { props: { gm: true, tool: 'select', state: { walls },
         viewport: { x: 0, y: 0, scale: 1 }, cell: 10 },
         command: async (...args) => { calls.push(args); return onCommand(...args); }, read: async () => ({ walls }),
-        emit(name, state) { if (name === 'changed') controller.update({ state }); }, repaint() {} });
+        emit(name, state) { if (name === 'changed') controller.update({ state }); }, repaint() {},
+        confirm(count, remove) { asked.push(count); void remove(); } });
     function pointer(type, x, y, extra = {}) {
         const event = new Event(type, { cancelable: true });
         Object.assign(event, { clientX: x, clientY: y, pointerId: 1, button: 0, ...extra });
@@ -33,7 +34,7 @@ function fixture(t, onCommand = () => ({})) {
         window.dispatchEvent(event);
     }
     t.after(() => { controller.destroy(); Object.assign(globalThis, previous); });
-    return { controller, calls, walls, pointer, key };
+    return { controller, calls, asked, walls, pointer, key };
 }
 
 test('node dragging previews and saves joined endpoints, leaving opposite nodes fixed', async t => {
@@ -50,7 +51,7 @@ test('node dragging previews and saves joined endpoints, leaving opposite nodes 
     assert.equal(f.walls[0].x2, 120, 'input state is immutable');
 });
 
-test('dragging the segment body only selects; Delete removes it immediately', async t => {
+test('dragging the segment body only selects; Delete asks before removing it', async t => {
     const f = fixture(t);
     f.pointer('pointerdown', 70, 20); f.pointer('pointermove', 90, 60); f.pointer('pointerup', 90, 60);
     await settle();
@@ -58,6 +59,7 @@ test('dragging the segment body only selects; Delete removes it immediately', as
     assert.deepEqual(f.controller.view.selected, ['a']);
     assert.deepEqual(f.controller.view.rendered, f.walls);
     f.key('Delete'); await settle();
+    assert.deepEqual(f.asked, [1]);
     assert.deepEqual(f.calls, [['wall-selection', 'delete', { wall_ids: ['a'] }]]);
     assert.equal(f.controller.view.clearConfirm, false);
 });

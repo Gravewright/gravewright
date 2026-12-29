@@ -387,7 +387,8 @@ function wallController(element, options) {
     for (let offset = 0; offset < ids.length; offset += 500)
       batches.push({ wall_ids: ids.slice(offset, offset + 500) });
     cancel();
-    void run(
+    context.value = void 0;
+    options.confirm(ids.length, () => run(
       "wall-selection",
       "delete",
       batches[0],
@@ -396,8 +397,7 @@ function wallController(element, options) {
         editing.value = void 0;
       },
       { batches, refreshOnError: true }
-    );
-    context.value = void 0;
+    ));
   }
   function split(w, p) {
     if (w.kind === "door")

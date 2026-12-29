@@ -130,6 +130,7 @@ def check_browser(base, seed, output, executable, read_snapshot, revoke_gm):
             if manage:
                 response = page.goto(base + '/inside')
                 assert response.ok, (role, response.status)
+                page.locator(f'#campaign-{campaign}').get_by_role('button', name='Open', exact=True).click()
                 entry = page.locator(f'a[href="{management_path}"]')
                 expect(entry).to_be_visible()
                 page.screenshot(path=str(output / f'campaign-entry-{role}-1440.png'), full_page=True)
@@ -235,6 +236,8 @@ def check_browser(base, seed, output, executable, read_snapshot, revoke_gm):
 
             player = client('player', manage=False)
             player.goto(base + '/inside')
+            player.locator(f'#campaign-{campaign}').get_by_role('button', name='Open', exact=True).click()
+            expect(player.locator('#campaign-dialog')).to_be_visible()
             expect(player.locator(f'a[href="{management_path}"]')).to_have_count(0)
             for path in (management_path, management_api):
                 response = player.request.get(base + path)

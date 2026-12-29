@@ -234,9 +234,9 @@ export function wallController(element, options) {
         for (let offset = 0; offset < ids.length; offset += 500)
             batches.push({ wall_ids: ids.slice(offset, offset + 500) });
         cancel();
-        void run('wall-selection', 'delete', batches[0], () => { selected.value = []; editing.value = undefined; },
-            { batches, refreshOnError: true });
         context.value = undefined;
+        options.confirm(ids.length, () => run('wall-selection', 'delete', batches[0], () => { selected.value = []; editing.value = undefined; },
+            { batches, refreshOnError: true }));
     }
     function split(w, p) {
         if (w.kind === 'door')

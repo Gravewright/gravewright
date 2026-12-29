@@ -1,5 +1,5 @@
 import { bindRollResult } from '/static/gravewright_modules/roll-results.js';
-import { openChatModeration } from './chat-moderation.js';
+import { confirmRemoval } from './form-modal.js';
 import { createRollSoundTracker, playTableSound } from './sound-effects.js';
 import { createTranslator } from '/static/gravewright_modules/i18n.js';
 import { openDetachedWindow } from './window-controls.js';
@@ -484,15 +484,19 @@ connect();
 function moderate(type, payload = {}) {
   if (root.dataset.role !== 'gm') return;
   if (moderationModal) { moderationModal.focus(); return; }
-  moderationModal = openChatModeration({
-    all: type === 'chat.clear',
-    confirm() {
+  const all = type === 'chat.clear';
+  moderationModal = confirmRemoval({
+    title: all ? 'Clear chat history' : 'Delete message',
+    text: all ? 'Delete all messages from this campaign, including other scenes? This cannot be undone.'
+      : 'Delete this message for everyone? This cannot be undone.',
+    submitLabel: all ? 'Delete all messages' : 'Delete message',
+    action() {
       if (root.dataset.role !== 'gm' || !send(type, payload)) {
         throw new Error(t('Connect to the table before deleting messages.'));
       }
     },
-    onClose() { moderationModal = undefined; },
   });
+  moderationModal?.addEventListener('close', () => { moderationModal = undefined; }, {once: true});
 }
 root.querySelector('[data-chat-clear]')?.addEventListener('click', () => moderate('chat.clear'));
 const composer = document.querySelector('#chat-form textarea');

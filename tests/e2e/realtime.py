@@ -209,6 +209,7 @@ def main():
                 player.locator('#owner-email').fill('player@example.test')
                 player.locator('#owner-password').fill(PASSWORD)
                 player.get_by_role('button',name='Create my account',exact=True).click()
+                player.get_by_role('button',name='Join campaign',exact=True).click()
                 player.get_by_placeholder('XXXX-XXXX',exact=True).fill(invitation)
                 player.get_by_role('button',name='Join a table',exact=True).click()
                 player.get_by_role('button',name='Open The Lost Keep',exact=True).click()

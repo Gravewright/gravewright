@@ -229,13 +229,24 @@ export function sourceController(element, options) {
     function discardPending() { if (saveTimer)
         clearTimeout(saveTimer); saveTimer = undefined; if (shaderTimer)
         clearTimeout(shaderTimer); shaderTimer = undefined; ++editorVisit; }
-    function remove(list = selected.value) { if (list.some(e => e.id === editing.value))
-        discardPending(); context.value = undefined; if (!list.length)
-        return; const ids = refs(list); void run(batchArea, 'delete', { effects: ids }, () => { selection.value = []; if (list.some(e => e.id === editing.value)) {
-        editor.value = undefined;
-        editing.value = undefined;
-    } }); }
-    function clear() { discardPending(); clearConfirm.value = false; void run(batchArea, 'clear', {}, () => { selection.value = []; editor.value = undefined; editing.value = undefined; }); }
+    function remove(list = selected.value) {
+        context.value = undefined;
+        if (!list.length)
+            return;
+        const rows = [...list], edited = () => rows.some(e => e.id === editing.value);
+        options.confirm(rows.length, () => {
+            if (edited())
+                discardPending();
+            return run(batchArea, 'delete', { effects: refs(rows) }, () => {
+                selection.value = [];
+                if (edited()) {
+                    editor.value = undefined;
+                    editing.value = undefined;
+                }
+            });
+        });
+    }
+    function clear() { discardPending(); return run(batchArea, 'clear', {}, () => { selection.value = []; editor.value = undefined; editing.value = undefined; }); }
     function wheel(event) { if (!event.shiftKey)
         return; event.preventDefault(); event.stopPropagation(); if (selected.value.length)
         void run(batchArea, 'transform', { effects: refs(), rotation: event.deltaY > 0 ? 15 : -15 }); }

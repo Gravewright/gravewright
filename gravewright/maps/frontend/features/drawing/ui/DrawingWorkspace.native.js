@@ -3,7 +3,7 @@ import { text as gwText } from '../../../shared/config/i18n/text.js';
 import DirectoryContextMenu from '../../../shared/ui/directory/DirectoryContextMenu.native.js';
 import { bounds, rotatedBounds, textLayout, textFontFamily, hit, path, translated } from '../model/drawing.js';
 import { openTextEditor } from './text-editor.js';
-import { confirmClearDrawings } from './clear-drawings.js';
+import { confirmRemoval, confirmSelectionRemoval } from '/static/gravewright_table/form-modal.js';
 import { changedRows, createSharedRows } from '../../../shared/lib/shared-rows.js';
 const PhCursor = "PhCursor";
 const PhPencilSimple = "PhPencilSimple";
@@ -203,7 +203,13 @@ export default widget([{"tag":"svg","attrs":{"ref":"root","class":"drawing-works
             void save(next, before);
     }
     function choose(id) { editor?.commit(); if (editor) return; cancel(); if (id !== 'select') selected.value = []; tool.value = id; context.value = undefined;  error.value = ''; }
-    function remove() { editor?.commit(); if (editor) return; void save(rows.value.filter(r => !selected.value.includes(r.id) || !editable(r))); selected.value = []; }
+    function remove() {
+        editor?.commit(); if (editor) return;
+        const ids = new Set(rows.value.filter(r => selected.value.includes(r.id) && editable(r)).map(r => r.id));
+        context.value = undefined;
+        if (!ids.size) return;
+        confirmSelectionRemoval(ids.size, () => { void save(rows.value.filter(r => !ids.has(r.id) || !editable(r))); selected.value = []; }, 'Delete selection');
+    }
     function copy() { editor?.commit(); if (editor) return; clipboard.value = copyRows(rows.value.filter(r => selected.value.includes(r.id))); context.value = undefined; }
     function paste() { editor?.commit(); if (editor) return; if (!clipboard.value.length)
         return; const added = clipboard.value.map(({ version, canEdit, owner, ...r }) => ({ ...translated(r, 21, 21), id: crypto.randomUUID(), audience: props.audience })); void save([...rows.value, ...added]); selected.value = added.map(r => r.id); }
@@ -263,10 +269,13 @@ export default widget([{"tag":"svg","attrs":{"ref":"root","class":"drawing-works
         editor?.commit(); if (editor) return; cancel();
         const ids = new Set(rows.value.filter(editable).map(r => r.id));
         if (!ids.size || clearModal) return;
-        clearModal = confirmClearDrawings(ids.size, props.gm, () => {
+        clearModal = confirmRemoval({ title: 'Clear drawings', submitLabel: 'Clear drawings', text: gwText(props.gm
+            ? 'Remove {0} drawings from this layer? You can undo this action.'
+            : 'Remove your {0} drawings from this layer? Other players’ drawings will stay. You can undo this action.', ids.size), action: () => {
             save(rows.value.filter(r => !ids.has(r.id) || !editable(r)));
             selected.value = [];
-        }, () => { clearModal = undefined; });
+        } });
+        clearModal?.addEventListener('close', () => { clearModal = undefined; }, { once: true });
     }
     function close() { editor?.commit(); if (editor) return; emit('close'); }
     watch(() => props.viewport, () => editor?.updateViewport());
@@ -306,7 +315,7 @@ export default widget([{"tag":"svg","attrs":{"ref":"root","class":"drawing-works
         else emit('close');
     }
     onMounted(() => { stopEscape = registerEscapeClose(paletteRoot.value, escapeTool); window.addEventListener('keydown', key, true); window.addEventListener('blur', cancel); });
-    onBeforeUnmount(() => { stopEscape(); editor?.destroy(); clearModal?.close(); cancel(); shared.destroy(); abort.abort(); window.removeEventListener('keydown', key, true); window.removeEventListener('blur', cancel); });
+    onBeforeUnmount(() => { stopEscape(); editor?.destroy(); clearModal?.close(true); cancel(); shared.destroy(); abort.abort(); window.removeEventListener('keydown', key, true); window.removeEventListener('blur', cancel); });
     defineExpose({ editId(id) { const row = rows.value.find(r => r.id === id); if (row) {
             choose('select');
             edit(new MouseEvent('dblclick'), row);

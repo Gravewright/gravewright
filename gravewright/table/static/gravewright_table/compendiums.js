@@ -1,5 +1,6 @@
 import { gravewright } from '/static/gravewright_modules/frontend-api.js';
 import { mountModal } from './modal.js';
+import { withIcon } from './ui-icons.js';
 import { openFormModal } from './form-modal.js';
 import { openPermissions } from './permissions.js';
 import { compendiumTree, folderPath } from './compendium-tree.js';
@@ -36,7 +37,7 @@ export function mountCompendiums(root, initial) {
       opened.add(created.id);query='';search.value='';kind='';update(await gravewright.compendiums.state(),created.id);
     },{key:'compendium:create',submitLabel:text('Create compendium')});
   }):null;
-  if(create){create.className='gw-compendiums__create';toolbar.append(create);}
+  if(create){create.className='gw-compendiums__create';withIcon(create,'Plus');toolbar.append(create);}
   function sorted(rows,name){
     const collator=new Intl.Collator(gravewright.i18n.locale,{sensitivity:'base',numeric:true});
     return [...rows].sort((a,b)=>collator.compare(name(a),name(b))||String(a.id).localeCompare(String(b.id)));
@@ -97,7 +98,7 @@ export function mountCompendiums(root, initial) {
     group.dataset.compendiumPack=p.id;
     group.ontoggle=()=>{if(group.open)opened.add(p.id);else opened.delete(p.id);};
     const heading=node('summary');heading.append(node('span','gw-compendiums__pack-name',packName(p)),node('small','',entries.length));group.append(heading);
-    if(gm){const permissions=button('⋯',()=>openPermissions('compendiums',p.id));permissions.className='gw-compendiums__permissions';permissions.title=text('Permissions');permissions.setAttribute('aria-label',text('Permissions')+' '+p.name);group.append(permissions);}
+    if(gm){const permissions=button('',()=>openPermissions('compendiums',p.id));permissions.className='gw-compendiums__permissions';withIcon(permissions,'DotsThree');permissions.title=text('Permissions');permissions.setAttribute('aria-label',text('Permissions')+' '+p.name);group.append(permissions);}
     if(!entries.length)group.append(node('p','gw-compendiums__empty',text('Empty package.')));
     for(const e of entries){
       const row=node('div','gw-compendiums__entry');row.dataset.compendiumEntry=e.id;row.dataset.compendiumPack=p.id;row.dataset.compendiumKind=e.kind;row.draggable=draggable(e.kind)&&!busy.has(p.id+':'+e.id);
@@ -105,7 +106,7 @@ export function mountCompendiums(root, initial) {
       row.ondragend=clearDrag;
       const label=button(e.name,()=>preview(p,e));label.className='gw-compendiums__name';label.title=text('Preview')+': '+e.name;
       row.append(label,node('small','',nameOf(e.kind)));
-      if(gm){const add=button('↓',()=>importEntry(p.id,e.id));add.className='gw-compendiums__import';add.disabled=busy.has(p.id+':'+e.id);add.title=text('Import');add.setAttribute('aria-label',text('Import')+' '+e.name);row.append(add);}
+      if(gm){const add=button('',()=>importEntry(p.id,e.id));add.className='gw-compendiums__import';withIcon(add,'DownloadSimple');add.disabled=busy.has(p.id+':'+e.id);add.title=text('Import');add.setAttribute('aria-label',text('Import')+' '+e.name);row.append(add);}
       group.append(row);
     }
     parent.append(group);
@@ -120,7 +121,7 @@ export function mountCompendiums(root, initial) {
       const heading=node('summary');heading.append(node('span','gw-compendiums__folder-name',folder.name),node('small','',folder.count));group.append(heading);
       paintBranch(folder,group,filtering);
       // Before the folder, so keyboard focus reaches it next to the folder's heading.
-      if(gm&&folder.accessId){const permissions=button('⋯',()=>openPermissions('compendium-folders',folder.accessId));permissions.className='gw-compendiums__permissions';permissions.title=text('Folder permissions');permissions.setAttribute('aria-label',permissions.title+' '+folder.name);wrapper.append(permissions);}
+      if(gm&&folder.accessId){const permissions=button('',()=>openPermissions('compendium-folders',folder.accessId));permissions.className='gw-compendiums__permissions';withIcon(permissions,'DotsThree');permissions.title=text('Folder permissions');permissions.setAttribute('aria-label',permissions.title+' '+folder.name);wrapper.append(permissions);}
       wrapper.append(group);
       parent.append(wrapper);
     }
@@ -147,7 +148,7 @@ export function mountCompendiums(root, initial) {
     type.replaceChildren(new Option(text('All types'),''));
     for(const value of sorted(Object.keys(targets).map(id=>({id})),row=>nameOf(row.id)))type.add(new Option(nameOf(value.id),value.id));
     type.value=kind;
-    if(create){create.textContent='+';create.title=text('Create compendium');create.setAttribute('aria-label',create.title);}
+    if(create){create.title=text('Create compendium');create.setAttribute('aria-label',create.title);}
     pack.replaceChildren(new Option(text('All compendiums'),''));
     for(const p of sorted(state?.packs||[],p=>p.name))pack.add(new Option(p.name,p.id));
     pack.value=previous;source=pack.value;paint();

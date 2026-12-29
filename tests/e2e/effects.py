@@ -6,6 +6,7 @@ from io import BytesIO
 
 from effect_pixels import assert_preview_pixels
 from migration_closure import main
+from removals import confirm_removal
 from PIL import Image, ImageChops
 from playwright.sync_api import expect
 
@@ -144,6 +145,7 @@ def check(gm, player, data, output):
     gm.keyboard.up("Shift")
     wait("s.particles.some(p=>p.rotation===15) && s.shaders.some(p=>p.rotation===15)")
     gm.keyboard.press("Delete")
+    confirm_removal(gm)
     wait("s.particles.length===1 && s.shaders.length===1")
 
     profile(gm, "quality")

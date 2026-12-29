@@ -1,5 +1,8 @@
+import { withIcon } from './ui-icons.js';
 import { createTranslator } from '/static/gravewright_modules/i18n.js';
 import { createProgressDetails, bindProgressDetailsName } from './progress-details.js';
+
+const ACTION_ICONS = { create: 'Plus', reveal: 'Eye', hide: 'EyeSlash', reset: 'ArrowCounterClockwise', edit: 'PencilSimple', permissions: 'UsersThree', delete: 'Trash' };
 
 const sameScene = (a, b) => (a ?? null) === (b ?? null);
 const conflict = error => error?.code === 'conflict' || error?.status === 409;
@@ -126,6 +129,7 @@ export function mountClues(root, { api, sceneId = () => null, scenes = () => [],
   function action(label, name, work, { symbol, disabled = false, delta } = {}) {
     const button = node('button', 'clues__button', symbol || text(label));
     button.type = 'button'; button.dataset.clueAction = name; button.disabled = disabled;
+    withIcon(button, ACTION_ICONS[name]);
     if (symbol) { button.setAttribute('aria-label', text(label)); button.title = text(label); }
     if (delta !== undefined) button.dataset.clueDelta = String(delta);
     button.addEventListener('click', async () => {
@@ -328,13 +332,15 @@ export function mountClues(root, { api, sceneId = () => null, scenes = () => [],
       return controls;
     }, 'Save changes', () => state.is_gm === true && (!snapshot || state.clues.some(row => row.id === snapshot.id && row.canConfigure === true)), snapshot && { kind: 'clue', id: snapshot.id, name: snapshot.name });
   }
-  function remove(clue) {
-    const snapshot = { ...clue };
-    const payload = contextPayload(snapshot);
-    return mountEditor('Delete clue', (_controls, modalSignal) => commands.run('delete', payload, snapshot.id, modalSignal), fields => {
-      const name = node('strong', '', snapshot.name); name.setAttribute('translate', 'no');
-      fields.append(name, node('p', '', text('Delete this clue?'))); return [];
-    }, 'Delete clue');
+  async function remove(clue) {
+    const snapshot = { ...clue }, payload = contextPayload(snapshot), abort = new AbortController();
+    const { confirmRemoval } = await load('/static/gravewright_table/form-modal.js');
+    if (!alive()) return;
+    const modal = confirmRemoval({ title: 'Delete clue', name: snapshot.name, text: 'Delete this clue?', submitLabel: 'Delete clue', owner: root,
+      action: () => commands.run('delete', payload, snapshot.id, abort.signal) });
+    if (!modal) return;
+    modals.add(modal);
+    modal.addEventListener('close', () => { abort.abort(); modals.delete(modal); }, { once: true });
   }
   const offLocale = translator.onChange(() => render());
   function destroy() {

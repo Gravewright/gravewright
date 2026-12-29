@@ -216,6 +216,7 @@ def main():
                 page.locator('#owner-email').fill('player@example.test')
                 page.locator('#owner-password').fill(PASSWORD)
                 page.get_by_role('button',name='Create my account',exact=True).click()
+                page.get_by_role('button',name='Join campaign',exact=True).click()
                 page.get_by_placeholder('XXXX-XXXX',exact=True).fill(invitation)
                 page.get_by_role('button',name='Join a table',exact=True).click()
                 expect(page.get_by_role('heading',name='The Lost Keep')).to_be_visible()

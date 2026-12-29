@@ -19,6 +19,7 @@
 {% block content %}
 <script id="table-initial-content" type="application/json">{{ initial_content|tojson }}</script>
 <script id="campaign-management-overview" type="application/json">{{ management_overview|tojson }}</script>
+{% include 'gravewright_table/ui_icons.html' %}
 <main id="table-workspace" class="campaign-manager" data-management="true" data-table-id="{{ campaign.pk }}" data-system-id="{{ system_id }}" data-role="gm" data-profile-id="{{ request.user.pk }}" data-signals="{_actorsOpen:false,_journalsOpen:false,_mapsOpen:false,_chatOpen:false,_layer:'gm',_tool:'select',_hasActors:{{ 'true' if has_actors else 'false' }}}">
   <a class="campaign-manager__skip" href="#campaign-content">Skip to campaign content</a>
   <header class="campaign-manager__header">

@@ -870,10 +870,10 @@ The former `--space-9` value of 34px is replaced by `--space-8` at 32px. Border 
 | Token | Value |
 | --- | --- |
 | `--radius-sm` | `4px` |
-| `--radius-md` | `8px` |
-| `--radius-lg` | `12px` |
-| `--radius-xl` | `16px` |
-| `--radius-pill` | `999px` |
+| `--radius-md` | `4px` |
+| `--radius-lg` | `4px` |
+| `--radius-xl` | `4px` |
+| `--radius-pill` | `4px` |
 | `--radius-circle` | `50%` |
 
 Host interface CSS must render text at **12px or larger**. Check effective sizes from inherited styles, relative units and font shorthands as well as explicit `font-size`. The existing `--text-3xs`, `--text-2xs` and `--text-xs` names remain available at 12px. Authored text in PDFs and drawings, and scene labels scaled by the camera, retain their authored sizes.
@@ -1455,6 +1455,16 @@ Escape cancels text edits or active tool gestures before closing the tool.
 including redraws, reset, minimize, detach/return, close and translated narrow
 viewports; `tests/e2e/drawing_text.py` covers text editing and cancellation.
 
+The home pages under `/inside` set `data-window-controls="close"` on the document:
+their windows keep the same title bar with **Close** as the only control and cannot
+be resized. The campaign window, invitation, removal and join code share one server-rendered
+layout in `inside/dialog.html`; `tests/e2e/inside_windows.py` compares them.
+
+Removals in the table go through `confirmRemoval({title, name, text, action})` or
+`confirmSelectionRemoval(count, action)` from `gravewright_table/form-modal.js`.
+Both open the same window: Cancel holds the focus and the red button on the right
+performs the removal. `tests/e2e/removal_confirmation.py` walks through them.
+
 Wall, light, particle and shader selectors and editors also use this frame,
 including editors embedded in Map Builder and the table asset library. Selector
 headers precede their previews and scrollable choices. Window movement belongs
@@ -1560,10 +1570,10 @@ These settings follow the current tool/selection; text is edited on the map.
 `tests/e2e/tool_gestures.py` covers gestures, cancellation, persistence, optional
 settings and compact layouts in English, Portuguese and Spanish.
 
-Table surfaces and controls share the Gravewright tabs’ 4px corner radius in
-both layouts, including floating tool palettes, menus and detached windows.
-The shared table stylesheet maps rectangular radius tokens to `--radius-sm`;
-circular indicators and handles retain their circle geometry.
+Every rectangular surface and control uses a 4px corner radius, on the home pages
+and in both table layouts, including floating tool palettes, menus and detached
+windows. All rectangular radius tokens in `css/tokens.css` hold that value; circular
+indicators and handles retain their circle geometry.
 
 
 Measurement has one palette removal action, **Clear**, shown only when there

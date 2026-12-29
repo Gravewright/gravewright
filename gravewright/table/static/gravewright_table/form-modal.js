@@ -4,7 +4,9 @@ import { createTranslator } from '/static/gravewright_modules/i18n.js';
 const translator = createTranslator();
 export const modalText = source => translator.t(source);
 
-export function openFormModal(title, fields, save, {key = 'form', submitLabel} = {}) {
+export function openFormModal(title, fields, save, {key = 'form', submitLabel, nested = false, owner} = {}) {
+  // A detached window keeps its modals beside it.
+  const document = owner?.ownerDocument?.defaultView ? owner.ownerDocument : globalThis.document;
   const modal = document.createElement('section');
   modal.className = 'table-form-modal';
   modal.dataset.movable = '';
@@ -44,7 +46,41 @@ export function openFormModal(title, fields, save, {key = 'form', submitLabel} =
     catch (error) { alert.textContent = error.message; alert.hidden = false; }
     finally { saving = false; submit.disabled = close.disabled = cancel.disabled = false; }
   };
-  return mountModal(modal, {canClose: () => !saving});
+  return mountModal(modal, {canClose: () => !saving, nested});
+}
+
+let removal;
+/**
+ * The one confirmation for whatever is removed at the table. It opens over the window that asked for it.
+ * `title`, `text` (one or several lines) and `submitLabel` are source texts; `name` is authored and stays as written.
+ */
+export function confirmRemoval({title, name, text, action, submitLabel = 'Delete', fields = [], key = 'removal', owner}) {
+  if (removal?.isConnected) { removal.focus(); return undefined; }
+  const modal = openFormModal(modalText(title), fields, action, {key, submitLabel: modalText(submitLabel), nested: true, owner});
+  modal.classList.add('removal-modal');
+  const document = modal.ownerDocument, message = document.createElement('div');
+  message.className = 'removal-modal__message'; message.id = 'removal-message-' + crypto.randomUUID();
+  if (name) {
+    const line = document.createElement('strong');
+    line.setAttribute('translate', 'no'); line.textContent = name; message.append(line);
+  }
+  for (const source of [text ?? []].flat()) {
+    const line = document.createElement('p');
+    line.textContent = modalText(source); message.append(line);
+  }
+  if (message.childNodes.length) {
+    modal.querySelector('[data-fields]').before(message);
+    modal.setAttribute('aria-describedby', message.id);
+  }
+  removal = modal;
+  modal.addEventListener('close', () => { if (removal === modal) removal = undefined; }, {once: true});
+  modal.querySelector('[data-cancel]').focus();
+  return modal;
+}
+
+/** The same confirmation for objects selected on the map. */
+export function confirmSelectionRemoval(count, action, title = 'Remove selection', note = []) {
+  return confirmRemoval({title, text: [translator.t('Remove {count} selected object(s)?', {count}), note].flat(), action, submitLabel: 'Remove'});
 }
 
 export function mountFormTabs(form) {

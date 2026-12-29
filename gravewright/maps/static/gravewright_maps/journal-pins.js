@@ -1,5 +1,5 @@
 import { readReference, referenceMime, openReference } from '/static/gravewright_table/references.js';
-import { openFormModal, modalText } from '/static/gravewright_table/form-modal.js';
+import { confirmRemoval, openFormModal, modalText } from '/static/gravewright_table/form-modal.js';
 import { rpgIcon } from '/static/gravewright_web/rpg-icons.js';
 
 export function journalPins(surface, board, map, gm, api) {
@@ -8,7 +8,6 @@ export function journalPins(surface, board, map, gm, api) {
   status.setAttribute('role', 'alert'); status.hidden = true;
   surface.append(host, status);
   let rows = [], byId = new Map(), closed = false, moving, modal;
-  const deleting = new Set();
   const position = event => {
     const rect = surface.getBoundingClientRect(), view = board.viewport();
     return {x: (event.clientX - rect.left - view.x) / view.scale,
@@ -30,6 +29,11 @@ export function journalPins(surface, board, map, gm, api) {
       }
     }
   }
+  function ask(pin, options) {
+    confirmRemoval({title: 'Remove marker', name: pin.label, submitLabel: 'Remove', action: async () => {
+      await command('delete', {id: pin.id, version: (byId.get(pin.id) ?? pin).version}); options?.close();
+    }});
+  }
   function edit(pin) {
     if (!gm) return;
     modal = openFormModal(pin.label, [
@@ -43,14 +47,7 @@ export function journalPins(surface, board, map, gm, api) {
     const remove = document.createElement('button'); remove.type = 'button';
     remove.dataset.removeMarker = '';
     remove.textContent = modalText('Remove marker');
-    remove.onclick = async () => {
-      remove.disabled = true;
-      try { await command('delete', {id: pin.id, version: pin.version}); options.close(); }
-      catch (error) {
-        const alert = options.querySelector('[role=alert]');
-        alert.textContent = error.message; alert.hidden = false; remove.disabled = false;
-      }
-    };
+    remove.onclick = () => ask(pin, options);
     options.querySelector('footer').prepend(remove);
   }
   function update(state) {
@@ -126,12 +123,7 @@ export function journalPins(surface, board, map, gm, api) {
     const pin = byId.get(button.dataset.pinId);
     if (!pin) return;
     event.preventDefault(); event.stopImmediatePropagation();
-    if (!gm || moving || event.repeat || deleting.has(pin.id)) return;
-    deleting.add(pin.id);
-    button.setAttribute('aria-busy', 'true');
-    void command('delete', {id: pin.id, version: pin.version}).catch(fail).finally(() => {
-      deleting.delete(pin.id); button.removeAttribute('aria-busy');
-    });
+    if (gm && !moving && !event.repeat) ask(pin);
   }
   surface.addEventListener('dragover', dragover, true);
   surface.addEventListener('drop', drop, true);

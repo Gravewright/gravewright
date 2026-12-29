@@ -1,11 +1,12 @@
 import { gravewright } from '/static/gravewright_modules/frontend-api.js';
 import { openPresentation, presentationLabel } from '/static/gravewright_journals/presentation.js';
 import { mountModal } from './modal.js';
+import { withIcon } from './ui-icons.js';
 
 export function addShowPlayers(element, reference, flush=async()=>{}) {
   if (document.querySelector('#table-workspace')?.dataset.role !== 'gm') return;
   const button=document.createElement('button');button.type='button';button.className='gw-show-players';
-  button.textContent=presentationLabel();button.setAttribute('aria-label',presentationLabel());
+  button.textContent=presentationLabel();withIcon(button,'Eye');button.setAttribute('aria-label',presentationLabel());
   button.dataset.showPlayers=reference.kind;
   const header=element.querySelector('header');header.append(button);
   button.onclick=async()=>{

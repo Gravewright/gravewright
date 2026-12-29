@@ -276,7 +276,8 @@
 .dock-preference-row label { overflow-wrap: anywhere; }
 .dock-preference-row select { width: 100%; min-width: 0; }
 .dock-preference-move { display: flex; gap: var(--space-1); }
-.dock-preference-move button { width: 32px; padding: var(--space-1); }
+.dock-preference-move button { display: inline-flex; align-items: center; justify-content: center; width: 32px; padding: var(--space-1); }
+.dock-preference-move svg { width: 16px; height: 16px; }
 @media (max-width: 600px) {
     .dock-preference-row { grid-template-columns: minmax(0, 1fr) auto; }
     .dock-preference-row label { grid-column: 1 / -1; }

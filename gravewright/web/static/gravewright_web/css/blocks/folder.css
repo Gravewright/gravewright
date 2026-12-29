@@ -44,9 +44,3 @@
 .gw-folder-editor__color input[type="color"] { width: var(--size-39); min-height: var(--size-34); padding: var(--space-half); cursor: pointer; }
 .gw-folder-editor .gw-folder-editor__primary { min-height: var(--size-38); border: var(--size-1) solid var(--border); border-radius: var(--radius-sm); background: transparent; color: var(--text); font: inherit; font-weight: 650; }
 .gw-folder-editor .gw-folder-editor__primary:hover { border-color: var(--accent); }
-
-.gw-folder-delete-confirm { position: fixed; z-index: 1450; display: grid; width: var(--size-220); gap: var(--space-1); padding: var(--space-2); border: var(--size-1) solid var(--border); border-radius: var(--radius-sm); background: var(--surface-raised); box-shadow: 0 var(--size-8) var(--size-21) rgb(0 0 0 / 45%); }
-.gw-folder-delete-confirm strong { padding: var(--space-1); color: var(--text); font-size: var(--text-sm); }
-.gw-folder-delete-confirm button { min-height: var(--size-34); padding: var(--space-0) var(--space-2); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-muted); font: inherit; font-size: var(--text-sm); text-align: left; }
-.gw-folder-delete-confirm button:hover { background: rgb(255 255 255 / 5%); color: var(--text); }
-.gw-folder-delete-confirm .gw-folder-delete-confirm__recursive { color: var(--danger-text); }

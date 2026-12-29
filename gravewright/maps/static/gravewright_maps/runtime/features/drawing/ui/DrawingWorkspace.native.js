@@ -4,7 +4,7 @@ import { text as gwText } from "../../../shared/config/i18n/text.js";
 import DirectoryContextMenu from "../../../shared/ui/directory/DirectoryContextMenu.native.js";
 import { bounds, rotatedBounds, textLayout, textFontFamily, hit, path, translated } from "../model/drawing.js";
 import { openTextEditor } from "./text-editor.js";
-import { confirmClearDrawings } from "./clear-drawings.js";
+import { confirmRemoval, confirmSelectionRemoval } from "/static/gravewright_table/form-modal.js";
 import { changedRows, createSharedRows } from "../../../shared/lib/shared-rows.js";
 import { widget } from "../../../native/widget.js";
 var PhCursor = "PhCursor";
@@ -255,8 +255,13 @@ var DrawingWorkspace_native_default = widget([{ "tag": "svg", "attrs": { "ref": 
   function remove() {
     editor?.commit();
     if (editor) return;
-    void save(rows.value.filter((r) => !selected.value.includes(r.id) || !editable(r)));
-    selected.value = [];
+    const ids = new Set(rows.value.filter((r) => selected.value.includes(r.id) && editable(r)).map((r) => r.id));
+    context.value = void 0;
+    if (!ids.size) return;
+    confirmSelectionRemoval(ids.size, () => {
+      void save(rows.value.filter((r) => !ids.has(r.id) || !editable(r)));
+      selected.value = [];
+    }, "Delete selection");
   }
   function copy() {
     editor?.commit();
@@ -365,12 +370,13 @@ var DrawingWorkspace_native_default = widget([{ "tag": "svg", "attrs": { "ref": 
     cancel();
     const ids = new Set(rows.value.filter(editable).map((r) => r.id));
     if (!ids.size || clearModal) return;
-    clearModal = confirmClearDrawings(ids.size, props.gm, () => {
+    clearModal = confirmRemoval({ title: "Clear drawings", submitLabel: "Clear drawings", text: gwText(props.gm ? "Remove {0} drawings from this layer? You can undo this action." : "Remove your {0} drawings from this layer? Other players\u2019 drawings will stay. You can undo this action.", ids.size), action: () => {
       save(rows.value.filter((r) => !ids.has(r.id) || !editable(r)));
       selected.value = [];
-    }, () => {
+    } });
+    clearModal?.addEventListener("close", () => {
       clearModal = void 0;
-    });
+    }, { once: true });
   }
   function close() {
     editor?.commit();
@@ -435,7 +441,7 @@ var DrawingWorkspace_native_default = widget([{ "tag": "svg", "attrs": { "ref": 
   onBeforeUnmount(() => {
     stopEscape();
     editor?.destroy();
-    clearModal?.close();
+    clearModal?.close(true);
     cancel();
     shared.destroy();
     abort.abort();

@@ -1,6 +1,7 @@
 import { text as gwText } from "../../../shared/config/i18n/text.js";
 import DirectoryContextMenu from "../../../shared/ui/directory/DirectoryContextMenu.native.js";
 import {widget} from "../../../native/widget.js";
+import { confirmRemoval } from "/static/gravewright_table/form-modal.js";
 export default widget([{"tag":"svg","attrs":{"ref":"root","class":"scene-cards"},"bind":{},"events":[{"event":"pointermove","code":"move;","mods":[]},{"event":"pointerup","code":"up;","mods":[]},{"event":"pointercancel","code":"cancel;","mods":[]}],"children":[{"tag":"g","attrs":{},"bind":{"transform":"`translate(${viewport.x} ${viewport.y}) scale(${viewport.scale})`"},"events":[],"children":[{"tag":"g","attrs":{},"bind":{"key":"card.id","transform":"`translate(${card.x} ${card.y}) rotate(${card.rotation}) scale(${card.scale || 1})`"},"events":[],"children":[{"tag":"rect","attrs":{"class":"scene-cards__hit","x":"-28","y":"-40","width":"56","height":"80","rx":"5","fill":"transparent","role":"button"},"bind":{"class":"({ \"scene-cards__hit--enabled\": tool === \"select\" && card.can_manage })","stroke":"selected === card.id ? \"#ffe29a\" : \"none\"","stroke-width":"2 / (viewport.scale * (card.scale || 1))","tabindex":"tool === \"select\" && card.can_manage ? 0 : -1","aria-label":"card.card?.face_state === \"face_up\" ? card.card?.name || gwText(\"Card on the table\") : gwText(\"Face-down card\")","aria-pressed":"selected === card.id"},"events":[{"event":"pointerdown","code":"down($event, card);","mods":[]},{"event":"contextmenu","code":"context($event, card);","mods":[]},{"event":"wheel","code":"wheel($event, card);","mods":[]},{"event":"keydown","code":"selected = card.id;","mods":["enter","stop"]}],"children":[]}],"each":{"names":["card"],"value":"rows"}}]}]},{"tag":"p","attrs":{"class":"scene-cards__hint","role":"alert"},"bind":{},"events":[],"children":[{"value":"error"}],"when":"error"},{"tag":"Teleport","attrs":{"to":"body"},"bind":{},"events":[],"children":[{"tag":"DirectoryContextMenu","attrs":{},"bind":{"x":"menu.x","y":"menu.y","label":"gwText(\"Card on the table\")"},"events":[{"event":"close","code":"menu = void 0;","mods":[]}],"children":[{"tag":"button","attrs":{},"bind":{"disabled":"busy"},"events":[{"event":"click","code":"flip;","mods":[]}],"children":[{"tag":"PhArrowsClockwise","attrs":{},"bind":{},"events":[],"children":[]},{"value":"current.card?.face_state === \"face_up\" ? gwText(\"Flip face down\") : gwText(\"Flip face up\")"}]},{"tag":"button","attrs":{},"bind":{"disabled":"busy"},"events":[{"event":"click","code":"rotate(-90);","mods":[]}],"children":[{"tag":"PhArrowCounterClockwise","attrs":{},"bind":{},"events":[],"children":[]},{"value":"gwText(\"Rotate 90\\xB0 left\")"}]},{"tag":"button","attrs":{},"bind":{"disabled":"busy"},"events":[{"event":"click","code":"rotate(90);","mods":[]}],"children":[{"tag":"PhArrowClockwise","attrs":{},"bind":{},"events":[],"children":[]},{"value":"gwText(\"Rotate 90\\xB0 right\")"}]},{"tag":"button","attrs":{"class":"gw-folder-menu__danger"},"bind":{"disabled":"busy"},"events":[{"event":"click","code":"remove;","mods":[]}],"children":[{"tag":"PhTrash","attrs":{},"bind":{},"events":[],"children":[]},{"value":"gwText(\"Remove from table (discard)\")"}]}],"when":"menu && current"}]}],(options,{ref,computed,watch,onMounted,onBeforeUnmount,nextTick,defineExpose})=>{
 const PhArrowsClockwise="PhArrowsClockwise";
 const PhArrowClockwise="PhArrowClockwise";
@@ -115,7 +116,8 @@ function flip() {
 }
 function remove() {
   cancel();
-  void command("delete", {});
+  menu.value = void 0;
+  confirmRemoval({ title: "Remove from table (discard)", submitLabel: "Remove", action: () => command("delete", {}) });
 }
 function outside(e) {
   if (e.target instanceof Element && (e.target.closest(".scene-cards__hit") || menu.value && e.target.closest(".directory-context-menu"))) return;
@@ -125,7 +127,7 @@ function outside(e) {
   }
 }
 function key(e) {
-  if (props.tool !== "select" || !selected.value || e.target instanceof Element && e.target.closest("input,textarea,select,[contenteditable=true]")) return;
+  if (props.tool !== "select" || !selected.value || e.target instanceof Element && e.target.closest("input,textarea,select,[contenteditable=true],[aria-modal=true]")) return;
   if (e.key === "Escape") {
     e.stopImmediatePropagation();
     cancel();

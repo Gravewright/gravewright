@@ -20,7 +20,8 @@ The Updates tab highlights the full installed release name and loads its bundled
 
 ## Prepare the table
 
-Before entering play, choose **Manage campaign** on the campaign card. Its
+Before entering play, choose **Open** on the campaign card and then
+**Manage campaign**. Its
 [GM workspace](campaign-management.md) edits the same campaign records without
 starting the table connection or joining presence. Prepare the dashboard, session
 plans, timeline/calendar, quest columns and prerequisites, connections, player

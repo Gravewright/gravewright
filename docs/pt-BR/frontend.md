@@ -934,10 +934,10 @@ O antigo valor de 34px de `--space-9` é substituído por `--space-8` com 32px. 
 | Token | Valor |
 | --- | --- |
 | `--radius-sm` | `4px` |
-| `--radius-md` | `8px` |
-| `--radius-lg` | `12px` |
-| `--radius-xl` | `16px` |
-| `--radius-pill` | `999px` |
+| `--radius-md` | `4px` |
+| `--radius-lg` | `4px` |
+| `--radius-xl` | `4px` |
+| `--radius-pill` | `4px` |
 | `--radius-circle` | `50%` |
 
 O CSS da interface do host deve renderizar textos com **12px ou mais**. Confira os tamanhos efetivos vindos de estilos herdados, unidades relativas e formas abreviadas de fonte, além de `font-size` explícito. Os nomes existentes `--text-3xs`, `--text-2xs` e `--text-xs` continuam disponíveis com 12px. Textos de PDFs e desenhos, assim como rótulos de cena escalados pela câmera, preservam os tamanhos definidos pelo autor.
@@ -1555,6 +1555,17 @@ reais nos dois modos, incluindo atualizações, restauração, minimização,
 destaque/retorno, fechamento e telas estreitas traduzidas;
 `tests/e2e/drawing_text.py` cobre edição e cancelamento de texto.
 
+As páginas iniciais em `/inside` definem `data-window-controls="close"` no documento:
+suas janelas mantêm a mesma barra de título, com **Fechar** como único controle, e não
+podem ser redimensionadas. A janela da campanha, o convite, a remoção e a entrada por
+código usam um único layout montado no servidor em `inside/dialog.html`;
+`tests/e2e/inside_windows.py` compara essas janelas.
+
+As remoções na mesa passam por `confirmRemoval({title, name, text, action})` ou
+`confirmSelectionRemoval(count, action)`, de `gravewright_table/form-modal.js`.
+As duas abrem a mesma janela: Cancelar recebe o foco e o botão vermelho à direita
+faz a remoção. `tests/e2e/removal_confirmation.py` percorre essas remoções.
+
 Seletores e editores de paredes, luzes, partículas e shaders também usam essa
 moldura, incluindo os editores do construtor de mapas e a biblioteca da mesa.
 Os cabeçalhos dos seletores vêm antes das prévias e das opções com rolagem.
@@ -1649,9 +1660,9 @@ nos dois modos de interface. Suas posições usam as preferências compartilhada
 janelas por perfil e campanha e persistem ao fechar ou recarregar. Os controles
 mantêm seu comportamento original; os cabeçalhos ficam abaixo do menu superior.
 
-As superfícies e os controles da mesa usam o raio de 4px das abas do Gravewright
-nos dois modos, incluindo ferramentas flutuantes, menus e janelas destacadas.
-O CSS compartilhado da mesa mapeia os raios retangulares para `--radius-sm`;
+Toda superfície ou controle retangular usa cantos de 4px, nas páginas iniciais e
+nos dois modos da mesa, incluindo ferramentas flutuantes, menus e janelas destacadas.
+Todos os tokens de raio retangular em `css/tokens.css` têm esse valor;
 indicadores e controles circulares mantêm sua geometria circular.
 
 As paletas mantêm a tipografia, os ícones, os espaçamentos e os controles de

@@ -104,9 +104,6 @@
 .scene-sources__origin--selected circle {fill:var(--accent, #c09a5a);stroke:#fff;stroke-width:2;}
 .scene-sources__origin path {fill:none;}
 .scene-sources__marquee {fill:#c09a5a22;stroke:var(--accent, #c09a5a);pointer-events:none;}
-.scene-sources__confirm {position:fixed;top:var(--size-144);left:calc(50% - var(--size-188));width:var(--size-377);max-width:calc(100vw - var(--size-26));padding:var(--space-3);z-index:1600;color:var(--text);font-size:var(--text-md);}
-.scene-sources__confirm div {display:flex;justify-content:flex-end;gap:var(--space-2);}
-.scene-sources__confirm button {display:flex;align-items:center;gap:var(--space-1);padding:var(--space-1) var(--space-2);background:var(--surface-raised);color:inherit;border:var(--size-1) solid var(--border);border-radius:var(--radius-sm);cursor:pointer;}
 .scene-sources__error {position:fixed;bottom:var(--size-89);left:50%;transform:translateX(-50%);z-index:1200;color:#ffaaaa;background:var(--surface);padding:var(--space-2) var(--space-3);}
 
 
@@ -193,13 +190,6 @@
 .measurement-workspace__resize:focus-visible { outline: none; fill: var(--accent); }
 .drawing-workspace--select { cursor: default; }
 .drawing-workspace--text { cursor: text; }
-.drawing-clear-dialog { width: min(420px, calc(100vw - 26px)); max-height: calc(100dvh - 52px); overflow: auto; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 13px; }
-.drawing-clear-dialog > header, .drawing-clear-dialog > footer, .drawing-clear-dialog .table-modal-body { padding: var(--space-3); }
-.drawing-clear-dialog > header { border-bottom: 1px solid var(--border); }
-.drawing-clear-dialog p { margin: var(--space-0); }
-.drawing-clear-dialog > footer { display: flex; justify-content: flex-end; gap: var(--space-2); }
-.drawing-clear-dialog button { padding: var(--space-1) var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
-.drawing-clear-dialog__confirm { border-color: var(--accent) !important; }
 @media (max-width: 420px) {
   .drawing-paint__tools { gap: var(--space-0); }
   .drawing-paint__tools button { min-height: 34px; }

@@ -11,9 +11,8 @@
 .actor-directory__actor--dragged { opacity: .4; }
 .actor-directory__template { justify-content: space-between; }
 .actor-directory__template-remove { display: grid; width: var(--size-28); height: var(--size-28); flex: 0 0 var(--size-28); padding: var(--space-0); place-items: center; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-faint); }
-.actor-directory__template:hover .actor-directory__template-remove, .actor-directory__template-remove--confirm { color: var(--danger-text); }
+.actor-directory__template:hover .actor-directory__template-remove{ color: var(--danger-text); }
 .actor-directory__template-remove:hover { background: color-mix(in srgb, var(--danger-text) 14%, transparent); }
-.actor-directory__template-remove--confirm { background: color-mix(in srgb, var(--danger-text) 20%, transparent); }
 .actor-directory__list { display: grid; gap: var(--space-half); }
 .actor-directory__root { min-height: var(--size-55); }
 .gw-folder-editor .actor-directory__submit { display: flex; align-items: center; justify-content: center; gap: var(--space-1); }

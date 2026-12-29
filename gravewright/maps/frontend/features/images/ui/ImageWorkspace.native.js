@@ -1,5 +1,5 @@
 import { snapPoint } from '../../../../static/gravewright_maps/hex-grid.js';
-import { modalText } from '/static/gravewright_table/form-modal.js';
+import { confirmRemoval, modalText } from '/static/gravewright_table/form-modal.js';
 import { text as gwText } from '../../../shared/config/i18n/text.js';
 import DirectoryContextMenu from '../../../shared/ui/directory/DirectoryContextMenu.native.js';
 const PhTrash = "PhTrash";
@@ -81,11 +81,18 @@ export default widget([{"tag": "svg", "attrs": {"ref": "root", "class": "image-w
         } catch { if (!abort.signal.aborted) error.value = gwText('Could not save the change.'); }
         finally { if (!abort.signal.aborted) busy.value = false; }
     }
-    async function remove() { if (!selected.value || busy.value)
-        return; busy.value = true; context.value = undefined; try {
-        await api.command(props.containerId, props.blockId, 'images', 'delete', { placement_id: selected.value });
+    function remove() {
+        const id = selected.value;
+        context.value = undefined;
+        if (!id || busy.value)
+            return;
+        confirmRemoval({ title: 'Delete image', text: 'This action cannot be undone.', action: () => erase(id) });
+    }
+    async function erase(id) { if (busy.value)
+        return; busy.value = true; try {
+        await api.command(props.containerId, props.blockId, 'images', 'delete', { placement_id: id });
         if (!abort.signal.aborted) {
-            selected.value = '';
+            if (selected.value === id) selected.value = '';
             emit('refresh');
         }
     }
@@ -99,7 +106,7 @@ export default widget([{"tag": "svg", "attrs": {"ref": "root", "class": "image-w
     } }
     function menu(e, image) { if (props.tool !== 'select')
         return; e.preventDefault(); e.stopPropagation(); selected.value = image.id; context.value = { x: e.clientX, y: e.clientY }; }
-    function key(e) { if (e.target instanceof Element && e.target.closest('input,textarea,select,[contenteditable=true]'))
+    function key(e) { if (e.target instanceof Element && e.target.closest('input,textarea,select,[contenteditable=true],[aria-modal=true]'))
         return; if (e.key === 'Escape') {
         cancel();
         selected.value = '';
@@ -108,7 +115,7 @@ export default widget([{"tag": "svg", "attrs": {"ref": "root", "class": "image-w
         return; if (['Delete', 'Backspace'].includes(e.key)) {
         e.preventDefault();
         e.stopPropagation();
-        void remove();
+        remove();
         return;
     } const delta = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; const image = props.images.find(i => i.id === selected.value); if (delta && image) {
         e.preventDefault();

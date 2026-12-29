@@ -8,6 +8,7 @@ import re
 
 from datastar_py.django import DatastarResponse, ServerSentEventGenerator as SSE
 from gravewright.accounts.client_ip import client_ip
+from django.db.models import F
 from django.http import JsonResponse
 from django.shortcuts import render
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -21,7 +22,7 @@ from gravewright.accounts.models import UserPreference
 from gravewright.accounts.views import MESSAGES as AUTH_TEXT, api_error, is_datastar, read_json
 from gravewright.campaigns import services as campaigns
 from gravewright.campaigns.catalog import list_rulesets
-from gravewright.campaigns.models import Campaign, Membership
+from gravewright.campaigns.models import Campaign, Membership, SessionPlan
 from gravewright.campaigns.forms import CampaignForm
 from gravewright.campaigns.views import authenticated, validate_campaign_form
 from .responses import navigate
@@ -45,8 +46,22 @@ def _campaign_row(campaign, user):
     return row
 
 
+def _recap(campaign, row):
+    """Last and next session for the campaign's GMs; session plans are never sent to anyone else."""
+    if not row['can_manage']:
+        return None
+    plans = SessionPlan.objects.filter(campaign=campaign)
+    last = plans.filter(status=SessionPlan.Status.COMPLETED).order_by('-completed_at', '-created_at').first()
+    following = plans.filter(status=SessionPlan.Status.PLANNED).order_by(F('scheduled_for').asc(nulls_last=True), 'created_at').first()
+    return {
+        'last': last and {'title': last.title, 'summary': last.summary,
+                          'date': (last.scheduled_for or (last.completed_at or last.created_at).date()).isoformat()},
+        'next': following and {'title': following.title, 'date': following.scheduled_for and following.scheduled_for.isoformat()},
+    }
+
+
 def inside_response(request, *, section='campaigns', dialog='', campaign=None, form=None,
-                    error='', notice='', temporary_code='', joining=False):
+                    error='', notice='', temporary_code=''):
     if not request.user.is_authenticated:
         return navigate(request, '/login')
     if section == 'marketplace':
@@ -84,7 +99,8 @@ def inside_response(request, *, section='campaigns', dialog='', campaign=None, f
         'search': query, 'system_filter': system,
         'dialog': dialog, 'selected': selected, 'fields': fields,
         'error': error, 'notice': notice, 'temporary_code': temporary_code,
-        'joining': joining, 'ping_color': UserPreference.objects.filter(user=request.user).values_list('ping_color', flat=True).first() or '#f2c679',
+        'recap': _recap(campaign, selected) if dialog == 'preview' else None,
+        'ping_color': UserPreference.objects.filter(user=request.user).values_list('ping_color', flat=True).first() or '#f2c679',
     }
     from .localization import template_context
     context.update(template_context(request))
@@ -99,8 +115,8 @@ def inside_response(request, *, section='campaigns', dialog='', campaign=None, f
 
 @require_GET
 def inside(request):
-    return inside_response(request, section=request.GET.get('section', 'campaigns'),
-                           joining=request.GET.get('join') == '1')
+    joining = request.GET.get('join') == '1' and request.user.is_authenticated and request.user.role != 'owner'
+    return inside_response(request, section=request.GET.get('section', 'campaigns'), dialog='join' if joining else '')
 
 
 @require_GET
@@ -176,7 +192,7 @@ def join(request):
     try:
         campaigns.join_campaign(request.user, request.POST.get('code', ''), client_ip(request))
     except accounts.AuthError as error:
-        response = inside_response(request, joining=True, error=AUTH_TEXT['errors'].get(error.code, AUTH_TEXT['errors']['request_failed']))
+        response = inside_response(request, dialog='join', error=AUTH_TEXT['errors'].get(error.code, AUTH_TEXT['errors']['request_failed']))
         if error.retry_after:
             response['Retry-After'] = str(error.retry_after)
         return response

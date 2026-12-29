@@ -10,6 +10,7 @@ import { wallPresets, wallPreset } from "./walls/model/walls.js";
 import { createWallEditor } from './wall-editor.js';
 import { canInteractWithBlueprintDoor } from './builder/blueprint-model.js';
 import { createTranslator } from '/static/gravewright_modules/i18n.js';
+import { confirmRemoval, confirmSelectionRemoval } from '/static/gravewright_table/form-modal.js';
 import { createDoorSoundTracker, playTableSound } from '/static/gravewright_table/sound-effects.js';
 import { createDoorFeedback } from './door-feedback.js';
 import { createDoorVisibility } from './door-visibility.js';
@@ -147,8 +148,7 @@ export function createLayers(surface, board, map, gm, initial) {
       menu = undefined;
     }
     if (name === "confirm") {
-      confirm?.remove();
-      confirm = undefined;
+      confirm?.close(true);
     }
   }
   function openPicker(view) {
@@ -496,20 +496,11 @@ export function createLayers(surface, board, map, gm, initial) {
       if (active && view.context) context(view);
       else closeDialog("menu");
       if (active && view.clearConfirm && !confirm) {
-        confirm = clone("layer-confirm");
-        confirm.setAttribute("aria-label", "Clear walls");
-        confirm.querySelector("strong").textContent =
-          "Clear all walls and doors in this scene?";
-        const b = confirm.querySelectorAll("button");
-        b[0].onclick = () => controller.call("closeClear");
-        b[1].onclick = () =>
-          controller.call("run", "wall-selection", "clear", {}, () =>
-            controller.call("closeClear"),
-          );
-        document.body.append(confirm);
+        confirm = confirmRemoval({ title: "Clear walls", text: "Clear all walls and doors in this scene?", submitLabel: "Clear",
+          action: () => controller.call("run", "wall-selection", "clear", {}) });
+        confirm?.addEventListener("close", () => { confirm = undefined; controller.call("closeClear"); }, { once: true });
       }
       if (!active || !view.clearConfirm) closeDialog("confirm");
-      if (confirm) confirm.querySelectorAll("button")[1].disabled = view.busy;
     } finally {
       painting = false;
     }
@@ -533,6 +524,7 @@ export function createLayers(surface, board, map, gm, initial) {
     command,
     read,
     repaint: paint,
+    confirm: confirmSelectionRemoval,
     emit(type, next) {
       if (type === 'door-locked') lockedDoor(next);
       if (type === 'door-error') doorFeedback.error(next);

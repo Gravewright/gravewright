@@ -2,8 +2,10 @@
 
 [Documentation](../README.md) · [Português (Brasil)](../pt-BR/campaign-management.md) · [User guide](user-guide.md)
 
-Use **Manage campaign** on a campaign card or its cover preview to prepare
-campaign content before entering the tabletop. The link opens
+Choose **Open** on a campaign card, then **Manage campaign**, to prepare
+campaign content before entering the tabletop. The window also shows the
+summary of the last finished session and the next planned one, to campaign GMs
+only. The link opens
 `/campaigns/<campaign-uuid>/manage` for the selected campaign.
 
 Access follows the current campaign membership. Every campaign GM can use it,

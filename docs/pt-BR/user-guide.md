@@ -20,7 +20,8 @@ A aba de atualizações destaca o nome completo da versão instalada e carrega i
 
 ## Preparar a mesa
 
-Antes de entrar na partida, escolha **Gerenciar campanha** no cartão da campanha.
+Antes de entrar na partida, escolha **Abrir** no cartão da campanha e depois
+**Gerenciar campanha**.
 O [espaço do mestre](campaign-management.md) edita os mesmos registros sem iniciar
 a conexão da mesa ou criar presença. Prepare painel, planos de sessão,
 cronologia/calendário, colunas de missões e pré-requisitos, conexões, prévias de

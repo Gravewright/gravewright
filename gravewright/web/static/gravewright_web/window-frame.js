@@ -42,10 +42,13 @@ export function mountWindowFrame(element) {
     host.classList.add('gw-frame__controls'); header.append(host);
     const backdrop = element.closest('.house-menu-scrim,.gw-table-modal,.module-catalog__browser');
     const generated = [];
+    // The home pages declare plain dialogs, whose only control is Close.
+    const offered = action => action === 'close' || doc.documentElement.dataset.windowControls !== 'close';
     const buttons = actions.map((action, index) => {
         const button = originals[index] || doc.createElement('button');
         if (!originals[index]) { generated.push(button); button.dataset.windowAction = action; button.type = 'button'; button.textContent = glyphs[index]; }
-        button.textContent = glyphs[index]; button.dataset.frameAction = action; if (action === 'close' && !originals[index]) button.dataset.frameGeneratedClose = ''; host.append(button);
+        button.textContent = glyphs[index]; button.dataset.frameAction = action; if (action === 'close' && !originals[index]) button.dataset.frameGeneratedClose = '';
+        if (offered(action)) host.append(button); else button.remove();
         return button;
     });
     if (originals.includes(focused)) focused.focus({ preventScroll: true });
@@ -68,6 +71,7 @@ export function mountWindowFrame(element) {
         }
         const nextHost = host.cloneNode(false);
         actions.forEach((action, index) => {
+            if (!offered(action)) return;
             const candidate = originals[index] && [...fresh.querySelectorAll('button')].find(button =>
                 [...button.attributes].some(attr => attr.name.startsWith('data-') && attr.value === action)
                 || action === 'close' && (button.matches('[data-close],.gw-table-modal__close,.directory-dialog__close,.house-menu__close')

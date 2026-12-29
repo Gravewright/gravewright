@@ -1,4 +1,4 @@
-import { openFormModal, modalText } from './form-modal.js';
+import { confirmRemoval, openFormModal, modalText } from './form-modal.js';
 import { writeReference } from './references.js';
 import { restoreWindow } from './window-controls.js';
 import { gravewright } from '/static/gravewright_modules/frontend-api.js';
@@ -96,7 +96,7 @@ document.addEventListener('keydown',event=>{
  event.preventDefault();const choices=[...itemMenu.querySelectorAll('button')],index=choices.indexOf(document.activeElement);
  choices[event.key==='Home'?0:event.key==='End'?choices.length-1:(index+(event.key==='ArrowDown'?1:-1)+choices.length)%choices.length]?.focus();
 });
-function confirmItemRemoval(item){const modal=dialog(modalText('Delete item'),[],()=>command('items','delete',{id:item.id,version:item.version}),{key:'item:delete:'+item.id,submitLabel:modalText('Delete')});const message=document.createElement('p');message.textContent=modalText('Delete this item?')+' '+item.name;modal.querySelector('[data-fields]').append(message);}
+function confirmItemRemoval(item){confirmRemoval({title:'Delete item',name:item.name,text:'Delete this item?',action:()=>command('items','delete',{id:item.id,version:item.version})});}
 function folderChoices(){return [{value:'',label:modalText('No folder')},...alphabeticalEntries(states.items?.folders||[]).map(folder=>({value:folder.id,label:folder.name}))];}
 function moveItem(item){return dialog(modalText('Move to folder'),[{name:'folder',label:modalText('Folder'),value:item.folderId||'',options:folderChoices()}],form=>command('items','update',{id:item.id,version:item.version,folderId:form.elements.folder.value}),{key:'item:move:'+item.id});}
 function itemActions(item){
@@ -119,7 +119,7 @@ function itemFolderActions(folder){return [
  [modalText('Create subfolder'),'folder-create',()=>itemFolderForm(folder.id)],
  [modalText('Edit folder'),'edit',()=>itemFolderForm('',folder)],
  [modalText('Permissions'),'permissions',()=>openPermissions('item-folders',folder.id,{onSave:()=>refresh('items')})],
- [modalText('Delete folder'),'delete',()=>{const modal=dialog(modalText('Delete folder'),[],()=>command('items','folder-delete',{id:folder.id}),{key:'item:folder-delete:'+folder.id,submitLabel:modalText('Delete')});const message=document.createElement('p');message.textContent=modalText('Delete this folder? Its items and subfolders will move to the directory.');modal.querySelector('[data-fields]').append(message);},true],
+ [modalText('Delete folder'),'delete',()=>{confirmRemoval({title:'Delete folder',name:folder.name,text:'Delete this folder? Its items and subfolders will move to the directory.',action:()=>command('items','folder-delete',{id:folder.id})});},true],
  ];}
 function localizeItems(){
  const target=panel('items');if(!target)return;
@@ -238,7 +238,8 @@ combat?.addEventListener('click',async e=>{const b=e.target.closest('[data-comba
  if(action==='flags/defeated'){const entry=states.combat?.combatants.find(row=>row.id===tokenId);
   // A token's defeat is its death marker; only a participant without a token keeps a combat flag.
   if(entry?.token_id){const marker=gravewright.tokens.deathMarker;await(b.dataset.value==='1'?marker.set(entry.token_id):marker.clear(entry.token_id));await refresh('combat');return;}}
- const actions={end:'stop',start:'start','turn/next':'next','turn/previous':'previous','round/next':'next-round','round/previous':'previous-round','turn/set':'set-turn','order/up':'order-up','order/down':'order-down','combatants/remove':'remove','initiative/roll-all':'roll','initiative/roll-npcs':'roll','initiative/roll-missing':'roll','initiative/roll-one':'roll','flags/hidden':'toggle','flags/defeated':'toggle'};
+ if(action==='combatants/remove'){const entry=states.combat?.combatants.find(row=>row.id===tokenId);confirmRemoval({title:'Remove from combat',name:entry?.name,submitLabel:'Remove',action:()=>command('combat','remove',{...combatantIdentity(tokenId),version:states.combat?.version||0})});return;}
+ const actions={end:'stop',start:'start','turn/next':'next','turn/previous':'previous','round/next':'next-round','round/previous':'previous-round','turn/set':'set-turn','order/up':'order-up','order/down':'order-down','initiative/roll-all':'roll','initiative/roll-npcs':'roll','initiative/roll-missing':'roll','initiative/roll-one':'roll','flags/hidden':'toggle','flags/defeated':'toggle'};
  await command('combat',actions[action],{...combatantIdentity(tokenId),scope:action.startsWith('initiative/roll-')?action.slice('initiative/roll-'.length):undefined,version:states.combat?.version||0,...action==='flags/hidden'?{hidden:b.dataset.value==='1'}:{},...action==='flags/defeated'?{defeated:b.dataset.value==='1'}:{}});
  }catch(error){notify('combat',error);}});
 window.addEventListener('gravewright:token-selection',()=>{if(combat&&!combat.hidden&&!combat.contains(document.activeElement))render('combat');});

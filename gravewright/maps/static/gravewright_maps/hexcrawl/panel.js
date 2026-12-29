@@ -1,5 +1,5 @@
 /** The window of the map tools: regions and what is written on a cell. */
-import { openFormModal } from '/static/gravewright_table/form-modal.js';
+import { confirmRemoval, openFormModal } from '/static/gravewright_table/form-modal.js';
 import { openReference, pickReference } from '/static/gravewright_table/references.js';
 import { cellOf, encode, keyOf, pointValues } from './model.js';
 import { costInput, createWindow, encounterInput, icon, node } from './window.js';
@@ -91,7 +91,8 @@ export function createHexPanel(ctx) {
     });
     const change = name => event => act(() => save({ [name]: event.target.value }))();
     return [
-      heading('Region', small('Delete region', 'Trash', confirm(() => run('region-delete', { regionId: row.id, version: row.version }, { reload: true })))),
+      heading('Region', small('Delete region', 'Trash', event => confirmRemoval({ title: 'Delete region', name: row.name, owner: event.currentTarget,
+        action: () => run('region-delete', { regionId: row.id, version: row.version }, { reload: true }) }))),
       node('div', { class: 'hex-panel__pair' },
         field('Name', node('div', { class: 'hex-panel__row' }, node('input', { name: 'region-name', maxlength: 120, value: row.name, onchange: change('name') }),
           showing(row.shown, act(() => save({ shown: !row.shown }).then(render))))),
@@ -104,16 +105,15 @@ export function createHexPanel(ctx) {
     ].filter(Boolean);
   }
   /** The first press asks, the second one acts. */
-  function twice(action, question = 'Confirm?') {
+  function twice(action) {
     return event => {
       const target = event.currentTarget, before = [...target.childNodes];
       const restore = () => { delete target.dataset.confirm; target.replaceChildren(...before); };
       if ('confirm' in target.dataset) { target.blur(); act(action)(); return; }
-      target.dataset.confirm = ''; target.replaceChildren(t(question));
+      target.dataset.confirm = ''; target.replaceChildren(t('Confirm?'));
       target.addEventListener('blur', restore, { once: true });
     };
   }
-  const confirm = action => twice(action, 'Delete?');
 
   // Maps
 
@@ -178,7 +178,11 @@ export function createHexPanel(ctx) {
             if (point.name.trim() || point.id) save();
           } }),
           point.id && showing(point.shown, () => { point.shown = !point.shown; save(); }),
-          small('Delete point of interest', 'Trash', () => { draft.points.splice(index, 1); list(); if (point.id) save(); })),
+          small('Delete point of interest', 'Trash', () => {
+            const drop = () => { const at = draft.points.indexOf(point); if (at < 0) return undefined; draft.points.splice(at, 1); list(); return point.id && save(); };
+            if (point.id) confirmRemoval({ title: 'Delete point of interest', name: point.name, action: drop, owner: points });
+            else drop();
+          })),
         point.id && node('div', { class: 'hex-panel__row' }, mapRow(point.sceneId, { q, r, pointId: point.id }, point.name),
           node('div', { class: 'hex-panel__map' }, point.journalId
             ? node('button', { type: 'button', class: 'hex-panel__open', onclick: () => openReference({ type: 'journal', id: point.journalId, pageId: point.pageId }) }, icon('Notebook'), node('span', { translate: 'no' }, point.journalLabel))

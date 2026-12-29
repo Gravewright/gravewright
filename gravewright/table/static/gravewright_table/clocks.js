@@ -1,5 +1,8 @@
+import { withIcon } from './ui-icons.js';
 import { createTranslator } from '/static/gravewright_modules/i18n.js';
 import { createProgressDetails, bindProgressDetailsName } from './progress-details.js';
+
+const ACTION_ICONS = { create: 'Plus', reset: 'ArrowCounterClockwise', edit: 'PencilSimple', permissions: 'UsersThree', delete: 'Trash' };
 
 const SVG = 'http://www.w3.org/2000/svg';
 const PRESETS = [4, 6, 8, 10, 12];
@@ -137,6 +140,7 @@ export function mountClocks(root, { api, sceneId = () => null, scenes = () => []
   function action(label, name, work, { symbol, disabled = false, delta } = {}) {
     const button = node('button', 'clocks__button', symbol || text(label));
     button.type = 'button'; button.dataset.clockAction = name; button.disabled = disabled;
+    withIcon(button, ACTION_ICONS[name]);
     if (symbol) { button.setAttribute('aria-label', text(label)); button.title = text(label); }
     if (delta !== undefined) button.dataset.clockDelta = String(delta);
     button.addEventListener('click', async () => {
@@ -332,13 +336,15 @@ export function mountClocks(root, { api, sceneId = () => null, scenes = () => []
       return controls;
     }, 'Save changes', () => state.is_gm === true && (!snapshot || state.clocks.some(row => row.id === snapshot.id && row.canConfigure === true)), snapshot && { kind: 'clock', id: snapshot.id, name: snapshot.name });
   }
-  function remove(clock) {
-    const snapshot = { ...clock };
-    const payload = contextPayload(snapshot);
-    return mountEditor('Delete clock', (_controls, modalSignal) => commands.run('delete', payload, snapshot.id, modalSignal), fields => {
-      const name = node('strong', '', snapshot.name); name.setAttribute('translate', 'no');
-      fields.append(name, node('p', '', text('Delete this clock?'))); return [];
-    }, 'Delete clock');
+  async function remove(clock) {
+    const snapshot = { ...clock }, payload = contextPayload(snapshot), abort = new AbortController();
+    const { confirmRemoval } = await load('/static/gravewright_table/form-modal.js');
+    if (!alive()) return;
+    const modal = confirmRemoval({ title: 'Delete clock', name: snapshot.name, text: 'Delete this clock?', submitLabel: 'Delete clock', owner: root,
+      action: () => commands.run('delete', payload, snapshot.id, abort.signal) });
+    if (!modal) return;
+    modals.add(modal);
+    modal.addEventListener('close', () => { abort.abort(); modals.delete(modal); }, { once: true });
   }
   const offLocale = translator.onChange(() => render());
   function destroy() {

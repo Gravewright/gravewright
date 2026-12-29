@@ -1,6 +1,7 @@
 /** The party's journey: players draw a route, the GM decides, and the log tells it. */
 import { effect, getPath, mergePatch } from '/static/gravewright_web/vendor/datastar-1.0.3.js';
 import { createTranslator } from '/static/gravewright_modules/i18n.js';
+import { confirmRemoval } from '/static/gravewright_table/form-modal.js';
 import { detachWindow } from '/static/gravewright_table/window-controls.js';
 import { cellUnder, decode, gridOf, inside, keyOf, middle, outline } from './model.js';
 import { projector, shape } from './labels.js';
@@ -135,7 +136,7 @@ export function travelWorkspace(surface, board, map, gm) {
 
   // Window
 
-  const panel = createWindow({ id: 'map-travel', title: t('Travel'), symbol: 'Steps', height: 640, translator, detachWindow, render(body) {
+  const panel = createWindow({ id: 'map-travel', title: t('Travel'), symbol: 'Path', height: 640, translator, detachWindow, render(body) {
     const rows = !summary.enabled ? gm ? [enable()] : [] : !state ? [] : [date(), extension, ...encountered(met), ...journey(), gm && state.cell && state.tables.length > 0 && roll(), ...log(), gm && settings()];
     body.append(...rows.filter(Boolean));
   } });
@@ -213,7 +214,7 @@ export function travelWorkspace(surface, board, map, gm) {
       const line = node('div', { class: 'hex-panel__row' }, row.cells.length
         ? node('button', { type: 'button', class: 'travel-log__entry', 'data-entry': row.id, 'aria-pressed': String(row.id === entry), onclick: () => { entry = row.id === entry ? undefined : row.id; panel.draw(); draw(); } }, ...text, about)
         : node('div', { class: 'travel-log__entry', 'data-entry': row.id }, ...text, about),
-      gm && small('Remove from log', 'Trash', () => run('forget', { entryId: row.id })));
+      gm && small('Remove from log', 'Trash', event => confirmRemoval({ title: 'Remove from log', name: when(row), owner: event.currentTarget, submitLabel: 'Remove', action: () => run('forget', { entryId: row.id }) })));
       const notes = row.notes.filter(note => note.text).map(note => node('p', { class: 'travel-note', translate: 'no' }, note.text));
       return row.encounters?.length || notes.length ? node('div', {}, line, ...notes, ...encountered(row.encounters ?? [])) : line;
     }))];

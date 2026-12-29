@@ -1,6 +1,7 @@
 import { sourceController } from "./sources/sources.js";
 import { detachWindow } from '/static/gravewright_table/window-controls.js';
 import { createTranslator } from '/static/gravewright_modules/i18n.js';
+import { confirmRemoval, confirmSelectionRemoval } from '/static/gravewright_table/form-modal.js';
 import { mountVisibilityPanelText } from './visibility-panel.js';
 import { lightPresets, paintAnimatedLight } from "./sources/light-profiles.js";
 import {
@@ -379,16 +380,11 @@ export function lightingWorkspace(surface, board, map, gm, api) {
       }
       if (active && view.clearConfirm) {
         if (!confirm) {
-          confirm = clone("light-clear");
-          const b = confirm.querySelectorAll("button");
-          b[0].onclick = () => controller.call("closeClear");
-          b[1].onclick = () => controller.call("clear");
-          document.body.append(confirm);
+          confirm = confirmRemoval({ title: "Clear scene lights", text: "Clear all lights from this scene?", submitLabel: "Clear",
+            action: () => controller.call("clear") });
+          confirm?.addEventListener("close", () => { confirm = undefined; controller.call("closeClear"); }, { once: true });
         }
-      } else {
-        confirm?.remove();
-        confirm = undefined;
-      }
+      } else confirm?.close(true);
       if (active && view.context) {
         if (!context) {
           context = document.createElement("menu");
@@ -669,6 +665,7 @@ export function lightingWorkspace(surface, board, map, gm, api) {
     command: api.command,
     read: api.read,
     repaint: paint,
+    confirm: confirmSelectionRemoval,
     emit(type, next) {
       if (type === "changed") update(next);
       if (type === "tool") tool(next);
@@ -750,8 +747,9 @@ export function lightingWorkspace(surface, board, map, gm, api) {
       clearTimeout(strokeTimer); clearTimeout(darknessTimer); cancelAnimationFrame(previewFrame); cancelAnimationFrame(fogFrame);
       closePanel();
       controller.destroy();
-      for (const el of [svg, fog, panel, picker, editor, context, confirm])
+      for (const el of [svg, fog, panel, picker, editor, context])
         el?.remove();
+      confirm?.close(true);
       window.removeEventListener("click", click);
       window.removeEventListener("pointerdown", outside);
       window.removeEventListener("gravewright:map-viewport", sync);

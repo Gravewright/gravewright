@@ -113,7 +113,7 @@
 ></template>
 <template id="actor-icons"
   >{% for name in
-  ['User','FileText','Trash','NotePencil','PencilSimple','UsersThree','Plus','FolderPlus','Eye','EyeSlash','BookOpenText','Gear','Heart','Copy','Clipboard','ArrowCounterClockwise','ArrowClockwise','Sword','Skull','X']
+  ['User','FileText','Trash','NotePencil','PencilSimple','UsersThree','Plus','FolderPlus','Eye','EyeSlash','BookOpenText','Gear','Heart','Copy','Clipboard','ArrowCounterClockwise','ArrowClockwise','Sword','Skull','SlidersHorizontal','Binoculars','X']
   %}<span data-icon="{{ name }}">{{ icon(name) }}</span>{% endfor %}{% if actor_sheet_provider and actor_sheet_provider.directory_icons_template %}{% include actor_sheet_provider.directory_icons_template %}{% endif %}</template
 >
 {% include 'gravewright_actors/sheet.html' %}

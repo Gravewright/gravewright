@@ -18,6 +18,7 @@ export function createMappingLibrary({ root, controller, campaign, t }) {
     if (active) { active.modal.focus(); return active.modal; }
     const pending = ++generation;
     const { mountModal } = await import("/static/gravewright_table/modal.js");
+    const { confirmRemoval } = await import("/static/gravewright_table/form-modal.js");
     if (destroyed || pending !== generation) return null;
     const document = root.ownerDocument;
     if (!document.querySelector("link[data-pdf-mapping-library-style]")) {
@@ -115,10 +116,15 @@ export function createMappingLibrary({ root, controller, campaign, t }) {
       await controller.call("applyMappingBundle", current().bundle);
       status.textContent = t("Mapping applied."); status.hidden = false;
     }, true), { signal });
-    remove.addEventListener("click", () => work(async () => {
-      const item = current(); await request(base, { action: "delete", id: item.id, revision: item.revision }, signal);
-      selected = ""; await reload();
-    }, true), { signal });
+    remove.addEventListener("click", () => {
+      const item = current();
+      if (busy || !item) return;
+      confirmRemoval({ title: "Delete template", name: item.name, text: "Delete this template? Existing copies will remain unchanged.", owner: root,
+        action: () => work(async () => {
+          await request(base, { action: "delete", id: item.id, revision: item.revision }, signal);
+          selected = ""; await reload();
+        }, true) });
+    }, { signal });
     exportCurrent.addEventListener("click", () => work(async () => download(controller.call("exportMappingBundle"), "pdf-mapping.json")), { signal });
     exportSelected.addEventListener("click", () => {
       if (!busy && current()) download(current().bundle, "pdf-mapping.json");

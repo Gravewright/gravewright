@@ -7,6 +7,7 @@ import { hexesUnder, hexOutline, isHex } from "/static/gravewright_maps/hex-grid
 import { clone, icon, context } from "/static/gravewright_actors/workspace.js";
 import { openSheet } from "/static/gravewright_actors/sheet.js";
 import { openPermissions } from '/static/gravewright_table/permissions.js';
+import { confirmSelectionRemoval } from '/static/gravewright_table/form-modal.js';
 import { quickControls, conditionLayout, conditionTooltip, conditionDurationFields } from './quick-controls.js';
 import { markerArt, markerLabel } from './death-marker-art.js';
 import { lootMarkers } from '/static/gravewright_trade/loot-markers.js';
@@ -366,22 +367,11 @@ export function createTokens(surface, board, map, gm, initial) {
           : "Save";
     }
     if (v.confirm && !confirmation) {
-      confirmation = clone("token-confirm");
-      confirmation.querySelector("[data-cancel]").onclick = () =>
-        controller.call("closeConfirm");
-      confirmation.querySelector("[data-remove]").onclick = () =>
-        controller.call("command", "remove");
-      document.body.append(confirmation);
+      confirmation = confirmSelectionRemoval(v.selected.length, () => controller.call("command", "remove"), "Remove tokens",
+        "The actors' original character sheets will be preserved.");
+      confirmation?.addEventListener("close", () => { confirmation = undefined; controller.call("closeConfirm"); }, { once: true });
     }
-    if (!v.confirm) {
-      confirmation?.remove();
-      confirmation = undefined;
-    }
-    if (confirmation) {
-      confirmation.querySelector("strong").textContent =
-        `Remove ${v.selected.length} token(s) from this scene?`;
-      confirmation.querySelector("[data-remove]").disabled = v.busy;
-    }
+    if (!v.confirm) confirmation?.close(true);
     if (v.sheet?.id !== sheetId) {
       const previousSheet = sheet;
       sheet = undefined;
@@ -425,7 +415,7 @@ export function createTokens(surface, board, map, gm, initial) {
             controller.call("openSheet", t),
           );
         if (v.selection.length === 1 && t.canControl)
-          item('Gear', text('Quick controls'), () => quick.open(t.id));
+          item('SlidersHorizontal', text('Quick controls'), () => quick.open(t.id));
         if (gm) {
           const selectedIds = v.selection.map(token => token.id);
           item('Sword', text('Add to initiative'), async () => {
@@ -451,7 +441,7 @@ export function createTokens(surface, board, map, gm, initial) {
             text(t.hidden ? 'Move to game layer' : 'Move to GM layer'),
             () => controller.call("command", "hidden", { hidden: !t.hidden }),
           );
-          item("Eye", "Vision", () => controller.call("edit", "vision"));
+          item("Binoculars", "Vision", () => controller.call("edit", "vision"));
           if (v.selection.length === 1)
             item("Gear", "Configure", () =>
               controller.call("edit", "configure"),
@@ -977,7 +967,7 @@ export function createTokens(surface, board, map, gm, initial) {
       status.remove();
       sightNotice.remove();
       editor?.remove();
-      confirmation?.remove();
+      confirmation?.close(true);
       menu?.remove();
       sheet?.close();
     },

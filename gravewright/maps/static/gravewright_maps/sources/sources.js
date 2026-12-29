@@ -1776,24 +1776,25 @@ function sourceController(element, options) {
     ++editorVisit;
   }
   function remove(list = selected.value) {
-    if (list.some((e) => e.id === editing.value))
-      discardPending();
     context.value = void 0;
     if (!list.length)
       return;
-    const ids = refs(list);
-    void run(batchArea, "delete", { effects: ids }, () => {
-      selection.value = [];
-      if (list.some((e) => e.id === editing.value)) {
-        editor.value = void 0;
-        editing.value = void 0;
-      }
+    const rows = [...list], edited = () => rows.some((e) => e.id === editing.value);
+    options.confirm(rows.length, () => {
+      if (edited())
+        discardPending();
+      return run(batchArea, "delete", { effects: refs(rows) }, () => {
+        selection.value = [];
+        if (edited()) {
+          editor.value = void 0;
+          editing.value = void 0;
+        }
+      });
     });
   }
   function clear() {
     discardPending();
-    clearConfirm.value = false;
-    void run(batchArea, "clear", {}, () => {
+    return run(batchArea, "clear", {}, () => {
       selection.value = [];
       editor.value = void 0;
       editing.value = void 0;

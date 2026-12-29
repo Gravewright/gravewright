@@ -641,7 +641,8 @@ table's Extensions list also shows one row per package: the release that table
 uses, or the newest one. **Update** on the newest release replaces the older
 ones, and **Remove** takes them away with it, so an earlier version never
 returns. When a table's packages change, open pages load the new release and
-read its compendiums, document types and rules again without a reload. Interface
+read its compendiums, document types and rules again without a reload. The same
+applies to the table's system, whose name and version in Settings follow the update. Interface
 languages are the exception: they change on the next page load.
 
 Installed cards also show what a package provides: **Django · Server** for

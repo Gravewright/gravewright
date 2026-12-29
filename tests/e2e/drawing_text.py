@@ -7,6 +7,7 @@ import map_builder as harness
 
 def check_browser(base, seed, output, executable, db_snapshot):
     from playwright.sync_api import expect, sync_playwright
+    from removals import confirm_removal
     errors, cases = [], []
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(**({'executable_path': str(executable)} if executable else {}))
@@ -126,11 +127,12 @@ def check_browser(base, seed, output, executable, db_snapshot):
             paint.get_by_role('button', name='Paste copy', exact=True).click()
             wait_rows(lambda r: len(r) == 4)
             paint.get_by_role('button', name='Delete selection', exact=True).click()
+            confirm_removal(page)
             wait_rows(lambda r: len(r) == 3)
             cases.append('Line, arrow, ellipse, selection movement, copy, paste and selection deletion persist')
 
             paint.get_by_role('button', name='Clear drawings', exact=True).click()
-            dialog = page.locator('.drawing-clear-dialog')
+            dialog = page.locator('.removal-modal')
             expect(dialog).to_be_visible()
             expect(dialog).to_contain_text('3 drawings')
             dialog.get_by_role('button', name='Cancel', exact=True).click()

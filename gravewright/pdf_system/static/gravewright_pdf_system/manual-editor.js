@@ -1,5 +1,6 @@
 import { moveLayoutFields, alignLayoutFields,
   distributeLayoutFields, snapLayoutRect } from './controller.js';
+import { confirmRemoval } from '/static/gravewright_table/form-modal.js';
 
 /** Manual mapping gestures stay local until one field operation is committed. */
 export function createManualEditor({ root, controller, t, onConfigure }) {
@@ -154,8 +155,14 @@ export function createManualEditor({ root, controller, t, onConfigure }) {
     }
   }
   function removeSelected() {
-    if (!selectedRows().length || !view.mappingEditing || !view.canMap) return;
-    if (applyEdits(selectedRows().map(field => ({ id: field.id, remove: true }))) !== false) {
+    const ids = selectedRows().map(field => field.id);
+    if (!ids.length || !view.mappingEditing || !view.canMap) return;
+    confirmRemoval({ title: "Delete field", name: ids.length === 1 ? selectedRows()[0].name : undefined, owner: root,
+      text: t("Remove {count} selected object(s)?", { count: ids.length }), action: () => removeFields(ids) });
+  }
+  function removeFields(ids) {
+    if (destroyed) return;
+    if (applyEdits(ids.map(id => ({ id, remove: true }))) !== false) {
       selectedId = "";
       selectedIds.clear();
       paint(controller.view);

@@ -4,7 +4,7 @@
   <h1 id="owner-access-title" class="gw-gate__title">{{ text.welcome.replace('{name}', account.name) }}</h1>
 
   <button class="gw-button gw-button--caps" type="submit" form="logout-form"
-          data-attr:disabled="$_pending">{{ text.signOut }}</button>
+          data-attr:disabled="$_pending">{{ icon('SignOut') }}{{ text.signOut }}</button>
 </div>
 <form id="logout-form" method="post" action="{{ url('accounts:logout') }}"
       data-on:submit="@post('{{ url('accounts:logout') }}', {contentType: 'form', retry: 'never'})"

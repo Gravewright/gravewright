@@ -1,3 +1,4 @@
+import { withIcon } from './ui-icons.js';
 import { createTranslator } from '/static/gravewright_modules/i18n.js';
 import { dockStorageKey, normalizeDockPreferences, moveDockEntry } from './dock-preferences-model.js';
 
@@ -80,8 +81,8 @@ export function mountDockPreferences(table) {
         const controls = node('span', '', { class: 'dock-preference-move' });
         const buttons = [-1, 1].map(direction => {
             const text = t(direction < 0 ? 'Move {action} up' : 'Move {action} down', { action: t(entry.label) });
-            const button = node('button', direction < 0 ? '↑' : '↓', { type: 'button', title: text, 'aria-label': text,
-                'data-dock-move': direction < 0 ? 'up' : 'down' });
+            const button = withIcon(node('button', '', { type: 'button', title: text, 'aria-label': text,
+                'data-dock-move': direction < 0 ? 'up' : 'down' }), direction < 0 ? 'ArrowUp' : 'ArrowDown');
             button.addEventListener('click', () => save(moveDockEntry(preferences, entries, entry.id, direction,
                 entries.filter(available).map(row => row.id))), { signal });
             controls.append(button); return button;

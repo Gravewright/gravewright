@@ -184,10 +184,11 @@
     /* ===== Radius ========================================================= */
 
     --radius-sm: 4px;
-    --radius-md: 8px;
-    --radius-lg: 12px;
-    --radius-xl: 16px;
-    --radius-pill: 999px;
+    /* Every rectangular corner is 4px; the larger names stay for packages that use them. */
+    --radius-md: 4px;
+    --radius-lg: 4px;
+    --radius-xl: 4px;
+    --radius-pill: 4px;
     --radius-circle: 50%;
 
     /* ===== Palette ========================================================

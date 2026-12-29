@@ -39,7 +39,7 @@ cover the wall training fix; the [0.4.3 notes](../releases/0.4.3.md) cover wall 
 
 Open `http://127.0.0.1:3000`. Before an owner exists, `/setup` creates the VTT owner and signs in. Choose a name, email and a password of at least 12 characters. `/register` creates participant accounts after setup; `/login` signs in existing users.
 
-The owner can create campaigns through `/inside`, invite players and enter the table. A GM can also choose **Manage campaign** on a campaign card to prepare sessions, journals, quests, clocks and clues without joining the table. Campaign membership determines GM/player permissions. See the [user guide](user-guide.md) and [campaign management](campaign-management.md).
+The owner can create campaigns through `/inside`, invite players and enter the table. A GM can also choose **Open** on a campaign card and then **Manage campaign** to prepare sessions, journals, quests, clocks and clues without joining the table. Campaign membership determines GM/player permissions. See the [user guide](user-guide.md) and [campaign management](campaign-management.md).
 
 ## Files and settings
 

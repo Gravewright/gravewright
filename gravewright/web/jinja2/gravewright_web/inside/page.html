@@ -1,4 +1,6 @@
 {% extends 'gravewright_web/base.html' %}
+{# These windows are plain dialogs of the page: the shared frame offers only Close. #}
+{% block html_attributes %}data-window-controls="close"{% endblock %}
 {% block styles %}
 {% for sheet in ['ping-preferences', 'condition-preferences', 'account-settings', 'campaigns-page', 'campaigns-scoped', 'player-home-page', 'modules', 'administration', 'backups', 'privacy', 'installation-settings', 'update-notification', 'update-impact'] %}
 <link rel="stylesheet" href="{{ static('gravewright_web/inside/' ~ sheet ~ '.css') }}" />

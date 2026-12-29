@@ -42,7 +42,6 @@
     "navigateScene": "Navigate",
     "editScene": "Edit",
     "removeScene": "Remove",
-    "confirmRemoveScene": "Confirm removal",
     "editSceneTitle": "Edit scene: {name}",
     "saveScene": "Save scene",
     "useCurrentView": "Use current view as start",

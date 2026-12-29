@@ -1,6 +1,6 @@
 import { detachWindow, restoreWindow } from '/static/gravewright_table/window-controls.js';
 import { writeReference } from '/static/gravewright_table/references.js';
-import { openFormModal, modalText } from '/static/gravewright_table/form-modal.js';
+import { confirmRemoval, openFormModal, modalText } from '/static/gravewright_table/form-modal.js';
 import { mountModal } from '/static/gravewright_table/modal.js';
 import {
   beginTreeDrag,
@@ -110,7 +110,6 @@ let state = {
   },
   sheet,
   dialog,
-  deletedTemplate,
   popup;
 const command = (action, data) =>
   window.gravewrightRealtime.resourceCommand("actors", action, data);
@@ -259,10 +258,7 @@ async function open(actor, token) {
   });
 }
 function remove(actor) {
-  const el = openFormModal(modalText('Remove character'), [], () => command('actor.delete', {id:actor.id}), {key:'actor-delete:'+actor.id,submitLabel:modalText('Delete')});
-  const text = document.createElement('p');
-  text.textContent = modalText('Remove ') + actor.name + '?';
-  el.querySelector('[data-fields]').append(text);
+  confirmRemoval({ title: 'Remove character', name: actor.name, action: () => command('actor.delete', { id: actor.id }) });
 }
 function paint() {
   if (!panel) return;
@@ -338,7 +334,8 @@ function paint() {
           {
             icon: "Trash",
             label: "Delete folder",
-            run: () => command("folder.delete", { id: f.id, recursive: false }),
+            run: () => void confirmRemoval({ title: "Delete folder", name: f.name, text: "Folder only",
+              action: () => command("folder.delete", { id: f.id, recursive: false }) }),
           },
         ]);
       const b = el.querySelectorAll(".gw-folder__actions button");
@@ -473,24 +470,11 @@ function paint() {
       b.className = "actor-directory__template-remove";
       b.setAttribute(
         "aria-label",
-        deletedTemplate === a.id
-          ? "Confirm remove template"
-          : "Remove template",
+        "Remove template",
       );
       b.append(icon("Trash"));
-      b.onclick = async () => {
-        if (deletedTemplate !== a.id) {
-          deletedTemplate = a.id;
-          paint();
-          return;
-        }
-        try {
-          await command("asset.delete", { id: a.id });
-          deletedTemplate = null;
-        } catch (e) {
-          error(e.message);
-        }
-      };
+      b.onclick = () => confirmRemoval({ title: "Remove template", name: a.name, text: "This action cannot be undone.", submitLabel: "Remove",
+        action: () => command("asset.delete", { id: a.id }) });
       row.append(b);
     }
     body.append(row);

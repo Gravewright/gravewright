@@ -48,9 +48,6 @@
   font-size: var(--text-sm);
 }
 
-
-
-
 .player-home__header nav button {
   align-self: stretch;
   padding-inline: var(--space-8);
@@ -78,9 +75,10 @@
   gap: var(--space-3);
 }
 
-
-
 .player-home__account button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   min-height: var(--control-height-sm);
   padding-inline: var(--space-3);
   border: var(--border-hairline);
@@ -90,19 +88,6 @@
   cursor: pointer;
 }
 
-.player-home__content {
-  width: min(calc(100% - var(--size-42)), var(--size-987));
-  min-height: calc(100vh - 76px);
-  margin-inline: auto;
-  display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(var(--size-340), 0.95fr);
-  align-items: center;
-  gap: var(--space-14);
-  padding-block: var(--space-14);
-}
-
-.player-home__intro p,
-.player-home__invitation p,
 .player-home__profile header p {
   margin: var(--space-0) var(--space-0) var(--space-3);
   color: var(--accent);
@@ -112,7 +97,6 @@
   text-transform: uppercase;
 }
 
-.player-home__intro h1,
 .player-home__profile h1 {
   max-width: var(--size-560);
   margin: var(--space-0) var(--space-0) var(--space-5);
@@ -122,33 +106,15 @@
   line-height: var(--leading-tight);
 }
 
-.player-home__intro > span,
-.player-home__invitation div > span,
 .player-home__profile header > span {
   color: var(--text-muted);
   line-height: var(--leading-relaxed);
 }
 
-.player-home__invitation,
 .player-home__profile form {
   border: var(--border-hairline);
   background: var(--surface);
   box-shadow: var(--shadow-lg);
-}
-
-.player-home__invitation {
-  padding: var(--space-8);
-  display: grid;
-  gap: var(--space-5);
-  border-top-color: var(--accent);
-}
-
-
-.player-home__invitation h2 {
-  margin: var(--space-0) var(--space-0) var(--space-2);
-  color: var(--text-bright);
-  font-family: var(--font-display);
-  font-size: var(--text-display);
 }
 
 .player-home label,
@@ -223,7 +189,6 @@
   border-bottom: var(--border-hairline);
 }
 
-
 .player-home__photo label {
   position: relative;
   padding: var(--space-2) var(--space-3);
@@ -267,11 +232,6 @@
     border-top: var(--border-hairline);
   }
 
-  .player-home__content {
-    min-height: auto;
-    grid-template-columns: 1fr;
-    padding-block: var(--space-16);
-  }
 }
 
 @media (max-width: 760px) {
@@ -296,16 +256,10 @@
     padding-inline: var(--space-2);
   }
 
-  .player-home__content,
   .player-home__profile {
     width: min(calc(100% - var(--size-26)), var(--size-987));
   }
 
-  .player-home__intro h1 {
-    font-size: var(--text-hero);
-  }
-
-  .player-home__invitation,
   .player-home__profile form {
     padding: var(--space-5);
   }

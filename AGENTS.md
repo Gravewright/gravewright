@@ -37,6 +37,11 @@ while preserving campaigns, compatibility and existing work.
   layout, detach, minimize, close. Measurement and Mini Paint are not exceptions.
   Preserve each tool's content and behavior; visual polish does not authorize
   rearranging or hiding controls.
+  The home pages under `/inside` are the only exception: their windows share one
+  title bar whose only control is close (`data-window-controls="close"`).
+- **Every removal in the table asks first, in one window.** Use `confirmRemoval`
+  or `confirmSelectionRemoval` from `gravewright_table/form-modal.js`; do not
+  build a separate confirmation for a feature.
 - **Preserve data and earlier changes.** Do not overwrite pending work or publish
   private files alongside application code.
 - **Distribute only authorized content.** Permission to implement sheet and item
@@ -190,7 +195,8 @@ authored content and mechanical information required to make a choice.
 
 Fixed design-token dimensions use plain pixel values. Reuse existing tokens and
 add a new one when a value is shared across components. Padding, margins and
-gaps use the `--space-*` scale; corners use `--radius-*`. Host interface text
+gaps use the `--space-*` scale; corners use `--radius-*`. Every rectangular corner
+is 4px; only round elements use `--radius-circle`. Host interface text
 must remain at least 12px, including relative sizes and font shorthands.
 Component-specific widths and heights may use literal pixels. Keep responsive
 geometry as CSS expressions and preserve authored document and scene text sizes.

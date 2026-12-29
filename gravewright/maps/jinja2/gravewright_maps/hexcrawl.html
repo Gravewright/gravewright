@@ -1,5 +1,5 @@
 <nav class="hex-tools" data-hex-tools="{{ member_role }}" aria-label="{{ tr('Map tools') }}" hidden>
-  {% for tool,name,symbol in [('region','Draw region','Polygon'),('point','Points of interest','MapPin'),('explore','Exploration','MapTrifold'),('travel','Travel','Steps')] if member_role == 'gm' or tool == 'travel' %}
+  {% for tool,name,symbol in [('region','Draw region','Polygon'),('point','Points of interest','MapPin'),('explore','Exploration','MapTrifold'),('travel','Travel','Path')] if member_role == 'gm' or tool == 'travel' %}
   <button class="hex-tools__item" type="button" data-hex-tool="{{ tool }}" aria-label="{{ tr(name) }}" title="{{ tr(name) }}" data-class="{'hex-tools__item--on':$_tool==='hex-{{ tool }}'}" data-attr:aria-pressed="String($_tool==='hex-{{ tool }}')" data-on:click="$_tool='hex-{{ tool }}'">{{ icon(symbol) }}</button>
   {% endfor %}
   {% if member_role == 'gm' %}
@@ -20,4 +20,4 @@
   <div class="hex-panel"><p role="alert" hidden></p><div data-hexes-body></div></div>
 </aside>
 </template>
-<template id="map-hex-icons">{% for name in ['Stack','MapPin','Trash','Plus','PencilSimple','Notebook','X','Eye','EyeSlash','Steps','Prohibit','ArrowCounterClockwise','Skull'] %}<span data-hex-icon="{{ name }}">{{ icon(name) }}</span>{% endfor %}</template>
+<template id="map-hex-icons">{% for name in ['Stack','MapPin','Trash','Plus','PencilSimple','Notebook','X','Eye','EyeSlash','Path','Prohibit','ArrowCounterClockwise','Skull'] %}<span data-hex-icon="{{ name }}">{{ icon(name) }}</span>{% endfor %}</template>

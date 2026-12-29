@@ -2,6 +2,7 @@
 import { mergePatch, getPath } from '/static/gravewright_web/vendor/datastar-1.0.3.js';
 import { detachWindow } from '/static/gravewright_table/window-controls.js';
 import { createTranslator } from '/static/gravewright_modules/i18n.js';
+import { confirmRemoval } from '/static/gravewright_table/form-modal.js';
 import { mountDicePreferences } from './preferences.js';
 import { dicePresets, buildPreset } from './presets.js';
 const tray = document.getElementById('dice-tray'), workspace = document.getElementById('table-workspace');
@@ -214,9 +215,12 @@ else if (d.savedUse !== undefined) {
     apply({ ...p, label: p.name });
 }
 else if (d.savedRemove !== undefined) {
-    saved.splice(Number(d.savedRemove), 1);
-    persist('presets', saved);
-    savedList();
+    const preset = saved[Number(d.savedRemove)];
+    confirmRemoval({ title: t('Delete preset {name}', { name: preset.name }), name: preset.expression, owner: tray, action: () => {
+        saved = saved.filter(row => row.id !== preset.id);
+        persist('presets', saved);
+        savedList();
+    } });
 }
 else {
     const actions = { custom: () => add($('#dice-faces').value), clear: () => { terms = []; selected = 0; $('#dice-modifier').value = 0; field('repeat').value = 1; field('label').value = ''; pool(); formula(); error(); }, minimize: () => { minimized = !minimized; show($('form'), !minimized); }, close: () => window.gravewrightDice.close(), detach: () => window.gravewrightDice.detach(), history: () => { historyOpen = !historyOpen; history(); }, save, gm: () => roll('gm') };

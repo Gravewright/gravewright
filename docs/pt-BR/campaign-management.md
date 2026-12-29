@@ -2,8 +2,10 @@
 
 [Documentação](../README.pt-BR.md) · [English](../en/campaign-management.md) · [Guia de uso](user-guide.md)
 
-Use **Gerenciar campanha** no cartão de uma campanha ou na prévia de sua capa
-para preparar o conteúdo antes de entrar na mesa. O link abre
+Escolha **Abrir** no cartão de uma campanha e depois **Gerenciar campanha** para
+preparar o conteúdo antes de entrar na mesa. A janela também mostra o resumo da
+última sessão encerrada e a próxima planejada, somente aos mestres da campanha.
+O link abre
 `/campaigns/<uuid-da-campanha>/manage` para a campanha selecionada.
 
 O acesso segue o vínculo atual com a campanha. Todo mestre pode usar a área,

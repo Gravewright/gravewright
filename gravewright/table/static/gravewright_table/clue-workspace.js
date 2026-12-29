@@ -2,6 +2,7 @@ import { gravewright } from '/static/gravewright_modules/frontend-api.js';
 import { createTranslator } from '/static/gravewright_modules/i18n.js';
 import { afterContentReady } from './content-state.js';
 import { mountModal } from './modal.js';
+import { withIcon } from './ui-icons.js';
 import { mountClues } from './clues.js';
 import { mountProgressHudLayout } from './progress-hud-layout.js';
 
@@ -67,7 +68,7 @@ if (toggle && workspace.dataset.management !== 'true') {
     modal.className = 'table-modal-window clue-panel'; modal.dataset.cluePanel = '';
     modal.dataset.windowKey = 'campaign-clues'; modal.dataset.movable = '';
     const header = document.createElement('header'), title = document.createElement('strong'), close = document.createElement('button');
-    header.dataset.moveHandle = ''; title.id = 'campaign-clue-title'; title.textContent = t('Clues');
+    header.dataset.moveHandle = ''; title.id = 'campaign-clue-title'; title.textContent = t('Clues'); withIcon(title, 'Fingerprint');
     modal.setAttribute('aria-labelledby', title.id); close.type = 'button'; close.textContent = '×';
     close.setAttribute('aria-label', t('Close')); close.onclick = () => modal.close();
     const body = document.createElement('div'), error = document.createElement('p');
@@ -96,7 +97,7 @@ if (toggle && workspace.dataset.management !== 'true') {
   }
   const offLocale = translator.onChange(() => {
     hud.setAttribute('aria-label', t('Pinned clues'));
-    const title = panel?.querySelector('#campaign-clue-title'); if (title) title.textContent = t('Clues');
+    const title = panel?.querySelector('#campaign-clue-title'); if (title) { title.textContent = t('Clues'); withIcon(title, 'Fingerprint'); }
     panel?.querySelector('header button')?.setAttribute('aria-label', t('Close'));
   });
   window.addEventListener('gravewright:access-revoked', dispose, { signal });

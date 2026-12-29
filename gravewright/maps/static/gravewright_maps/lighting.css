@@ -5,9 +5,6 @@
 .scene-sources__origin--selected circle {fill:var(--accent, #c09a5a);stroke:#fff;stroke-width:2;}
 .scene-sources__origin path {fill:none;}
 .scene-sources__marquee {fill:#c09a5a22;stroke:var(--accent, #c09a5a);pointer-events:none;}
-.scene-sources__confirm {position:fixed;top:var(--size-144);left:calc(50% - var(--size-188));width:var(--size-377);max-width:calc(100vw - var(--size-26));padding:var(--space-3);z-index:1600;color:var(--text);font-size:var(--text-md);}
-.scene-sources__confirm div {display:flex;justify-content:flex-end;gap:var(--space-2);}
-.scene-sources__confirm button {display:flex;align-items:center;gap:var(--space-1);padding:var(--space-1) var(--space-2);background:var(--surface-raised);color:inherit;border:var(--size-1) solid var(--border);border-radius:var(--radius-sm);cursor:pointer;}
 .scene-sources__error {position:fixed;bottom:var(--size-89);left:50%;transform:translateX(-50%);z-index:1200;color:#ffaaaa;background:var(--surface);padding:var(--space-2) var(--space-3);}
 
 

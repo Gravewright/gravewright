@@ -281,6 +281,7 @@ def main():
                 player=player_context.new_page();player.on('pageerror',lambda e:errors.append(str(e)))
                 player.goto(base+'/register');player.locator('#owner-name').fill('Browser Player');player.locator('#owner-email').fill('player@example.test');player.locator('#owner-password').fill(PASSWORD)
                 player.get_by_role('button',name='Create my account',exact=True).click()
+                player.get_by_role('button',name='Join campaign',exact=True).click()
                 player.get_by_placeholder('XXXX-XXXX',exact=True).fill(invitation);player.get_by_role('button',name='Join a table',exact=True).click();player.get_by_role('button',name='Open The Lost Keep',exact=True).click();player.get_by_role('button',name='Enter table',exact=True).click();seated(player)
                 player.get_by_role('button',name='Journals',exact=True).click();player.get_by_role('button',name='The Chronicle',exact=True).click()
                 expect(player.locator('.journal-window')).to_be_visible()

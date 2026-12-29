@@ -1,8 +1,18 @@
 import { createTranslator } from '/static/gravewright_modules/i18n.js';
 import { mountModal } from './modal.js';
+import { confirmRemoval } from './form-modal.js';
 import { newMindmapDocument, visibleMindmapNodes, addMindmapNode, removeMindmapNode, reparentMindmapNode,
   createMindmapHistory, fitMindmap, zoomMindmap, createMindmapCommands } from './mindmap-model.js';
 import { pickResourceLink, openResourceLink, resourceLabel } from './resource-links.js';
+import { withIcon } from './ui-icons.js';
+
+const BUTTON_ICONS = {
+  'Refresh mind maps': 'ArrowsClockwise', 'New mind map': 'Plus', Configure: 'SlidersHorizontal', Permissions: 'UsersThree', 'Delete mind map': 'Trash',
+  'Add root topic': 'Plus', 'Add child topic': 'ArrowElbowDownRight', 'Add sibling topic': 'RowsPlusBottom', 'Delete topic': 'Trash',
+  Undo: 'ArrowCounterClockwise', Redo: 'ArrowClockwise', 'Zoom out': 'MagnifyingGlassMinus', 'Zoom in': 'MagnifyingGlassPlus', 'Fit map': 'CornersOut',
+  'Save mind map': 'FloppyDisk', 'Reload saved map': 'ArrowsClockwise', 'Remove link': 'Trash', 'Link campaign resource': 'Link',
+  'Remove connection': 'Trash', 'Connect topics': 'Graph',
+};
 
 const SVG = 'http://www.w3.org/2000/svg';
 const conflict = error => error?.status === 409 || error?.code === 'conflict';
@@ -27,7 +37,7 @@ export function mountMindmaps(root, { api, t, sceneId = () => null, scenes = () 
     errorText = text(error?.message || 'Could not load mind maps.'); render();
   };
   function button(label, action, hostSignal = signal, className = '') {
-    const control = node('button', className, text(label)); control.type = 'button';
+    const control = withIcon(node('button', className, text(label)), BUTTON_ICONS[label]); control.type = 'button';
     control.addEventListener('click', () => { if (!control.disabled) Promise.resolve().then(action).catch(report); }, { signal: hostSignal }); return control;
   }
   function update(next) {
@@ -114,10 +124,14 @@ export function mountMindmaps(root, { api, t, sceneId = () => null, scenes = () 
     return modal;
   }
   function remove(row) {
-    const snapshot = { ...row };
-    const modal = form('Delete mind map', fields => { fields.append(authored('strong', '', snapshot.name), node('p', '', text('Delete this mind map and all its topics?'))); return []; },
-      () => mutate('delete', { id: snapshot.id, version: snapshot.version }), 'Delete mind map');
-    modal.dataset.mindmapSettingsId = row.id; return modal;
+    const modal = confirmRemoval({ title: 'Delete mind map', name: row.name, text: 'Delete this mind map and all its topics?', submitLabel: 'Delete mind map', owner: root,
+      action: () => mutate('delete', { id: row.id, version: row.version }) });
+    if (!modal) return undefined;
+    modal.dataset.mindmapSettingsId = row.id;
+    const ended = () => modal.close(true);
+    signal.addEventListener('abort', ended, { once: true });
+    modal.addEventListener('close', () => signal.removeEventListener('abort', ended), { once: true });
+    return modal;
   }
   function render() {
     if (!alive()) return;

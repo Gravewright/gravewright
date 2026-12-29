@@ -6,7 +6,7 @@
 <script type="application/json" id="map-text">{{ game|tojson }}</script>
 
 {% include 'gravewright_maps/calibration.html' %}
-<template id="map-icons">{% for name in ['Broadcast','NavigationArrow','PencilSimple','Trash','Plus','FolderPlus','Eye','DownloadSimple','Stack','CaretRight'] %}<span data-map-icon="{{ name }}">{{ icon(name) }}</span>{% endfor %}</template>
+<template id="map-icons">{% for name in ['Broadcast','NavigationArrow','PencilSimple','Trash','Plus','FolderPlus','Eye','DownloadSimple','Stack','CaretRight','UserFocus','Export','MapTrifold','ArrowElbowDownRight','ArrowUpRight','UsersThree'] %}<span data-map-icon="{{ name }}">{{ icon(name) }}</span>{% endfor %}</template>
 
 {% include 'gravewright_maps/layers.html' %}
 
@@ -14,5 +14,3 @@
 {% if member_role in ['gm','player'] and not detached_chat %}<nav class="map-trail" data-map-trail aria-label="{{ tr('Map layers') }}" hidden></nav>{% endif %}
 {% if not detached_chat %}<link rel="stylesheet" href="{{ static('gravewright_maps/hexcrawl/hexcrawl.css') }}">{% endif %}
 {% if member_role in ['gm','player'] and not detached_chat %}{% include 'gravewright_maps/hexcrawl.html' %}{% endif %}
-
-<template id="map-folder-delete"><section class="gw-folder-delete-confirm"><strong>How do you want to remove it?</strong><button type="button">Folder only</button><button class="gw-folder-delete-confirm__recursive" type="button">Folder and all contents</button><button type="button">Cancel</button></section></template>

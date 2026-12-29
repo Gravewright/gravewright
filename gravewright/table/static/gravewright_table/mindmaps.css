@@ -4,6 +4,8 @@
 .mindmaps__list { display: grid; gap: var(--space-3); }
 .mindmaps__entry { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-3); border: var(--border-hairline); border-radius: var(--radius-md); background: var(--surface); }
 .mindmaps button, .mindmap-editor button, .mindmap-form button, .mindmap-resource button, .mindmap-resource-picker button { min-height: 36px; padding: var(--space-2) var(--space-3); border: var(--border-hairline); border-radius: var(--radius-sm); background: var(--surface-raised); color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
+:is(.mindmaps, .mindmap-editor) button:has(> svg) { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); }
+:is(.mindmaps, .mindmap-editor) button > svg { width: 16px; height: 16px; flex-shrink: 0; }
 .mindmaps button:disabled, .mindmap-editor button:disabled { opacity: .5; cursor: default; }
 .mindmaps button:focus-visible, .mindmap-editor :is(button,input,textarea,select,[tabindex]):focus-visible, .mindmap-form :is(button,input,select):focus-visible, .mindmap-resource-picker :is(button,input,select):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .mindmaps__open { display: grid; flex: 1; gap: var(--space-1); min-width: 140px; text-align: left; overflow-wrap: anywhere; }

@@ -66,7 +66,7 @@
       {
         "id": "visibility",
         "label": "Visibility",
-        "icon": "Eye",
+        "icon": "CircleHalf",
         "key": "E",
         "panel": "lighting"
       }
@@ -113,7 +113,7 @@
       {
         "id": "sounds",
         "label": "Scene mixer",
-        "icon": "Waveform",
+        "icon": "Faders",
         "key": "S",
         "panel": "sounds"
       }

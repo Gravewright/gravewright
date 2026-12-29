@@ -304,6 +304,7 @@ def main():
                 player_context=browser.new_context(viewport={'width':1440,'height':1000})
                 player=player_context.new_page();player.goto(base+'/register');player.locator('#owner-name').fill('Browser Player');player.locator('#owner-email').fill('player@example.test');player.locator('#owner-password').fill(PASSWORD)
                 player.get_by_role('button',name='Create my account',exact=True).click()
+                player.get_by_role('button',name='Join campaign',exact=True).click()
                 player.get_by_placeholder('XXXX-XXXX',exact=True).fill(invitation);player.get_by_role('button',name='Join a table',exact=True).click();player.get_by_role('button',name='Open The Lost Keep',exact=True).click();player.get_by_role('button',name='Enter table',exact=True).click();seated(player)
                 player.get_by_role('button',name='Journals',exact=True).click();player.get_by_role('button',name='Village notices',exact=True).click()
                 expect(player.locator('.directory-entry')).to_have_count(1)

@@ -2,6 +2,7 @@
 
 from merchants import SEED as WARES
 from migration_closure import main
+from removals import confirm_removal
 from playwright.sync_api import expect
 
 SEED = WARES + """
@@ -110,6 +111,7 @@ def check(gm, player, data, output):
     gm.keyboard.press("Escape")
     pin.last.focus()
     gm.keyboard.press("Delete")
+    confirm_removal(gm)
     expect(pin).to_have_count(1)
     # Covering it again takes the open shop away.
     gm.evaluate("""async()=>{const m=gravewrightMaps.current,s=await(await fetch(`/api/maps/${m.id}/state`)).json(),pin=s.stockPins[0];

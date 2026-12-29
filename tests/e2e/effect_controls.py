@@ -3,6 +3,7 @@
 import re
 
 from migration_closure import main
+from removals import confirm_removal
 from playwright.sync_api import expect
 
 
@@ -88,6 +89,7 @@ def check(gm, player, data, output):
         "0.35"
     )
     editor.get_by_role("button", name="Remove shader", exact=True).click()
+    confirm_removal(gm)
     expect(editor).to_have_count(0)
     gm.wait_for_function("window.auditEffects?.shaders.length===0")
     player.wait_for_function("window.auditEffects?.shaders.length===0")
@@ -116,13 +118,13 @@ def check(gm, player, data, output):
         },
     )
     gm.get_by_role("button", name="Clear all scene effects", exact=True).click()
-    confirm = gm.locator(".scene-sources__confirm")
+    confirm = gm.locator(".removal-modal")
     expect(confirm).to_be_visible()
     print("Clear buttons:", confirm.inner_text(), flush=True)
     confirm.get_by_role("button", name="Cancel", exact=True).click()
     assert len(state()["particles"]) == 1
     gm.get_by_role("button", name="Clear all scene effects", exact=True).click()
-    confirm.get_by_role("button").last.click()
+    confirm.locator("[type=submit]").click()
     for page in (gm, player):
         page.wait_for_function(
             "window.auditEffects?.particles.length===0 && window.auditEffects?.shaders.length===0"

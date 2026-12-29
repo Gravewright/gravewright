@@ -41,7 +41,7 @@ cobrem a correção do treino de paredes; as [notas da 0.4.3](../releases/0.4.3.
 
 Abra `http://127.0.0.1:3000`. Antes de existir um proprietário, `/setup` cria essa conta e inicia a sessão. Escolha nome, e-mail e senha com pelo menos 12 caracteres. Depois da configuração, `/register` cria participantes e `/login` autentica contas existentes.
 
-O proprietário pode criar campanhas em `/inside`, convidar jogadores e entrar na mesa. Um mestre também pode escolher **Gerenciar campanha** no cartão da campanha para preparar sessões, diários, missões, relógios e pistas sem entrar na mesa. Os vínculos na campanha determinam permissões de mestre/jogador. Consulte o [guia do usuário](user-guide.md) e a [gestão de campanha](campaign-management.md).
+O proprietário pode criar campanhas em `/inside`, convidar jogadores e entrar na mesa. Um mestre também pode escolher **Abrir** no cartão da campanha e depois **Gerenciar campanha** para preparar sessões, diários, missões, relógios e pistas sem entrar na mesa. Os vínculos na campanha determinam permissões de mestre/jogador. Consulte o [guia do usuário](user-guide.md) e a [gestão de campanha](campaign-management.md).
 
 ## Arquivos e configuração
 

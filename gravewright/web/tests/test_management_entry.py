@@ -1,11 +1,13 @@
 """Campaign entry controls follow campaign GM membership, including co-GMs."""
+from datetime import date, timedelta
 import re
 from unittest.mock import patch
 
 from django.test import TestCase, override_settings
+from django.utils import timezone
 
 from gravewright.accounts.models import User
-from gravewright.campaigns.models import Campaign, Membership
+from gravewright.campaigns.models import Campaign, Membership, SessionPlan
 
 
 @override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
@@ -33,13 +35,16 @@ class ManagementEntryTests(TestCase):
             with self.subTest(role=user.role):
                 self.client.force_login(user)
                 response = self.client.get('/inside')
-                self.assertContains(response, f'href="/campaigns/{self.campaign.pk}/manage"')
+                # The card opens the campaign window, which holds the management link.
+                card = re.search(rf'<article id="campaign-{self.campaign.pk}".*?</article>', response.content.decode(), re.S).group()
+                self.assertEqual(card.count(f'/inside/dialog/preview/{self.campaign.pk}'), 3)
+                self.assertNotContains(response, f'/campaigns/{self.campaign.pk}/manage')
                 self.assertNotContains(response, f'href="/campaigns/{self.other.pk}/manage"')
                 self.assertNotContains(response, str(self.hidden.pk))
                 preview = self.preview()
                 self.assertIn(f'href="/campaigns/{self.campaign.pk}/manage"', preview)
                 self.assertIn(f'/inside/dialog/invite/{self.campaign.pk}', preview)
-                self.assertLess(preview.index('/manage'), preview.index(f'/game/{self.campaign.pk}'))
+                self.assertLess(preview.index(f'/game/{self.campaign.pk}'), preview.index('/manage'))
 
     def test_players_and_streamers_never_receive_management_links(self):
         for user in (self.player, self.streamer):
@@ -68,8 +73,44 @@ class ManagementEntryTests(TestCase):
                     'options': [{'id': 'en', 'name': 'English'}, {'id': 'pt-BR', 'name': 'Portuguese'}]}
         with patch('gravewright.modules.localization.for_request', return_value=language):
             response = self.client.get('/inside')
-            self.assertContains(response, 'Gerenciar campanha')
             self.assertContains(response, self.campaign.name)
             preview = self.preview()
             self.assertIn('Gerenciar campanha', preview)
             self.assertNotIn('>Manage campaign<', preview)
+
+    def test_recap_reaches_campaign_gms_only(self):
+        SessionPlan.objects.create(campaign=self.campaign, title='Older session', status='completed', summary='OLD_SUMMARY',
+                                   completed_at=timezone.now() - timedelta(days=9))
+        SessionPlan.objects.create(campaign=self.campaign, title='The sunken gate', status='completed', summary='LAST_SUMMARY <b>',
+                                   scheduled_for=date(2026, 5, 2), completed_at=timezone.now())
+        SessionPlan.objects.create(campaign=self.campaign, title='Undated plan', notes='PLAN_NOTES')
+        SessionPlan.objects.create(campaign=self.campaign, title='The far shore', scheduled_for=date(2026, 6, 1), notes='PLAN_NOTES')
+        for user in (self.host, self.co_gm):
+            self.client.force_login(user)
+            preview = self.preview()
+            for text in ('The sunken gate', 'LAST_SUMMARY &lt;b&gt;', '2026-05-02', 'The far shore', '2026-06-01'):
+                self.assertIn(text, preview)
+            for text in ('Older session', 'OLD_SUMMARY', 'Undated plan', 'PLAN_NOTES'):
+                self.assertNotIn(text, preview)
+        for user in (self.player, self.streamer):
+            self.client.force_login(user)
+            preview = self.preview()
+            for text in ('sunken gate', 'LAST_SUMMARY', 'far shore', 'gw-table-modal__recap'):
+                self.assertNotIn(text, preview)
+
+    def test_recap_without_sessions(self):
+        self.client.force_login(self.co_gm)
+        preview = self.preview()
+        self.assertIn('No planned session.', preview)
+        self.assertNotIn('Session summary', preview)
+
+    def test_join_window_opens_over_the_library_and_reports_a_wrong_code(self):
+        self.client.force_login(self.player)
+        response = self.client.get('/inside?join=1')
+        self.assertContains(response, 'id="campaign-dialog"')
+        self.assertContains(response, f'id="campaign-{self.campaign.pk}"')
+        self.assertContains(response, 'action="/inside/campaigns/join"')
+        response = self.client.post('/inside/campaigns/join', {'code': 'AAAA-AAAA'})
+        self.assertContains(response, 'class="campaign-dialog__error" role="alert">')
+        self.client.force_login(self.host)
+        self.assertNotContains(self.client.get('/inside?join=1'), 'id="campaign-dialog"')

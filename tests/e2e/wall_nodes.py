@@ -7,6 +7,7 @@ import map_builder as harness
 def check_browser(base, seed, output, executable, db_snapshot):
     from PIL import Image
     from playwright.sync_api import sync_playwright, expect
+    from removals import confirm_removal
     errors, cases, deletes = [], [], []
     with sync_playwright() as pw:
         browser = pw.chromium.launch(**({'executable_path': str(executable)} if executable else {}))
@@ -57,7 +58,6 @@ def check_browser(base, seed, output, executable, db_snapshot):
         def absent(wall_id):
             expect(page.locator(f'.wall-workspace [data-wall-id="{wall_id}"]')).to_have_count(0)
             assert all(w['id'] != wall_id for w in walls())
-            expect(page.locator('[data-window-key="scene-selection-delete"]')).to_have_count(0)
 
         a = create('wall', 80, 100, 240, 100)
         b = create('wall', 240, 100, 240, 260)
@@ -84,12 +84,13 @@ def check_browser(base, seed, output, executable, db_snapshot):
         cases.append('Escape cancels a drag; double-click inserts a straight node')
         drag((400,300), (430,330)); geometry(door, [320,300,430,330]); ready()
         page.screenshot(path=str(output/'node-editing.png'))
-        page.mouse.click(**screen(375,315)); page.keyboard.press('Delete'); absent(door); ready()
-        cases.append('Door endpoint resizes; Delete removes the selected door without confirmation')
+        page.mouse.click(**screen(375,315)); page.keyboard.press('Delete'); confirm_removal(page); absent(door); ready()
+        cases.append('Door endpoint resizes; Delete removes the selected door once confirmed')
         page.mouse.click(**screen(255,190), button='right')
         page.get_by_role('menu', name='Wall actions').get_by_role('button', name='Remove selection', exact=True).click()
+        confirm_removal(page)
         absent(b); ready()
-        cases.append('Context menu removes a wall immediately without confirmation')
+        cases.append('Context menu removes a wall once confirmed')
         remaining = {wall['id'] for wall in walls()}
         def many(count):
             rows = [{'kind': 'door' if i%3 == 0 else 'wall',
@@ -105,11 +106,11 @@ def check_browser(base, seed, output, executable, db_snapshot):
         expect(page.locator('.wall-workspace [data-wall-selected=true]')).to_have_count(785)
         start = len(deletes)
         page.keyboard.press('Delete')
+        confirm_removal(page)
         expect(page.locator('.wall-workspace [data-wall-id]')).to_have_count(len(remaining)); ready()
         assert {wall['id'] for wall in walls()} == remaining
         assert sorted(map(len, deletes[start:])) == [285,500],deletes[start:]
         assert set(sum(deletes[start:], [])) == set(ids)
-        expect(page.locator('[data-window-key="scene-selection-delete"]')).to_have_count(0)
         cases.append('Marquee Delete removes 785 mixed walls/doors in bounded batches and preserves unselected walls')
         ids = many(605)
         page.keyboard.press('Control+a')
@@ -117,11 +118,12 @@ def check_browser(base, seed, output, executable, db_snapshot):
         start = len(deletes)
         page.mouse.click(**screen(32,310), button='right')
         page.get_by_role('menu', name='Wall actions').get_by_role('button', name='Remove selection', exact=True).click()
+        confirm_removal(page)
         expect(page.locator('.wall-workspace [data-wall-id]')).to_have_count(0); ready()
         assert walls() == []
         assert set(sum(deletes[start:], [])) == set(ids)|remaining
         assert all(len(batch)<=500 for batch in deletes[start:])
-        cases.append('Ctrl+A and context Remove selection delete all selected walls/doors without a confirmation')
+        cases.append('Ctrl+A and context Remove selection delete all selected walls/doors once confirmed')
         page.keyboard.press('w')
         page.locator('[data-preset=normal]').click()
         page.mouse.click(**screen(60,100))

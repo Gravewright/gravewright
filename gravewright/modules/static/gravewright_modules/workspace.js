@@ -204,6 +204,15 @@ if (table) {
   let state, packages = [], timer, fetching = false, again = false, activationError = "";
   // The revision being started, and whether an event closed what was running or starting.
   let starting, invalidated = false;
+  /** The page is rendered with one release of the table's system; an update replaces it. */
+  function showSystemRelease({ modules }) {
+    const pkg = activeSystemPackage(packages, table.dataset.systemId, modules);
+    if (!pkg) return;
+    for (const [selector, value] of [['[data-table-system-name]', pkg.name], ['[data-table-system-version]', pkg.version]]) {
+      const shown = document.querySelector(selector);
+      if (shown && shown.textContent !== value) shown.textContent = value;
+    }
+  }
   const report = (error) => {
     if (error?.code === "stale_context" || scope.signal.aborted) return;
     if (error?.status === 401 || error?.code === "authentication_required") {
@@ -247,6 +256,7 @@ if (table) {
       if (scope.signal.aborted) return;
       // Keep package controls available even when a package fails to start.
       render(next);
+      showSystemRelease(next);
       if (force || invalidated || next.moduleSetRevision !== state?.moduleSetRevision) {
         invalidated = false;
         starting = next.moduleSetRevision;

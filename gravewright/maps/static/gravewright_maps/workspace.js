@@ -1,7 +1,7 @@
 import { openPermissions } from '/static/gravewright_table/permissions.js';
 import { detachWindow, restoreWindow } from '/static/gravewright_table/window-controls.js';
 import { mountModal } from '/static/gravewright_table/modal.js';
-import { mountFormTabs, modalText, openFormModal } from '/static/gravewright_table/form-modal.js';
+import { confirmRemoval, mountFormTabs, modalText, openFormModal } from '/static/gravewright_table/form-modal.js';
 import '/static/gravewright_table/realtime.js';
 import { initialContent, sceneRestored, afterContentReady } from '/static/gravewright_table/content-state.js';
 import { directoryView } from "./directory.js";
@@ -536,8 +536,13 @@ function context(event, items) {
     [sceneText.activate]: 'Broadcast',
     [sceneText.preload]: 'DownloadSimple',
     [labels.editScene]: "PencilSimple",
-    [sceneText.editBuilder]: "PencilSimple",
+    [sceneText.activateSelected]: "UserFocus",
+    [sceneText.exportUniversal]: "Export",
+    [sceneText.editBuilder]: "MapTrifold",
     [sceneText.addLayer]: "Stack",
+    [sceneText.moveLayer]: "ArrowElbowDownRight",
+    [sceneText.detachLayer]: "ArrowUpRight",
+    Permissions: "UsersThree",
     [labels.removeScene]: "Trash",
   };
   for (const [label, action, hook] of items) {
@@ -611,23 +616,12 @@ function context(event, items) {
     ) + "px";
   element.querySelector('button')?.focus({preventScroll: true});
 }
-function deleteFolder(folder, source) {
-  const el = clone("folder-delete"),
-    r = source.getBoundingClientRect();
-  el.style.left = Math.max(8, Math.min(innerWidth - 228, r.right - 220)) + "px";
-  el.style.top = Math.max(8, Math.min(innerHeight - 165, r.top + 5)) + "px";
-  const b = el.querySelectorAll("button");
-  for (const [i, recursive] of [false, true].entries())
-    b[i].onclick = async () => {
-      try {
-        await command("folder-delete", { folderId: folder.id, recursive });
-        el.remove();
-      } catch (e) {
-        error(e.message);
-      }
-    };
-  b[2].onclick = () => el.remove();
-  document.body.append(el);
+function deleteFolder(folder) {
+  confirmRemoval({ title: "Delete folder", name: folder.label, fields: [{
+    name: "contents", label: modalText("How do you want to remove it?"), options: [
+      { value: "", label: modalText("Folder only") }, { value: "all", label: modalText("Folder and all contents") },
+    ],
+  }], action: (form) => command("folder-delete", { folderId: folder.id, recursive: form.elements.contents.value === "all" }) });
 }
 function tree() {
   if (!panel) return;
@@ -686,7 +680,7 @@ function tree() {
           ...(depth < 2 ? [["Add subfolder", () => folderForm(f.id)]] : []),
           ["Edit folder", () => folderForm(f.parentId, f)],
           ["Permissions", () => openPermissions('scene-folders', f.id)],
-          ["Delete folder", () => deleteFolder(f, el)],
+          ["Delete folder", () => deleteFolder(f)],
         ]);
       draw(el.querySelector(".directory-tree"), f.id, depth + 1);
       host.append(el);
@@ -760,14 +754,9 @@ function tree() {
           ["Permissions", () => openPermissions('scenes', map.id)],
           [
             labels.removeScene,
-            (button) => {
-              if (!button.dataset.confirm) {
-                button.dataset.confirm = "true";
-                button.lastChild.textContent = labels.confirmRemoveScene;
-                return false;
-              }
-              return command("delete", { mapId: map.id });
-            },
+            () => void confirmRemoval({ title: "Remove scene", name: map.name,
+              text: "Remove this scene? The original map, tiles and chunks will be permanently deleted.",
+              action: () => command("delete", { mapId: map.id }) }),
           ],
         ]);
       el.onkeydown = event => {

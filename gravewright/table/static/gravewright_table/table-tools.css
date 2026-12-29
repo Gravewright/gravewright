@@ -827,6 +827,8 @@ body[data-game-layout="classic"] .game-panel[data-modal-id^="panel-settings-"] .
 .gw-compendiums__toolbar>input,.gw-compendiums select{box-sizing:border-box;width:100%;min-width:0;min-height:30px;padding:var(--space-1) var(--space-2);border:var(--size-1) solid var(--border);border-radius:var(--radius-sm);background-color:var(--surface-field, #10151b);color:var(--text);font:inherit;font-size:var(--text-sm)}
 .gw-compendiums select{padding-inline-end:var(--space-7)}
 .gw-compendiums__toolbar>input{flex:1;}
+.gw-compendiums :is(.gw-compendiums__create,.gw-compendiums__permissions,.gw-compendiums__import){display:inline-flex;align-items:center;justify-content:center;}
+.gw-compendiums :is(.gw-compendiums__create,.gw-compendiums__permissions,.gw-compendiums__import)>svg{width:16px;height:16px;}
 .gw-compendiums .gw-compendiums__create{flex:0 0 30px;min-height:30px;padding:var(--space-0);font-size:var(--text-md);}
 .gw-compendiums__filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-1)}
 .gw-compendiums__pack{position:relative;border-bottom:var(--size-1) solid var(--border);padding:var(--space-0)}
@@ -1125,6 +1127,6 @@ body[data-game-layout="classic"] .game-panel[data-modal-id^="panel-settings-"] .
 }
 /* Keep native directories in the game-panel stack, below the house menu. */
 [data-native-directory]{right:var(--size-16);top:var(--size-70);max-height:80vh;overflow:auto;}
-:is(body:has(#table-workspace),body.game-detached) .gw-frame .gw-frame__header button.gw-show-players{width:auto;min-width:max-content;height:auto;min-height:28px;padding:var(--space-1) var(--space-2);font-size:12px;white-space:nowrap;flex:0 0 auto}
+:is(body:has(#table-workspace),body.game-detached) .gw-frame .gw-frame__header button.gw-show-players{display:inline-flex;align-items:center;gap:var(--space-1);width:auto;min-width:max-content;height:auto;min-height:28px;padding:var(--space-1) var(--space-2);font-size:12px;white-space:nowrap;flex:0 0 auto}
 .gw-frame:has(.gw-show-players) .gw-frame__header{flex-wrap:wrap}
 .document-presentation.item-sheet{width:min(900px,calc(100vw - 32px));height:min(780px,calc(100dvh - 32px));overflow:auto}

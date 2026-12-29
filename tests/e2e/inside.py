@@ -227,6 +227,7 @@ def main():
                 rows = []
                 refresh_reference()
                 capture('player-empty')
+                page.get_by_role('button',name='Join campaign',exact=True).click()
                 page.get_by_placeholder('XXXX-XXXX',exact=True).fill(invitation)
                 page.get_by_role('button',name='Join a table',exact=True).click()
                 expect(page.get_by_role('heading',name='The Forgotten Keep')).to_be_visible()

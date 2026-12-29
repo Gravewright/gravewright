@@ -1,5 +1,5 @@
 import { mountModal } from '/static/gravewright_table/modal.js';
-import { openFormModal, modalText } from '/static/gravewright_table/form-modal.js';
+import { confirmRemoval, openFormModal, modalText } from '/static/gravewright_table/form-modal.js';
 import { mergePatch, getPath } from '/static/gravewright_web/vendor/datastar-1.0.3.js';
 import { detachWindow, restoreWindow } from '/static/gravewright_table/window-controls.js';
 import { richText, emptyDoc } from './editor.js';
@@ -7,6 +7,7 @@ import { writeReference, readReference } from '/static/gravewright_table/referen
 import { pdfView } from './pdf.js';
 import { renderType, typeLabels, typeIcons } from './types.js';
 import { openPresentation, presentationLabel } from './presentation.js';
+import { withIcon } from '/static/gravewright_table/ui-icons.js';
 import { openPermissions } from '/static/gravewright_table/permissions.js';
 import { initialContent, restoreContent } from '/static/gravewright_table/content-state.js';
 import { createTranslator } from '/static/gravewright_modules/i18n.js';
@@ -42,21 +43,17 @@ function context(event, items, cls = 'journal-context') {
     menu = doc.createElement('menu');
     menu.className = cls;
     Object.assign(menu.style, { left: Math.min(event.clientX, doc.defaultView.innerWidth - 233) + 'px', top: Math.min(event.clientY, doc.defaultView.innerHeight - items.length * 38) + 'px' });
-    for (const [label, fn] of items) {
+    for (const [label, fn, glyph] of items) {
         const b = doc.createElement('button');
         b.type = 'button';
         b.textContent = label;
+        withIcon(b, glyph);
         b.addEventListener('click', () => { dismiss(); void fn(); });
         menu.append(b);
     }
     doc.body.append(menu);
 }
 document.addEventListener('click', dismiss);
-function confirm(text, action) {
-    const el = openFormModal(modalText('Confirm deletion'), [], action, {key:'journal-confirm',submitLabel:modalText('Delete')});
-    const message = document.createElement('p'); message.textContent = text;
-    el.querySelector('[data-fields]').append(message);
-}
 function prompt(label, value, action) {
     return openFormModal(label, [{name:'value',label,value,required:true}], form => action(form.elements.value.value), {key:'journal-prompt'});
 }
@@ -161,7 +158,7 @@ function tree() {
             if (state.is_gm) {
                 toggle.draggable = true;
                 toggle.addEventListener('dragstart', e => e.dataTransfer.setData('application/x-gravewright-journal', JSON.stringify({ kind: 'folder', id: f.id })));
-                toggle.addEventListener('contextmenu', e => context(e, [['Create journal', () => create(f.id)], ['Create subfolder', () => folderForm(f.id)], ['Edit folder', () => folderForm('', f)], ['Permissions', () => openPermissions('journal-folders', f.id)], ['Delete folder', () => confirm('Delete this folder? Journals and subfolders will move to the parent folder.', () => commands('folder-delete', { folder_id: f.id }))]], 'gw-folder-menu'));
+                toggle.addEventListener('contextmenu', e => context(e, [['Create journal', () => create(f.id), 'Plus'], ['Create subfolder', () => folderForm(f.id), 'FolderPlus'], ['Edit folder', () => folderForm('', f), 'PencilSimple'], ['Permissions', () => openPermissions('journal-folders', f.id), 'UsersThree'], ['Delete folder', () => void confirmRemoval({ title: 'Delete folder', name: f.name, text: 'Delete this folder? Journals and subfolders will move to the parent folder.', action: () => commands('folder-delete', { folder_id: f.id }) }), 'Trash']], 'gw-folder-menu'));
             }
             draw(el.querySelector('.directory-tree'), f.id);
             host.append(el);
@@ -173,7 +170,7 @@ function tree() {
             el.querySelector(':scope > svg').replaceWith(icon(typeIcons[j.type]));
             show(el.querySelector('.directory-entry__grip'), state.is_gm);
             el.addEventListener('click', () => open(j.id));
-            el.addEventListener('contextmenu', e => context(e, [['Open document', () => open(j.id)], ...(state.is_gm ? [[presentationLabel(), () => windows.has(j.id) ? windows.get(j.id).present() : present(j)], ['Permissions', () => windows.has(j.id) ? windows.get(j.id).permissions() : openPermissions('journals', j.id)], ['Delete journal', () => confirm('Delete this journal?', () => commands('delete', { journal_id: j.id }))]] : [])], 'gw-folder-menu'));
+            el.addEventListener('contextmenu', e => context(e, [['Open document', () => open(j.id), 'BookOpenText'], ...(state.is_gm ? [[presentationLabel(), () => windows.has(j.id) ? windows.get(j.id).present() : present(j), 'Eye'], ['Permissions', () => windows.has(j.id) ? windows.get(j.id).permissions() : openPermissions('journals', j.id), 'UsersThree'], ['Delete journal', () => void confirmRemoval({ title: 'Delete journal', name: j.title, text: 'Delete this journal?', action: () => commands('delete', { journal_id: j.id }) }), 'Trash']] : [])], 'gw-folder-menu'));
             if (state.is_gm) {
                 el.draggable = true;
                 el.addEventListener('dragstart', e => {
@@ -660,21 +657,22 @@ class JournalWindow {
         const siblings = chapterRows(this.chapters).filter(row => row.parentId === chapter.parentId), index = siblings.findIndex(row => row.id === chapter.id);
         const move = direction => { this.draft.chapters = reorderChapter(this.chapters, chapter.id, direction); this.touch(); this.renderIndex(); };
         context(event, [
-            ...(this.pages.length < 64 ? [[t('New page in this chapter'), () => this.add('text', chapter.id)]] : []),
-            ...(canParentChapter(this.chapters, null, chapter.id) ? [[t('New subchapter'), () => this.chapterForm(null, chapter.id)]] : []),
-            [t('Edit chapter'), () => this.chapterForm(chapter)],
-            ...(index > 0 ? [[t('Move chapter up'), () => move(-1)]] : []),
-            ...(index < siblings.length - 1 ? [[t('Move chapter down'), () => move(1)]] : []),
+            ...(this.pages.length < 64 ? [[t('New page in this chapter'), () => this.add('text', chapter.id), 'Plus']] : []),
+            ...(canParentChapter(this.chapters, null, chapter.id) ? [[t('New subchapter'), () => this.chapterForm(null, chapter.id), 'FolderPlus']] : []),
+            [t('Edit chapter'), () => this.chapterForm(chapter), 'PencilSimple'],
+            ...(index > 0 ? [[t('Move chapter up'), () => move(-1), 'ArrowUp']] : []),
+            ...(index < siblings.length - 1 ? [[t('Move chapter down'), () => move(1), 'ArrowDown']] : []),
             ...(!this.pages.some(page => page.chapterId === chapter.id && page.can_edit === false) ? [[t('Delete chapter'), () => {
-                const modal = openFormModal(t('Delete chapter'), [], () => {
+                const modal = confirmRemoval({ title: t('Delete chapter'), name: chapter.name, submitLabel: t('Delete chapter'), owner: this.el,
+                    text: t('Pages will remain without a chapter. Subchapters will move to the parent chapter.'), action: () => {
                     if (!this.editing || !this.draft.can_edit || !this.el.isConnected) throw Error(t('You cannot edit this journal.'));
                     const next = structureResult(() => deleteChapter(this.chapters, this.pages, chapter.id)); this.draft.chapters = next.chapters; this.draft.editable_sections = next.pages;
                     if (this.selected?.chapterId === chapter.id) this.selected = chapter.parentId ? { chapterId: chapter.parentId } : 'opening';
                     this.closedChapters.delete(chapter.id); this.touch(); this.renderIndex(); this.renderPage();
-                }, { key: 'journal-chapter-delete', submitLabel: t('Delete chapter') });
-                modal.dataset.journalChapterDelete = chapter.id;
-                const note = document.createElement('p'); note.textContent = t('Pages will remain without a chapter. Subchapters will move to the parent chapter.'); modal.querySelector('[data-fields]').append(note); this.structureModal(modal);
-            }]] : []),
+                } });
+                if (!modal) return;
+                modal.dataset.journalChapterDelete = chapter.id; this.structureModal(modal);
+            }, 'Trash']] : []),
         ]);
         menu?.querySelector('button')?.focus();
     }
@@ -704,14 +702,17 @@ class JournalWindow {
         this.renderPage();
     }
     pageMenu(e, p) {
-        context(e, [...(this.isGM ? [...(p.audience !== 'gm' ? [[presentationLabel(), () => this.present(p)]] : []), ['Permissions', () => this.permissions(p)]] : []), ['Rename page', () => prompt('Name', p.title, value => { p.title = value; this.touch(); this.renderIndex(); this.renderPage(); })], [t('Move to chapter'), () => this.movePageForm(p)], ...(this.isGM ? [[p.audience === 'gm' ? 'Make public' : 'GM only', () => { p.audience = p.audience === 'gm' ? 'public' : 'gm'; this.touch(); this.renderIndex(); }]] : []), ['Remove page', () => {
+        context(e, [...(this.isGM ? [...(p.audience !== 'gm' ? [[presentationLabel(), () => this.present(p), 'Eye']] : []), ['Permissions', () => this.permissions(p), 'UsersThree']] : []), ['Rename page', () => prompt('Name', p.title, value => { p.title = value; this.touch(); this.renderIndex(); this.renderPage(); }), 'PencilSimple'], [t('Move to chapter'), () => this.movePageForm(p), 'ArrowRight'], ...(this.isGM ? [[p.audience === 'gm' ? 'Make public' : 'GM only', () => { p.audience = p.audience === 'gm' ? 'public' : 'gm'; this.touch(); this.renderIndex(); }, p.audience === 'gm' ? 'Eye' : 'EyeSlash']] : []), ['Remove page', () => {
+            const modal = confirmRemoval({ title: 'Remove page', name: p.title, submitLabel: 'Remove', owner: this.el, action: () => {
                     this.draft.editable_sections = this.pages.filter(row => row.id !== p.id);
                     if (this.selected === p.id)
                         this.selected = this.pages[0]?.id || 'opening';
                     this.touch();
                     this.renderIndex();
                     this.renderPage();
-                }]]);
+            } });
+            if (modal) this.structureModal(modal);
+        }, 'Trash']]);
     }
     async present(page) {
         if (!await this.flush()) return;
@@ -762,7 +763,7 @@ class JournalWindow {
             this.renderPage();
         });
         const presentButton=this.$('[data-action=present]');
-        presentButton.textContent=presentationLabel();presentButton.title=presentationLabel();
+        presentButton.textContent=presentationLabel();withIcon(presentButton,'Eye');presentButton.title=presentationLabel();
         presentButton.setAttribute('aria-label',presentationLabel());presentButton.classList.add('gw-show-players');
         this.el.addEventListener('click', async (e) => {
             if (e.target.closest('[data-action=present]')) { await this.present(); return; }

@@ -1,5 +1,5 @@
 import { gravewright } from '/static/gravewright_modules/frontend-api.js';
-import { openFormModal, modalText } from '/static/gravewright_table/form-modal.js';
+import { confirmRemoval, openFormModal, modalText } from '/static/gravewright_table/form-modal.js';
 import { STOCK_TYPE, droppedStock } from './model.js';
 
 /** Merchants and chests standing on the current map. They keep their size in grid cells at every zoom. */
@@ -30,6 +30,8 @@ export function stockPins(surface, board, map, gm, api) {
   }
   const open = pin => window.gravewrightStocks?.open(pin.kind, pin.stockId);
   const remove = pin => command('delete', { id: pin.id, version: pin.version });
+  const ask = (pin, options) => confirmRemoval({ title: 'Remove from map', name: pin.label, submitLabel: 'Remove',
+    action: async () => { await remove(rows.get(pin.id) ?? pin); options?.close(); } });
 
   function edit(pin) {
     const table = gravewright.forTable(tableId), flags = [...(pin.kind === 'chest' ? [['shown', 'Visible while closed']] : []), ['open', 'Open to players']];
@@ -50,11 +52,7 @@ export function stockPins(surface, board, map, gm, api) {
     const away = document.createElement('button'), options = modal;
     for (const check of modal.querySelectorAll('[type=checkbox]')) check.parentElement.prepend(check);
     away.type = 'button'; away.dataset.removeMarker = ''; away.textContent = modalText('Remove from map');
-    away.onclick = async () => {
-      away.disabled = true;
-      try { await remove(pin); options.close(); }
-      catch (error) { const alert = options.querySelector('[role=alert]'); alert.textContent = modalText(error.message); alert.hidden = false; away.disabled = false; }
-    };
+    away.onclick = () => ask(pin, options);
     options.querySelector('footer').prepend(away);
   }
 
@@ -93,9 +91,7 @@ export function stockPins(surface, board, map, gm, api) {
     button.addEventListener('keydown', event => {
       if (event.altKey || event.ctrlKey || event.metaKey || !['Delete', 'Backspace'].includes(event.key)) return;
       event.preventDefault(); event.stopPropagation();
-      if (event.repeat || moving || button.getAttribute('aria-busy')) return;
-      button.setAttribute('aria-busy', 'true');
-      void remove(now()).catch(fail).finally(() => button.removeAttribute('aria-busy'));
+      if (!event.repeat && !moving) ask(now());
     });
     return button;
   }

@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
+from removals import confirm_removal
 
 ROOT = Path(__file__).resolve().parents[2]
 SEED = json.loads((ROOT / 'data/permissions-review-seed.json').read_text())
@@ -183,10 +184,12 @@ with sync_playwright() as playwright:
     journal.locator('[data-action=close]').click()
     shared_pin.focus()
     gm.keyboard.press('Delete')
+    confirm_removal(gm)
     expect(player.locator('.journal-map-pin')).to_have_count(0)
     expect(gm.locator('.journal-map-pin')).to_have_count(2)
     gm.locator('.journal-map-pin[aria-label="Second public page"]').focus()
     gm.keyboard.press('Backspace')
+    confirm_removal(gm)
     expect(gm.locator('.journal-map-pin')).to_have_count(1)
     assert errors == [], errors
     context.close(); player_context.close(); browser.close()

@@ -3,8 +3,6 @@ body[data-interface-mode=classic] { --classic-sidebar-width:320px; --classic-rai
 body[data-classic-collapsed] { --classic-side-space:0px; }
 body[data-interface-mode=classic] #table-workspace { --game-dock-height:0px!important; }
 body[data-interface-mode=classic] .game-table__stage { inset:var(--game-menubar-height) var(--classic-side-space) 0 0; }
-/* The side dock keeps its rounded frame within the table's compact theme. */
-body[data-interface-mode=classic] .game-table .game-dock { --radius-md:8px; --radius-lg:12px; }
 body[data-interface-mode=classic] .game-table .game-dock { inset:calc(50% + var(--game-menubar-height) / 2) auto auto 0; width:var(--classic-rail-width); padding:var(--space-2) var(--space-1); transform:translateY(-50%); border:1px solid var(--border); border-left:0; border-radius:0 var(--radius-lg) var(--radius-lg) 0; background:var(--surface-field); box-shadow:var(--shadow-sm),var(--ring-top-highlight); backdrop-filter:none; align-items:center; pointer-events:none; }
 body[data-interface-mode=classic] .game-dock__row { flex-direction:column; flex-wrap:nowrap; align-items:center; width:100%; }
 body[data-interface-mode=classic] .game-dock [data-shortcut-layer] { flex-direction:column; gap:var(--space-half); flex-wrap:nowrap; max-height:calc(100dvh - 100px); overflow-y:auto; overflow-x:hidden; pointer-events:auto; }

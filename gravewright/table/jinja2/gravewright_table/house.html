@@ -31,10 +31,10 @@
       </section>{% endif %}
     </div>
     <section id="house-system" role="tabpanel" aria-labelledby="house-tab-system" class="house-menu__system" data-table-system data-show="$_houseSection==='system'" style="display:none">
-      <div class="house-menu__system-heading">{{ icon('BookOpen') }}<div><h2 translate="no">{{ table_system.title or tr('No system selected') }}</h2><p class="house-menu__system-status">{{ icon('Lock') }}{{ tr('Read-only') }}</p></div></div>
+      <div class="house-menu__system-heading">{{ icon('BookOpen') }}<div><h2 translate="no" data-table-system-name>{{ table_system.title or tr('No system selected') }}</h2><p class="house-menu__system-status">{{ icon('Lock') }}{{ tr('Read-only') }}</p></div></div>
       <dl class="house-menu__system-facts">
         {% if table_system.id %}<div><dt>{{ tr('Identifier') }}</dt><dd translate="no">{{ table_system.id }}</dd></div>{% endif %}
-        {% if table_system.version %}<div><dt>{{ tr('Version') }}</dt><dd translate="no">{{ table_system.version }}</dd></div>{% endif %}
+        {% if table_system.version %}<div><dt>{{ tr('Version') }}</dt><dd translate="no" data-table-system-version>{{ table_system.version }}</dd></div>{% endif %}
         <div><dt>{{ tr('Status') }}</dt><dd>{{ tr('Available') if table_system.available else tr('Unavailable') }}</dd></div>
       </dl>
       <div data-system-customization hidden></div>

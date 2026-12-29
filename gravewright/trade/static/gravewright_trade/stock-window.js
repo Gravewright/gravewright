@@ -2,7 +2,7 @@ import { gravewright } from '/static/gravewright_modules/frontend-api.js';
 import { createTranslator } from '/static/gravewright_modules/i18n.js';
 import { registerEscapeClose } from '/static/gravewright_web/escape.js';
 import { restoreWindow } from '/static/gravewright_table/window-controls.js';
-import { openFormModal } from '/static/gravewright_table/form-modal.js';
+import { confirmRemoval, openFormModal } from '/static/gravewright_table/form-modal.js';
 import { pickImage } from './image-picker.js';
 import { arrange, createTrader } from './trader.js';
 import { createLooter, splitButton } from './looter.js';
@@ -30,10 +30,10 @@ export function stockWindow({ kinds, opener, key: windowKey, glyph: symbol, text
     return element;
   };
   const icon = name => document.querySelector('#trade-icons').content.querySelector(`[data-icon="${name}"]`).firstElementChild.cloneNode(true);
-  const button = (label, work, { glyph, className = 'trade-button' } = {}) => {
+  const button = (label, work, { glyph, lead, className = 'trade-button' } = {}) => {
     const element = node('button', className); element.type = 'button';
     if (glyph) { element.append(icon(glyph)); element.title = label; element.setAttribute('aria-label', label); }
-    else element.textContent = label;
+    else { element.textContent = label; if (lead) element.prepend(icon(lead)); }
     element.addEventListener('click', () => Promise.resolve().then(work).catch(report));
     return element;
   };
@@ -150,7 +150,7 @@ export function stockWindow({ kinds, opener, key: windowKey, glyph: symbol, text
     const bar = node('div', 'trade-toolbar');
     bar.append(button(t(text.create), () => openFormModal(t(text.create), [{ name: 'name', label: t('Name'), required: true }],
       async form => { const result = await save('create', () => ({ kind, name: form.elements.name.value })); shown = result.id; render(); },
-      { key: `trade:create:${kind}` })));
+      { key: `trade:create:${kind}` }), { lead: 'add' }));
     return bar;
   }
 
@@ -197,7 +197,7 @@ export function stockWindow({ kinds, opener, key: windowKey, glyph: symbol, text
     shop.query = input('search', { placeholder: t('Search items'), 'aria-label': t('Search items') }); shop.query.oninput = () => gm ? paintShop() : shop.visitor.repaint();
     bar.append(shop.query);
     if (gm) {
-      shop.add = button(t('Add items'), () => { adding = !adding; paintShop(); if (adding) shop.picker.querySelector('input').focus(); });
+      shop.add = button(t('Add items'), () => { adding = !adding; paintShop(); if (adding) shop.picker.querySelector('input').focus(); }, { lead: 'add' });
       bar.append(shop.add);
       if (placeable(stock)) bar.append(button(t('Place on map'), () => {
         const request = { id, placed: false };
@@ -206,10 +206,9 @@ export function stockWindow({ kinds, opener, key: windowKey, glyph: symbol, text
         report();
       }, { glyph: 'place', className: 'trade-icon' }));
       bar.append(button(t(text.remove), () => {
-        const modal = openFormModal(t(text.remove), [], async () => {
+        confirmRemoval({ title: t(text.remove), name: title(now()), owner: bar, action: async () => {
           await save('delete', () => ({ id, version: now().version })); shown = null; render();
-        }, { key: 'trade:delete', submitLabel: t('Delete') });
-        modal.querySelector('[data-fields]').append(authored(node('p', '', title(now()))));
+        } });
       }, { glyph: 'delete', className: 'trade-icon' }));
       shop.picker = buildPicker(id);
     }
@@ -288,7 +287,8 @@ export function stockWindow({ kinds, opener, key: windowKey, glyph: symbol, text
     const hide = button(t('Hide from players'), () => changeEntry(shop.id, entryId, { hidden: !now().hidden }), { glyph: 'shown', className: 'trade-icon' });
     const fields = price ? [price, quantity] : [quantity];
     controls.push(...fields); row.append(...fields, hide,
-      button(t('Remove'), () => changeEntry(shop.id, entryId, {}, 'removeEntry'), { glyph: 'delete', className: 'trade-icon' }));
+      button(t('Remove'), () => void confirmRemoval({ title: t('Remove entry'), name: now().name, submitLabel: 'Remove', owner: row,
+        action: () => changeEntry(shop.id, entryId, {}, 'removeEntry') }), { glyph: 'delete', className: 'trade-icon' }));
     row._hide = hide;
     row._paint = entry => {
       name.textContent = entry.name; name.disabled = !entry.itemId; type.textContent = typeName(entry.type);
@@ -353,8 +353,8 @@ export function stockWindow({ kinds, opener, key: windowKey, glyph: symbol, text
     if (panel) { restoreWindow(panel); panel.focus(); render(); return; }
     panel = node('section', 'gw-window trade-window'); panel.dataset.movable = ''; panel.dataset.windowKey = windowKey; panel.tabIndex = -1;
     panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-labelledby', `${windowKey}-title`);
-    const header = node('header', 'gw-window__titlebar'), title = node('strong', '', t(text.title)), controls = node('div', 'gw-window__controls');
-    header.dataset.moveHandle = ''; title.id = `${windowKey}-title`;
+    const header = node('header', 'gw-window__titlebar'), title = node('strong'), controls = node('div', 'gw-window__controls');
+    header.dataset.moveHandle = ''; title.id = `${windowKey}-title`; title.append(icon(symbol), t(text.title));
     const exit = node('button', 'gw-window__control', '×'); exit.type = 'button'; exit.dataset.close = ''; exit.setAttribute('aria-label', t('Close')); exit.onclick = close;
     controls.append(exit); header.append(title, controls);
     const body = node('div', 'gw-window__body trade-window__body'), view = node('div', 'trade-window__view'), error = node('p', 'trade-error'), note = node('p', 'trade-note');
@@ -385,7 +385,7 @@ export function stockWindow({ kinds, opener, key: windowKey, glyph: symbol, text
     if (detail.module === 'trade') receive(detail.unavailable ? { stocks: [], types: [] } : detail.state);
   }, { signal });
   if (!gm) window.addEventListener('gravewright:stock-pins', () => void refresh().catch(report), { signal });
-  translator.onChange(() => { if (parts) { parts.shop = undefined; panel.querySelector(`#${windowKey}-title`).textContent = t(text.title); render(); } });
+  translator.onChange(() => { if (parts) { parts.shop = undefined; panel.querySelector(`#${windowKey}-title`).lastChild.textContent = t(text.title); render(); } });
   const dispose = () => { scope.abort(); close(); toggle.hidden = true; };
   window.addEventListener('gravewright:access-revoked', dispose, { once: true });
   window.addEventListener('pagehide', dispose, { once: true });

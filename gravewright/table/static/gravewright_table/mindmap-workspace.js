@@ -2,6 +2,7 @@ import { gravewright } from '/static/gravewright_modules/frontend-api.js';
 import { createTranslator } from '/static/gravewright_modules/i18n.js';
 import { afterContentReady } from './content-state.js';
 import { mountModal } from './modal.js';
+import { withIcon } from './ui-icons.js';
 import { mountMindmaps } from './mindmaps.js';
 
 // The server sends this projection again whenever a commit may change it, including the
@@ -38,7 +39,7 @@ if (toggle && workspace.dataset.management !== 'true') {
     if (panel?.isConnected) { panel.focus(); return; }
     const modal = document.createElement('section'); modal.className = 'table-modal-window mindmap-directory'; modal.dataset.mindmapDirectory = '';
     const header = document.createElement('header'), title = document.createElement('strong'), close = document.createElement('button');
-    title.textContent = t('Mind maps'); title.id = `mindmaps-directory-${crypto.randomUUID()}`; modal.setAttribute('aria-labelledby', title.id);
+    title.textContent = t('Mind maps'); withIcon(title, 'Graph'); title.id = `mindmaps-directory-${crypto.randomUUID()}`; modal.setAttribute('aria-labelledby', title.id);
     close.type = 'button'; close.textContent = '×'; close.setAttribute('aria-label', t('Close')); close.onclick = () => modal.close();
     const alert = document.createElement('p'); alert.className = 'mindmaps__error'; alert.setAttribute('role', 'alert'); alert.hidden = true;
     header.append(title, close); modal.append(header, alert, host); panel = modal;
