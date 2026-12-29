@@ -370,6 +370,7 @@ def layer_state(scene, who):
         "cards": [],
         "markers": [],
         "journalPins": [],
+        "stockPins": [],
         "spatialSounds": [],
         "vision": __import__("gravewright.tokens.services", fromlist=["vision"]).vision(
             scene, who
@@ -400,7 +401,11 @@ def layer_state(scene, who):
             **(env.fog if env else {}),
         },
     }
+    stocks = []
     for obj in scene.elements.all():
+        if obj.kind == "stockPins":
+            stocks.append(obj)
+            continue
         # Audible sources reach players through the audio state, which knows the listener.
         if obj.kind == "spatialSounds" and who.role != "gm":
             continue
@@ -435,6 +440,8 @@ def layer_state(scene, who):
     result['drawings'] = {'version': drawing_version, 'rows': visible_drawings(deepcopy(drawing_rows), who)}
     from .journal_pins import visible as visible_pins
     result['journalPins'] = visible_pins(result['journalPins'], who)
+    from gravewright.trade.pins import visible as visible_stocks
+    result['stockPins'] = visible_stocks(scene, who, stocks)
     result['capabilities'] = {
         'dynamicLighting': settings.DYNAMIC_LIGHTING_ENABLED,
         'fogExpectedVersion': settings.FOG_REQUIRE_EXPECTED_VERSION,
@@ -483,6 +490,9 @@ def apply(scene, who, area, action, p):
     if area == 'journalPins':
         from .journal_pins import apply as pins
         return pins(scene, who, env, action, p)
+    if area == 'stockPins':
+        from gravewright.trade.pins import apply as stock_pins
+        return stock_pins(scene, who, env, action, p)
     if area == "zones":
         from .zones import apply as zones
         result=zones(scene,who,action,p)

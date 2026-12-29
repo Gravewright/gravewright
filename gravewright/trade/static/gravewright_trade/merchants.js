@@ -6,7 +6,7 @@ import { openFormModal } from '/static/gravewright_table/form-modal.js';
 import { afterContentReady } from '/static/gravewright_table/content-state.js';
 import { pickImage } from './image-picker.js';
 import { arrange, createTrader } from './trader.js';
-import { DROP_TYPES, droppedSource, formatAmount, fromAmount, itemSources, normalized, search, toAmount, toQuantity } from './model.js';
+import { DROP_TYPES, STOCK_TYPE, droppedSource, formatAmount, fromAmount, itemSources, normalized, search, toAmount, toQuantity } from './model.js';
 
 const root = document.querySelector('#table-workspace'), toggle = root?.querySelector('[data-merchants-open]');
 if (toggle) {
@@ -113,10 +113,18 @@ if (toggle) {
     else frame.append(icon('merchant'));
     return frame;
   }
+  /** The GM drags a merchant from the window to the map. */
+  function draggable(element, id) {
+    if (!gm) return;
+    element.draggable = true;
+    element.addEventListener('dragstart', event => {
+      event.dataTransfer.setData(STOCK_TYPE, JSON.stringify({ tableId: root.dataset.tableId, id })); event.dataTransfer.effectAllowed = 'copy';
+    });
+  }
   function renderList() {
     const list = node('div', 'trade-merchants');
     for (const stock of stocks) {
-      const card = node('button', 'trade-merchant'); card.type = 'button'; card.dataset.merchantId = stock.id;
+      const card = node('button', 'trade-merchant'); card.type = 'button'; card.dataset.merchantId = stock.id; draggable(card, stock.id);
       card.append(portrait(stock, 'trade-merchant__image'), authored(node('strong', '', stock.name)));
       if (gm) card.append(node('small', stock.open ? 'is-open' : '', t(stock.open ? 'Open' : 'Closed')));
       card.addEventListener('click', () => { shown = stock.id; report(); render(); });
@@ -144,7 +152,7 @@ if (toggle) {
     const about = node('div', 'trade-shop__about');
     shop.portrait = gm ? button(t('Change image'), () => pickImage(api, now().assetId, assetId => change(id, { assetId })), { className: 'trade-shop__portrait' })
       : node('span', 'trade-shop__portrait');
-    if (gm) shop.portrait.setAttribute('aria-label', t('Change image'));
+    if (gm) { shop.portrait.setAttribute('aria-label', t('Change image')); draggable(shop.portrait, id); }
     if (gm) {
       const name = keep(field(authored(input('text', { maxlength: 120, 'aria-label': t('Name') })), value => value.trim() || undefined,
         value => change(id, { name: value }), () => now().name));
@@ -172,7 +180,12 @@ if (toggle) {
     bar.append(shop.query);
     if (gm) {
       shop.add = button(t('Add items'), () => { adding = !adding; paintShop(); if (adding) shop.picker.querySelector('input').focus(); });
-      bar.append(shop.add, button(t('Delete merchant'), () => {
+      bar.append(shop.add, button(t('Place on map'), () => {
+        const request = { id, placed: false };
+        window.dispatchEvent(new CustomEvent('gravewright:place-stock', { detail: request }));
+        if (!request.placed) throw Error('No map is open.');
+        report();
+      }, { glyph: 'place', className: 'trade-icon' }), button(t('Delete merchant'), () => {
         const modal = openFormModal(t('Delete merchant'), [], async () => {
           await save('delete', () => ({ id, version: now().version })); shown = null; render();
         }, { key: 'trade:delete', submitLabel: t('Delete') });
@@ -281,8 +294,11 @@ if (toggle) {
     unregisterEscape(); panel.dispatchEvent(new Event('close')); panel.remove(); panel = parts = undefined; adding = false; sources = undefined;
     toggle.setAttribute('aria-expanded', 'false');
   }
-  function open(id) {
-    if (id) shown = id;
+  async function open(id) {
+    // A merchant that has just come into view may not be in the list yet.
+    if (id && !stocks.some(row => row.id === id)) await refresh().catch(() => {});
+    if (signal.aborted) return;
+    if (id) { if (shown !== id) adding = false; shown = id; }
     if (panel) { restoreWindow(panel); panel.focus(); render(); return; }
     panel = node('section', 'gw-window trade-window'); panel.dataset.movable = ''; panel.dataset.windowKey = 'merchants'; panel.tabIndex = -1;
     panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-labelledby', 'merchants-title');
@@ -308,10 +324,11 @@ if (toggle) {
 
   const subscribe = () => window.gravewrightRealtime?.subscribeModule('trade', null);
   toggle.hidden = !gm;
-  toggle.addEventListener('click', () => { if (panel) close(); else open(); }, { signal });
+  toggle.addEventListener('click', () => { if (panel) close(); else void open(); }, { signal });
   window.addEventListener('gravewright:resources', ({ detail }) => {
     if (detail.module === 'trade') receive(detail.unavailable ? { stocks: [], types: [] } : detail.state);
   }, { signal });
+  if (!gm) window.addEventListener('gravewright:stock-pins', () => void refresh().catch(report), { signal });
   window.addEventListener('gravewright:connected', subscribe, { signal });
   translator.onChange(() => { if (parts) { parts.shop = undefined; panel.querySelector('#merchants-title').textContent = t('Merchants'); render(); } });
   const dispose = () => { scope.abort(); close(); toggle.hidden = true; };

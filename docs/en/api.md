@@ -311,6 +311,13 @@ returns `conflict`. `actorId` is optional in `buy` without trade rules. The merc
 
 Subscribe with `trade.changed`.
 
+Merchants on a map are the `stockPins` of `maps.layers()`: `{id, stockId, x, y, size, label,
+image}`, with `size` in grid cells, and for the GM also `version`, `open` and `covered`. The GM
+changes them with `maps.updateObjects({area: "stockPins", action, data})`: `create` takes `{stockId, x,
+y, size?}`, `update` takes `{id, version}` with any of `x`, `y` and `size`, and `delete` takes
+`{id, version}`. For players, `state()`, `goods`, `buy` and `sell` leave out a placed merchant
+that they do not see.
+
 ### Progress clocks
 
 The `clocks` domain serves the same persistent records in the table and campaign

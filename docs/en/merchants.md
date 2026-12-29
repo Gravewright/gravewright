@@ -35,6 +35,22 @@ Deleting the item leaves a copy with the merchant. Compendium entries are copied
 they are added. When a system has editions, a merchant shows the items of the
 selected edition and keeps the others for when it is selected again.
 
+## Put it on a map
+
+Drag a merchant from the window, by its card or its image, to the map. **Place on map**, the
+pin in the shop's bar, puts it in the middle of the view. A merchant can have several places.
+
+- **Double click**, or Enter with the keyboard, opens the shop.
+- The GM drags it to move it. A right click has the size in cells, **Open to players** and
+  **Remove from map**; Delete also removes it. The merchant itself stays.
+- The GM sees a closed merchant in gray with a dashed border, and one that players cannot see
+  because of the fog or unexplored cells with reduced opacity.
+
+Players reach a merchant that has a place only where they see it: on the map they are in,
+open, and outside the fog, unexplored cells and total darkness. Elsewhere, the merchant is
+not in **Panels** either, and trades with it are refused. Distance does not matter. A
+merchant without a place is reached from anywhere.
+
 ## Buy and sell
 
 A player opens the merchant and uses **Buy** or **Sell**. With more than one character,
@@ -61,7 +77,7 @@ GMs. An unlinked token's own sheet cannot trade; the character can.
 
 ## What players receive
 
-The server sends a player only open merchants: name, description, image, money,
+The server sends a player only open merchants within reach: name, description, image, money,
 the percentage paid and the items on display. It never sends closed merchants,
 hidden items, how many are hidden, image file names or the items' own data. A player
 can open an item's sheet from the shop only with permission to read that item.
@@ -72,4 +88,5 @@ Streamers see the same as players.
 The `trade` domain of the [public API](api.md#merchants) reads and changes the same
 records. Campaign exports, snapshots and clones include merchants, and clone options
 can omit them with `trade: false`. This feature adds the `gravewright_trade`
-migration `0001_stocks`.
+migration `0001_stocks`. Places on maps are scene objects of kind `stockPins`, and need no
+migration.

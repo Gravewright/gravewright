@@ -35,6 +35,22 @@ entrada. Excluir o item deixa uma cópia com o mercador. Entradas de compêndio 
 copiadas ao serem adicionadas. Quando o sistema tem edições, o mercador mostra os
 itens da edição selecionada e guarda os outros para quando ela voltar.
 
+## Colocar no mapa
+
+Arraste um mercador da janela, pelo cartão ou pela imagem, para o mapa. **Colocar no mapa**, o
+alfinete na barra da loja, o põe no meio da tela. Um mercador pode ter vários lugares.
+
+- **Dois cliques**, ou Enter no teclado, abrem a loja.
+- O mestre o arrasta para mover. O clique direito tem o tamanho em células, **Aberto aos
+  jogadores** e **Remover do mapa**; Delete também remove. O mercador continua existindo.
+- O mestre vê um mercador fechado em cinza, com borda tracejada, e com opacidade reduzida
+  aquele que os jogadores não veem por causa da névoa ou de células não exploradas.
+
+O jogador só alcança um mercador que tem lugar onde o vê: no mapa em que está, aberto, e fora
+da névoa, das células não exploradas e da escuridão total. Fora disso, o mercador também não
+aparece em **Painéis**, e trocas com ele são recusadas. A distância não importa. Um mercador
+sem lugar é alcançado de qualquer ponto.
+
 ## Comprar e vender
 
 O jogador abre o mercador e usa **Comprar** ou **Vender**. Quem tem mais de um personagem
@@ -62,7 +78,7 @@ personagem, sim.
 
 ## O que os jogadores recebem
 
-O servidor envia ao jogador somente mercadores abertos: nome, descrição, imagem,
+O servidor envia ao jogador somente mercadores abertos e ao alcance: nome, descrição, imagem,
 dinheiro, porcentagem paga e os itens à mostra. Nunca envia mercadores fechados,
 itens escondidos, quantos estão escondidos, nomes de arquivos de imagem ou os dados
 dos itens. O jogador só abre a ficha de um item pela loja se tiver permissão para ler
@@ -73,4 +89,5 @@ aquele item. Streamers veem o mesmo que os jogadores.
 O domínio `trade` da [API pública](api.md#mercadores) lê e altera os mesmos registros.
 Exportações, snapshots e clones de campanha incluem os mercadores, e as opções de
 clone podem omiti-los com `trade: false`. O recurso adiciona a migração `0001_stocks`
-de `gravewright_trade`.
+de `gravewright_trade`. Os lugares nos mapas são objetos de cena do tipo `stockPins` e não
+exigem migração.

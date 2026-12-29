@@ -389,6 +389,12 @@ def _cell(scene):
     return geometry(scene)[0]
 
 
+def standing(scene, row):
+    """The square a placed merchant stands on."""
+    half = _cell(scene) * row["size"] / 2
+    return _rectangle(row["x"], row["y"], half * 2, half * 2, 0)
+
+
 def shows_object(scene, who, obj):
     """Whether the fog leaves this stored object in the member's scene."""
     fog = over(scene, who)
@@ -401,6 +407,8 @@ def shows_object(scene, who, obj):
         return bool(data.get("src")) and (fog.scenery if picture(data) else fog).shape(placement(data))
     if obj.kind == "zones":
         return fog.shape(zone(data["geometry"]))
+    if obj.kind == "stockPins":
+        return fog.shape(standing(scene, data))
     return fog.point(data["x"], data["y"])
 
 

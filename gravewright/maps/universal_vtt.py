@@ -599,8 +599,8 @@ def export_map(campaign_id, user_id, scene_id):
         notes = []
         if any(data.data.get("blueprint") for data in rows):
             notes.append("UVTT does not include behaviors, variables, timers or scene automation.")
-        if scene.tokens.exists() or any(row.kind in ("cards", "markers", "journalPins", "zones") for row in rows):
-            notes.append("UVTT does not include tokens, regions, cards, markers or journal permissions.")
+        if scene.tokens.exists() or any(row.kind in ("cards", "markers", "journalPins", "stockPins", "zones") for row in rows):
+            notes.append("UVTT does not include tokens, regions, cards, markers, merchants or journal permissions.")
         env = SceneState.objects.filter(scene=scene).first()
         if any(row.kind in ("particles", "shaders", "spatialSounds") for row in rows) or scene.soundscape_id:
             notes.append("UVTT does not include particles, shaders or audio.")

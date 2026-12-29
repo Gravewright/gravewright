@@ -14,7 +14,7 @@ from gravewright.maps.objects import boolean
 from gravewright.maps.services import MapError, title
 from gravewright.table.domain import document, identifier, version
 
-from . import sheets
+from . import pins, sheets
 from .models import Stock, StockEntry
 
 MAX_STOCKS = 200
@@ -105,7 +105,8 @@ def state(who, scene_id=None):
     from gravewright.items.services import types
     rows = Stock.objects.filter(campaign_id=who.campaign_id)
     if who.role != 'gm':
-        rows = rows.filter(open=True)
+        away = pins.out_of_reach(who)
+        rows = [row for row in rows.filter(open=True) if str(row.pk) not in away]
     rows = list(rows)
     if not rows:
         return {'stocks': [], 'types': [], 'sheets': None, 'isGM': who.role == 'gm'}
@@ -122,12 +123,14 @@ def state(who, scene_id=None):
 
 def shows_asset(member, asset_id):
     """Whether an open merchant shows this image to the campaign's members."""
-    return Stock.objects.filter(campaign_id=member.campaign_id, open=True, image_id=asset_id).exists()
+    shown = Stock.objects.filter(campaign_id=member.campaign_id, open=True, image_id=asset_id).values_list('pk', flat=True)
+    found = {str(pk) for pk in shown}
+    return bool(found and found - pins.out_of_reach(member))
 
 
 def get(value, who):
     row = Stock.objects.filter(pk=identifier(value), campaign_id=who.campaign_id).first()
-    if row is None or (who.role != 'gm' and not row.open):
+    if row is None or who.role != 'gm' and not (row.open and str(row.pk) not in pins.out_of_reach(who)):
         raise MapError(_NOT_FOUND, 'not_found')
     return row
 
@@ -399,6 +402,11 @@ def goods(who, stock_id, actor_id):
                       for item in _goods(who, stock, rule, row.data)]}
 
 
+def _board(stock):
+    """Tell the boards too when the merchant stands on a map."""
+    return {'board': True} if str(stock.pk) in pins.placed(stock.campaign_id) else {}
+
+
 def command(who, action, payload):
     """Apply one already serialized domain command, without bypassing its receipt."""
     if action in ('buy', 'sell'):
@@ -425,11 +433,13 @@ def command(who, action, payload):
         _assign(row, payload, who)
         row.version += 1
         row.save()
-        return {'id': str(row.pk), 'version': row.version}
+        return {'id': str(row.pk), 'version': row.version, **_board(row)}
     if action == 'delete':
         version(row, payload)
+        result = {'id': str(row.pk), **_board(row)}
+        pins.rows(who.campaign_id).filter(data__stockId=str(row.pk)).delete()
         row.delete()
-        return {'id': payload['id']}
+        return result
     if action == 'entry-add':
         found = _documents(who, payload.get('sources'))
         if row.entries.count() + len(found) > MAX_ENTRIES:
@@ -461,6 +471,9 @@ def command(who, action, payload):
 def validate_record(record):
     """Apply the limits above to one untrusted archive record."""
     fields = record['fields']
+    if record['model'] == 'gravewright_maps.sceneobject':
+        pins.validate_archived(fields.get('data') or {})
+        return
     if type(fields.get('version')) is not int or not 1 <= fields['version'] < 2 ** 31:
         raise MapError(_INVALID)
     if record['model'] == 'gravewright_trade.stock':

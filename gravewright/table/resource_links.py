@@ -68,7 +68,8 @@ _PAGE = re.compile(r"[^\x00-\x1f\x7f]{1,40}\Z")
 _INTEGER = re.compile(r"[1-9][0-9]{0,18}\Z")
 _OBJECT_LABELS = {"walls": "Walls", "lights": "Lights", "particles": "Particles",
                   "images": "Images", "shaders": "Shaders", "markers": "Markers",
-                  "journalPins": "Journal pins", "spatialSounds": "Spatial sounds", "zones": "Zones"}
+                  "journalPins": "Journal pins", "spatialSounds": "Spatial sounds", "zones": "Zones",
+                  "stockPins": "Merchants"}
 
 
 def _uuid(value):
@@ -312,7 +313,7 @@ class Resolver:
         if self.who.role != "gm":
             from gravewright.audio.services import spatial_state
             projected["spatialSounds"] = spatial_state(target, self.who)
-        for kind in ("walls", "lights", "particles", "images", "shaders", "markers", "journalPins", "spatialSounds", "zones"):
+        for kind in ("walls", "lights", "particles", "images", "shaders", "markers", "journalPins", "stockPins", "spatialSounds", "zones"):
             for row in projected.get(kind, []):
                 self._add("scene-object", row["id"], row.get("name") or row.get("label"),
                           scene_id=identifier, fallback=_OBJECT_LABELS[kind], description_key=_OBJECT_LABELS[kind])

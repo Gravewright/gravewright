@@ -103,6 +103,8 @@ def refreshes(campaign_id, resource, action, result):
     elif resource == 'maps':
         if action == 'objects':
             names = {'maps.layers', 'resources:audio'}
+            if 'stockPin' in result:
+                names.add('resources:trade')  # A placed merchant is reached only where it is seen.
         elif action == 'hexes':
             # Only the GM is told (deliver_hexes); the scene list shows which map holds which.
             names = {'maps.hexes', 'maps'} if result.get('layers') else {'maps.hexes'}
@@ -114,6 +116,8 @@ def refreshes(campaign_id, resource, action, result):
             names = {'maps', 'chat.history'}
             if action in ('delete', 'folder-delete') or result.get('layers'):
                 names.add('maps.hexes')
+            if action in ('delete', 'folder-delete') and trades(campaign_id):
+                names.add('resources:trade')  # Its merchants are placed nowhere again.
             if action == 'update':
                 names |= {'maps.layers', 'resources:audio'}
     elif resource == 'journals':
@@ -125,6 +129,8 @@ def refreshes(campaign_id, resource, action, result):
             names |= {'maps.layers', 'resources:audio'}
     elif resource in ('clocks', 'clues', 'mindmaps', 'trade'):
         names = {f'resources:{resource}'}
+        if result.get('board'):
+            names.add('maps.layers')  # The merchant stands on a map.
     elif resource == 'compendiums' and action == 'import':
         # An import can merge a whole content archive: refresh everything it may touch.
         names = {f'resources:{name}' for name in SHARED_RESOURCES}
@@ -136,6 +142,9 @@ def refreshes(campaign_id, resource, action, result):
     elif resource == 'library':
         # A deleted image leaves the merchants that showed it.
         names = {'resources:trade'} if action == 'delete' and trades(campaign_id) else set()
+        from gravewright.trade.pins import placed
+        if names and placed(campaign_id):
+            names.add('maps.layers')
     elif resource in SHARED_RESOURCES:
         # Measured with test_dispatch_dependencies: each resource changes its own
         # projection; cards on the scene, combat and the soundscape also appear in

@@ -318,6 +318,13 @@ mercador paga `price × quantity × rate / 100`, arredondado para baixo até um 
 
 Assine com `trade.changed`.
 
+Os mercadores em um mapa são os `stockPins` de `maps.layers()`: `{id, stockId, x, y, size,
+label, image}`, com `size` em células da grade, e para o mestre também `version`, `open` e
+`covered`. O mestre os altera com `maps.updateObjects({area: "stockPins", action, data})`: `create`
+recebe `{stockId, x, y, size?}`, `update` recebe `{id, version}` com qualquer um de `x`, `y` e
+`size`, e `delete` recebe `{id, version}`. Para jogadores, `state()`, `goods`, `buy` e `sell`
+deixam de fora um mercador com lugar que eles não veem.
+
 ### Relógios de progresso
 
 O domínio `clocks` fornece os mesmos registros persistentes na mesa e no gestor

@@ -1,5 +1,6 @@
 import { createTools } from "./tools.js";
 import { journalPins } from './journal-pins.js';
+import { stockPins } from '/static/gravewright_trade/map-pins.js';
 import { exploredNames } from './hexcrawl/labels.js';
 import { hexWorkspace } from './hexcrawl/workspace.js';
 import { travelWorkspace } from './hexcrawl/travel.js';
@@ -93,7 +94,7 @@ export function createLayers(surface, board, map, gm, initial) {
     menu,
     confirm,
     painting = false,
-    lighting, extra, pins, hexes, travel;
+    lighting, extra, pins, stocks, hexes, travel;
   const walls = node("svg", { class: "wall-workspace" }),
     doors = node("svg", { class: "door-controls" });
   surface.append(doors, walls);
@@ -126,6 +127,7 @@ export function createLayers(surface, board, map, gm, initial) {
     lighting?.update(state);
     extra?.update(state);
     pins?.update(state);
+    stocks?.update(state);
     hexes?.update(state.exploration, state.travel);
     travel?.update(state.travel, state.exploration);
     paint();
@@ -577,6 +579,8 @@ export function createLayers(surface, board, map, gm, initial) {
   });
   pins = journalPins(surface, board, map, gm, {command, read});
   pins.update(state);
+  stocks = stockPins(surface, board, map, gm, {command, read});
+  stocks.update(state);
   hexes = gm ? hexWorkspace(surface, board, map) : exploredNames(surface, board, map);
   hexes.update(state.exploration, state.travel);
   travel = travelWorkspace(surface, board, map, gm);
@@ -589,6 +593,7 @@ export function createLayers(surface, board, map, gm, initial) {
     setMap(next) {
       Object.assign(map, next);
       extra?.setMap(next);
+      stocks?.setMap();
       hexes?.setMap();
       travel?.setMap();
       controller.update({
@@ -606,6 +611,7 @@ export function createLayers(surface, board, map, gm, initial) {
       window.removeEventListener('gravewright:selection-edit',editSelection);
       extra?.destroy();
       pins?.destroy();
+      stocks?.destroy();
       hexes?.destroy();
       travel?.destroy();
       lighting?.destroy();

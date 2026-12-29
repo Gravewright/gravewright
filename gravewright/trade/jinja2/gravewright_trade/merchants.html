@@ -1,3 +1,3 @@
 <link rel="stylesheet" href="{{ static('gravewright_trade/trade.css') }}">
-<template id="trade-icons">{% for name, glyph in [('merchant','Storefront'),('money','Coins'),('back','ArrowLeft'),('add','Plus'),('delete','Trash'),('shown','Eye'),('hidden','EyeSlash')] %}<span data-icon="{{ name }}">{{ icon(glyph) }}</span>{% endfor %}</template>
+<template id="trade-icons">{% for name, glyph in [('merchant','Storefront'),('money','Coins'),('back','ArrowLeft'),('add','Plus'),('delete','Trash'),('shown','Eye'),('hidden','EyeSlash'),('place','MapPin')] %}<span data-icon="{{ name }}">{{ icon(glyph) }}</span>{% endfor %}</template>
 <script type="module" src="{{ static('gravewright_trade/merchants.js') }}"></script>

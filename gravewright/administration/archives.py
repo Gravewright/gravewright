@@ -348,7 +348,8 @@ def read_archive(raw):
                 validate_archived_clue(record['fields'])
             if record['model'].startswith(('gravewright_maps.hex', 'gravewright_maps.exploration', 'gravewright_maps.travel')):
                 validate_archived_hexes(record)
-            if record['model'] in GROUPS['trade']:
+            if (record['model'] in GROUPS['trade']
+                    or record['model'] == 'gravewright_maps.sceneobject' and record['fields'].get('kind') == 'stockPins'):
                 validate_archived_trade(record)
             mindmap_archives.validate_record(record)
             journal_archives.validate_record(record)

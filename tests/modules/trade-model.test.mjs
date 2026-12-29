@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const source = readFileSync(new URL('../../gravewright/trade/static/gravewright_trade/model.js', import.meta.url), 'utf8');
-const { droppedSource, formatAmount, fromAmount, itemSources, offer, search, toAmount, toCount, toQuantity, traders } =
+const { STOCK_TYPE, droppedSource, droppedStock, formatAmount, fromAmount, itemSources, offer, search, toAmount, toCount, toQuantity, traders } =
   await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
 
 test('amounts are whole hundredths in both directions', () => {
@@ -60,4 +60,10 @@ test('a drop is accepted only from this table and only for items', () => {
   assert.deepEqual(droppedSource(transfer({ [entry]: { campaign: 't', packId: 'p', id: 'r', kind: 'item' } }), 't'), { packId: 'p', id: 'r' });
   assert.equal(droppedSource(transfer({ [entry]: { campaign: 't', packId: 'p', id: 'n', kind: 'actor' } }), 't'), null);
   assert.equal(droppedSource(transfer({}), 't'), null);
+});
+
+test('a merchant is placed only by a drag from its own table', () => {
+  const transfer = value => ({ getData: type => type === STOCK_TYPE ? value : '' });
+  assert.equal(droppedStock(transfer(JSON.stringify({ tableId: 't', id: 'm' })), 't'), 'm');
+  for (const value of ['', 'x', 'null', JSON.stringify({ tableId: 'other', id: 'm' }), JSON.stringify({ tableId: 't', id: 5 })]) assert.equal(droppedStock(transfer(value), 't'), null, value);
 });

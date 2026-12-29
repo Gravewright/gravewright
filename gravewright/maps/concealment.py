@@ -7,7 +7,7 @@ the party did not explore are covered in both (``exploration.py``).
 In total darkness the board paints black whatever a member's sources do not uncover,
 and nothing painted black leaves the server:
 
-* images, cards, zones and other people's drawings need part of their footprint in
+* images, cards, zones, merchants and other people's drawings need part of their footprint in
   sight;
 * a light, a particle emitter or a shader needs part of the area it reaches, up to the
   walls, in sight: the glow of a lamp shows although the lamp does not;
@@ -296,6 +296,8 @@ def shows_object(scene, who, obj):
             return _image(area, data)
         if obj.kind == "zones":
             return area.meets(fog.zone(data["geometry"]))
+        if obj.kind == "stockPins":
+            return area.meets(fog.standing(scene, data))
         if obj.kind in ("lights", "particles", "shaders"):
             return _lit(scene, area, obj.kind, data, visibility.walls(scene))
         return True

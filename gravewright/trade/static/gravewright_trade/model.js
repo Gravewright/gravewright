@@ -69,3 +69,12 @@ export function droppedSource(transfer, tableId) {
   return null;
 }
 export const DROP_TYPES = ['application/x-gravewright-item', 'application/x-gravewright-compendium'];
+
+export const STOCK_TYPE = 'application/x-gravewright-stock';
+/** The merchant named by a drag from this table's own merchant window. */
+export function droppedStock(transfer, tableId) {
+  try {
+    const value = JSON.parse(transfer.getData(STOCK_TYPE));
+    return value?.tableId === tableId && typeof value.id === 'string' ? value.id : null;
+  } catch { return null; }
+}
