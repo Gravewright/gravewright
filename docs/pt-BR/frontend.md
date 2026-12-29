@@ -29,6 +29,7 @@ Os diretórios de compêndios usam rolagem contínua dentro das pastas e coleç�
 | `gravewright/web/static/gravewright_web/css/` | Variáveis visuais, estilos base e componentes |
 | `gravewright/web/static/gravewright_web/inside/` | Controladores/estilos de contas, campanhas e administração |
 | `gravewright/web/static/gravewright_web/windows.js` | Janelas móveis e redimensionáveis |
+| `gravewright/web/static/gravewright_web/plain-http.js` | `crypto.randomUUID`, `crypto.subtle.digest` SHA-256 e `navigator.clipboard.writeText` para páginas abertas por HTTP fora do localhost, onde o navegador os remove; carregado antes de qualquer outro script, inclusive para os pacotes |
 | `gravewright/web/static/gravewright_web/resource-cache.js` | Cópias no IndexedDB de projeções da mesa em cache; `signed-out.js` as apaga na página de entrada |
 | `gravewright/table/static/gravewright_table/realtime.js` | Socket, assinaturas, fragmentos autenticados e eventos |
 | `gravewright/modules/static/gravewright_modules/` | API pública de navegador, runtime de módulos, transporte e ciclo de vida |

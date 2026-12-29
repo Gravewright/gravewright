@@ -124,6 +124,11 @@ the disposable Map Builder fixture and accepts `--output` and
 `dock-preferences-model.test.mjs` also checks malformed preferences, unavailable
 entries, new controls and profile/campaign storage keys.
 
+`tests/e2e/plain_http.py` opens a table over plain HTTP at a name other than
+localhost, as on a local network or a VPN, and checks the character sheet, a roll
+and copying text. The browser resolves the name itself; the system's hosts file
+is not changed. It accepts `--browser-executable`.
+
 `tests/e2e/drawing_text.py` exercises Mini Paint direct map typing, double-click
 editing, multiline text, formatting, cancellation, drawing tools, selection,
 copy/paste, undo/redo and clear confirmation. It checks persistence across reload,

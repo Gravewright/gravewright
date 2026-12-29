@@ -127,6 +127,11 @@ de saída novo. O teste `dock-preferences-model.test.mjs`, junto ao código,
 também cobre preferências malformadas, entradas indisponíveis, controles novos
 e chaves de armazenamento por perfil/campanha.
 
+`tests/e2e/plain_http.py` abre uma mesa por HTTP em um nome diferente de
+localhost, como em uma rede local ou VPN, e verifica a ficha de personagem, uma
+rolagem e a cópia de texto. O próprio navegador resolve o nome; o arquivo hosts
+do sistema não é alterado. Aceita `--browser-executable`.
+
 `tests/e2e/drawing_text.py` exercita o Mini Paint: escrita direta no mapa,
 edição com clique duplo, múltiplas linhas, formatação, cancelamento, ferramentas,
 seleção, copiar/colar, desfazer/refazer e confirmação de limpeza. Verifica a

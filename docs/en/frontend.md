@@ -29,6 +29,7 @@ Useful areas to inspect:
 | `gravewright/web/static/gravewright_web/css/` | Design tokens, base styles and component classes |
 | `gravewright/web/static/gravewright_web/inside/` | Inside account/campaign/admin controllers and styles |
 | `gravewright/web/static/gravewright_web/windows.js` | Movable/resizable window behavior |
+| `gravewright/web/static/gravewright_web/plain-http.js` | `crypto.randomUUID`, SHA-256 `crypto.subtle.digest` and `navigator.clipboard.writeText` for pages opened over plain HTTP outside localhost, where browsers remove them; loaded before every other script, also for packages |
 | `gravewright/web/static/gravewright_web/resource-cache.js` | IndexedDB copies of cached table projections; `signed-out.js` deletes them from the sign-in page |
 | `gravewright/table/static/gravewright_table/realtime.js` | Socket connection, subscriptions, authenticated fragments and event dispatch |
 | `gravewright/modules/static/gravewright_modules/` | Public browser API, signed-module runtime, transport and lifecycle |
