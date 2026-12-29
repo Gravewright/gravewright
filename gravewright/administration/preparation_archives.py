@@ -96,6 +96,8 @@ def validate_record(record):
         _require(fields['status'] in ('planned', 'completed'))
         for name in ('notes', 'summary'):
             _text(fields[name], 8000)
+        # Copies made before summaries could be shared have no such field and stay private.
+        _require(type(fields.get('summary_public', False)) is bool)
         _checklist(fields['checklist'], 64)
         _checklist(fields['pending'], 32)
         seen = set()

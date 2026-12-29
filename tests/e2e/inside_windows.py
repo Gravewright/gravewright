@@ -82,6 +82,28 @@ def check(gm, player, data, output):
     same = {str(shape[name]) for name in ("preview", "invite", "invite-code", "remove", "join", "join-error")}
     assert len(same) == 1, shape
 
+    # A GM shares the finished session's summary; players get it, never the plan ahead.
+    gm.goto(f"{base}/campaigns/{data['campaign']}/manage")
+    expect(gm.locator('[data-manager-ready="true"]')).to_be_attached(timeout=30_000)
+    gm.locator('[data-manager-section="sessions"]').click()
+    gm.locator('[data-manager-view="sessions"]').get_by_text("The sunken gate").first.click()
+    editor = gm.locator("[data-session-editor]")
+    share = editor.get_by_role("checkbox", name="Show to players")
+    expect(share).not_to_be_checked()
+    share.check()
+    share.scroll_into_view_if_needed()
+    gm.screenshot(path=str(output / "inside-share.png"))
+    editor.get_by_role("button", name="Save changes").click()
+    expect(editor.get_by_role("button", name="Saved")).to_be_visible()
+    expect(share).to_be_checked()
+    gm.goto(f"{base}/inside")
+    player.goto(f"{base}/inside")
+    player.locator(".gw-campaign").first.get_by_role("button", name="Open", exact=True).click()
+    recap = window(player, "player-recap", "Table").locator(".gw-table-modal__recap")
+    expect(recap).to_contain_text("The tide came in.")
+    expect(recap.locator("section")).to_have_count(1)
+    assert "far shore" not in player.content()
+
     # Someone who just signed up starts without a table and joins with the code.
     context = gm.context.browser.new_context(viewport={"width": 1440, "height": 900})
     guest = context.new_page()

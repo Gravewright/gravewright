@@ -126,6 +126,8 @@ class SessionPlan(models.Model):
     checklist = models.JSONField(default=list)
     notes = models.TextField(max_length=8000, blank=True)
     summary = models.TextField(max_length=8000, blank=True)
+    # Players see the title, date and summary of a finished session only when a GM shares it.
+    summary_public = models.BooleanField(default=False)
     pending = models.JSONField(default=list)
     completed_at = models.DateTimeField(null=True, blank=True)
     revision = models.PositiveIntegerField(default=1)

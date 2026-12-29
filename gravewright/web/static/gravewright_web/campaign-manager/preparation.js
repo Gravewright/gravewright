@@ -371,6 +371,9 @@ export function mountPreparation(ctx) {
     if (completed) {
       const wrap = node('section', 'campaign-prep__block');
       wrap.append(node('h3', '', t('Session summary')), authored('p', plan.summary || '—', 'campaign-prep__summary'));
+      const shown = node('label', 'campaign-prep__toggle'), box = node('input'); box.type = 'checkbox'; box.name = 'summaryPublic'; box.checked = plan.summaryPublic;
+      box.addEventListener('change', () => { plan.summaryPublic = box.checked; if (!dirty) { dirty = true; refreshFooter(); } });
+      shown.append(box, node('span', '', t('Show to players'))); wrap.append(shown);
       if (plan.pending.length) {
         wrap.append(node('h3', '', t('Pending')));
         const list = node('ul', 'campaign-prep__list'); for (const row of plan.pending) list.append(authored('li', row.text)); wrap.append(list);
@@ -414,7 +417,7 @@ export function mountPreparation(ctx) {
     }, { key: 'manager-session-choice', submitLabel: t('Add') });
   }
   function payloadOf(plan) {
-    return { id: plan.id, revision: plan.revision, title: plan.title, scheduledFor: plan.scheduledFor || null, notes: plan.notes,
+    return { id: plan.id, revision: plan.revision, title: plan.title, scheduledFor: plan.scheduledFor || null, notes: plan.notes, summaryPublic: plan.summaryPublic,
       steps: plan.steps.map(({ id, kind: stepKind, refId, label, done }) => ({ id, kind: stepKind, refId, label: stepKind === 'note' ? label : '', done })),
       checklist: plan.checklist.map(({ id, text, done }) => ({ id, text, done })) };
   }
@@ -460,8 +463,10 @@ export function mountPreparation(ctx) {
     const remaining = [...plan.steps.filter(step => !step.done).map(step => step.title || step.label), ...plan.checklist.filter(row => !row.done).map(row => row.text)];
     const modal = openFormModal(t('Finish session'), [
       { name: 'summary', label: t('Session summary'), multiline: true },
+      { name: 'summaryPublic', label: t('Show to players'), type: 'checkbox', value: plan.summaryPublic },
       { name: 'pending', label: t('Pending (one per line)'), multiline: true, value: remaining.join('\n') },
     ], form => prepare('session-finish', { id: plan.id, revision: plan.revision, summary: form.elements.summary.value,
+      summaryPublic: form.elements.summaryPublic.checked,
       pending: form.elements.pending.value.split('\n').map(text => text.trim()).filter(Boolean).slice(0, 32).map(text => ({ text: text.slice(0, 240), done: false })) },
     'session-finish-' + plan.id), { key: 'manager-session-finish', submitLabel: t('Finish session') });
     modal.querySelector('[name=summary]').maxLength = 8000;

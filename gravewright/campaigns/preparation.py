@@ -156,7 +156,7 @@ def _session(row, names):
             'scheduledFor': row.scheduled_for.isoformat() if row.scheduled_for else None,
             'steps': [{**step, 'title': label(step['kind'], step['refId'], step['label']),
                        'missing': bool(step['refId']) and (step['kind'], step['refId']) not in names} for step in row.steps],
-            'checklist': row.checklist, 'notes': row.notes, 'summary': row.summary, 'pending': row.pending,
+            'checklist': row.checklist, 'notes': row.notes, 'summary': row.summary, 'summaryPublic': row.summary_public, 'pending': row.pending,
             'completedAt': row.completed_at.isoformat() if row.completed_at else None}
 
 
@@ -261,6 +261,8 @@ def _session_fields(row, p, campaign):
         row.checklist = _checklist(p['checklist'])
     if 'notes' in p:
         row.notes = _text(p['notes'], 8000, 'Private notes')
+    if 'summaryPublic' in p:
+        row.summary_public = _bool(p['summaryPublic'], 'Show to players')
 
 
 def _event_fields(row, p, campaign):
@@ -300,6 +302,7 @@ def _apply(campaign, who, action, p):
             _session_fields(row, p, campaign)
         elif action == 'session-finish':
             row.summary = _text(p.get('summary'), 8000, 'Session summary')
+            row.summary_public = _bool(p.get('summaryPublic', False), 'Show to players')
             row.pending = _checklist(p.get('pending', []), 32, 'pending entries')
             row.status, row.completed_at = SessionPlan.Status.COMPLETED, timezone.now()
         else:

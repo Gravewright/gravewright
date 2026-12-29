@@ -46,18 +46,26 @@ def _campaign_row(campaign, user):
     return row
 
 
-def _recap(campaign, row):
-    """Last and next session for the campaign's GMs; session plans are never sent to anyone else."""
-    if not row['can_manage']:
-        return None
+def _recap(campaign, user, row):
+    """Last session and, for GMs, the next one. Players get only a summary a GM chose to show them."""
     plans = SessionPlan.objects.filter(campaign=campaign)
-    last = plans.filter(status=SessionPlan.Status.COMPLETED).order_by('-completed_at', '-created_at').first()
-    following = plans.filter(status=SessionPlan.Status.PLANNED).order_by(F('scheduled_for').asc(nulls_last=True), 'created_at').first()
-    return {
-        'last': last and {'title': last.title, 'summary': last.summary,
-                          'date': (last.scheduled_for or (last.completed_at or last.created_at).date()).isoformat()},
-        'next': following and {'title': following.title, 'date': following.scheduled_for and following.scheduled_for.isoformat()},
-    }
+    finished = plans.filter(status=SessionPlan.Status.COMPLETED).order_by('-completed_at', '-created_at')
+    if not row['can_manage']:
+        if not any(member.user_id == user.pk and member.role == Membership.Role.PLAYER for member in campaign.memberships.all()):
+            return None
+        finished = finished.filter(summary_public=True)
+    last = finished.first()
+    if last is None and not row['can_manage']:
+        return None
+    recap = {'gm': row['can_manage'], 'next': None, 'last': last and {
+        'title': last.title, 'summary': last.summary,
+        'date': (last.scheduled_for or (last.completed_at or last.created_at).date()).isoformat()}}
+    if row['can_manage']:
+        following = plans.filter(status=SessionPlan.Status.PLANNED).order_by(
+            F('scheduled_for').asc(nulls_last=True), 'created_at').first()
+        recap['next'] = following and {
+            'title': following.title, 'date': following.scheduled_for and following.scheduled_for.isoformat()}
+    return recap
 
 
 def inside_response(request, *, section='campaigns', dialog='', campaign=None, form=None,
@@ -99,7 +107,7 @@ def inside_response(request, *, section='campaigns', dialog='', campaign=None, f
         'search': query, 'system_filter': system,
         'dialog': dialog, 'selected': selected, 'fields': fields,
         'error': error, 'notice': notice, 'temporary_code': temporary_code,
-        'recap': _recap(campaign, selected) if dialog == 'preview' else None,
+        'recap': _recap(campaign, request.user, selected) if dialog == 'preview' else None,
         'ping_color': UserPreference.objects.filter(user=request.user).values_list('ping_color', flat=True).first() or '#f2c679',
     }
     from .localization import template_context

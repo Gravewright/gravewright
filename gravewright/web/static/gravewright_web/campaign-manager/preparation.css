@@ -38,7 +38,7 @@
 .campaign-prep__badge--warn { border-color: color-mix(in srgb,var(--danger,#ed9999) 55%,transparent); color: var(--danger,#ed9999); }
 .campaign-prep__order { display: grid; gap: var(--space-2); }
 .campaign-prep__order-row { display: flex; align-items: center; gap: var(--space-2); }
-.campaign-prep__order-row label, .campaign-prep__choices label, .campaign-prep__objective, .campaign-prep__step label, .campaign-prep__checks label { display: flex; align-items: center; gap: var(--space-2); flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.campaign-prep__order-row label, .campaign-prep__choices label, .campaign-prep__objective, .campaign-prep__toggle, .campaign-prep__step label, .campaign-prep__checks label { display: flex; align-items: center; gap: var(--space-2); flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .campaign-prep__choices { display: grid; gap: var(--space-2); max-height: min(420px, 55dvh); overflow-y: auto; }
 
 /* Session planner */

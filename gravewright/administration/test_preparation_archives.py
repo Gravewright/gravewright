@@ -73,6 +73,25 @@ class PreparationArchiveTests(TestCase):
     def command(self, action, payload, campaign=None):
         return journals.command((campaign or self.campaign).pk, self.gm.pk, action, payload, uuid4())
 
+    def test_shared_summaries_survive_a_copy_and_older_copies_stay_private(self):
+        SessionPlan.objects.filter(campaign=self.campaign).update(summary_public=True)
+        raw = export_campaign(self.campaign)
+        self.assertTrue(SessionPlan.objects.get(campaign=import_campaign(raw, self.gm, 'Shared copy')).summary_public)
+
+        def without(payload):
+            for record in payload['records']:
+                if record['model'] == 'gravewright_campaigns.sessionplan':
+                    del record['fields']['summary_public']
+
+        def broken(payload):
+            for record in payload['records']:
+                if record['model'] == 'gravewright_campaigns.sessionplan':
+                    record['fields']['summary_public'] = 'yes'
+        older = import_campaign(self.rewrite_archive(raw, without), self.gm, 'Older copy')
+        self.assertFalse(SessionPlan.objects.get(campaign=older).summary_public)
+        with self.assertRaises(AuthError):
+            import_campaign(self.rewrite_archive(raw, broken), self.gm, 'Broken copy')
+
     def test_roundtrip_preserves_text_remaps_bindings_and_restores_trashed_files(self):
         raw = export_campaign(self.campaign)
         payload, _ = read_archive(raw)

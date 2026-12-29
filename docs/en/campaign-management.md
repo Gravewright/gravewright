@@ -4,8 +4,8 @@
 
 Choose **Open** on a campaign card, then **Manage campaign**, to prepare
 campaign content before entering the tabletop. The window also shows the
-summary of the last finished session and the next planned one, to campaign GMs
-only. The link opens
+summary of the last finished session and the next planned one. Players see only
+the last summary a GM marked **Show to players**, with its title and date. The link opens
 `/campaigns/<campaign-uuid>/manage` for the selected campaign.
 
 Access follows the current campaign membership. Every campaign GM can use it,
@@ -69,7 +69,7 @@ records the next time the page refreshes, which happens automatically every
 | --- | --- |
 | Overview dashboard | Pinned documents, the next planned session, pending work, sheet diagnostics and upcoming events. **Customize dashboard** shows, hides and reorders these panels for you |
 | Quests | Columns for each quest status. Drag a card to another column, or use **Move quest to** from the keyboard. Cards show assigned characters, objective progress (objectives can be checked off on the card) and prerequisites. A quest that is active before its prerequisites are completed shows a warning |
-| Session planner | An ordered sequence of scenes, encounters, quests, journals, characters, items, audio and notes, plus a checklist and private notes. **Finish session** records a summary and pending work; remaining steps and checklist entries are suggested as pending work. That pending work then appears on the dashboard |
+| Session planner | An ordered sequence of scenes, encounters, quests, journals, characters, items, audio and notes, plus a checklist and private notes. **Finish session** records a summary and pending work, and **Show to players** puts that summary in the players' campaign window (off by default; it can be changed later on the finished session); remaining steps and checklist entries are suggested as pending work. That pending work then appears on the dashboard |
 | Timeline | Events with an in-world date as free text, an optional calendar date, an "upcoming" flag and links to campaign documents. Events are listed in the order you set. The calendar view shows events and planned sessions that have a calendar date |
 | Connections | What a character, item, journal or scene links to, and where it is used: references in journal text, quest assignments and prerequisites, quest boards, scene pins, tokens, session plans and timeline links |
 | View as player | Choose a player to see the journals, pages, characters, items and scenes the server sends that player. Journals open in a read-only preview of the player's version, with GM-only blocks removed |

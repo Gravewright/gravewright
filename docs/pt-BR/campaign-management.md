@@ -4,7 +4,8 @@
 
 Escolha **Abrir** no cartão de uma campanha e depois **Gerenciar campanha** para
 preparar o conteúdo antes de entrar na mesa. A janela também mostra o resumo da
-última sessão encerrada e a próxima planejada, somente aos mestres da campanha.
+última sessão encerrada e a próxima planejada. Jogadores veem apenas o último
+resumo que um mestre marcou com **Mostrar aos jogadores**, com título e data.
 O link abre
 `/campaigns/<uuid-da-campanha>/manage` para a campanha selecionada.
 
@@ -73,7 +74,7 @@ atualização da página, que acontece automaticamente a cada 15 segundos.
 | --- | --- |
 | Painel da visão geral | Documentos fixados, a próxima sessão planejada, pendências, diagnóstico das fichas e eventos futuros. **Personalizar painel** mostra, oculta e reordena esses painéis para você |
 | Missões | Colunas para cada estado de missão. Arraste um cartão para outra coluna ou use **Mover missão para** pelo teclado. Os cartões mostram personagens responsáveis, o progresso dos objetivos (que podem ser marcados no próprio cartão) e pré-requisitos. Uma missão ativa antes de seus pré-requisitos serem concluídos mostra um aviso |
-| Planejador de sessões | Uma sequência ordenada de cenas, encontros, missões, diários, personagens, itens, áudio e notas, com checklist e notas privadas. **Encerrar sessão** registra um resumo e as pendências; etapas e itens do checklist ainda abertos são sugeridos como pendências. Essas pendências aparecem depois no painel |
+| Planejador de sessões | Uma sequência ordenada de cenas, encontros, missões, diários, personagens, itens, áudio e notas, com checklist e notas privadas. **Encerrar sessão** registra um resumo e as pendências, e **Mostrar aos jogadores** coloca esse resumo na janela da campanha dos jogadores (desligado por padrão; pode ser mudado depois na sessão encerrada); etapas e itens do checklist ainda abertos são sugeridos como pendências. Essas pendências aparecem depois no painel |
 | Cronologia | Eventos com uma data no mundo em texto livre, uma data opcional no calendário, a marcação "futuro" e vínculos com documentos da campanha. Os eventos aparecem na ordem que você definir. A visualização de calendário mostra os eventos e as sessões planejadas que têm data no calendário |
 | Conexões | O que um personagem, item, diário ou cena vincula e onde é usado: referências no texto de diários, responsáveis e pré-requisitos de missões, quadros de missões, marcadores de cena, tokens, planos de sessão e vínculos da cronologia |
 | Ver como jogador | Escolha um jogador para ver os diários, páginas, personagens, itens e cenas que o servidor envia a ele. Os diários abrem numa prévia somente leitura da versão do jogador, sem os blocos exclusivos do mestre |

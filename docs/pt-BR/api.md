@@ -627,8 +627,8 @@ seus valores atuais.
 
 | Ação | Payload |
 | --- | --- |
-| `session-create` / `session-update` | `{title, scheduledFor?, steps?, checklist?, notes?}`; atualizar também exige `{id, revision}` |
-| `session-finish` | `{id, revision, summary, pending?}`; pendências usam itens de checklist |
+| `session-create` / `session-update` | `{title, scheduledFor?, steps?, checklist?, notes?, summaryPublic?}`; atualizar também exige `{id, revision}` |
+| `session-finish` | `{id, revision, summary, summaryPublic?, pending?}`; pendências usam itens de checklist; `summaryPublic` (padrão `false`) mostra título, data e resumo aos jogadores |
 | `session-reopen` / `session-delete` | `{id, revision}` |
 | `event-create` / `event-update` | `{title, worldDate?, position?, date?, upcoming?, description?, links?}`; atualizar também exige `{id, revision}` |
 | `event-delete` | `{id, revision}` |

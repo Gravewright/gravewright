@@ -78,7 +78,7 @@ class ManagementEntryTests(TestCase):
             self.assertIn('Gerenciar campanha', preview)
             self.assertNotIn('>Manage campaign<', preview)
 
-    def test_recap_reaches_campaign_gms_only(self):
+    def test_recap_stays_with_campaign_gms_until_shared(self):
         SessionPlan.objects.create(campaign=self.campaign, title='Older session', status='completed', summary='OLD_SUMMARY',
                                    completed_at=timezone.now() - timedelta(days=9))
         SessionPlan.objects.create(campaign=self.campaign, title='The sunken gate', status='completed', summary='LAST_SUMMARY <b>',
@@ -97,6 +97,26 @@ class ManagementEntryTests(TestCase):
             preview = self.preview()
             for text in ('sunken gate', 'LAST_SUMMARY', 'far shore', 'gw-table-modal__recap'):
                 self.assertNotIn(text, preview)
+
+    def test_players_see_the_last_shared_summary_and_nothing_else(self):
+        SessionPlan.objects.create(campaign=self.campaign, title='Shared gate', status='completed', summary='SHARED_SUMMARY <b>',
+                                   summary_public=True, notes='PLAN_NOTES', pending=[{'id': 'a', 'text': 'PLAN_PENDING', 'done': False}],
+                                   completed_at=timezone.now() - timedelta(days=9))
+        SessionPlan.objects.create(campaign=self.campaign, title='Private storm', status='completed', summary='PRIVATE_SUMMARY',
+                                   completed_at=timezone.now())
+        SessionPlan.objects.create(campaign=self.campaign, title='Reopened plan', summary='REOPENED_SUMMARY', summary_public=True)
+        self.client.force_login(self.player)
+        preview = self.preview()
+        self.assertIn('Shared gate', preview)
+        self.assertIn('SHARED_SUMMARY &lt;b&gt;', preview)
+        for text in ('Private storm', 'PRIVATE_SUMMARY', 'PLAN_NOTES', 'PLAN_PENDING', 'Reopened plan', 'REOPENED_SUMMARY', 'Next session'):
+            self.assertNotIn(text, preview)
+        self.client.force_login(self.streamer)
+        self.assertNotIn('Shared gate', self.preview())
+        self.client.force_login(self.co_gm)
+        preview = self.preview()
+        self.assertIn('PRIVATE_SUMMARY', preview)
+        self.assertNotIn('SHARED_SUMMARY', preview)
 
     def test_recap_without_sessions(self):
         self.client.force_login(self.co_gm)

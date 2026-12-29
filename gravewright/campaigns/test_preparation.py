@@ -86,6 +86,18 @@ class PreparationTests(TestCase):
         self.assertIsNone(state['pending']['session'])
         self.assertEqual(finished['revision'], 2)
 
+    def test_summary_is_shown_to_players_only_when_a_gm_says_so(self):
+        created = self.prepare('session-create', {'title': 'Session one'})
+        self.prepare('session-finish', {'id': created['id'], 'revision': 1, 'summary': 'The ship escaped.'})
+        self.assertFalse(preparation.state(self.gm, self.campaign.pk)['sessions'][0]['summaryPublic'])
+        with self.assertRaises(preparation.PreparationError):
+            self.prepare('session-update', {'id': created['id'], 'revision': 2, 'summaryPublic': 'yes'})
+        self.prepare('session-update', {'id': created['id'], 'revision': 2, 'summaryPublic': True})
+        self.assertTrue(preparation.state(self.gm, self.campaign.pk)['sessions'][0]['summaryPublic'])
+        self.prepare('session-reopen', {'id': created['id'], 'revision': 3})
+        self.prepare('session-finish', {'id': created['id'], 'revision': 4, 'summary': 'A secret ending.'})
+        self.assertFalse(SessionPlan.objects.get(pk=created['id']).summary_public)
+
     def test_timeline_links_and_dashboard_pins_are_validated(self):
         quest = self.journal('create', {'title': 'Find the map', 'journal_type': 'quest'})['journal_id']
         self.prepare('event-create', {'title': 'Harbor fire', 'worldDate': '3rd of Frostfall', 'date': '2026-11-09',

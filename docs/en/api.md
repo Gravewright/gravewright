@@ -613,8 +613,8 @@ retain their current values.
 
 | Action | Payload |
 | --- | --- |
-| `session-create` / `session-update` | `{title, scheduledFor?, steps?, checklist?, notes?}`; update also requires `{id, revision}` |
-| `session-finish` | `{id, revision, summary, pending?}`; pending uses checklist entries |
+| `session-create` / `session-update` | `{title, scheduledFor?, steps?, checklist?, notes?, summaryPublic?}`; update also requires `{id, revision}` |
+| `session-finish` | `{id, revision, summary, summaryPublic?, pending?}`; pending uses checklist entries; `summaryPublic` (default `false`) shows the title, date and summary to players |
 | `session-reopen` / `session-delete` | `{id, revision}` |
 | `event-create` / `event-update` | `{title, worldDate?, position?, date?, upcoming?, description?, links?}`; update also requires `{id, revision}` |
 | `event-delete` | `{id, revision}` |
