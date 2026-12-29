@@ -13,8 +13,8 @@ verify and repair Gravewright. No terminal is required.
   Prepared installations reuse verified downloads; new dependencies still need
   a connection.
 
-Download the **Windows x64** package (`Gravewright-0.4.6-windows-x64.zip`) and its SHA-256 checksum from the
-[0.4.6 release](https://github.com/Gravewright/gravewright/releases/tag/v0.4.6).
+Download the **Windows x64** package (`Gravewright-0.5.0-windows-x64.zip`) and its SHA-256 checksum from the
+[0.5.0 release](https://github.com/Gravewright/gravewright/releases/tag/v0.5.0).
 Extract the complete folder with your file manager. Keep the application beside
 `manage.py`, `pyproject.toml` and the other included files. Python and Node are
 prepared automatically inside the installation.

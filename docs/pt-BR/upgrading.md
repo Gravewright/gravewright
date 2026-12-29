@@ -2,10 +2,10 @@
 
 [Documentação](../README.pt-BR.md) · [English](../en/upgrading.md)
 
-Este guia cobre a **Gravewright 0.4.6 — Alpha**. Usuários instalam e atualizam
+Este guia cobre a **Gravewright 0.5.0 — Alpha**. Usuários instalam e atualizam
 pelo aplicativo nativo e pelos pacotes completos de Windows, Linux ou macOS.
-O `Gravewright-0.4.6-django.zip` é payload interno de atualizações compatíveis,
-não um instalador público. Veja as [notas da release](../releases/0.4.6.md).
+O `Gravewright-0.5.0-django.zip` é payload interno de atualizações compatíveis,
+não um instalador público. Veja as [notas da release](../releases/0.5.0.md).
 
 ## Antes de atualizar
 
@@ -74,24 +74,33 @@ de instalação ou operação do aplicativo para jogar.
 
 ### Numeração e pacotes da mesma versão
 
-O identificador da release é **0.4.6**, depois da **0.4.5**. O atualizador compara
+O identificador da release é **0.5.0**, depois da **0.4.6**. O atualizador compara
 números de versão; a primeira transição do runtime antigo exige o pacote
 completo da plataforma descrito acima. O projeto continua em Alpha.
 APIs opcionais exigem verificação de capacidade. Notas
 históricas preservam seus identificadores.
 
 Uma instalação que informa a versão anterior numerada incorretamente como
-**3.0.1** considera a 0.4.6 uma versão inferior e não a recebe pela descoberta
+**3.0.1** considera a 0.5.0 uma versão inferior e não a recebe pela descoberta
 automática. Faça backup do código, banco e mídias correspondentes, depois siga
-a instalação manual com o pacote completo da 0.4.6 e seu checksum. Isso corrige
+a instalação manual com o pacote completo da 0.5.0 e seu checksum. Isso corrige
 a numeração da release; não tente fazer downgrade do banco apenas sobrepondo
 código antigo. Se precisar recuperar a instalação, restaure juntos código,
 banco e mídias correspondentes.
 
-Um host que já informa **0.4.6** não recebe uma reedição da 0.4.6 pela descoberta
+Um host que já informa **0.5.0** não recebe uma reedição da 0.5.0 pela descoberta
 de versões. Siga a atualização manual com o ZIP substituto e seu próprio
 checksum. Não faça downgrade de um banco apenas sobrepondo código antigo;
 recuperação exige código, banco e mídias correspondentes.
+
+## Atualização da 0.4.6 para a 0.5.0
+
+Faça backup da instalação e aplique a atualização compatível pelo aplicativo
+nativo ou pela Administração. Ela aplica migrações aditivas de mapas, campanhas e
+comércio; não há dependências novas. As cenas existentes continuam quadradas. A
+névoa manual já pintada passa a esconder dos jogadores tudo o que está sob ela.
+Atualize o Translator para a 0.2.0 para ter os textos novos em português e
+espanhol. Recarregue as abas da mesa depois de atualizar.
 
 ## Atualização da 0.4.5 para a 0.4.6
 
@@ -219,7 +228,7 @@ para as regras detalhadas de seleção.
 
 ## Verificação e recuperação
 
-Depois de iniciar, confira se a Administração informa **0.4.6**. Entre como mestre
+Depois de iniciar, confira se a Administração informa **0.5.0**. Entre como mestre
 e jogador em uma campanha sintética ou copiada. Verifique gestor e mesa, PDF
 mapeado, upload de mapa/importação Universal VTT, relógio e pista cujo conteúdo
 continua oculto até completar. Confira visibilidade de diários privados,

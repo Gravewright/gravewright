@@ -2,10 +2,10 @@
 
 [Documentation](../README.md) · [Português](../pt-BR/upgrading.md)
 
-This guide covers **Gravewright 0.4.6 — Alpha**. Users install and update through
+This guide covers **Gravewright 0.5.0 — Alpha**. Users install and update through
 the native application and complete Windows, Linux or macOS packages.
-`Gravewright-0.4.6-django.zip` is an internal payload for compatible managed
-updates, not a public installer. See the [release notes](../releases/0.4.6.md).
+`Gravewright-0.5.0-django.zip` is an internal payload for compatible managed
+updates, not a public installer. See the [release notes](../releases/0.5.0.md).
 
 ## Before upgrading
 
@@ -73,24 +73,33 @@ installation or operation workflow for playing.
 
 ### Numbering and same-version packages
 
-The release identifier is **0.4.6**, following **0.4.5**. The updater compares
+The release identifier is **0.5.0**, following **0.4.6**. The updater compares
 version numbers; the first transition from the old installer runtime requires
 the complete platform package described above. The project remains in Alpha.
 Optional APIs still need capability checks. Historical release
 notes retain their original identifiers.
 
 An installation reporting the earlier incorrectly numbered **3.0.1** considers
-0.4.6 a lower version and will not receive it through automatic discovery.
+0.5.0 a lower version and will not receive it through automatic discovery.
 Back up its matching source, database and media, then use the manual installation
-procedure with the complete 0.4.6 archive and matching checksum. This corrects
+procedure with the complete 0.5.0 archive and matching checksum. This corrects
 the release numbering; do not try to downgrade the database by swapping older
 code over it. If recovery is needed, restore matching source, database and media
 together.
 
-A host already reporting **0.4.6** will not receive a reissued 0.4.6 through
+A host already reporting **0.5.0** will not receive a reissued 0.5.0 through
 version discovery. Use the manual upgrade procedure with the replacement ZIP
 and its own checksum. Do not downgrade a database by swapping older source over
 it; recovery requires matching source, database and media.
+
+## Updating from 0.4.6 to 0.5.0
+
+Back up the installation and apply the compatible update through the native
+application or Administration. The update applies additive migrations for maps,
+campaigns and trade; there are no new dependencies. Existing scenes stay square.
+Manual fog already painted now hides everything under it from players. Update
+Translator to 0.2.0 for the new texts in Portuguese and Spanish. Reload table
+tabs after updating.
 
 ## Updating from 0.4.5 to 0.4.6
 
@@ -215,7 +224,7 @@ selection rules.
 
 ## Verification and recovery
 
-After startup, check that Administration reports **0.4.6**. Sign in as a GM and
+After startup, check that Administration reports **0.5.0**. Sign in as a GM and
 a player using a synthetic or copied campaign. Verify the campaign manager and
 table, a mapped PDF, map upload/Universal VTT import, a clock, and a clue whose
 content remains hidden until completion. Check private journal visibility,

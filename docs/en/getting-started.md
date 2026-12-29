@@ -2,17 +2,17 @@
 
 [Documentation](../README.md) · [Português](../pt-BR/getting-started.md)
 
-For local play, download the complete **0.4.6 platform ZIP** from the
-[release page](https://github.com/Gravewright/gravewright/releases/tag/v0.4.6)
+For local play, download the complete **0.5.0 platform ZIP** from the
+[release page](https://github.com/Gravewright/gravewright/releases/tag/v0.5.0)
 and verify its matching `.sha256` file. Extract it into a writable folder,
 keep the project files together, then open the [graphical launcher](launcher.md):
 
 | Platform | Package | Open |
 | --- | --- | --- |
-| Windows x64 | `Gravewright-0.4.6-windows-x64.zip` | `Gravewright.exe` |
-| Linux x86_64 | `Gravewright-0.4.6-linux-x86_64.zip` | `Gravewright.AppImage` |
-| macOS Apple Silicon | `Gravewright-0.4.6-macos-arm64.zip` | `Gravewright.app` |
-| macOS Intel | `Gravewright-0.4.6-macos-x86_64.zip` | `Gravewright.app` |
+| Windows x64 | `Gravewright-0.5.0-windows-x64.zip` | `Gravewright.exe` |
+| Linux x86_64 | `Gravewright-0.5.0-linux-x86_64.zip` | `Gravewright.AppImage` |
+| macOS Apple Silicon | `Gravewright-0.5.0-macos-arm64.zip` | `Gravewright.app` |
+| macOS Intel | `Gravewright-0.5.0-macos-x86_64.zip` | `Gravewright.app` |
 
 Click **Prepare and start**. Missing tools and dependencies are downloaded,
 then the VTT opens at `http://127.0.0.1:3000` by default. Future launches reuse
@@ -30,8 +30,9 @@ are not notarized. See [Linux](linux-runner.md), [macOS](macos-runner.md) or
 because the old updater depends on the removed installers.
 
 For an existing installation, follow [upgrading](upgrading.md) before replacing
-files. The [0.4.6 release notes](../releases/0.4.6.md) list what stops working and
-what changes; the [0.4.5 notes](../releases/0.4.5.md) cover table-wide system
+files. The [0.5.0 release notes](../releases/0.5.0.md) list what stops working and
+what changes; the [0.4.6 notes](../releases/0.4.6.md) cover what players receive,
+the death marker and languages in packages; the [0.4.5 notes](../releases/0.4.5.md) cover table-wide system
 variants, Show Players and per-player tool permissions; the [0.4.4 notes](../releases/0.4.4.md)
 cover the wall training fix; the [0.4.3 notes](../releases/0.4.3.md) cover wall detection, explored terrain and token movement.
 
