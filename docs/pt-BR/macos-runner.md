@@ -13,8 +13,8 @@ encerrar, verificar e reparar o Gravewright. Não é necessário abrir um termin
   Uma instalação preparada reutiliza downloads verificados; dependências novas
   ainda precisam de conexão.
 
-Baixe o pacote **macOS Intel / Apple Silicon** (`Gravewright-0.5.0-macos-arm64.zip` / `Gravewright-0.5.0-macos-x86_64.zip`) e seu checksum SHA-256 na
-[release 0.5.0](https://github.com/Gravewright/gravewright/releases/tag/v0.5.0).
+Baixe o pacote **macOS Intel / Apple Silicon** (`Gravewright-0.5.1-macos-arm64.zip` / `Gravewright-0.5.1-macos-x86_64.zip`) e seu checksum SHA-256 na
+[release 0.5.1](https://github.com/Gravewright/gravewright/releases/tag/v0.5.1).
 Extraia a pasta completa com o gerenciador de arquivos. Mantenha o aplicativo
 junto de `manage.py`, `pyproject.toml` e dos demais arquivos incluídos.
 Python e Node são preparados automaticamente dentro da instalação.

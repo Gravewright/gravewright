@@ -9,7 +9,7 @@
 
 Gravewright is a self-hosted virtual tabletop for running role-playing games in a browser. This repository contains the Django implementation: server-rendered Jinja2 pages, Datastar interactions, a JavaScript/PixiJS board and Django Channels WebSockets.
 
-The current project version is **0.5.0**, an alpha preview. The source includes campaigns, maps and scenes, independent system sheets and the bundled PDF System, tokens, chat and dice, journals and quests, progress clocks and clues, collaborative mind maps, audio, cards, combat, compendiums and installable browser modules and trusted Django apps. Game rules and document types belong to their system providers. See the [user guide](docs/en/user-guide.md) for the main workflows and current limitations, and [release identifiers](docs/en/development.md#release-identifiers) for package and tag names.
+The current project version is **0.5.1**, an alpha preview. The source includes campaigns, maps and scenes, independent system sheets and the bundled PDF System, tokens, chat and dice, journals and quests, progress clocks and clues, collaborative mind maps, audio, cards, combat, compendiums and installable browser modules and trusted Django apps. Game rules and document types belong to their system providers. See the [user guide](docs/en/user-guide.md) for the main workflows and current limitations, and [release identifiers](docs/en/development.md#release-identifiers) for package and tag names.
 
 ## Campaign preparation and play
 
@@ -28,6 +28,11 @@ The manager and table share campaign records. GM-only preparation, undiscovered
 clues and private documents are filtered on the server. A scene or document link
 does not grant permission to its target. See the guides for authorization,
 concurrent editing and backup behavior.
+
+## New in 0.5.1
+
+- Merchants and chests work in every system: the list has only equipment, the price comes from the item, and an item can be written on the spot.
+- Buying and selling stand side by side in the merchant's window.
 
 ## New in 0.5.0
 
@@ -80,9 +85,9 @@ Gravewright **0.4.1** expands the [Map Builder](docs/en/map-builder.md):
   [third-party notices](THIRD_PARTY_NOTICES.md); 2-Minute Tabletop remains excluded
   while permission is pending.
 
-See the [complete 0.5.0 notes](docs/releases/0.5.0.md#english).
+See the [complete 0.5.1 notes](docs/releases/0.5.1.md#english).
 
-Download the complete platform ZIP from the [0.5.0 release](https://github.com/Gravewright/gravewright/releases/tag/v0.5.0),
+Download the complete platform ZIP from the [0.5.1 release](https://github.com/Gravewright/gravewright/releases/tag/v0.5.1),
 verify its SHA-256 and extract it into a writable folder. Open the launcher
 beside the project files and click **Prepare and start**.
 

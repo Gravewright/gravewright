@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "version": "0.5.1",
+  "sdk": "1.4.0",
+  "changes": [
+    {
+      "id": "merchant-columns",
+      "area": "game",
+      "severity": "changes",
+      "text": {
+        "en": "Merchants show two columns side by side, buying and selling, in place of the tabs. The GM can also buy the items of a character through the merchant.",
+        "pt-BR": "Mercadores mostram duas colunas lado a lado, compra e venda, no lugar das abas. O mestre também pode comprar itens de um personagem pelo mercador.",
+        "es": "Los mercaderes muestran dos columnas, compra y venta, en lugar de las pestañas. El director también puede comprar objetos de un personaje a través del mercader."
+      }
+    },
+    {
+      "id": "equipment-only",
+      "area": "game",
+      "severity": "changes",
+      "text": {
+        "en": "Add items lists only equipment, and an item whose type is not equipment can no longer enter a merchant or chest. Those already there stay.",
+        "pt-BR": "Adicionar itens lista só equipamentos, e um item cujo tipo não é equipamento não entra mais em mercadores e baús. Os que já estão lá continuam.",
+        "es": "Añadir objetos muestra solo equipo, y un objeto cuyo tipo no es equipo ya no entra en mercaderes ni cofres. Los que ya están allí se conservan."
+      }
+    },
+    {
+      "id": "prices-follow",
+      "area": "game",
+      "severity": "changes",
+      "text": {
+        "en": "The price in a merchant follows the price of the campaign item it is linked to, unless the GM wrote another one in the merchant.",
+        "pt-BR": "O preço no mercador acompanha o preço do item da campanha vinculado, a menos que o mestre tenha escrito outro no mercador.",
+        "es": "El precio en el mercader sigue al del objeto de la campaña vinculado, salvo que el director haya escrito otro en el mercader."
+      }
+    }
+  ],
+  "api": {
+    "removed": [],
+    "changed": []
+  },
+  "texts": []
+}
