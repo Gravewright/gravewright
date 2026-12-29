@@ -94,8 +94,7 @@ is pending, refresh its current state and review the action. Each logical write
 uses a new request UUID; retrying that exact operation reuses its UUID so it is
 applied once.
 
-Browser integrations use the `clocks` domain of the
-[public API](api.md): `state`, `create`, `update`, `advance`, `reset` and `delete`.
+Modules use [`api.clocks`](api.md#progress-clocks): `state`, `create`, `update`, `advance`, `reset` and `delete`.
 Changes to an existing clock provide its `id` and integer `version`; advancing
 also provides `delta`. Create and update accept the native fields `name`, `description`, `segments`,
 `value`, `color`, `visibility`, `playersCanEdit`, `pinned` and `scopeSceneId`.

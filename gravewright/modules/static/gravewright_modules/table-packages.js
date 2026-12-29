@@ -4,8 +4,8 @@ import { currentReleases } from '/static/gravewright_web/inside/package-library.
 // Table controls list every installed module, language packages included;
 // systems have their own section because a table uses exactly one. A
 // compendium module that requires another system stays listed only while
-// selected, so the GM can still deactivate it. Django apps run for the whole
-// server and are not table modules. A package has one row: the release this
+// selected, so the GM can still deactivate it. A Django module left by an
+// earlier host is not accepted and is not listed. A package has one row: the release this
 // table uses or, when it uses none, the newest one.
 export function tablePackages(packages, systemId, modules = []) {
   const active = pkg => modules.some(row => row.id === pkg.id && row.version === pkg.version);

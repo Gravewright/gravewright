@@ -26,7 +26,7 @@ from gravewright.items.models import Item
 from gravewright.trade.models import Stock, StockEntry
 archive=Buffer()
 with ZipFile(archive,'w') as files:
-    files.writestr('manifest.json',%r);files.writestr('main.js','export default {start(){},stop(){},register(){}};')
+    files.writestr('manifest.json',%r);files.writestr('main.js','export default {setup(){}};')
 host().install_local(archive.getvalue(),expected_type='system')
 c.system='fixture.wares';c.save()
 ModuleSet.objects.update_or_create(campaign=c,defaults={'modules':{'fixture.wares':'1.0.0'}})

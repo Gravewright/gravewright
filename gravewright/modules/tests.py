@@ -8,18 +8,14 @@ import time
 import zipfile
 from pathlib import Path
 
-from datetime import timedelta
-
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from django.db import connection, connections, transaction
+from django.db import connections, transaction
 from django.test import TestCase, TransactionTestCase, override_settings
-from django.test.utils import CaptureQueriesContext
-from django.utils import timezone
 
 from gravewright.accounts.models import User
 from gravewright.campaigns.models import Campaign, Membership
 
-from .models import ContextLease, Package
+from .models import Package
 from .packages import ModuleFailure, ModulePackages, canonical
 
 
@@ -63,7 +59,7 @@ class ModuleTests(TestCase):
         out = io.BytesIO()
         with zipfile.ZipFile(out, "w") as archive:
             archive.writestr("manifest.json", json.dumps(manifest))
-            archive.writestr("main.js", "export default {start(){},stop(){}}")
+            archive.writestr("main.js", "export default {setup(){}}")
             for name, raw in (files or {}).items():
                 archive.writestr(name, raw)
         raw = out.getvalue()
@@ -85,40 +81,28 @@ class ModuleTests(TestCase):
         self.host.install(record, raw)
         return self.host.configure(self.campaign.pk, {"example.test": "1.0.0"}, {}, "0")
 
-    def test_dice_result_surface_selection_and_context(self):
-        state = self.activate()
-        selected = self.host.configure(self.campaign.pk, {'example.test': '1.0.0'},
-                                       {'dice.result': 'example.test'}, state['moduleSetRevision'])
-        self.assertEqual(selected['replacements'], {'dice.result': 'example.test'})
-        from gravewright.dice.engine import evaluate
-        context = {'mountId': 'mount', 'tableId': str(self.campaign.pk),
-                   'moduleSetRevision': selected['moduleSetRevision'], 'role': 'player',
-                   'messageId': '1', 'sceneId': None, 'author': {'id': str(self.user.pk), 'name': 'Owner'},
-                   'visibility': 'public', 'createdAt': 1, 'label': 'Attack', 'displayLabel': 'Attack',
-                   'roll': {'expression': '4d6dl1', 'result': evaluate('4d6dl1')}}
-        self.host.contracts.validate('schemas/dice.result.context.json', context)
-        with self.assertRaises(ModuleFailure):
-            self.host.contracts.validate('schemas/dice.result.context.json', {**context, 'roll': {'expression': '1d4'}})
-
-    def test_token_conditions_is_augment_only_and_context_rejects_sheet_data(self):
-        state = self.activate()
-        with self.assertRaises(ModuleFailure):
-            self.host.configure(self.campaign.pk, {'example.test': '1.0.0'},
-                                {'token.conditions': 'example.test'}, state['moduleSetRevision'])
-        context = {'mountId': 'mount', 'tableId': str(self.campaign.pk),
-                   'moduleSetRevision': state['moduleSetRevision'], 'role': 'streamer',
-                   'sceneId': 'scene', 'tokenId': 'token', 'actorId': 'actor',
-                   'actorType': 'character', 'systemId': 'example.system', 'canEdit': False,
-                   'token': {'id': 'token', 'actorId': 'actor', 'actorType': 'character',
-                             'name': '', 'linkMode': 'snapshot', 'version': 1,
-                             'canControl': False, 'canOpenSheet': False}}
-        self.host.contracts.validate('schemas/token.conditions.context.json', context)
-        self.host.contracts.validate('schemas/token.conditions.context.json', {
-            **context, 'actorId': None, 'token': {**context['token'], 'actorId': None}})
-        for extra in ({'data': {'private': True}}, {'snapshot': {'private': True}}):
+    def test_a_module_may_take_over_only_replaceable_areas(self):
+        revision = self.activate()['moduleSetRevision']
+        for area in ('tokens', 'toolbar', 'map', 'actor.sheet', 'unknown'):
             with self.assertRaises(ModuleFailure):
-                self.host.contracts.validate('schemas/token.conditions.context.json',
-                                             {**context, 'token': {**context['token'], **extra}})
+                self.host.configure(self.campaign.pk, {'example.test': '1.0.0'}, {area: 'example.test'}, revision)
+        with self.assertRaises(ModuleFailure):
+            self.host.configure(self.campaign.pk, {'example.test': '1.0.0'}, {'sheet': 'example.other'}, revision)
+        selected = self.host.configure(self.campaign.pk, {'example.test': '1.0.0'}, {'sheet': 'example.test'}, revision)
+        self.assertEqual(selected['replacements'], {'sheet': 'example.test'})
+
+    def test_an_incompatible_selection_never_blocks_the_other_choices(self):
+        state = self.activate()
+        row = Package.objects.get()
+        row.manifest['sdk']['requires'] = '>=1.4.0 <2.0.0'
+        row.save()
+        kept = self.host.configure(self.campaign.pk, {'example.test': '1.0.0'}, {}, state['moduleSetRevision'])
+        self.assertEqual(kept['modules'][0]['incompatible'], '>=1.4.0 <2.0.0')
+        with self.assertRaises(ModuleFailure):
+            self.host.check(self.campaign.pk, 'example.test', kept['moduleSetRevision'])
+        off = self.host.configure(self.campaign.pk, {}, {}, kept['moduleSetRevision'])
+        with self.assertRaises(ModuleFailure):
+            self.host.configure(self.campaign.pk, {'example.test': '1.0.0'}, {}, off['moduleSetRevision'])
 
     def test_signature_digest_and_zip_traversal(self):
         record, raw = self.package()
@@ -207,90 +191,6 @@ class ModuleTests(TestCase):
         with self.assertRaises(ModuleFailure):
             self.host.storage(self.campaign.pk, "example.test", "", rev, "get", "key")
 
-    def test_sdk_calls_and_closed_context(self):
-        state = self.activate()
-        base = f"/api/tables/{self.campaign.pk}/modules/example.test"
-        identity = {
-            "mountId": "test-mount",
-            "moduleSetRevision": state["moduleSetRevision"],
-        }
-        response = self.client.post(
-            base + "/context",
-            {"action": "open", **identity},
-            content_type="application/json",
-        )
-        self.assertEqual(response.status_code, 200, response.content)
-        response = self.client.post(
-            base + "/call",
-            {**identity, "name": "actor.create", "payload": {"name": "SDK Hero"}},
-            content_type="application/json",
-        )
-        self.assertEqual(response.status_code, 200, response.content)
-        actor = response.json()["value"]
-        response = self.client.post(
-            base + "/call",
-            {
-                **identity,
-                "name": "actor.update",
-                "payload": {
-                    "id": actor["id"],
-                    "expectedRevision": actor["revision"],
-                    "changes": {"name": "Updated"},
-                },
-            },
-            content_type="application/json",
-        )
-        self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(response.json()["value"]["name"], "Updated")
-        self.client.post(
-            base + "/context",
-            {"action": "close", "mountId": "test-mount"},
-            content_type="application/json",
-        )
-        response = self.client.post(
-            base + "/call",
-            {**identity, "name": "actor.list", "payload": {}},
-            content_type="application/json",
-        )
-        self.assertEqual(response.status_code, 409)
-
-    def test_calls_extend_the_lease_only_in_its_second_half(self):
-        state = self.activate()
-        base = f"/api/tables/{self.campaign.pk}/modules/example.test"
-        identity = {"mountId": "lease-mount", "moduleSetRevision": state["moduleSetRevision"]}
-        self.client.post(base + "/context", {"action": "open", **identity},
-                         content_type="application/json")
-        lease = ContextLease.objects.get(mount="lease-mount")
-        opened = lease.expires_at
-
-        def call():
-            with CaptureQueriesContext(connection) as queries:
-                response = self.client.post(
-                    base + "/call", {**identity, "name": "actor.list", "payload": {}},
-                    content_type="application/json")
-            writes = [q["sql"] for q in queries.captured_queries
-                      if q["sql"].startswith("UPDATE") and ContextLease._meta.db_table in q["sql"]]
-            return response, writes
-
-        response, writes = call()
-        self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(writes, [])
-        lease.refresh_from_db()
-        self.assertEqual(lease.expires_at, opened)
-
-        ContextLease.objects.filter(pk=lease.pk).update(expires_at=timezone.now() + timedelta(minutes=10))
-        before = timezone.now()
-        response, writes = call()
-        self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(len(writes), 1)
-        lease.refresh_from_db()
-        self.assertGreaterEqual(lease.expires_at, before + timedelta(minutes=30))
-
-        ContextLease.objects.filter(pk=lease.pk).update(expires_at=timezone.now() - timedelta(seconds=1))
-        response, writes = call()
-        self.assertEqual(response.status_code, 409)
-        self.assertEqual(writes, [])
-
     def test_player_cannot_configure_or_write_table_storage(self):
         state = self.activate()
         player = User.objects.create_user(
@@ -319,117 +219,11 @@ class ModuleTests(TestCase):
                 "action": "set",
                 "key": "key",
                 "value": 1,
-                "mountId": "test",
                 "moduleSetRevision": state["moduleSetRevision"],
             },
             content_type="application/json",
         )
         self.assertEqual(response.status_code, 403)
-
-    def test_sdk_upload_and_player_wall_validation(self):
-        from django.core.files.uploadedfile import SimpleUploadedFile
-
-        from gravewright.actors.models import Actor
-        from gravewright.maps.models import Broadcast, Scene, SceneObject
-        from gravewright.pdf_system.schema import normalize
-        from gravewright.tokens.models import Token
-
-        state = self.activate()
-        base = f"/api/tables/{self.campaign.pk}/modules/example.test"
-        identity = {
-            "mountId": "upload",
-            "moduleSetRevision": state["moduleSetRevision"],
-        }
-        self.client.post(
-            base + "/context",
-            {"action": "open", **identity},
-            content_type="application/json",
-        )
-        response = self.client.post(
-            base + "/call",
-            {
-                "metadata": json.dumps(
-                    {**identity, "name": "asset.upload", "payload": {}}
-                ),
-                "file": SimpleUploadedFile(
-                    "sheet.pdf", b"%PDF-1.7\n", content_type="application/pdf"
-                ),
-            },
-        )
-        self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(response.json()["value"]["contentType"], "application/pdf")
-        player = User.objects.create_user(
-            email="mover@modules.test", name="Mover", password="test-password-123"
-        )
-        Membership.objects.create(campaign=self.campaign, user=player)
-        scene = Scene.objects.create(
-            campaign=self.campaign, name="Room", width=700, height=700
-        )
-        Broadcast.objects.create(campaign=self.campaign, scene=scene)
-        actor = Actor.objects.create(
-            campaign=self.campaign,
-            name="Hero",
-            data=normalize({}),
-            permissions={str(player.pk): "owner"},
-        )
-        token = Token.objects.create(scene=scene, actor=actor, grid_x=1, grid_y=1)
-        SceneObject.objects.create(
-            scene=scene,
-            kind="walls",
-            data={
-                "kind": "wall",
-                "x1": 140,
-                "y1": 0,
-                "x2": 140,
-                "y2": 700,
-                "movement_behavior": "block",
-            },
-        )
-        self.client.force_login(player)
-        identity = {
-            "mountId": "move",
-            "moduleSetRevision": state["moduleSetRevision"],
-            "sceneId": str(scene.pk),
-        }
-        self.client.post(
-            base + "/context",
-            {"action": "open", **identity},
-            content_type="application/json",
-        )
-        response = self.client.post(
-            base + "/call",
-            {**identity, "name": "token.read", "payload": {"id": str(token.pk)}},
-            content_type="application/json",
-        )
-        self.assertEqual(response.status_code, 200, response.content)
-        revision = response.json()["value"]["revision"]
-        self.assertEqual(response.json()["value"]["actorId"], str(actor.pk))
-        # A masked token is readable without telling which actor it is.
-        masked = Token.objects.create(scene=scene, grid_x=0, grid_y=0, actor=Actor.objects.create(
-            campaign=self.campaign, name="Masked", data={"token": {"display": {"name": False}}}))
-        masked_response = self.client.post(
-            base + "/call",
-            {**identity, "name": "token.read", "payload": {"id": str(masked.pk)}},
-            content_type="application/json",
-        )
-        self.assertEqual(masked_response.status_code, 200, masked_response.content)
-        self.assertIsNone(masked_response.json()["value"]["actorId"])
-        response = self.client.post(
-            base + "/call",
-            {
-                **identity,
-                "name": "token.move",
-                "payload": {
-                    "id": str(token.pk),
-                    "expectedRevision": revision,
-                    "position": {"x": 245, "y": 105},
-                },
-            },
-            content_type="application/json",
-        )
-        self.assertNotEqual(response.status_code, 200)
-        token.refresh_from_db()
-        self.assertEqual(token.grid_x, 1)
 
     def test_marketplace_install_endpoint_verifies_catalog_and_package(self):
         from unittest.mock import patch
@@ -468,8 +262,7 @@ class ModuleStorageWriteLockTests(TransactionTestCase):
     def test_storage_reads_answer_while_another_writer_holds_the_lock(self):
         state = self.activate()
         base = f"/api/tables/{self.campaign.pk}/modules/example.test"
-        identity = {"mountId": "lock-mount", "moduleSetRevision": state["moduleSetRevision"]}
-        self.assertEqual(self.post(base + "/context", {"action": "open", **identity}).status_code, 200)
+        identity = {"moduleSetRevision": state["moduleSetRevision"]}
         stored = self.post(base + "/storage", {"scope": "user", "action": "set", "key": "tracker",
                                                "value": {"round": 1}, **identity}).json()["value"]
         holding, release = threading.Event(), threading.Event()

@@ -18,6 +18,13 @@ export function conflicts(entries, id, value, bindings) {
     return entries.find(entry => entry.id !== id && (!current.scope || !entry.scope || current.scope === entry.scope)
         && (bindings[entry.id] ?? entry.defaultKey).split(' ').includes(value));
 }
+/** Identifiers kept in this browser: the table's own controls and the commands of modules. */
+export const storedShortcut = id => /^(?:tool:[a-z-]+:[a-z-]+|window:[a-z-]+|module:[A-Za-z0-9._-]{1,200}:[a-z0-9-]{1,80})$/.test(id);
+/** The key a module suggests, or none when it is reserved, one of the top bar's or already taken. */
+export function suggestedKey(entries, value, bindings) {
+    if (!validCombination(value) || reserved(value) || /^F[1-8]$/.test(value)) return '';
+    return entries.some(entry => (bindings[entry.id] ?? entry.defaultKey).split(' ').includes(value)) ? '' : value;
+}
 export function displayCombination(value) {
     return value ? value.replaceAll('Control+', 'Ctrl+').replaceAll('Meta+', '⌘+').replaceAll(' ', ' / ') : 'Unassigned';
 }

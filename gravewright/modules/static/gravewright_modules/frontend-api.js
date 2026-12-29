@@ -1,7 +1,6 @@
 import { HttpClient } from './http-client.js';
 import { Lifetime, ModuleError } from './lifetime.js';
 import { createDomainApi, createEvents } from './domain-api.js';
-import { SurfaceRegistry } from './surface-registry.js';
 import { createTranslator } from './i18n.js';
 import { mountModal } from '/static/gravewright_table/modal.js';
 import { createUiApi, setModalHost } from './modal-api.js';
@@ -11,12 +10,10 @@ import { presentationCall } from './presentation-api.js';
 
 setModalHost(mountModal, document);
 
-// Host-page API lifetime. Signed modules receive a separately leased adapter
-// from BrowserBridge instead of using this global page-owned object.
+// The page's own API. Modules receive theirs in setup(api); see module-api.js.
 const page = new Lifetime();
 const http = new HttpClient(undefined, () => page.signal);
 const segment = value => encodeURIComponent(value);
-const registry = new SurfaceRegistry((context, life) => tableApi(context.tableId, context.sceneId, life, context.presentationTicket));
 
 export function tableApi(tableId, sceneId, life = page, presentationTicket) {
   // Binding another table enables HTTP reads/writes; it does not open its socket.
@@ -80,7 +77,7 @@ export function tableApi(tableId, sceneId, life = page, presentationTicket) {
   const files = createFileCaller({ http, life, identity: context, path: `/api/tables/${segment(tableId)}/files`,
     ensure: () => { if (!tableId) throw new ModuleError('stale_context'); } });
   return createDomainApi(presentationTicket ? presentationCall(call,presentationTicket) : call, { context, files: presentationTicket ? undefined : files, i18n: createTranslator('gravewright', life), events: createEvents(window, life, context,
-    domain => call(domain === 'maps.layers' ? 'maps' : domain, domain === 'maps.layers' ? 'layers' : 'state', {}, {})), ui: createUiApi(life, registry.public) });
+    domain => call(domain === 'maps.layers' ? 'maps' : domain, domain === 'maps.layers' ? 'layers' : 'state', {}, {})), ui: createUiApi(life) });
 }
 
 const globalApi = createGlobalApi(http, page);
@@ -90,9 +87,5 @@ export const gravewright = Object.freeze({
   ...globalApi,
 });
 Object.defineProperty(window, 'gravewright', { value: gravewright, configurable: true });
-export function attachSurface(element, domain, context = {}) { return registry.attach(element, domain, context); }
-const shell = document.querySelector('#app');
-if (shell) attachSurface(shell, 'app.shell', { tableId });
-if (location.pathname === '/inside' && shell) attachSurface(shell, 'inside.content', {});
-window.addEventListener('pagehide', () => { registry.close(); void page.close(); }, { once: true });
-window.addEventListener('gravewright:access-revoked', () => { registry.close(); void page.close(); }, { once: true });
+window.addEventListener('pagehide', () => { void page.close(); }, { once: true });
+window.addEventListener('gravewright:access-revoked', () => { void page.close(); }, { once: true });

@@ -1,17 +1,15 @@
-"""Django transport for browser packages and trusted server app packages."""
+"""HTTP routes of module packages: installation, activation, files and storage."""
 
 import json
 import asyncio
 import mimetypes
 from contextlib import nullcontext
 import re
-from datetime import timedelta
 from pathlib import Path
 
 from django.conf import settings
 from django.db import transaction
 from django.http import FileResponse, JsonResponse, StreamingHttpResponse
-from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from gravewright.accounts.views import read_json
@@ -23,12 +21,12 @@ from gravewright.campaigns.views import authenticated
 from .marketplace import (
     catalog as marketplace_catalog, catalog_url, download, missing_keys_code, package_version,
 )
-from .models import ContextLease, Package
+from .models import Package
 from .packages import (
     MAX_ARCHIVE,
     SDK_VERSION,
     MarketplaceConfigurationError,
-    ModuleFailure,
+    ModuleFailure, explained,
     compatible,
     host,
     package_type,
@@ -40,10 +38,6 @@ from scripts.gravewright_runner import (
     RunnerError,
     install_default_marketplace,
 )
-
-# A mount lease lasts this long. Calls extend it only during its second half, so a
-# lease in use never expires while ordinary calls cost no write.
-CONTEXT_LEASE = timedelta(minutes=30)
 
 
 def module_directory():
@@ -176,12 +170,11 @@ def install_replacing(request, engine, manifest, **details):
     audit(request, "module.install", module=manifest["id"], version=manifest["version"], **details)
     with transaction.atomic():
         replacement = Package.objects.select_for_update().get(module_id=manifest["id"], version=manifest["version"])
-        result = supersede(engine, replacement, server_active)
+        result = supersede(engine, replacement)
         if result["replaced"]:
             audit(request, "module.update", module=replacement.module_id, version=replacement.version,
                   replaced=result["replaced"])
-    # An active Django release switches after a supervised restart.
-    return {"replaced": result["replaced"], **({"restartRequired": True} if result.get("restartRequired") else {})}
+    return {"replaced": result["replaced"]}
 
 
 @require_POST
@@ -238,14 +231,10 @@ def local_install(request):
 @require_GET
 @authenticated
 def installed(request):
-    from config.marketplace_apps import selections
-    server_apps = selections(module_directory())
     return JsonResponse(
         [
             {**row.manifest, "revoked": row.revoked,
-             **({"tags": row.record["tags"]} if "tags" in row.record else {}),
-             **({"globalEnabled": server_apps.get(row.module_id, {}).get('version') == row.version}
-                if 'django' in row.manifest else {})}
+             **({"tags": row.record["tags"]} if "tags" in row.record else {})}
             for row in Package.objects.order_by("module_id", "version")
         ],
         safe=False,
@@ -279,12 +268,6 @@ def removal_preview(request):
                              pk__in=[row.pk, *(item.pk for item in older)]).exists()})
 
 
-def server_active(engine, row):
-    from config.marketplace_apps import selections
-    return ('django' in row.manifest
-            and selections(engine.directory).get(row.module_id, {}).get('version') == row.version)
-
-
 @require_POST
 @owner
 def update_package(request):
@@ -303,7 +286,7 @@ def update_package(request):
             if len(older) != others:
                 older = []  # A newer release is installed too: that one replaces them.
             if older:
-                supersede(engine, row, server_active)
+                supersede(engine, row)
                 audit(request, 'module.update', module=row.module_id, version=row.version, replaced=older)
         return JsonResponse({'updated': bool(older), 'version': row.version})
     record = max(candidates, key=lambda value: package_version(value['version']))
@@ -317,7 +300,7 @@ def update_package(request):
             raise ModuleFailure('invalid_data')
         audit(request, 'module.update', module=row.module_id, version=replacement.version)
         # Every older release of this package is replaced, so the library keeps one.
-        result = supersede(engine, replacement, server_active)
+        result = supersede(engine, replacement)
     result.pop('replaced')
     return JsonResponse({'updated': True, 'version': replacement.version, **result})
 
@@ -338,34 +321,11 @@ def remove_package(request):
     affected = {table['id'] for table in usage(engine, row, older)}
     if not affected <= set(read_json(request).get('confirmedTables', [])):
         return JsonResponse({'error': 'removal_confirmation_required'}, status=409)
-    if server_active(engine, row):
-        from .server_apps import queue_activation
-        return JsonResponse(queue_activation(row, False), status=202)
     # The oldest goes first: tables only lose their system with its last release.
     for item in (*reversed(older), row):
         audit(request, 'module.remove', module=item.module_id, version=item.version)
         replace_release(engine, item)
     return JsonResponse({'removed': True})
-
-
-@require_POST
-@owner
-@transaction.atomic
-def global_activation(request):
-    data = read_json(request)
-    if (set(data) != {'id', 'version', 'enabled'} or type(data['enabled']) is not bool
-            or not isinstance(data['id'], str) or not isinstance(data['version'], str)):
-        raise ModuleFailure('invalid_data')
-    row = Package.objects.select_for_update().filter(module_id=data['id'], version=data['version']).first()
-    if row is None:
-        raise ModuleFailure('not_found')
-    if 'django' in row.manifest:
-        from .server_apps import queue_activation
-        result = queue_activation(row, data['enabled'])
-        audit(request, 'module.django_activation', module=row.module_id, version=row.version, enabled=data['enabled'])
-        return JsonResponse(result, status=202)
-    # Language packages, like every other module, are turned on in each table.
-    raise ModuleFailure('invalid_data', 'Turn modules on or off in each table.')
 
 
 def table_systems(campaign):
@@ -432,109 +392,20 @@ def state(request, table_id):
     return JsonResponse(value)
 
 
-@require_POST
-@authenticated
-def acknowledge(request, table_id):
+def identity(request, table_id, module_id, data):
+    """Bind a module's call to live membership and to the current activation set."""
     get_campaign(request.user, table_id)
-    if (
-        read_json(request).get("moduleSetRevision")
-        != host().state(table_id)["moduleSetRevision"]
-    ):
-        raise ModuleFailure("stale_context")
-    return JsonResponse({"ok": True})
-
-
-def identity(request, table_id, module_id, data, *, check=True):
-    """Bind calls to authenticated membership, activation revision and mount lease.
-
-    The optional scene must be visible to the same user. ``check=False`` is used
-    only while opening a lease; normal operations also require a live matching row.
-    """
-    get_campaign(request.user, table_id)
-    for key in ("mountId", "moduleSetRevision"):
-        if not isinstance(data.get(key), str) or not 1 <= len(data[key]) <= (
-            128 if key == "mountId" else 32
-        ):
-            raise ModuleFailure("invalid_data")
-    engine = host()
-    engine.check(table_id, module_id, data["moduleSetRevision"])
-    scene = data.get("sceneId")
-    if scene is not None:
-        from gravewright.journals.services import member
-        from gravewright.maps.services import scene as get_scene
-
-        try:
-            scene = get_scene(scene, member(table_id, request.user.pk)).pk
-        except Exception:
-            raise ModuleFailure("not_found") from None
-    query = ContextLease.objects.filter(
-        campaign_id=table_id,
-        user=request.user,
-        module_id=module_id,
-        mount=data["mountId"],
-    )
-    if check:
-        lease = query.first()
-        now = timezone.now()
-        if (
-            not lease
-            or lease.closed
-            or lease.expires_at <= now
-            or lease.revision != data["moduleSetRevision"]
-            or lease.scene_id != scene
-        ):
-            raise ModuleFailure("stale_context")
-        if lease.expires_at - now < CONTEXT_LEASE / 2:
-            query.update(expires_at=now + CONTEXT_LEASE)
-    return engine, query, scene
-
-
-@require_POST
-@authenticated
-@transaction.atomic
-def context(request, table_id, module_id):
-    """Open/renew a 30-minute mount lease or permanently close that mount ID."""
-    data = read_json(request)
-    if set(data) - {"action", "mountId", "moduleSetRevision", "sceneId"} or data.get(
-        "action"
-    ) not in ("open", "close"):
+    revision = data.get("moduleSetRevision")
+    if not isinstance(revision, str) or not 1 <= len(revision) <= 32:
         raise ModuleFailure("invalid_data")
-    if data["action"] == "close":
-        get_campaign(request.user, table_id)
-        ContextLease.objects.filter(
-            campaign_id=table_id,
-            user=request.user,
-            module_id=module_id,
-            mount=data.get("mountId"),
-        ).update(closed=True)
-    else:
-        _, query, scene = identity(request, table_id, module_id, data, check=False)
-        lease = query.first()
-        if lease and (
-            lease.closed
-            or lease.revision != data["moduleSetRevision"]
-            or lease.scene_id != scene
-        ):
-            raise ModuleFailure("stale_context")
-        ContextLease.objects.filter(expires_at__lt=timezone.now()).delete()
-        if ContextLease.objects.count() >= 10000:
-            raise ModuleFailure("unavailable")
-        ContextLease.objects.update_or_create(
-            campaign_id=table_id,
-            user=request.user,
-            module_id=module_id,
-            mount=data["mountId"],
-            defaults={
-                "revision": data["moduleSetRevision"],
-                "scene_id": scene,
-                "expires_at": timezone.now() + CONTEXT_LEASE,
-            },
-        )
-    return JsonResponse({"ok": True})
+    engine = host()
+    engine.check(table_id, module_id, revision)
+    return engine
 
 
 @require_POST
 @authenticated
+@explained
 def storage(request, table_id, module_id):
     """Module storage; only ``set`` and ``delete`` run in a write transaction.
 
@@ -552,8 +423,6 @@ def storage(request, table_id, module_id):
             "value",
             "expectedRevision",
             "moduleSetRevision",
-            "mountId",
-            "sceneId",
         }
         or data.get("scope") not in ("user", "table")
         or data.get("action") not in ("get", "list", "set", "delete")
@@ -562,7 +431,7 @@ def storage(request, table_id, module_id):
     writes = data["action"] in ("set", "delete")
     with transaction.atomic() if writes else nullcontext():
         get_campaign(request.user, table_id, manage=data["scope"] == "table" and writes)
-        engine, _, _ = identity(request, table_id, module_id, data)
+        engine = identity(request, table_id, module_id, data)
         value = engine.storage(
             table_id,
             module_id,
@@ -602,45 +471,3 @@ def asset(request, module_id, version, digest, asset):
             "X-Content-Type-Options": "nosniff",
         },
     )
-
-
-@require_POST
-@authenticated
-@transaction.atomic
-def call(request, table_id, module_id):
-    """Validate and dispatch an original SDK operation with JSON or binary transport."""
-    if request.content_type == "multipart/form-data":
-        try:
-            data = json.loads(request.POST["metadata"])
-            upload = request.FILES["file"]
-            data["payload"]["file"] = {
-                "name": upload.name,
-                "contentType": upload.content_type,
-                "size": upload.size,
-            }
-        except KeyError, ValueError, TypeError:
-            raise ModuleFailure("invalid_data") from None
-    else:
-        data, upload = read_json(request), None
-    if not isinstance(data, dict) or set(data) - {
-        "name",
-        "payload",
-        "moduleSetRevision",
-        "mountId",
-        "sceneId",
-    }:
-        raise ModuleFailure("invalid_data")
-    engine, _, scene = identity(request, table_id, module_id, data)
-    contract = engine.contracts.registry["operations"].get(data.get("name"))
-    if not contract or contract["scope"] == "local":
-        raise ModuleFailure("unavailable")
-    engine.contracts.validate(contract["input"], data.get("payload"))
-    if contract["scope"] == "scene" and scene is None:
-        raise ModuleFailure("stale_context")
-    from .operations import invoke
-
-    result = invoke(request, table_id, scene, data["name"], data["payload"], upload)
-    if contract.get("transport") == "binary":
-        return result
-    engine.contracts.validate(contract["output"], result)
-    return JsonResponse({"value": result})

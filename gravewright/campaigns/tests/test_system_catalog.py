@@ -228,7 +228,7 @@ class SystemCatalogTests(TestCase):
         current = self.host.state(campaign_id)
         self.host.configure(campaign_id,
             {'future.first': '1.0.0', 'future.addon': '1.0.0'},
-            {'actor.sheet': 'future.first', 'chat.log': 'future.addon'},
+            {'sheet': 'future.first', 'chat': 'future.addon'},
             current['moduleSetRevision'])
         response = self.client.post('/api/containers/' + campaign_id, {
             'name': 'Changed system', 'description': '', 'system': 'future.second',
@@ -236,7 +236,7 @@ class SystemCatalogTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         selected = ModuleSet.objects.get(campaign_id=campaign_id)
         self.assertEqual(selected.modules, {'future.second': '1.0.0', 'future.addon': '1.0.0'})
-        self.assertEqual(selected.replacements, {'chat.log': 'future.addon'})
+        self.assertEqual(selected.replacements, {'chat': 'future.addon'})
         directory = self.client.get('/api/containers/' + campaign_id + '/actors')
         self.assertEqual(directory.status_code, 200, directory.content)
         self.assertEqual(directory.json()['systemId'], 'future.second')
@@ -247,7 +247,7 @@ class SystemCatalogTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         selected.refresh_from_db()
         self.assertEqual(selected.modules, {'future.addon': '1.0.0'})
-        self.assertEqual(selected.replacements, {'chat.log': 'future.addon'})
+        self.assertEqual(selected.replacements, {'chat': 'future.addon'})
 
     def test_saving_system_does_not_silently_upgrade_the_active_release(self):
         self.install('future.pinned', version='1.0.0')

@@ -8,23 +8,15 @@ seed = json.loads((ROOT / 'data/system-sheets-seed.json').read_text())
 base = 'http://127.0.0.1:30003'
 module = """
 export default {
-  start(){}, stop(){},
-  register({register}) {
-    register('actor.sheet', { mode:'replace', types:['hero'], async mount({root, context, api, signal}) {
-      const view = await api.actors.sheet(context.actorId, context.tokenId ? {tokenId:context.tokenId} : {});
-      const title = document.createElement('h2'); title.textContent = context.tokenId ? 'Custom token sheet' : 'Custom actor sheet';
-      const input = document.createElement('input'); input.type='number'; input.value=view.data.health; input.dataset.health='';
+  setup(api) {
+    api.sheet.replace('hero', (root, sheet) => {
+      const title = document.createElement('h2'); title.textContent = sheet.token ? 'Custom token sheet' : 'Custom actor sheet';
+      const input = document.createElement('input'); input.type='number'; input.value=sheet.data.health; input.dataset.health='';
       const save = document.createElement('button'); save.textContent='Save health';
-      save.onclick = async () => {
-        const current = await api.actors.sheet(context.actorId, context.tokenId ? {tokenId:context.tokenId} : {});
-        await api.actors.saveSheet({actorId:context.actorId,tokenId:context.tokenId,name:current.name,version:current.version,sheetVersion:current.sheetVersion,data:{health:Number(input.value)}});
-        save.dataset.saved='true';
-      };
+      save.onclick = async () => { await sheet.save({health:Number(input.value)}); save.dataset.saved='true'; };
       root.append(title,input,save);
-      root.closest('.gw-window').addEventListener('gravewright:sheet-flush', event => {
-        if(root.dataset.rejectClose) event.detail.waitUntil(Promise.reject(Error('Unsaved review change')));
-      },{signal});
-    } });
+      sheet.beforeClose(() => { if(root.dataset.rejectClose) throw Error('Unsaved review change'); });
+    });
   }
 };
 """
@@ -58,10 +50,10 @@ with sync_playwright() as p:
     expect(popup.get_by_role('heading', name='Custom actor sheet')).to_be_visible()
     popup.close()
     expect(sheet.get_by_role('heading', name='Custom actor sheet')).to_be_visible()
-    sheet.locator('.gw-module-root').evaluate('(el)=>el.dataset.rejectClose="true"')
+    sheet.locator('.gw-area__replacement').evaluate('(el)=>el.dataset.rejectClose="true"')
     sheet.locator('[data-window=close]').click()
     expect(sheet.get_by_role('alert')).to_have_text('Unsaved review change')
-    sheet.locator('.gw-module-root').evaluate('(el)=>delete el.dataset.rejectClose')
+    sheet.locator('.gw-area__replacement').evaluate('(el)=>delete el.dataset.rejectClose')
     sheet.locator('[data-window=close]').click()
     expect(sheet).to_have_count(0)
     # A normal reload must reuse one version of entry modules and imports;

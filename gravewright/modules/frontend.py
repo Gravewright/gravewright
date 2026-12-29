@@ -1,11 +1,9 @@
 """Domain API shared by native browser code and mounted extensions.
 
 Only the explicit registry is callable. Identity is always derived from the
-session; a module additionally passes the existing activation/lease checks.
+session; a module additionally names the activation set it was started from.
 """
-import json
 from contextlib import nullcontext
-from pathlib import Path
 from uuid import UUID
 
 from django.http import JsonResponse
@@ -15,9 +13,8 @@ from api import actors, tokens, maps, journals, resources, chat, dice, table, tr
 from api.errors import AuthError, JournalError, MapError, RollError
 from gravewright.accounts.views import read_json
 from gravewright.campaigns.views import authenticated
-from .packages import ModuleFailure
+from .packages import CONTRACT, ModuleFailure, explained
 
-CONTRACT = json.loads((Path(__file__).parent / 'contracts/frontend.json').read_text(encoding='utf-8'))
 DOMAINS = {'actors': actors, 'tokens': tokens, 'maps': maps, 'journals': journals}
 RESOURCE_DOMAINS = {'items', 'combat', 'cards', 'audio', 'compendiums', 'clocks', 'clues', 'mindmaps', 'trade'}
 
@@ -26,13 +23,13 @@ def invoke(campaign_id, user_id, domain, method, payload, request_id=None, scene
     """Map an explicitly registered browser method onto its native public service.
 
     Read methods return the user's projection; writes retain native receipts,
-    version checks and post-commit notifications. A mounted scene overrides no
-    payload silently: attempts to target another scene fail as stale contexts.
+    version checks and post-commit notifications. A caller bound to one scene passes
+    ``scene_id``: attempts to target another scene then fail as stale contexts.
     """
     if not isinstance(domain, str) or not isinstance(method, str) or not isinstance(payload, dict):
         raise ModuleFailure('invalid_data')
     p = dict(payload)
-    # A mounted scene is authoritative; a payload cannot silently retarget it.
+    # A caller's scene is authoritative; a payload cannot silently retarget it.
     if scene_id is not None:
         if domain in ('clocks', 'clues', 'mindmaps') and p.get('scopeSceneId') is not None and str(p['scopeSceneId']) != str(scene_id):
             raise ModuleFailure('stale_context')
@@ -76,8 +73,9 @@ def invoke(campaign_id, user_id, domain, method, payload, request_id=None, scene
             if method == 'state':
                 return systems.capabilities(campaign_id, user_id)
             if method == 'call':
+                # The scene the caller has open travels beside the operation's own data.
                 return systems.call(campaign_id, user_id, p.get('operation'), p.get('data', {}),
-                                    UUID(str(request_id)), scene_id=scene_id)
+                                    UUID(str(request_id)), scene_id=scene_id or scene)
             raise ModuleFailure('unavailable')
         if domain == 'library':
             from api import library
@@ -172,7 +170,7 @@ def invoke(campaign_id, user_id, domain, method, payload, request_id=None, scene
 
 
 def caller(table_id, module_id):
-    """Attribute writes to the mounted package; this describes them, it grants nothing."""
+    """Attribute writes to the calling package; this describes them, it grants nothing."""
     if module_id is None:
         return nullcontext()
     from gravewright.campaigns.models import Campaign
@@ -184,8 +182,9 @@ def caller(table_id, module_id):
 
 @require_POST
 @authenticated
+@explained
 def call(request, table_id, module_id=None):
-    """Share leased dispatch while native services own their transaction scopes.
+    """Share dispatch while native services own their transaction scopes.
 
     In particular, map rendering prepares files outside its write transaction
     and rechecks authority and revisions when committing the prepared result.
@@ -193,7 +192,7 @@ def call(request, table_id, module_id=None):
     data = read_json(request)
     allowed = {'domain', 'method', 'payload', 'requestId'}
     if module_id is not None:
-        allowed |= {'mountId', 'moduleSetRevision', 'sceneId'}
+        allowed.add('moduleSetRevision')
     if not isinstance(data, dict) or set(data) - allowed:
         raise ModuleFailure('invalid_data')
     # This check also covers operations like dice evaluation that do not read a resource.
@@ -202,14 +201,13 @@ def call(request, table_id, module_id=None):
         member(table_id, request.user.pk)
     except JournalError:
         raise ModuleFailure('permission_denied') from None
-    scene = None
     if module_id is not None:
         from .views import identity
-        _, _, scene = identity(request, table_id, module_id, data)
+        identity(request, table_id, module_id, data)
     try:
         with caller(table_id, module_id):
             value = invoke(table_id, request.user.pk, data.get('domain'), data.get('method'),
-                           data.get('payload', {}), data.get('requestId'), scene)
+                           data.get('payload', {}), data.get('requestId'))
     except ModuleFailure as error:
         failure = {'error': error.code}
         if error.message != error.code:

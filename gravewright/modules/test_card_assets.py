@@ -1,4 +1,4 @@
-"""Card artwork imports use public module leases and native image services."""
+"""Card artwork imports use the module file API and native image services."""
 
 import io
 import json
@@ -14,7 +14,6 @@ from gravewright.accounts.models import User
 from gravewright.campaigns.models import Campaign, Membership
 from gravewright.cards.models import CardAsset, Deck, DeckDefinition
 
-from .packages import CONTRACTS
 from . import tests as fixtures
 
 
@@ -29,17 +28,7 @@ class CardAssetUploadTests(TestCase):
         self.addCleanup(setting.disable)
         self.state = self.activate()
         self.base = f"/api/tables/{self.campaign.pk}/modules/example.test"
-        self.identity = {
-            "mountId": "customization-assets",
-            "moduleSetRevision": self.state["moduleSetRevision"],
-        }
-        self.assertEqual(self.open_context().status_code, 200)
-
-    def open_context(self):
-        return self.client.post(
-            self.base + "/context", {"action": "open", **self.identity},
-            content_type="application/json",
-        )
+        self.identity = {"moduleSetRevision": self.state["moduleSetRevision"]}
 
     def image(self, image_format="PNG", size=(2, 3)):
         raw = io.BytesIO()
@@ -50,9 +39,9 @@ class CardAssetUploadTests(TestCase):
         )
 
     def upload(self, image_file=None, purpose="card_front", **extra):
-        return self.client.post(self.base + "/call", {
+        return self.client.post(self.base + "/files", {
             "metadata": json.dumps({
-                **self.identity, "name": "card.asset.upload",
+                **self.identity, "domain": "cards", "method": "uploadAsset",
                 "payload": {"purpose": purpose, **extra},
             }),
             "file": image_file if image_file is not None else self.image(),
@@ -72,7 +61,7 @@ class CardAssetUploadTests(TestCase):
             with self.subTest(image_format=image_format):
                 response = self.upload(self.image(image_format))
                 self.assertEqual(response.status_code, 200, response.content)
-                asset = CardAsset.objects.get(pk=response.json()["value"]["assetId"])
+                asset = CardAsset.objects.get(pk=response.json()["value"]["asset_id"])
                 self.assertEqual(asset.campaign_id, self.campaign.pk)
                 self.assertEqual(asset.uploader_id, self.user.pk)
                 self.assertEqual(asset.purpose, "card_front")
@@ -81,12 +70,12 @@ class CardAssetUploadTests(TestCase):
                     self.assertEqual(image.size, (2, 3))
         response = self.upload(purpose="card_back")
         self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(CardAsset.objects.get(pk=response.json()["value"]["assetId"]).purpose, "card_back")
+        self.assertEqual(CardAsset.objects.get(pk=response.json()["value"]["asset_id"]).purpose, "card_back")
         self.assertEqual(len(self.files()), 4)
 
-    def test_define_and_instantiate_reuse_images_through_same_lease(self):
-        front = self.upload().json()["value"]["assetId"]
-        back = self.upload(purpose="card_back").json()["value"]["assetId"]
+    def test_define_and_instantiate_reuse_images_through_the_same_module(self):
+        front = self.upload().json()["value"]["asset_id"]
+        back = self.upload(purpose="card_back").json()["value"]["asset_id"]
         response = self.cards("define", {
             "name": "Custom cards", "default_back_asset_id": back,
             "cards": [{"name": "One", "front_asset_id": front}],
@@ -119,8 +108,6 @@ class CardAssetUploadTests(TestCase):
                 if is_member:
                     Membership.objects.create(campaign=self.campaign, user=user, role="player")
                 self.client.force_login(user)
-                opened = self.open_context()
-                self.assertEqual(opened.status_code, 200 if is_member else 404)
                 response = self.upload()
                 self.assertEqual(response.status_code, 403 if is_member else 404, response.content)
                 if is_member:
@@ -128,27 +115,21 @@ class CardAssetUploadTests(TestCase):
                 self.assertEqual(CardAsset.objects.count(), 0)
                 self.assertEqual(self.files(), [])
 
-    def test_closed_lease_prevents_file_creation(self):
-        self.client.post(self.base + "/context", {
-            "action": "close", "mountId": self.identity["mountId"],
-        }, content_type="application/json")
+    def test_a_module_turned_off_creates_no_file(self):
+        self.host.configure(self.campaign.pk, {}, {}, self.identity["moduleSetRevision"])
         response = self.upload()
         self.assertEqual(response.status_code, 409, response.content)
         self.assertEqual(response.json()["error"], "stale_context")
         self.assertEqual(CardAsset.objects.count(), 0)
         self.assertEqual(self.files(), [])
 
-    def test_schema_rejects_invalid_purpose_scope_and_missing_binary(self):
-        for payload in ({"purpose": "portrait"}, {"campaignId": str(uuid.uuid4())}):
-            with self.subTest(payload=payload):
-                response = self.upload(**payload)
-                self.assertEqual(response.status_code, 400, response.content)
-                self.assertEqual(response.json()["error"], "invalid_data")
-        response = self.client.post(self.base + "/call", {
-            **self.identity, "name": "card.asset.upload", "payload": {
-                "purpose": "card_front", "file": {
-                    "name": "fake.png", "contentType": "image/png", "size": 10,
-                },
+    def test_invalid_purpose_and_missing_binary_are_refused(self):
+        response = self.upload(purpose="portrait")
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(response.json()["error"], "invalid_data")
+        response = self.client.post(self.base + "/files", {
+            **self.identity, "domain": "cards", "method": "uploadAsset", "payload": {
+                "purpose": "card_front", "file": {"name": "fake.png", "contentType": "image/png", "size": 10},
             },
         }, content_type="application/json")
         self.assertEqual(response.status_code, 400, response.content)
@@ -181,20 +162,10 @@ class CardAssetUploadTests(TestCase):
     def test_foreign_table_asset_cannot_be_used_in_native_definition(self):
         other = Campaign.objects.create(owner=self.user, name="Other table")
         Membership.objects.create(campaign=other, user=self.user, role="gm")
-        front = self.upload().json()["value"]["assetId"]
+        front = self.upload().json()["value"]["asset_id"]
         CardAsset.objects.filter(pk=front).update(campaign=other)
         response = self.cards("define", {
             "name": "Foreign image", "cards": [{"name": "One", "front_asset_id": front}],
         })
         self.assertEqual(response.status_code, 400, response.content)
         self.assertEqual(DeckDefinition.objects.count(), 0)
-
-    def test_operation_constants_and_protocol_document_match_registry(self):
-        registry = json.loads((CONTRACTS / "registry.json").read_text(encoding="utf-8"))
-        generated = (CONTRACTS.parent / "static/gravewright_modules/generated.js").read_text(encoding="utf-8")
-        transports = json.loads(generated.split("const OPERATION_TRANSPORTS = ")[1].split(";", 1)[0])
-        self.assertEqual(transports, {name: operation.get("transport", "json") for name, operation in registry["operations"].items()})
-        for name, domain in registry["domains"].items():
-            with self.subTest(domain=name):
-                self.assertIn("card.asset.upload", domain["operations"])
-        self.host.contracts.validate("schemas/protocol.json", json.loads((CONTRACTS / "api.json").read_text(encoding="utf-8")))

@@ -31,8 +31,10 @@ English is the primary documentation. Each guide has a corresponding Portuguese 
 | [Architecture](en/architecture.md) | Request flow, persistence, authorization and realtime |
 | [Code map](en/code-map.md) | What each domain does and where to make changes |
 | [Development](en/development.md) | Contributor workflow, source conventions and contracts |
-| [API](en/api.md) | Python facade, browser API and transport boundaries |
-| [Modules](en/modules.md) | Package manifests, trust, lifecycle and extension examples |
+| [Module API](en/module-api.md) | `setup(api)`: areas of the table, drawing on the map, windows, live data, database and limits |
+| [Data methods](en/api.md) | Second part of the module API: reading and changing the data of the table |
+| [Packages](en/modules.md) | Manifest, systems, compendiums, images, languages, trust, installation and publication |
+| [Updating an old package](en/module-upgrade.md) | For packages published for VTT 0.5.2 or earlier |
 | [Ethical module porting](en/ethical-module-porting.md) | Licenses, content rights and mapping features to native domains |
 | [Frontend](en/frontend.md) | Jinja2, Datastar, JavaScript, rendering and vendor assets |
 | [Configuration](en/configuration.md) | Environment variables, defaults and persisted preferences |
@@ -41,7 +43,7 @@ English is the primary documentation. Each guide has a corresponding Portuguese 
 
 Project policies: [contributing](../CONTRIBUTING.md), [security](../SECURITY.md), [licensing](../LICENSING.md), [module permission](../LICENSE-EXCEPTION), [third-party notices](../THIRD_PARTY_NOTICES.md).
 
-For the dice implementation, see the existing [grammar architecture](../gravewright/dice/grammar/ARCHITECTURE.md) and [notation reference](../gravewright/dice/grammar/notation/GRAMMAR.md). Machine-readable module contracts live in [contracts/](../gravewright/modules/contracts/); the [transport note](../gravewright/modules/contracts/transport.md) accompanies them.
+For the dice implementation, see the existing [grammar architecture](../gravewright/dice/grammar/ARCHITECTURE.md) and [notation reference](../gravewright/dice/grammar/notation/GRAMMAR.md). Machine-readable module contracts live in [contracts/](../gravewright/modules/contracts/).
 
 Current project version: [Gravewright 0.5.2 — Alpha](releases/0.5.2.md). Character sheets open over HTTP on the local network or a VPN. The [0.5.1 notes](releases/0.5.1.md) cover merchants and chests in any system; the [0.5.0 notes](releases/0.5.0.md) cover hexagonal maps, maps inside maps, exploration and travel. See [upgrade and recovery](en/upgrading.md) before updating.
 

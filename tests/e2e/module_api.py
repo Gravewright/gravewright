@@ -1,0 +1,653 @@
+"""The module API in a live table: areas, live values, chat cards, map, screen and failures.
+
+A GM, two players and a streamer share one scene. The fixture packages are
+installed only in this scenario's disposable database: one module that hands its
+`api` to the test, one that fails in setup, one written for the previous API and
+one system that replaces the sheet of its heroes.
+"""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import traceback
+from io import BytesIO
+
+import map_builder as harness
+from PIL import Image, ImageStat
+
+SETUP = r'''
+import json, os, secrets
+from copy import deepcopy
+from io import BytesIO
+from zipfile import ZipFile
+from PIL import Image
+from django.core.files.base import ContentFile
+from django.conf import settings
+from django.test import Client
+from django.utils import timezone
+from gravewright.accounts.models import User
+from gravewright.actors.models import Actor
+from gravewright.campaigns.models import Campaign, Membership, Onboarding
+from gravewright.items.models import Item
+from gravewright.maps.models import Broadcast, Scene, SceneState, Tile
+from gravewright.modules.models import ModuleSet
+from gravewright.modules.packages import host
+from gravewright.tokens.models import Token
+
+ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>'
+PACKAGES = {
+    'fixture.areas': ('Area fixture', 'export default { name: "Area fixture", setup(api) { window.fx = api; window.fxStarts = (window.fxStarts || 0) + 1; window.fxStops ??= 0; api.onStop(() => { window.fxStops = (window.fxStops || 0) + 1; }); } };', {'database': {'version': 1, 'collections': {
+        'zones': {'read': 'everyone', 'fields': {'label': {'type': 'string', 'required': True}, 'radius': {'type': 'number', 'min': 1}, 'token': {'type': 'token'}}},
+        'secrets': {'fields': {'text': {'type': 'string', 'required': True}}, 'indexes': [{'fields': ['text'], 'unique': True}]},
+        'diaries': {'read': 'owner', 'fields': {'text': {'type': 'string', 'required': True}}}}}}),
+    'fixture.broken': ('Broken fixture', 'export default { setup(api) { api.sheet.addButton("Never", () => {}); throw Error("Intentional setup failure"); } };', {}),
+    'fixture.previous': ('Previous fixture', 'export default { start() { window.previousStarted = true; }, register() {}, stop() {} };', {}),
+    'fixture.system': ('Synthetic system', """export default { setup(api) {
+        api.sheet.replace('hero', (root, sheet) => {
+          const title = document.createElement('h2'), health = document.createElement('input');
+          title.textContent = 'System sheet of ' + sheet.actor.name; health.type = 'number'; health.dataset.health = '';
+          health.value = sheet.data.health ?? 0;
+          health.onchange = () => sheet.save({ health: Number(health.value) }).catch(error => { root.dataset.error = error.code; });
+          root.append(title, health);
+          sheet.onChange(() => { health.value = sheet.data.health ?? 0; });
+        });
+      } };""", {'system': {'actorTypes': [{'id': 'hero', 'label': 'Hero'}, {'id': 'monster', 'label': 'Monster'}],
+                           'itemTypes': [{'id': 'gear', 'label': 'Gear'}]}}),
+}
+campaign = Campaign.objects.get(pk=os.environ['MODULE_API_CAMPAIGN'])
+for identifier, (name, code, extra) in PACKAGES.items():
+    manifest = {'id': identifier, 'version': '1.0.0', 'name': name, 'description': 'Disposable browser fixture',
+                'author': 'Gravewright tests', 'license': 'MIT', 'entry': 'main.js',
+                'sdk': {'requires': '>=1.0.0 <2.0.0', 'tested': '1.0.0'}, **extra}
+    archive = BytesIO()
+    with ZipFile(archive, 'w') as package:
+        package.writestr('manifest.json', json.dumps(manifest))
+        package.writestr('main.js', code)
+        package.writestr('mark.svg', ICON)
+    host().install_local(archive.getvalue(), expected_type='system' if 'system' in extra else 'module')
+campaign.system = 'fixture.system'; campaign.save(update_fields=['system'])
+modules = ModuleSet.objects.get(campaign=campaign)
+modules.modules = {**modules.modules, 'fixture.system': '1.0.0'}
+modules.save(update_fields=['modules'])
+
+result = {'sessions': {}}
+player = campaign.memberships.get(role='player').user
+other = User.objects.create_user('second@module-api.test', secrets.token_urlsafe(20), name='Second', role='participant')
+member = Membership.objects.create(campaign=campaign, user=other, role='player')
+Onboarding.objects.create(membership=member, dismissed=True, player_shown_at=timezone.now())
+client = Client(); client.force_login(other)
+result['sessions']['second'] = {'name': settings.SESSION_COOKIE_NAME, 'value': client.cookies[settings.SESSION_COOKIE_NAME].value}
+scene = Broadcast.objects.get(campaign=campaign).scene
+hero = Actor.objects.create(campaign=campaign, name='Hero', type='hero', permissions={str(player.pk): 'owner'}, data={'health': 5, 'token': {'size': 1, 'display': {'name': True}}})
+monster = Actor.objects.create(campaign=campaign, name='Lurking monster', type='monster', data={'token': {'size': 1, 'display': {'name': True}}})
+item = Item.objects.create(campaign=campaign, name='Rope', type='gear', system_id='fixture.system', data={'length': 10}, permissions={str(player.pk): 'owner'})
+result.update(scene=str(scene.pk), hero=str(hero.pk), monster=str(monster.pk), item=str(item.pk), player=str(player.pk), second=str(other.pk),
+    heroToken=str(Token.objects.create(scene=scene, actor=hero, grid_x=2, grid_y=2).pk),
+    monsterToken=str(Token.objects.create(scene=scene, actor=monster, grid_x=4, grid_y=2, hidden=True).pk))
+# A hexagonal scene whose fog leaves only a square around the hero open.
+hexes = Scene.objects.create(campaign=campaign, name='Hexes under fog', width=512, height=512,
+    settings={**deepcopy(scene.settings), 'gridType': 'hex-vertical', 'gridSize': 60, 'gridOffsetX': 20, 'gridOffsetY': 10, 'initialView': {'x': 0, 'y': 0, 'scale': 1}})
+picture = BytesIO(); Image.new('RGB', (512, 512), '#605840').save(picture, 'WEBP')
+Tile(scene=hexes, lod=0, x=0, y=0).file.save(f'{hexes.pk}.webp', ContentFile(picture.getvalue()), save=True)
+SceneState.objects.create(scene=hexes, lighting={'mode': 'manual', 'darkness': 0, 'lights_out': False},
+    fog={'enabled': True, 'baseline': 'hide_all', 'version': 2, 'ops': [{'mode': 'reveal', 'shape': 'square', 'geom': {'center_x_cells': 2.5, 'center_y_cells': 2.5, 'size_cells': 4}}]})
+result.update(hexes=str(hexes.pk), hexToken=str(Token.objects.create(scene=hexes, actor=hero, grid_x=2, grid_y=round(3**-.5 + 2 * 3**.5 / 2 - .5, 6)).pk))
+print('FIXTURE=' + json.dumps(result))
+'''
+
+
+def prepare(campaign):
+    done = subprocess.run([sys.executable, '-B', '-X', 'utf8', 'manage.py', 'shell', '-c', SETUP], cwd=harness.ROOT,
+                          env={**os.environ, 'MODULE_API_CAMPAIGN': campaign}, capture_output=True, text=True)
+    if done.returncode:
+        raise RuntimeError(done.stderr)
+    return json.loads(next(line for line in done.stdout.splitlines() if line.startswith('FIXTURE=')).removeprefix('FIXTURE='))
+
+
+def check_browser(base, seed, output, executable, db_snapshot):
+    from playwright.sync_api import expect, sync_playwright
+    campaign, data = seed['campaign'], prepare(seed['campaign'])
+    sessions = {**seed['sessions'], **data['sessions']}
+    errors, cases, console = [], [], {}
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(**({'executable_path': str(executable)} if executable else {}))
+        pages = {}
+        try:
+            def open_table(role, **options):
+                context = browser.new_context(viewport={'width': 1440, 'height': 1000}, **options)
+                context.add_cookies([{**sessions[role], 'url': base}])
+                context.add_init_script('''window.frames_=[];const Native=WebSocket;window.WebSocket=class extends Native{
+                  constructor(...args){super(...args);window.sockets_=[...(window.sockets_??[]),this];this.addEventListener('message',event=>window.frames_.push(event.data));}};''')
+                page = context.new_page()
+                page.set_default_timeout(8000)
+                page.on('pageerror', lambda error: errors.append(f'{role}: {error}'))
+                page.on('console', lambda line: console.setdefault(role, []).append(line.text) if line.type == 'error' else None)
+                page.goto(f'{base}/game/{campaign}')
+                ready(page)
+                return page
+
+            def ready(page):
+                page.wait_for_function('!!window.gravewrightRealtime && !!window.gravewrightMaps?.board?.viewport()')
+
+            for role in ('gm', 'player', 'second', 'streamer'):
+                pages[role] = open_table(role)
+            gm, player, second, streamer = (pages[name] for name in ('gm', 'player', 'second', 'streamer'))
+            gm.evaluate('id=>gravewright.maps.navigate({mapId:id})', data['scene'])
+            gm.wait_for_function('id=>gravewrightMaps.current?.id===id', arg=data['scene'])
+
+            def activate(change):
+                gm.evaluate('''async ({id,change})=>{const state=await gravewright.modules.state(id);
+                  const modules=Object.fromEntries(state.modules.map(row=>[row.id,row.version]));
+                  for(const [name,on] of Object.entries(change)) if(on) modules[name]='1.0.0'; else delete modules[name];
+                  await gravewright.modules.configure(id,{modules,replacements:{},expectedRevision:state.moduleSetRevision});}''',
+                            {'id': campaign, 'change': change})
+
+            def start():
+                # A failing module and one for the previous API do not stop the others.
+                activate({'fixture.areas': True, 'fixture.broken': True, 'fixture.previous': True})
+                for page in pages.values():
+                    page.wait_for_function('!!window.fx')
+                    assert page.evaluate('fx.version') == '1.0.0'
+                    assert page.evaluate('window.previousStarted') is None
+                assert [pages[r].evaluate('fx.me.role') for r in pages] == ['gm', 'player', 'player', 'streamer']
+                for role in pages:
+                    assert any('Intentional setup failure' in line for line in console[role]), console
+                cases.append('Four members start the module; a failing module and one of the previous API leave it alone')
+
+            def toolbar():
+                # Toolbar: the GM's workspace button swaps the bottom bar; players have none.
+                for page in pages.values():
+                    page.evaluate('''()=>{window.toolChanges=[];fx.toolbar.onChange(tool=>toolChanges.push(tool));
+                      window.shout=0;window.bar=fx.toolbar.addButton({label:'Theater',icon:'mark.svg',key:'Shift+Y',tools:[
+                        {id:'speak',label:'Speak',icon:'mark.svg'},{id:'cast',label:'Cast'},{id:'clear',label:'Clear all',run:()=>{shout++;}}]});}''')
+                button = gm.locator('.game-menubar__layers [data-module="fixture.areas"]')
+                expect(button).to_have_count(1)
+                for page in (player, second, streamer):
+                    expect(page.locator('.game-menubar [data-module="fixture.areas"]')).to_have_count(0)
+                button.click()
+                group = gm.locator('.game-dock__group[data-module="fixture.areas"]')
+                expect(group).to_be_visible()
+                assert gm.evaluate('fx.toolbar.tool') == 'speak'
+                group.get_by_role('button', name='Cast', exact=True).click()
+                gm.wait_for_function("fx.toolbar.tool==='cast'")
+                group.get_by_role('button', name='Clear all').click()
+                gm.wait_for_function('shout===1')
+                assert gm.evaluate('fx.toolbar.tool') == 'cast'
+                gm.screenshot(path=str(output / 'toolbar.png'))
+                gm.locator('.game-menubar__layers > button').first.click()
+                expect(group).to_be_hidden()
+                gm.locator('body').press('Shift+Y')
+                expect(group).to_be_visible()
+                gm.evaluate("bar.update({badge:3,label:'Stage'})")
+                expect(button).to_contain_text('Stage'); expect(button).to_contain_text('3')
+                gm.evaluate("fx.toolbar.select('game:select')")
+                expect(group).to_be_hidden()
+                assert gm.evaluate('toolChanges.at(-1)') == 'game:select'
+                cases.append('A workspace button swaps the bottom bar for the GM only, by click, shortcut and code')
+
+            def chat():
+                # Chat: sections, buttons, commands, cards and their actions.
+                for page in pages.values():
+                    page.evaluate('''()=>{window.chat={open:0,close:0,messages:[],acts:[],rolls:[],said:[]};
+                      fx.chat.onOpen(()=>{chat.open++;}); fx.chat.onClose(()=>{chat.close++;});
+                      fx.chat.addButton({label:'Everyone here',icon:'mark.svg',for:'everyone',run(){chat.acts.push('all');}});
+                      fx.chat.addButton('GM here',()=>chat.acts.push('gm'));
+                      fx.chat.addSection(root=>{root.textContent='Chat section';},{title:'Notes',for:'everyone',position:'top'});
+                      fx.chat.onMessage(message=>{chat.messages.push(message.text);});
+                      fx.dice.onRoll(message=>{chat.rolls.push(message.roll);});
+                      fx.chat.command('shout',({text})=>{chat.said.push(text);});
+                      fx.chat.action('accept',({message,data})=>{chat.acts.push([message.id,data]);});}''')
+                    if not page.locator('#chat-log').is_visible():
+                        page.evaluate('fx.chat.open()')
+                    expect(page.locator('#chat-panel .gw-area--top')).to_contain_text('Chat section')
+                expect(gm.locator('#chat-panel .gw-area__button')).to_have_count(2)
+                expect(player.locator('#chat-panel .gw-area__button')).to_have_text(['Everyone here'])
+                expect(streamer.locator('#chat-panel .gw-area__button')).to_have_count(0)
+                identifier = gm.evaluate('''async()=>{const saved=await fx.chat.addCard({title:'Ambush',text:'The bushes move.',
+                  buttons:[{label:'Accept',action:'accept',data:{dc:12},for:'everyone'},{label:'Settle',action:'accept',for:'gm'}]});return saved.id;}''')
+                card = player.locator(f'[data-message-id="{identifier}"]')
+                expect(card.locator('.chat-card')).to_contain_text('Ambush')
+                expect(card.locator('.gw-area__button')).to_have_text(['Accept'])
+                expect(gm.locator(f'[data-message-id="{identifier}"] .gw-area__button')).to_have_count(2)
+                expect(streamer.locator(f'[data-message-id="{identifier}"] .gw-area__button')).to_have_count(0)
+                card.get_by_role('button', name='Accept').click()
+                player.wait_for_function('id=>JSON.stringify(chat.acts.at(-1))===JSON.stringify([id,{dc:12}])', arg=identifier)
+                box = player.locator('#chat-panel textarea, #chat-panel [name=text]').first
+                box.fill('/shout hello there'); box.press('Enter')
+                player.wait_for_function("chat.said[0]==='hello there'")
+                assert gm.evaluate('chat.said') == []
+                gm.evaluate("gravewrightRealtime.roll({expression:'1d4',label:'Test',visibility:'public'})")
+                for page in pages.values():
+                    page.wait_for_function('chat.rolls.length===1')
+                gm.evaluate("gravewrightRealtime.roll({expression:'1d4',visibility:'gm'})")
+                gm.wait_for_function('chat.rolls.length===2')
+                gm.screenshot(path=str(output / 'chat-gm.png')); player.screenshot(path=str(output / 'chat-player.png'))
+                assert player.evaluate('chat.rolls.length') == 1
+                # A removed message ends what modules put in it, on every page.
+                for page in pages.values():
+                    page.evaluate('()=>{window.gone=[];fx.chat.onMessage(message=>()=>gone.push(message.id));}')
+                removed = gm.evaluate("async()=>(await fx.chat.send('Removed soon')).id")
+                for page in pages.values():
+                    expect(page.locator(f'[data-message-id="{removed}"]')).to_have_count(1)
+                gm.evaluate('id=>gravewright.chat.remove(id)', removed)
+                for page in pages.values():
+                    page.wait_for_function('id=>gone.includes(id)', arg=removed)
+                # Another drawing of a result, and back.
+                gm.evaluate('''()=>{window.dice=fx.dice.replace((root,message)=>{root.textContent='Total '+message.roll.total;});
+                  window.diceButton=fx.dice.addButton('Apply',({roll})=>{chat.acts.push(roll.total);});}''')
+                expect(gm.locator('#chat-log .gw-area__replacement')).to_have_count(2)
+                expect(gm.locator('#chat-log .gw-area__replacement').first).to_contain_text('Total')
+                gm.locator('#chat-log [data-roll-result]').first.get_by_role('button', name='Apply').click()
+                gm.wait_for_function("Number.isInteger(chat.acts.at(-1))")
+                gm.screenshot(path=str(output / 'dice.png'))
+                gm.evaluate('()=>{dice.remove();diceButton.remove();}')
+                expect(gm.locator('#chat-log .gw-area__replacement')).to_have_count(0)
+                expect(gm.locator('#chat-log [data-roll-result]').first).to_be_visible()
+                cases.append('Chat sections, buttons, cards, actions, commands and rolls reach only who may see them')
+
+            def sheets():
+                # Sheets: the system draws its heroes; other modules add to them.
+                for page in (gm, player):
+                    page.evaluate('''()=>{window.sheets=[];
+                      fx.sheet.onOpen(sheet=>{sheets.push([sheet.kind,(sheet.actor??sheet.item).name]);sheet.addTab('Powers',root=>{root.textContent='Powers tab';});});
+                      fx.sheet.addButton({label:'Bless',icon:'mark.svg',for:'everyone',run({sheet}){window.blessed=sheet.actor?.name??sheet.item.name;}});
+                      fx.sheet.addSection((root,sheet)=>{root.textContent='Section of '+(sheet.actor??sheet.item).name;},{title:'Extra',for:'everyone'});}''')
+                    page.evaluate('id=>fx.sheet.open(id)', data['hero'])
+                    sheet = page.locator('.actor-directory__sheet')
+                    expect(sheet.get_by_role('heading', name='System sheet of Hero')).to_be_visible()
+                    expect(sheet.locator('.gw-area__section')).to_contain_text('Section of Hero')
+                    sheet.get_by_role('button', name='Bless').click()
+                    page.wait_for_function("blessed==='Hero'")
+                player_sheet, gm_sheet = player.locator('.actor-directory__sheet'), gm.locator('.actor-directory__sheet')
+                player_sheet.locator('[data-health]').fill('9'); player_sheet.locator('[data-health]').press('Tab')
+                expect(gm_sheet.locator('[data-health]')).to_have_value('9')
+                gm.screenshot(path=str(output / 'sheet.png'))
+                assert gm_sheet.evaluate('''el=>{const box=el.getBoundingClientRect(),section=el.querySelector('.gw-area__section').getBoundingClientRect();return section.bottom<=box.bottom+1;}''')
+                gm_sheet.get_by_role('tab', name='Powers').click()
+                expect(gm_sheet.get_by_text('Powers tab')).to_be_visible()
+                expect(gm_sheet.locator('[data-health]')).to_be_hidden()
+                gm.screenshot(path=str(output / 'sheet-tab.png'))
+                gm_sheet.get_by_role('tab', name='Powers').press('ArrowLeft')
+                expect(gm_sheet.locator('[data-health]')).to_be_visible()
+                # A module may hold a sheet open until its work is saved.
+                gm.evaluate('''()=>{window.held=fx.sheet.onOpen(sheet=>{sheet.beforeClose(()=>{if(!window.letGo) throw Error('Unsaved review change');});});}''')
+                gm_sheet.locator('[data-window=close]').click()
+                expect(gm_sheet.get_by_role('alert').filter(has_text='Unsaved review change')).to_be_visible()
+                gm.evaluate('()=>{window.letGo=true;}')
+                for page in (gm, player):
+                    page.locator('.actor-directory__sheet [data-window=close]').click()
+                    expect(page.locator('.actor-directory__sheet')).to_have_count(0)
+                gm.evaluate('id=>fx.sheet.open(id)', data['monster'])
+                expect(gm_sheet.locator('.gw-area__section')).to_contain_text('Section of Lurking monster')
+                expect(gm_sheet.locator('.gw-area__replacement')).to_have_count(0)
+                gm.screenshot(path=str(output / 'sheet-native.png'))
+                gm_sheet.locator('[data-window=close]').click()
+                gm.evaluate('id=>fx.sheet.open({item:id})', data['item'])
+                item_sheet = gm.locator('.item-sheet')
+                expect(item_sheet.locator('.gw-area__section')).to_contain_text('Section of Rope')
+                gm.screenshot(path=str(output / 'sheet-item.png'))
+                item_sheet.locator('[data-frame-action=close], [data-close]').first.click()
+                cases.append('Sheets of heroes, monsters and items open with the system body, buttons, sections and tabs')
+
+            def live():
+                # Live values: audiences are applied before delivery and state survives a reload.
+                for page in pages.values():
+                    page.evaluate('''()=>{window.speech=[];window.scene_=fx.live.value('speech',{audience:'everyone'});scene_.onChange(value=>speech.push(value));
+                      window.cast=fx.live.list('cast',{audience:'everyone'});cast.onChange(({items})=>{window.castItems=items;});}''')
+                gm.evaluate("scene_.set({text:'Everybody hears this'})")
+                for page in pages.values():
+                    page.wait_for_function("speech.at(-1)?.text==='Everybody hears this'")
+                gm.evaluate("token=>fx.live.value('whisper',{audience:{seesToken:token}}).set({text:'Hidden monster speaks'})", data['monsterToken'])
+                gm.evaluate("id=>fx.live.value('note',{audience:{players:[id]}}).set({text:'Only for the second player'})", data['second'])
+                gm.evaluate("cast.add({name:'Bard'})"); gm.evaluate("cast.add({name:'Knight'})")
+                second.wait_for_function("fx.live.value('note').get()?.text==='Only for the second player'")
+                for page in pages.values():
+                    page.wait_for_function('castItems?.length===2')
+                for role in ('player', 'second', 'streamer'):
+                    frames = pages[role].evaluate('frames_.join("\\n")')
+                    assert 'Hidden monster speaks' not in frames, role
+                    assert ('Only for the second player' in frames) == (role == 'second'), role
+                    assert 'Lurking monster' not in frames, role
+                refused = player.evaluate("scene_.set({text:'Mine'}).then(()=>null,error=>error.code)")
+                assert refused in ('permission_denied', 'forbidden'), refused
+                gm.evaluate("scene_.set({text:'Brief'},{expires:900})")
+                player.wait_for_function("speech.at(-1)?.text==='Brief'")
+                player.wait_for_function('speech.at(-1)===null', timeout=4000)
+                gm.evaluate("scene_.set({text:'Still here'})")
+                player.wait_for_function("speech.at(-1)?.text==='Still here'")
+                cases.append('Live values reach their audience only, in the socket traffic too, and end together')
+
+            def screen():
+                # Screen: windows, forms, questions and the shared stage.
+                gm.evaluate('''()=>{window.win=fx.screen.window({title:'Module window',width:360,render(root){
+                  root.append(fx.screen.form({fields:[{id:'name',type:'text',label:'Name',required:true},{id:'long',type:'textarea',label:'Text'},{id:'size',type:'range',label:'Size',min:1,max:5,default:2},
+                    {id:'on',type:'toggle',label:'Loud'},{id:'kind',type:'select',label:'Kind',options:['a','b']},{id:'who',type:'actor',label:'Actor'},{id:'color',type:'color',label:'Color'}],
+                    submit:{label:'Send',run(values){window.sent=values;if(values.name==='bad') throw Error('Rejected name');}}}));},onClose(){window.winClosed=true;}});win.open();}''')
+                window = gm.locator('.gw-module-window')
+                expect(window).to_be_visible()
+                expect(window.locator('header [data-frame-action], header [data-window], header button')).to_have_count(4)
+                window.get_by_label('Name').fill('bad'); window.get_by_role('button', name='Send').click()
+                expect(window.get_by_role('alert').first).to_have_text('Rejected name')
+                gm.screenshot(path=str(output / 'window.png'))
+                window.get_by_label('Name').fill('Bard'); window.get_by_label('Actor').select_option(label='Hero')
+                window.get_by_role('button', name='Send').click()
+                gm.wait_for_function("sent.name==='Bard'")
+                sent = gm.evaluate('sent')
+                assert sent['size'] == 2 and sent['on'] is False and sent['who'] == data['hero'], sent
+                gm.keyboard.press('Escape')
+                expect(window).to_have_count(0); gm.wait_for_function('winClosed===true')
+                gm.evaluate("()=>{window.answer=undefined;fx.screen.confirm({title:'Remove the cast',name:'Bard'}).then(value=>{answer=value;});}")
+                expect(gm.locator('.removal-modal')).to_be_visible()
+                gm.screenshot(path=str(output / 'confirm.png'))
+                gm.keyboard.press('Escape'); gm.wait_for_function('answer===false')
+                for page in pages.values():
+                    page.evaluate('''()=>{window.stage=fx.screen.stage({source:fx.live.value('stage'),backdrop:'blur',cover:'table',enter:150,exit:150,
+                      render(root,value){const p=document.createElement('p');p.style.cssText='font-size:32px;color:#fff';p.textContent=value.text;root.append(p);}});}''')
+                gm.evaluate("fx.live.value('stage',{audience:'everyone'}).set({text:'The curtain rises'})")
+                for page in pages.values():
+                    expect(page.locator('.gw-stage')).to_contain_text('The curtain rises')
+                expect(gm.locator('.gw-stage__close')).to_have_count(1)
+                expect(player.locator('.gw-stage__close')).to_have_count(0)
+                player.wait_for_timeout(300); player.screenshot(path=str(output / 'stage.png'))
+                gm.keyboard.press('Escape')
+                for page in pages.values():
+                    expect(page.locator('.gw-stage')).to_have_count(0)
+                cases.append('Windows, forms, the removal question and the shared stage open and close, by keyboard too')
+
+            def map_():
+                # Map: picking, points and tokens that move, menus.
+                gm.evaluate("()=>{window.picked=undefined;fx.map.pick('point').then(value=>{picked=value;});}")
+                expect(gm.locator('.gw-map-pick')).to_be_visible()
+                gm.locator('.gw-map-pick').press('ArrowRight'); gm.locator('.gw-map-pick').press('Enter')
+                gm.wait_for_function('Number.isFinite(picked?.x)')
+                gm.evaluate("()=>{window.picked=undefined;fx.map.pick('token').then(value=>{picked=value;});}")
+                gm.locator('.gw-map-pick').press('ArrowRight'); gm.screenshot(path=str(output / 'pick.png')); gm.locator('.gw-map-pick').press('Enter')
+                gm.wait_for_function('picked?.id'); assert gm.evaluate('picked.id') in (data['heroToken'], data['monsterToken'])
+                gm.evaluate("()=>{window.picked=1;fx.map.pick('point').then(value=>{picked=value;});}")
+                gm.keyboard.press('Escape'); gm.wait_for_function('picked===null')
+                for page in pages.values():
+                    page.evaluate('''({hero,monster})=>{window.moves=[];fx.tokens.onMove(({token})=>moves.push(token.id));
+                      const bubble=text=>{const p=document.createElement('div');p.style.cssText='background:#fff;color:#000;padding:8px';p.textContent=text;return p;};
+                      fx.tokens.attach(hero,bubble('Hello from the hero'));fx.tokens.attach(monster,bubble('Psst'));
+                      fx.map.attach({x:200,y:200},bubble('A place'));}''', {'hero': data['heroToken'], 'monster': data['monsterToken']})
+                for page in pages.values():
+                    expect(page.get_by_text('Hello from the hero')).to_be_visible()
+                    expect(page.get_by_text('A place')).to_be_visible()
+                expect(gm.get_by_text('Psst')).to_be_visible()
+                for page in (player, second, streamer):
+                    expect(page.get_by_text('Psst')).to_be_hidden()
+                before = player.get_by_text('Hello from the hero').bounding_box()
+                token = gm.evaluate('async id=>(await fx.tokens.list()).find(row=>row.id===id)', data['heroToken'])
+                gm.evaluate('({id,version})=>fx.tokens.move({id,version,gridX:5,gridY:5})', {'id': token['id'], 'version': token['version']})
+                for page in pages.values():
+                    page.wait_for_function('id=>moves.includes(id)', arg=data['heroToken'])
+                player.wait_for_timeout(600)
+                after = player.get_by_text('Hello from the hero').bounding_box()
+                assert after['x'] > before['x'] and after['y'] > before['y'], (before, after)
+                player.screenshot(path=str(output / 'map-player.png')); gm.screenshot(path=str(output / 'map-gm.png'))
+                gm.evaluate('''()=>{window.menus=[];fx.tokens.addMenu({label:'Make it speak',icon:'mark.svg',run({token}){menus.push(token.id);}});
+                  fx.map.addMenu('Mark this place',({point})=>{menus.push(point);});}''')
+                place = gm.evaluate("()=>{const box=document.querySelector('.game-board__surface').getBoundingClientRect(),p=fx.map.toScreen({x:300,y:100});return {x:box.x+p.x,y:box.y+p.y};}")
+                gm.mouse.click(place['x'], place['y'], button='right')
+                entry = gm.get_by_role('menuitem', name='Mark this place')
+                expect(entry).to_be_visible(); gm.screenshot(path=str(output / 'menu-map.png')); entry.click()
+                gm.wait_for_function('Math.abs(menus[0]?.x-300)<2&&Math.abs(menus[0]?.y-100)<2')
+                hero = gm.get_by_role('button', name='Token: Hero', exact=True)
+                hero.click(button='right')
+                entry = gm.get_by_role('menuitem', name='Make it speak')
+                expect(entry).to_be_visible(); gm.screenshot(path=str(output / 'menu-token.png')); entry.click()
+                gm.wait_for_function('id=>menus[1]===id', arg=data['heroToken'])
+                cases.append('Picking, attachments that follow tokens, and menus work; hidden tokens stay hidden')
+
+            def renderer():
+                # Drawing on the map: order around tokens, zoom, drag, fog, scene changes and failures.
+                def color(page, x, y, spread=2):
+                    # The color at a map point, from the pixels on the screen.
+                    page.wait_for_timeout(120)
+                    at = page.evaluate("p=>{const box=document.querySelector('.game-board__surface').getBoundingClientRect(),q=fx.map.toScreen(p);return {x:box.x+q.x,y:box.y+q.y};}", {'x': x, 'y': y})
+                    shot = Image.open(BytesIO(page.screenshot(clip={'x': at['x'] - spread, 'y': at['y'] - spread, 'width': 2 * spread, 'height': 2 * spread}))).convert('RGB')
+                    return tuple(round(value) for value in ImageStat.Stat(shot).mean)
+
+                def near(found, wanted):
+                    # The darkness of the scene dims what is drawn, as it does the map.
+                    assert all(value > 110 if full else value < 70 for value, full in zip(found, wanted)), (found, wanted)
+
+                drawing = '''({hero,monster})=>{
+                  window.drawn=0; window.draw_=()=>{ drawn++;
+                    const under=fx.renderer.addLayer({id:'under',position:'belowTokens'}), over=fx.renderer.addLayer({id:'over',position:'aboveTokens'});
+                    under.draw({shape:'rect',x:80,y:400,width:60,height:60,anchor:0,fill:'#00FF00'});
+                    over.draw({shape:'circle',x:400,y:400,radius:40,fill:'#FF0000'});
+                    over.draw({shape:'polygon',points:[{x:300,y:300},{x:360,y:300},{x:330,y:360}],stroke:'#FFFFFF',strokeWidth:4});
+                    over.draw({shape:'line',points:[{x:20,y:380},{x:200,y:380}],stroke:'#FFFF00',strokeWidth:6});
+                    over.addText({text:'Danger zone',x:250,y:460,size:28,stroke:'#000000'});
+                    window.ring=under.draw({shape:'circle',radius:60,fill:'#0000FF'}); ring.attach({token:hero});
+                    window.badge=over.addSprite({asset:fx.assets.url('mark.svg'),width:48,height:48}); badge.attach({token:hero},{offset:{x:0,y:-40},scale:'screen'});
+                    window.dot=over.draw({shape:'circle',radius:14,fill:'#FF00FF'}); dot.attach({token:hero},{scale:'screen'});
+                    window.secret=over.draw({shape:'circle',radius:30,fill:'#00FFFF'}); secret.attach({token:monster}); };
+                  draw_(); fx.map.onOpen(()=>{ if(!fx.renderer.getLayer('under')) draw_(); }); }'''
+                tokens = {'hero': data['heroToken'], 'monster': data['monsterToken']}
+                everyone = list(pages.items())
+                for _, page in everyone:
+                    page.evaluate(drawing, tokens)
+                    expect(page.locator('.game-board__overlay canvas')).to_have_count(1)
+                place = lambda page, token: page.evaluate("async id=>{const row=(await fx.tokens.list()).find(row=>row.id===id),{grid}=fx.map.scene;return row&&{x:grid.offsetX+(row.gridX+.5)*grid.size,y:grid.offsetY+(row.gridY+.5)*grid.size};}", token)
+                hero, monster = place(gm, data['heroToken']), place(gm, data['monsterToken'])
+                for role, page in everyone:
+                    near(color(page, 110, 430), (0, 255, 0)); near(color(page, 400, 400), (255, 0, 0))
+                    # Over the token, and under it only around its edge.
+                    near(color(page, hero['x'], hero['y']), (255, 0, 255))
+                    page.screenshot(path=str(output / f'renderer-{role}.png'))
+                near(color(gm, monster['x'], monster['y']), (0, 255, 255))
+                for page in (player, second, streamer):
+                    found = color(page, monster['x'], monster['y'])
+                    assert not (found[1] > 110 and found[2] > 110 and found[0] < 70), found
+                # The wheel zooms: screen sizes stay and map sizes grow.
+                box = player.locator('.game-board__surface').bounding_box()
+                at = player.evaluate("p=>fx.map.toScreen(p)", hero)
+                player.mouse.move(box['x'] + at['x'], box['y'] + at['y']); [player.mouse.wheel(0, -100) for _ in range(5)]
+                player.wait_for_function('gravewrightMaps.board.viewport().scale>1.2')
+                scale = player.evaluate('gravewrightMaps.board.viewport().scale')
+                near(color(player, hero['x'] + 10 / scale, hero['y']), (255, 0, 255))
+                found = color(player, hero['x'] + 22 / scale, hero['y'])
+                assert not (found[0] > 110 and found[2] > 110 and found[1] < 70), found
+                player.screenshot(path=str(output / 'renderer-zoom.png'))
+                # A dragged token takes its drawings along before the move is saved.
+                if gm.evaluate("fx.toolbar.tool") != 'game:select': gm.evaluate("fx.toolbar.select('game:select')")
+                box, at = gm.locator('.game-board__surface').bounding_box(), gm.evaluate("p=>fx.map.toScreen(p)", hero)
+                side = -1 if hero['x'] > 256 else 1  # Toward the middle: the edge of the map holds the token.
+                start_ = (box['x'] + at['x'], box['y'] + at['y']); far = (start_[0] + 130 * side, start_[1] - 60)
+                gm.mouse.move(*start_); gm.mouse.down(); gm.mouse.move(start_[0] + 40 * side, start_[1] - 20, steps=4); gm.mouse.move(*far, steps=6)
+                try:
+                    gm.wait_for_timeout(300); gm.screenshot(path=str(output / 'renderer-drag.png'))
+                    spot = Image.open(BytesIO(gm.screenshot(clip={'x': far[0] - 2, 'y': far[1] - 2, 'width': 4, 'height': 4}))).convert('RGB')
+                    near(tuple(ImageStat.Stat(spot).mean), (255, 0, 255))
+                finally:
+                    gm.mouse.up()
+                # Clicks go through what modules draw.
+                assert gm.evaluate("()=>getComputedStyle(document.querySelector('.game-board__overlay')).pointerEvents") == 'none'
+                # Animations end where they say; reduced motion skips them.
+                gm.evaluate("()=>{window.mover=fx.renderer.getLayer('over').draw({shape:'circle',x:100,y:200,radius:20,fill:'#FFFFFF'});window.ended=undefined;mover.animate({to:{x:200},duration:300}).finished.then(state=>{ended=state;});}")
+                gm.wait_for_function("ended==='finished'"); near(color(gm, 200, 200), (255, 255, 255))
+                gm.emulate_media(reduced_motion='reduce')
+                assert gm.evaluate("async()=>{const begun=performance.now(),state=await mover.animate({to:{x:100},duration:60000}).finished;return state==='finished'&&performance.now()-begun<1000;}")
+                near(color(gm, 100, 200), (255, 255, 255))
+                gm.emulate_media(reduced_motion='no-preference')
+                # Refusals carry their reason and draw nothing.
+                for call, reason in (("fx.renderer.addLayer({id:'over',position:'aboveMap'})", 'conflict'), ("fx.renderer.getLayer('over').draw({shape:'circle',radius:Infinity,fill:'#fff'})", 'invalid_data'),
+                                     ("fx.renderer.getLayer('over').addSprite({asset:'https://example.com/a.png'})", 'invalid_data'), ("for(let i=0;i<600;i++) fx.renderer.getLayer('over').draw({shape:'circle',radius:1,opacity:0,fill:'#fff'})", 'limit')):
+                    assert gm.evaluate(f"()=>{{try{{{call};return null;}}catch(error){{return error.code;}}}}") == reason, call
+                # Another scene, hexagonal and under manual fog: the old drawings end and are made again.
+                gm.evaluate("id=>gravewrightRealtime.mapCommand('activate',{mapId:id})", data['hexes'])
+                gm.evaluate('id=>gravewright.maps.navigate({mapId:id})', data['hexes'])
+                for role, page in everyone:
+                    page.wait_for_function('id=>gravewrightMaps.current?.id===id&&!!gravewrightMaps.board?.viewport()&&drawn===2', arg=data['hexes'])
+                    page.evaluate("id=>{ring.attach({token:id});dot.attach({token:id},{scale:'screen'});badge.remove();}", data['hexToken'])
+                hexagon = place(gm, data['hexToken'])
+                for role, page in everyone:
+                    near(color(page, hexagon['x'], hexagon['y']), (255, 0, 255))
+                    page.screenshot(path=str(output / f'renderer-hex-{role}.png'))
+                # The circle at (400, 400) is outside the open square: only the GM sees through that fog.
+                for page in (player, second, streamer):
+                    near(color(page, 400, 400), (0, 0, 0))
+                assert color(gm, 400, 400)[0] > 60
+                # A layer the board cannot draw goes away alone.
+                gm.evaluate('''async()=>{const {Container}=await import('/static/gravewright_maps/vendor/pixi.js');const native=Container.prototype.updateLocalTransform;
+                  window.repair_=()=>{Container.prototype.updateLocalTransform=native;};
+                  Container.prototype.updateLocalTransform=function(){if(this.alpha===.123) throw Error('Intentional drawing failure');return native.call(this);};
+                  fx.renderer.addLayer({id:'faulty',position:'belowTokens'}).draw({shape:'circle',x:90,y:90,radius:20,fill:'#fff',opacity:.123});}''')
+                gm.wait_for_function("fx.renderer.getLayer('faulty')===null")
+                gm.evaluate('()=>repair_()')
+                near(color(gm, hexagon['x'], hexagon['y']), (255, 0, 255))
+                assert any('could not be drawn' in line for line in console['gm']), console['gm']
+                console['gm'][:] = [line for line in console['gm'] if 'could not be drawn' not in line]
+                # The canvas over the tokens goes with its last layer.
+                gm.evaluate("()=>fx.renderer.getLayer('over').remove()")
+                expect(gm.locator('.game-board__overlay')).to_have_count(0)
+                gm.evaluate("id=>gravewrightRealtime.mapCommand('activate',{mapId:id})", data['scene'])
+                gm.evaluate('id=>gravewright.maps.navigate({mapId:id})', data['scene'])
+                for page in pages.values():
+                    page.wait_for_function('id=>gravewrightMaps.current?.id===id&&!!gravewrightMaps.board?.viewport()&&drawn===3', arg=data['scene'])
+                cases.append('Drawings keep their order around tokens, follow zoom and drag, respect hidden tokens and fog, and end with the scene')
+
+            def database():
+                # Records: the GM writes, each member reads what is theirs, and a reload finds them.
+                gm.evaluate('''async({hero,monster,owner})=>{const zones=fx.database.collection('zones');
+                  for(let index=0;index<7;index++) await zones.insert({label:'Zone '+index,radius:index+1,token:index?hero:monster});
+                  await fx.database.collection('secrets').insert({text:'The baron lies'});
+                  await fx.database.collection('diaries').insert({text:'Dear diary'},{owner});}''',
+                            {'hero': data['heroToken'], 'monster': data['monsterToken'], 'owner': data['player']})
+                pagesOf = '''async()=>{const zones=fx.database.collection('zones'),seen=[];let cursor;do{const page=await zones.find({radius:{$gte:2}},{orderBy:[{field:'radius',direction:'desc'}],limit:4,cursor});seen.push(...page.items.map(row=>row.radius));cursor=page.nextCursor;}while(cursor);return seen;}'''
+                for role, page in pages.items():
+                    assert page.evaluate(pagesOf) == [7, 6, 5, 4, 3, 2], role
+                    first = page.evaluate("async()=>(await fx.database.collection('zones').find({radius:1})).items[0]")
+                    assert first['token'] == (data['monsterToken'] if role == 'gm' else None), (role, first)
+                    assert page.evaluate("()=>fx.database.collection('secrets').count()") == (1 if role == 'gm' else 0), role
+                    assert page.evaluate("()=>fx.database.collection('diaries').count()") == (1 if role in ('gm', 'player') else 0), role
+                refused = lambda page, work: page.evaluate(f"async()=>{{try{{await {work};return null;}}catch(error){{return error.code;}}}}")
+                assert refused(player, "fx.database.collection('zones').insert({label:'Mine'})") == 'permission_denied'
+                assert refused(gm, "fx.database.collection('secrets').insert({text:'The baron lies'})") == 'conflict'
+                assert refused(gm, "fx.database.collection('zones').insert({label:'Mine',radius:0})") == 'invalid_data'
+                assert refused(gm, "fx.database.collection('unknown').find()") == 'not_found'
+                changed = gm.evaluate('''async()=>{const zones=fx.database.collection('zones'),row=(await zones.find({radius:3})).items[0];
+                  const next=await zones.update(row.id,{label:'Marsh'},{ifVersion:row.version});let code;
+                  try{await zones.update(row.id,{label:'Late'},{ifVersion:row.version});}catch(error){code=error.code;}
+                  await zones.remove(next.id,{ifVersion:next.version});return [next.label,code,await zones.get(next.id),await zones.count()];}''')
+                assert changed == ['Marsh', 'conflict', None, 6], changed
+                # Records and drawings together: each member draws the zones they receive.
+                for page in pages.values():
+                    page.evaluate('''async()=>{const layer=fx.renderer.addLayer({id:'zones',position:'belowTokens'});
+                      for(const row of (await fx.database.collection('zones').find()).items) if(row.token) layer.draw({shape:'circle',radius:row.radius*10,stroke:'#FFD700'}).attach({token:row.token});}''')
+                gm.screenshot(path=str(output / 'database.png'))
+                cases.append('Records keep to their readers, page in order, refuse a stale change and feed the map')
+
+            def owner_page():
+                # The installation's owner sees what modules keep and deletes it after the usual question.
+                page = browser.new_context(viewport={'width': 1200, 'height': 900})
+                page.add_cookies([{**sessions['gm'], 'url': base}])
+                page = page.new_page(); page.set_default_timeout(8000)
+                page.goto(f'{base}/inside?section=administration')
+                row = page.locator('[data-module-data] tbody tr')
+                expect(row).to_have_count(1); expect(row).to_contain_text('Area fixture'); expect(row.locator('[data-records]')).to_have_text('8')
+                page.locator('[data-module-data]').scroll_into_view_if_needed(); page.screenshot(path=str(output / 'module-data.png'))
+                row.get_by_role('button').click()
+                question = page.locator('.removal-modal')
+                expect(question).to_contain_text('Area fixture'); page.screenshot(path=str(output / 'module-data-question.png'))
+                question.get_by_role('button', name='Cancel').click(); expect(row).to_have_count(1)
+                page.set_viewport_size({'width': 390, 'height': 800}); page.locator('[data-module-data]').scroll_into_view_if_needed()
+                page.screenshot(path=str(output / 'module-data-small.png'))
+                row.get_by_role('button').click(); question.get_by_role('button', name='Delete').click()
+                expect(row).to_have_count(0); expect(page.locator('[data-module-data-empty]')).to_be_visible()
+                assert gm.evaluate("()=>fx.database.collection('zones').count()") == 0
+                cases.append('The owner sees the records of each module and deletes them after confirming')
+
+            def panels():
+                # Every area takes a button or a section while it is open.
+                gm.evaluate('''()=>{window.opened=[];for(const area of ['combat','scenes','actors','items','journals','settings','map']){
+                  fx[area].onOpen(()=>opened.push(area));fx[area].addSection(root=>{root.textContent='Section in '+area;},{for:'everyone'});}}''')
+                for area in ('combat', 'scenes', 'actors', 'items', 'settings'):
+                    gm.evaluate('area=>fx[area].open()', area)
+                    expect(gm.get_by_text(f'Section in {area}')).to_be_visible()
+                    gm.screenshot(path=str(output / f'area-{area}.png'))
+                    if area == 'settings': gm.keyboard.press('Escape')
+                expect(gm.get_by_text('Section in map')).to_be_visible()
+                for call in ("fx.tokens.replace(()=>{})", "fx.toolbar.onOpen(()=>{})", "fx.settings.addButton('X',()=>{})", "fx.sheet.addButton({label:'X',run(){},colour:1})", "fx.chat.command('roll',()=>{})"):
+                    assert gm.evaluate(f"()=>{{try{{{call};return null;}}catch(error){{return error.code;}}}}") in ('unavailable', 'invalid_data', 'conflict'), call
+                cases.append('Panels, scenes, combat and settings take sections; wrong calls answer with their reason')
+
+            def layouts():
+                # The other table layout and a small screen keep every contribution in reach.
+                def mode(value):
+                    gm.locator('.game-menubar__logo').click()
+                    gm.locator('.house-menu [data-house-section=interface]').click()
+                    gm.locator('.house-menu [data-interface-mode-choice]').select_option(value)
+                    gm.locator('.house-menu [data-frame-action=close]').click()
+                mode('classic')
+                gm.locator('[data-classic-panel=chat]').first.click()
+                expect(gm.locator('#chat-panel .gw-area__button').first).to_be_visible()
+                button = gm.locator('.game-menubar__layers [data-module="fixture.areas"]')
+                button.click()
+                expect(gm.locator('.game-dock__group[data-module="fixture.areas"]')).to_be_visible()
+                gm.screenshot(path=str(output / 'classic.png'))
+                gm.evaluate("fx.toolbar.select('game:select')")
+                mode('gravewright')
+                player.set_viewport_size({'width': 390, 'height': 780})
+                player.evaluate("()=>{fx.screen.window({title:'A long module window title for a small screen',width:520,render(root){root.append(fx.screen.form({fields:[{id:'a',type:'text',label:'Name'}],submit:{label:'Send',run(){}}}));}}).open();}")
+                small = player.locator('.gw-module-window')
+                expect(small).to_be_visible()
+                box = small.bounding_box()
+                assert box['x'] >= 0 and box['x'] + box['width'] <= 390, box
+                player.screenshot(path=str(output / 'small.png'))
+                player.keyboard.press('Escape'); expect(small).to_have_count(0)
+                player.set_viewport_size({'width': 1440, 'height': 1000})
+                cases.append('The classic layout and a small screen show what modules add')
+
+            def reconnect():
+                # A reload and a lost connection find the same live state.
+                player.reload(); ready(player); player.wait_for_function('!!window.fx')
+                player.wait_for_function("fx.live.value('speech').get()?.text==='Still here'&&fx.live.list('cast').items.length===2")
+                second.evaluate('sockets_.at(-1).close()')
+                gm.evaluate("scene_.set({text:'While you were away'})")
+                second.wait_for_function("speech.at(-1)?.text==='While you were away'", timeout=20000)
+                cases.append('A reload and a dropped connection restore the live state')
+
+            def deactivate():
+                # Turning the module off leaves nothing on any screen.
+                activate({'fixture.areas': False})
+                for page in pages.values():
+                    page.wait_for_function('fxStops===1')
+                    expect(page.locator('[data-module="fixture.areas"]')).to_have_count(0)
+                    expect(page.locator('.gw-map-attached')).to_have_count(0)
+                    expect(page.locator('.game-board__overlay')).to_have_count(0)
+                expect(gm.get_by_text('Section in')).to_have_count(0)
+                assert gm.evaluate("()=>{try{fx.chat.addButton('Late',()=>{});return null;}catch(error){return error.code;}}") == 'stale_context'
+                gm.screenshot(path=str(output / 'after.png'))
+                activate({'fixture.areas': True})
+                gm.wait_for_function('fxStarts===2')
+                cases.append('Deactivation removes every contribution; activation starts it again')
+
+            failures = {}
+            only = os.environ.get('MODULE_API_SECTIONS', '').split()
+            for section in (start, toolbar, chat, sheets, live, screen, map_, renderer, database, owner_page, panels, layouts, reconnect, deactivate):
+                if only and section.__name__ not in only: continue
+                try:
+                    section()
+                except Exception as error:
+                    line = next(row for row in reversed(traceback.extract_tb(error.__traceback__)) if row.filename == __file__)
+                    failures[section.__name__] = f'{line.lineno}: {line.line} -> {str(error)[:900]}'
+                    for role, page in pages.items():
+                        page.screenshot(path=str(output / f'failed-{section.__name__}-{role}.png'))
+            unexpected = {role: [line for line in lines if 'fixture.broken' not in line and 'fixture.previous' not in line]
+                          for role, lines in console.items()}
+            print(json.dumps({'cases': cases, 'failures': failures, 'errors': errors, 'console': unexpected}, indent=1))
+            assert not failures, list(failures)
+            assert not errors, errors
+        finally:
+            browser.close()
+    return {'passed': True, 'cases': cases, 'pageErrors': errors}
+
+
+if __name__ == '__main__':
+    harness.check_browser = check_browser
+    harness.main()

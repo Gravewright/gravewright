@@ -1,52 +1,23 @@
-# Writing and operating modules
+# Packages: format, installation and operation
 
-[Documentation index](../README.md) · [Português](../pt-BR/modules.md) · [API reference](api.md)
+[Documentation index](../README.md) · [Português](../pt-BR/modules.md) · [Module API](module-api.md) · [Data methods](api.md)
 
-Gravewright installs signed ZIP packages containing browser JavaScript or trusted Django apps, assets, and a JSON manifest. A server owner installs releases; a campaign GM chooses browser modules and interface replacements for a table. Django apps are activated separately for the whole server.
+A package is a ZIP file with a `manifest.json` and the files it declares. The owner installs it, and the GM turns each
+one on or off at their table. The code of a package runs in the browser, with the [module API](module-api.md). A package
+with Python or Django code is refused.
 
-Third-party module licensing is described in the [licensing policy](../../LICENSING.md). The manifest records the module author's chosen license; installation does not change it.
-
-## Host compatibility
-
-VTT **0.2.1** is the first public release with the `system.combat` provider
-contract, installed `content.compendiums`, native `api.ui.openModal`, and the
-asynchronous sheet-save closing lifecycle documented below. These are additive
-host features. The SDK has a single number, the `version` of
-[contracts/frontend.json](../../gravewright/modules/contracts/frontend.json), now
-**1.4.0**. Hosts up to VTT 0.4.5 compared packages with a separate, fixed 1.0.0,
-so a package that must also install there keeps a range that includes it. The range
-alone does not distinguish VTT 0.2.0 from 0.2.1: packages using these features
-must document VTT 0.2.1 as their minimum and check optional browser APIs before
-calling them. VTT 0.2.0 already introduced private `context.i18n` catalogs;
-0.2.1 also resolves translated document-type labels in native directories.
-
-Game rules, choices, sheet layouts, automation and game translation catalogs
-belong together in one installable system package. Do not require a separately
-installed Server Rules companion under Modules. The core validates descriptors,
-authorization and storage without interpreting a game's rules. The version
-references above describe historical minimum hosts; see the
-[0.4.1 release notes](../releases/0.4.1.md) for the current upgrade details and
-[API reference](api.md) for the current browser and Python markers.
-
-## Trust and installation boundaries
-
-Browser modules execute as ES modules in the application's main browser page. There is no iframe sandbox, Shadow DOM, or capability-based JavaScript isolation. Modules can interact with the page and browser environment. A signature authenticates the configured publisher and archive bytes; it does not prove that code is safe. Configure signing keys for publishers whose code you are prepared to run in users' sessions.
-
-The supported host interfaces enforce the authenticated user's campaign membership, native resource permissions, module activation revision, and mount lease. Those checks remain on the server. Modules receive no Python execution, SQL interface, or server-side service loader through this mechanism. Integrations installed separately as Django/Python code are trusted server code; see the [Python API](api.md#python-interface).
-
-Implementation entry points:
-
-| File | Responsibility |
+| Package | What the manifest declares |
 | --- | --- |
-| [`packages.py`](../../gravewright/modules/packages.py) | Signatures, archive validation, immutable installation, activation revisions, JSON storage |
-| [`models.py`](../../gravewright/modules/models.py) | Installed releases, table activation, stored values, mount leases |
-| [`views.py`](../../gravewright/modules/views.py) | Owner/GM routes, downloads, leases, assets, schema-checked calls |
-| [`frontend.py`](../../gravewright/modules/frontend.py) | Shared browser domain API and authenticated dispatch |
-| [`module-runtime.js`](../../gravewright/modules/static/gravewright_modules/module-runtime.js) | Import, start/register/stop, mounting, replacement, disposal |
-| [`browser-bridge.js`](../../gravewright/modules/static/gravewright_modules/browser-bridge.js) | Package assets, storage, leased operations and domain API |
-| [`workspace.js`](../../gravewright/modules/static/gravewright_modules/workspace.js) | Attach extension surfaces to the live table and reconcile activation |
+| Module | `entry`, the JavaScript that receives the API |
+| [System](#systems) | `system`, with the sheet types and declared rules, and usually `entry` |
+| [Compendiums](#compendiums) | `content`, with ready actors, items, spells or journals |
+| [Map Builder images](#images-for-the-map-builder) | `mapBuilder`, with textures and objects |
+| [Languages](#languages) | `locales`, with the translated interface |
 
-## Minimal browser package
+The license of third-party modules is in the [licensing policy](../../LICENSING.md). The manifest records the license the
+author chose, and installation does not change it.
+
+## Minimal package
 
 Create this directory outside the source tree, or in an ignored development directory:
 
@@ -65,7 +36,7 @@ example.actor-counter/
   "id": "example.actor-counter",
   "name": "Actor counter",
   "version": "1.0.0",
-  "sdk": { "requires": ">=1.0.0 <2.0.0", "tested": "1.0.0" },
+  "sdk": { "requires": ">=1.0.0 <1.1.0", "tested": "1.0.0" },
   "entry": "main.js",
   "description": "Shows the number of actors visible to the current user.",
   "author": "Your name",
@@ -73,47 +44,37 @@ example.actor-counter/
 }
 ```
 
-Choose your actual license and include its text in `LICENSE.txt`. An extension's license need not match this illustrative value; see the licensing policy. The manifest schema rejects unknown keys and requires every field shown; a [compendium module](#compendiums-supplied-by-packages) or [image module](#map-builder-image-modules) may omit `entry`. IDs must contain at least one dot or hyphen, begin with a lowercase letter, and use lowercase letters/digits in their components. Versions use three numeric components, without prerelease/build suffixes. SDK ranges support whitespace-separated comparisons such as `>=1.0.0 <2.0.0`; `^`, `~`, wildcards, and `||` are not supported. The package loader currently checks SDK **1.0.0**; the separate domain API reports **1.2.0**.
-
-The domain contract's `api.capabilities()` describes explicit methods without granting permissions. Trusted system packages register their own operations with `api.systems.register_api(system_id, operations)` from `AppConfig.ready()`; browser modules discover the current campaign provider through `api.system.state()` and call it through `api.system.call(operation, data, options)`. Binary uploads accept `File`/`Blob`; downloads return `{blob, name, contentType, size}`. These methods retain CSRF, native authorization, activation leases and the owning context's lifetime; disposal cancels pending work. See the [API reference](api.md) for payloads, revisions and timeout options.
+Choose your actual license and include its text in `LICENSE.txt`. An extension's license need not match this illustrative value; see the licensing policy. The manifest schema rejects unknown keys and requires every field shown; a [compendium](#compendiums), [image](#images-for-the-map-builder) or [language](#languages) module may omit `entry`. IDs must contain at least one dot or hyphen, begin with a lowercase letter, and use lowercase letters/digits in their components. Versions use three numeric components, without prerelease/build suffixes. SDK ranges support whitespace-separated comparisons such as `>=1.0.0 <2.0.0`; `^`, `~`, wildcards, and `||` are not supported.
 
 `main.js`:
 
 ```javascript
 export default {
-  start({ styles }) {
-    styles.use("styles.css");
-  },
-
-  register({ register }) {
-    register("actor.directory", async ({ root, api, signal }) => {
-      const label = root.ownerDocument.createElement("p");
-      label.className = "example-actor-counter";
+  setup(api) {
+    api.styles.use('styles.css');
+    api.actors.addSection(root => {
+      const label = document.createElement('p');
+      label.className = 'example-actor-counter';
       root.append(label);
-
-      const render = actors => {
-        if (!signal.aborted) label.textContent = `Visible actors: ${actors.length}`;
-      };
-
-      render(await api.actors.list());
-      api.events.on("actors.changed", snapshot => render(snapshot.actors));
-    });
+      const watch = api.actors.onChange(({ actors }) => {
+        label.textContent = api.t('Visible actors: {count}', { count: actors.length });
+      });
+      return () => watch.remove();
+    }, { for: 'everyone' });
   },
-
-  stop() {
-    // The host disposes styles, roots, subscriptions, and scoped API handles.
-  }
 };
 ```
 
 `styles.css`:
 
 ```css
-.gw-module-root[data-module-id="example.actor-counter"] .example-actor-counter {
-  margin: 0.5rem;
+.example-actor-counter {
+  margin: var(--space-2);
   font-weight: 600;
 }
 ```
+
+The [module API](module-api.md) describes every command, and the [data methods](api.md) every read and write.
 
 Create the ZIP with files at its root, not under an extra package directory:
 
@@ -122,9 +83,34 @@ cd example.actor-counter
 python -m zipfile -c ../actor-counter-1.0.0.zip manifest.json main.js styles.css LICENSE.txt
 ```
 
-This produces a package ready for signing. There is no unsigned package upload endpoint or file-watching module development server in this repository. The [module tests](../../gravewright/modules/tests.py) and [browser integration fixture](../../tests/e2e/frontend_api.py) show isolated signing/install fixtures for development.
+To test it, the owner installs the file in **Modules → Install from ZIP**, and the GM turns it on in the table's **Settings →
+Extensions**. To change the code, raise the `version`, build another ZIP and install it again: the new release replaces the
+previous one. To publish it in a catalog, [sign the file](#signed-catalog-and-activation).
 
-## Declaring an installed system
+## API version
+
+The module API has one number, the `version` of
+[contracts/frontend.json](../../gravewright/modules/contracts/frontend.json), now **1.0.0**. Declare
+`"requires": ">=1.0.0 <1.1.0"`: the VTT refuses to install a package whose range does not accept its version.
+
+The code of a package published for VTT 0.5.2 or earlier has to be written again;
+[Updating an old package](module-upgrade.md) lists what changes. Its data, compendiums, images and translations stay
+valid.
+
+## Trust and installation boundaries
+
+The code of a module runs as an ES module in the application's page, with no iframe, Shadow DOM or isolation. It reaches
+the whole page and the session of whoever opened it. A signature proves who published it and that the bytes did not
+change; it does not prove that the code is safe. Configure only the keys of publishers whose code you are willing to run.
+
+On every call the server checks campaign membership, document permissions and whether the module is on at the table. No
+package runs Python or SQL on the server.
+
+## Systems
+
+The rules, sheets, automations, items and translations of a game stay together in a single package. The VTT checks the
+declared data, the permissions and the storage, and does not interpret the rules of any game. What the manifest does not
+cover, the package does in the browser with the [module API](module-api.md).
 
 A package can also provide a campaign system by adding `system` to its manifest:
 
@@ -152,7 +138,6 @@ calculated modifiers. Combat uses the table's selected installed release.
 `showRoll` optionally hides native initiative roll controls when `false`.
 `manualInput` accepts `number` or `text` and applies if scene configuration
 disables the formula. A manifest cannot supply executable JavaScript or Python.
-For live system rules, see [system combat providers](#system-combat-providers).
 
 Optionally declare how travel over maps starts:
 
@@ -169,7 +154,7 @@ The system ID and title come from the package's `id` and `name`. Each package de
 Type descriptors optionally accept `labelKey` (a translation key up to 120
 characters) and `icon` (an icon name up to 80 characters). Actor and item directories
 resolve `labelKey` in the package's own catalog registered with
-`context.i18n.register`, falling back to `label`. Available item icons include
+`api.i18n.register`, falling back to `label`. Available item icons include
 `Backpack`, `Sword`, `ShieldCheck`, `Scroll`, `Sparkle` and `User`; unavailable
 names use the default icon. For example, `{"id":"component","label":"Component",
 "labelKey":"types.component","icon":"Backpack"}`. The host keeps no game-type
@@ -178,154 +163,41 @@ catalog is registered or disposed.
 
 After a signed installation, the system appears in Systems, `/api/rulesets`, and the campaign form. The catalog uses the newest compatible, non-revoked installed version per package, ordered by numeric version. Ordinary modules without `system` remain available under Installed modules. Existing campaigns can retain an unavailable system when editing their details, but it cannot be selected for a new campaign.
 
-Saving a campaign with an installed system selects its document types and activates its browser package. The existing exact release is retained when already active; switching systems removes the previous system package while preserving unrelated modules and replacement preferences. Tables use the document types of that exact activated release, or the latest installed version if none is activated. Actor data keeps the existing native document structure; module-specific data uses the supported module storage and document APIs. Installing another version replaces the installed release and moves the tables that used it to the new one; see [package library](#package-library-and-installation-browser). The table's Settings → Extensions list shows every installed system under Table system; the GM can switch the table to another one there (`POST /api/tables/<id>/modules/system` with `{"system": "<id>"}`), with the same effect as changing the system in the campaign form, after a confirming click, and the page reloads with the new system.
+Saving a campaign with an installed system selects its document types and activates its browser package. The existing exact release is retained when already active; switching systems removes the previous system package while preserving unrelated modules and replacement preferences. Tables use the document types of that exact activated release, or the latest installed version if none is activated. Actor data keeps the existing native document structure; module-specific data uses the supported module storage and document APIs. Installing another version replaces the installed release and moves the tables that used it to the new one; see [library](#library-and-installation). The table's Settings → Extensions list shows every installed system under Table system; the GM can switch the table to another one there (`POST /api/tables/<id>/modules/system` with `{"system": "<id>"}`), with the same effect as changing the system in the campaign form, after a confirming click, and the page reloads with the new system.
 
-## System combat providers
+### System sheets
 
-The core never selects a named game-rule profile. A trusted server extension
-registers callbacks for its own system ID from `AppConfig.ready()`:
+A system draws the whole window of the sheet of each type it declares. The VTT only provides the title bar, the window
+controls, the permissions and the identity of the document. The PDF, Token and Notes tabs belong to the PDF System and do
+not appear in other systems.
 
-```python
-from api.combat import register_provider
-
-register_provider('publisher.starship',
-                  prepare_initiative=prepare_initiative,
-                  advance_effects=advance_effects)
+```js
+api.sheet.replace('hero', (root, sheet) => {
+  // Render the entire sheet, including any navigation your system needs.
+  // sheet.data, sheet.save({...}) and sheet.onChange(...) are its document.
+  // sheet.kind tells an actor, a token or an item; sheet.canEdit, who may write.
+});
 ```
 
-`prepare_initiative(formula, data, *, conditions=())` receives isolated copies
-and returns `(formula, data)`. The native dice parser evaluates the returned
-formula and validates numeric results; it does not know the system's modifiers.
-`advance_effects(data, event)` mutates a bounded sheet copy and returns `True`
-when it needs persistence. The system owns field names, equipment activation,
-resource rules, conditions and effect clocks. Without a provider, sheet effects
-are left untouched. Registration for another system never affects the selected
-system; duplicate conflicting registrations fail startup.
+Without a type, the replacement applies to every sheet. The GM's choice for the table wins;
+otherwise the campaign's system takes precedence over other modules. A token uses the sheet of
+its actor's type and saves to its own copy when it is independent.
+Actor and snapshot-token data for external systems retain their own JSON shape;
+the host enforces size, JSON safety, ownership and revision checks without
+injecting PDF fields. Optional `token` and `bars` presentation hints still work;
+missing hints use neutral scene defaults without changing stored sheet data.
 
-The event contains `phase` (`start`/`end`), `roundBoundary`, `isCurrent`,
-`periodic`, `actorType`, event-source `tokenId`/`actorId`/`conditions`, and
-`ownerTokenId`/`ownerActorId` for the supplied document. Linked tokens share one
-actor document; independent tokens receive their own snapshot. `documentKey`
-is an opaque tuple identifying that document; `clockKeys` is a set shared across
-one command's phases for system-owned clock deduplication. Skipped turns have
-`periodic=False`; backward navigation never dispatches these callbacks.
+`sheet.beforeClose(fn)` runs before the window closes, also with ESC: a promise is awaited, and a rejection keeps the
+window open and shows the error. Losing access closes the window at once, without waiting for writes.
 
-The host retains membership, ownership, encounter boundaries, transactions,
-JSON limits, revisions, retry receipts and publication. A callback failure rolls
-back the command. Callbacks must avoid external side effects: the transaction
-cannot undo them. These are trusted Python extensions enabled by the host owner
-through the existing Django package mechanism, never imports requested by a
-browser manifest. A system may distribute its browser UI and server rules as
-separate packages. Add `"requiresProvider": true` inside `system.combat` when
-its rules require that backend: combat actions fail clearly if it is missing,
-instead of silently using incomplete rules. No game-specific fallback is built
-into the VTT.
-
-## Signed catalog and activation
-
-The marketplace uses the publisher catalog configured by the host owner; there is no built-in public feed. Installed modules load from `/api/module-packages` independently of the remote catalog and its configuration. Refreshing the marketplace discards previous remote results before loading the current catalog, and re-reads installed packages after signed revocations or installation.
-
-The owner-only `GET /api/marketplace/status` checks local configuration without contacting the publisher or writing package files. It returns HTTP 200 with `catalogConfigured`, `trustedKeysConfigured`, `ready`, `sdk`, and `errors` (an array of `{field, code}`, where `field` is `catalog` or `keys`). The booleans indicate valid local configuration, not publisher availability. `ready` is true only when the HTTPS URL is valid and the trust store contains at least one valid key. Configuration failures return HTTP 503 from catalog and installation requests with `{ "error": "<code>" }`:
-
-| Code | Owner action |
-| --- | --- |
-| `marketplace_catalog_missing` | Set the publisher's HTTPS JSON catalog URL. |
-| `marketplace_catalog_invalid` | Correct the URL; credentials, invalid ports and fragments are rejected. |
-| `marketplace_keys_missing` | Set the trusted public keys file path. |
-| `marketplace_keys_unreadable` | Check that the file exists and the server can read it. |
-| `marketplace_keys_invalid` | Correct its JSON object, key IDs or base64 Ed25519 public keys. |
-| `marketplace_keys_empty` | Add at least one trusted publisher key. |
-
-Restart the host after changing environment settings; edits to the configured keys file are read on the next request. Publisher/network failure remains `unavailable` (503), invalid catalog/package data is `invalid_data` (400), and untrusted or invalid signatures remain `permission_denied` (403). Failed trust configuration never disables signature verification.
-
-Set `GRAVEWRIGHT_MARKETPLACE_URL` to an HTTPS JSON catalog, and `GRAVEWRIGHT_MARKETPLACE_KEYS_FILE` to a JSON file containing `{ "key-id": "base64-encoded-32-byte-Ed25519-public-key" }`. Keep private signing keys outside distributed packages and public catalogs. The catalog is an array of records:
-
-```json
-[
-  {
-    "id": "example.actor-counter",
-    "version": "1.0.0",
-    "sdk": ">=1.0.0 <2.0.0",
-    "download": "https://your-publisher.example/actor-counter-1.0.0.zip",
-    "sha256": "<64 lowercase hexadecimal characters>",
-    "keyId": "publisher-key",
-    "signature": "<base64 Ed25519 signature>"
-  }
-]
-```
-
-Replace the placeholders with real values. The signature covers every field except `signature`, including optional `status`, serialized with sorted keys, compact separators, ASCII escaping, and no NaN. All record values must be ASCII strings. An equivalent signer in initialized Django code is:
-
-```python
-import base64
-import hashlib
-from gravewright.modules.packages import canonical
-
-# archive: the final ZIP bytes; private_key: publisher's Ed25519PrivateKey.
-# record: the record above without its signature field.
-record["sha256"] = hashlib.sha256(archive).hexdigest()
-record["signature"] = base64.b64encode(private_key.sign(canonical(record))).decode("ascii")
-```
-
-Publish the archive and catalog over HTTPS, configure the public key, then use the owner's Marketplace screen to install the release. A GM activates it under the table's Settings → Extensions. The HTTP installation route takes only `id` and `version`, looks up the configured catalog, and verifies the selected archive. It does not accept an arbitrary archive URL from the request.
-
-As a fully local alternative, the owner can use **Install from ZIP** in the same modal. This flow does not contact the marketplace or require a catalog or publisher keys: the local upload is the owner's explicit trust decision. The ZIP still undergoes the same manifest, compatibility, path, file-type, quota, and executable-content validation. In Systems it must declare `system`; in Modules it must not. Because module JavaScript runs on the application origin, install only trusted files.
-
-Installation checks the archive digest, manifest identity and SDK range, entry-file presence, filenames, entry types, and extracted bytes. Limits are 64 MiB compressed, 256 MiB expanded, 4,096 entries, and 64 active modules per table. Paths cannot traverse directories or contain backslashes, percent escapes, URL punctuation, or NUL. Symlinks, encrypted entries, case-insensitive duplicate paths, disallowed extensions, and recognized native executable headers are rejected. Supported file extensions are listed in `ModulePackages.install`; license texts should use `.txt` or `.md` because extensionless files are not accepted.
-
-By default, installed archives live under `MEDIA_ROOT/modules/archives/`; extracted packages live under `MEDIA_ROOT/modules/packages/<id>/<version>/<digest>/`. Set, for example, `GRAVEWRIGHT_MODULES_ROOT=/srv/gravewright/modules` in `.env` to choose another folder; relative paths start at the source root and changing it requires a host restart. The database stores manifests and the trusted origin of each installation. A release ID/version cannot be replaced with different bytes. Activation and authenticated asset access recheck stored content; do not edit extracted files to develop an update. Publish a new version instead.
-
-Activation uses `{modules, replacements, expectedRevision}`. `modules` maps IDs to exact versions, `replacements` maps surface names to module IDs, and `expectedRevision` must equal the last read `moduleSetRevision` (`"0"` initially). A stale revision produces `conflict`. Successful changes issue a fresh revision and notify table clients. Clients also poll and reconcile on reconnect, so activation does not depend solely on socket delivery.
-
-A signed catalog record with `status: "revoked"` revokes an installed release when that catalog is fetched, removes it from affected tables, clears its replacement preferences, and changes their revisions. This is catalog-fetch-driven revocation, not an always-connected publisher push. Returning to an older release means removing the newer one and installing the older one; stored module data is not reverted.
-
-## Lifecycle and mounting
-
-Every entry exports one default object with `start`, `register`, and `stop` functions. The runtime rejects the obsolete `execute` member.
-
-1. The runtime invalidates old handles before reconciling a new activation revision.
-2. It imports each selected package, calls and awaits `start(moduleContext)`, then calls `register(registrationContext)` once.
-3. `register` must be synchronous. It declares mount callbacks; an async mount callback is allowed. Duplicate registrations for a domain produce `conflict`; unknown domains and registrations after `register` returns produce `invalid_data`.
-4. Each matching visible surface receives a separate mount root, frozen context, abort signal, API, assets/styles/storage, and `onDispose` callback registry. Scene surfaces also receive scene identifiers; `scene.overlay` has viewport coordinate conversion helpers.
-5. Detaching a surface, leaving a table, changing scene/replacement/module revision, or revoking access invalidates the corresponding lifetimes. Cleanup aborts the signal first, runs registered cleanup callbacks in reverse order, and bounds each async cleanup to five seconds. `stop` runs after module disposal, including when `start` fails after the module was registered internally for cleanup.
-
-The module-level `start` context supplies `api`, `assets`, `styles`, `storage`, `signal`, and `onDispose`; it has no surface root or scene identity. Mount blocks additionally supply `root`, `context`, `host`, `events`, and optionally `viewport`. Registration receives `register` and an API whose `ui.register` forwards to that same synchronous registration phase. Use the provided `register` when declaring module surfaces.
-
-Do not retain a mount's API for a later mount. Disposal rejects pending/scoped work with `stale_context`. Add listeners with `{ signal }`, and register timer, observer, or external-resource cleanup through `onDispose`. Client cancellation cannot undo a write already committed by the server. An error in module start/registration tears down the activation and restores native UI; an individual mount failure is reported and a failed selected replacement restores its native surface.
-
-## Available surfaces
-
-The [registry and context schemas](../../gravewright/modules/contracts/registry.json) define the accepted names and context shapes:
-
-| Surface | Purpose / additional context |
-| --- | --- |
-| `actor.directory` | Actor list |
-| `actor.sheet` | Actor sheet; `actorId` |
-| `token.sheet` | Token sheet; actor/token and scene context |
-| `token.conditions` | Controls inside the existing Conditions editor, per selected token; augment only |
-| `item.directory` | Item list |
-| `item.sheet` | Item sheet; `itemId` |
-| `journal.sheet` | Journal document; `journalId` |
-| `scene.directory` | Map/scene list |
-| `scene.controls` | Controls for the current scene |
-| `scene.overlay` | Overlay clipped to the current scene viewport |
-| `scene.travel` | Controls inside the **Travel** window of the current scene; augment only |
-| `chat.log` | Chat area |
-| `dice.result` | One authorized roll body; confirmed result and message metadata |
-| `combat.tracker` | Combat for the current scene |
-| `preferences` | Table preferences |
-| `table.interface` | Table workspace |
-
-`augment` is the default and keeps native content. On surfaces that support it, `replace` hides native content while the selected module mounts. One replacement candidate is selected automatically; competing candidates need an explicit table preference. Additional augmentations still mount. CSS is shared with the page, so namespace selectors. Scene overlay roots do not intercept input by default; opt in only for your interactive elements.
-
-Coordinates are logical scene pixels, origin at top left, positive x right and y down. Token coordinates refer to the center. `viewport.sceneToViewport({x,y})` and `viewport.viewportToScene({x,y})` convert to/from CSS viewport pixels independently of device pixel ratio. Use the mounted scene identity rather than a globally selected map.
-
-The global `gravewright.ui` also exposes `app.shell` and `inside.content`; these are host-page surfaces, not accepted domains in the signed module runtime. See [frontend architecture](frontend.md).
+The item rows of the table can be dragged to a sheet: the drag carries `application/x-gravewright-item` with
+`{id, tableId}`. Read the item with `api.items.get(id)` before copying it; the content of the drag gives no access to
+it.
 
 ### Travel rules
 
 The host keeps the map, the route, the date and the log. What a system adds has two parts,
-both optional, from SDK 1.4.0.
+both optional.
 
 **Values in the manifest.** `system.travel` accepts:
 
@@ -339,40 +211,31 @@ The kinds are `water`, `beach`, `plains`, `woods`, `desert`, `swamp`, `hills`, `
 and `snow`. A kind without a cost takes one. A cost the GM gives to a terrain or a region
 always wins, and the values of a map or campaign that already has them stay.
 
-**Controls and automation.** The `scene.travel` surface is inside the **Travel** window,
-below the date, for everyone who has it open. Its context has `sceneId`, `role`, `systemId`
-and `canManage`. The mount stays while the window is open, even when its content is drawn
-again. Navigation checks, foraging or provisions belong there:
+**Controls and automation.** `api.travel` is the **Travel** window: `addSection` draws below the
+date and `onChange` tells what changed in the journey. Navigation checks, foraging or provisions
+belong there:
 
 ```javascript
-register('scene.travel', {
-  mode: 'augment',
-  async mount({root, context, api, signal}) {
-    const read = async () => {
-      const state = await api.maps.travel();
-      if (signal.aborted || !state.enabled || !context.canManage) return;
-      for (const entry of state.log) {
-        if (entry.notes.some(note => note.key === 'publisher.wilds:rations')) continue;
-        const spent = Math.ceil(entry.days);
-        try {
-          await api.maps.updateTravel({op: 'note', entryId: entry.id,
-            key: 'publisher.wilds:rations', text: `-${spent}`, shown: true});
-          await spendRations(api, spent);
-        } catch (error) { if (error.code !== 'conflict') throw error; }
-      }
-    };
-    api.events.on('maps.layersChanged', value => {
-      if (value.travel?.enabled) read().catch(error => { if (!signal.aborted) throw error; });
-    });
-    mountOwnControls({root, api, signal});
-    await read();
-  },
-});
+setup(api) {
+  if (api.me.role !== 'gm') return;
+  const KEY = 'publisher.wilds:rations';
+  api.travel.onChange(async state => {
+    if (!state.enabled) return;
+    for (const entry of state.log) {
+      if (entry.notes.some(note => note.key === KEY)) continue;
+      const spent = Math.ceil(entry.days);
+      try {
+        await api.travel.update({op: 'note', entryId: entry.id, key: KEY, text: `-${spent}`, shown: true});
+        await spendRations(api, spent);
+      } catch (error) { if (error.code !== 'conflict') throw error; }
+    }
+  });
+}
 ```
 
-- **Reading.** `api.maps.travel()` returns the travel with what the member knows, and
-  `maps.layersChanged` announces changes to it.
-- **Acting.** `api.maps.updateTravel({op, ...})` runs the operations of the tool. The server
+- **Reading.** `api.travel.read()` returns the travel with what the member knows, and
+  `api.travel.onChange(fn)` runs with it now and after each change.
+- **Acting.** `api.travel.update({op, ...})` runs the operations of the tool. The server
   checks the permissions: a player may only propose a route and take it back.
 - **Notes.** `note` writes in an entry of the log what a rule did, as `{entryId, key, text,
   shown}`. Players receive only notes with `shown: true`. A key is written once per entry and
@@ -383,7 +246,7 @@ register('scene.travel', {
 ### Trade rules
 
 A [merchant](merchants.md) works without them, and the table then adjusts sheets by hand.
-From SDK 1.4.0, `system.trade` tells the server where the sheets keep money and items, so a
+`system.trade` tells the server where the sheets keep money and items, so a
 purchase, a sale or loot from a [chest](treasure.md) changes both sides in one transaction:
 
 ```json
@@ -427,377 +290,9 @@ express is refused. A bought item joins an identical one in the list, comparing 
 except `$id`, `$source` and `$quantity`; an equipped item therefore stays apart. The host
 writes the sheet with its usual checks and revision, so an open sheet refreshes as after any
 other change. A package can also call `api.trade.goods`, `buy` and `sell` from its own
-interface; see the [API](api.md#merchants-and-chests).
+interface; see the [methods](api.md#merchants-and-chests).
 
-### Token conditions editor
-
-Register `token.conditions` during the synchronous registration phase after checking
-`api.capabilities().surfaces?.includes('token.conditions')`. It augments the
-existing **Conditions** window opened from the token context menu. Do not add
-another menu item or open a second window for the same controls. Native marker
-controls remain available alongside the system's conditions and effect presets.
-
-```javascript
-register('token.conditions', {
-  mode: 'augment',
-  mount({root, context, api, signal}) {
-    return mountOwnConditions({root, api, signal,
-      actorId: context.actorId, tokenId: context.tokenId});
-  },
-});
-```
-
-`mountOwnConditions` belongs to the extension and renders inside `root`; its
-cleanup and asynchronous reads use the mount lifetime. Keep interface text in
-the module Translator catalog. Both signed modules and `gravewright.ui.register`
-accept augmentation only, and the server rejects replacement preferences.
-
-There is one mount per selected token. Its frozen context includes table/mount/
-revision, role, `sceneId`, `tokenId`, `actorId`, `actorType`, `systemId`, `canEdit`
-and `token`. The latter contains only `id`, `actorId`, `actorType`, `name`,
-`linkMode`, `version`, `canControl` and `canOpenSheet` from the authorized token
-projection. Hidden names remain empty, and both `actorId` fields are `null` when the
-member may not know which actor a masked token is; actor data, snapshots, bars and conditions
-are not copied into the context. Read the sheet through
-`api.actors.sheet(actorId, {tokenId})` with current authorization. The SDK's
-`token.read` returns the same `null`.
-
-Closing the editor, changing scenes, losing token permissions, changing link mode
-or unloading the module disposes the mount. Normal data edits keep the editor
-open; writes still require fresh revisions and native service permissions.
-Players may manage public native markers on controlled tokens; hidden markers
-remain GM-only, and streamers remain read-only.
-
-### Custom dice result designs
-
-Register the `dice.result` surface to replace or augment **one complete roll
-body**, including its optional label, formula, total, details and batch entries.
-The author and GM message-deletion control stay outside this surface. Both table
-layouts and loaded chat history use the same contract. Discover support with
-`api.capabilities().surfaces?.includes('dice.result')`; the additive surface does
-not change the existing `api.dice.roll` method or SDK version.
-
-```javascript
-// main.js in an installed browser/system package
-export default {
-  start({ styles }) { styles.use('rolls.css'); },
-  register({ register }) {
-    register('dice.result', {
-      mode: 'replace', // 'augment' adds content after the native result
-      mount({ root, context, api }) {
-        root.classList.add('example-roll');
-        if (context.displayLabel) {
-          const title = document.createElement('strong');
-          title.textContent = context.displayLabel;
-          root.append(title);
-        }
-        if (context.visibility !== 'public') {
-          const badge = document.createElement('small');
-          badge.textContent = api.i18n.t('GM roll');
-          root.append(badge);
-        }
-        const rows = context.roll.batch ?? [context.roll];
-        for (const row of rows) {
-          const line = document.createElement('div');
-          const formula = document.createElement('code');
-          const total = document.createElement('strong');
-          formula.textContent = row.expression ?? context.roll.expression;
-          const value = row.result.value.value;
-          total.textContent = typeof value === 'boolean'
-            ? api.i18n.t(value ? 'Yes' : 'No') : String(value);
-          line.append(formula, total);
-          root.append(line);
-        }
-      },
-    });
-  },
-  stop() {},
-};
-```
-
-```css
-/* rolls.css: package selectors stay inside their owned root. */
-.example-roll { display:grid; gap:var(--space-1); font-size:var(--text-base); }
-.example-roll > div { display:flex; align-items:center; gap:var(--space-2); }
-.example-roll code { flex:1; min-width:0; overflow-wrap:anywhere; }
-.example-roll > div > strong { color:var(--accent-bright); font-size:var(--text-2xl); }
-.example-roll small { color:var(--text-muted); font-size:var(--text-sm); }
-```
-
-The frozen context contains the standard table/mount identity and these fields:
-
-| Field | Value |
-| --- | --- |
-| `messageId` | Chat message ID as a string |
-| `sceneId` | Message scene ID, or `null` for campaign-wide messages |
-| `author` | `{id: string \| null, name: string}` |
-| `visibility` | `public`, `gm` or `whisper`, as delivered by the server |
-| `createdAt` | Unix timestamp in milliseconds |
-| `label` | Original authored message/roll label |
-| `displayLabel` | Native display title, with formula titles aligned to the actual expression |
-| `roll` | A cloned, deeply frozen confirmed roll: `expression`, `result`, optional `batch` and existing metadata |
-
-`roll.result.value.value` is the evaluated total or boolean. `result.rolls`
-contains each term's `sourceSpan`, `plan`, `facts` and `selection`; use them to
-build custom details without parsing the displayed text or rolling again. Each
-batch entry has its own `result` and may supply an `expression`. Original data is
-unchanged. The context omits transport HTML and recipient lists. Only messages
-already authorized and delivered to that client can create this surface; no new
-subscription, historical-data endpoint or write permission is granted.
-
-Existing replacement selection applies: one candidate is automatic; a GM can
-choose among competing candidates through the existing `replacements` mapping
-using the `dice.result` key. The renderer receives the usual `signal` and
-`onDispose`; release listeners, observers and timers there. Removing a message,
-reloading history, leaving/revoking access or changing the active package disposes
-its mounts. Rejected/throwing mounts restore the native body. As with other SDK
-surfaces, mounted packages are trusted page JavaScript, not sandboxed code; use
-`textContent` for authored values and the supplied Translator for interface text.
-
-Host-page integrations can use
-`const unregister = gravewright.ui.register('dice.result', declaration)` and call
-`unregister()` to remove their renderer. When host-page and installed-package
-replacements coexist, the native body returns after the last replacement leaves.
-Installed packages use the synchronous
-`register` phase above so activation owns disposal. Registering after messages
-have arrived also mounts those existing cards. Presentation changes do not replay
-roll sounds, alter stored results, send rolls or change moderation permissions.
-
-## Assets, persistence, and events
-
-Use `assets.url(path)`, `assets.text(path)`, `assets.json(path)`, or `assets.bytes(path)` with package-relative paths. `styles.use(path)` attaches a stylesheet and returns a disposer; it is also removed automatically on context disposal. These helpers do not provide arbitrary network access as part of the supported SDK.
-
-| Store | Scope | Write policy |
-| --- | --- | --- |
-| `storage.local` | Browser origin + module ID; not separated by table/user | Browser-local JSON, 256 KiB per value |
-| `storage.user` | Module + table + authenticated user | That user's persistent JSON |
-| `storage.table` | Module + table | Members read; GM writes |
-
-Persistent values have a 256 KiB limit and each persistent namespace a 4 MiB limit. Keys are at most 240 characters. `get` returns `{value, revision}` or `null`; `list(prefix)` returns key/revision pairs. To create a value use `expectedRevision: null`; update/delete with the exact revision returned by `get` or `set`:
-
-```javascript
-const previous = await storage.user.get("panel-settings");
-const saved = await storage.user.set("panel-settings", { collapsed: true }, {
-  expectedRevision: previous?.revision ?? null
-});
-await storage.user.delete("panel-settings", { expectedRevision: saved.revision });
-```
-
-On `conflict`, read again and decide how to merge. Do not repeatedly overwrite another client's update. These values outlive deactivation and code upgrades; version and migrate your own JSON data explicitly. Local browser storage is unsuitable for private user data on a shared browser because its module namespace is shared across accounts.
-
-Prefer `api.events.on("actors.changed", handler)` and the other domain events for current authorized snapshots. The older mount-level `events.on` exposes `actor.created`, `actor.updated`, `actor.deleted`, and `scene.viewport.changed`. In the current workspace bridge the actor events are inferred from successive visible actor lists: initial/repeated snapshots and changes of visibility can appear as creates, updates, or deletes. They are refresh hints, not a mutation audit. Re-read after reconnect and do not use these notifications as exactly-once side effects. Unsubscribe explicitly using the returned disposer or let mount disposal unsubscribe.
-
-## Verification
-
-From the repository root:
-
-```sh
-uv run --locked python manage.py test gravewright.modules gravewright.table.tests.test_frontend_api gravewright.table.tests.test_public_api
-node --test tests/modules/*.test.mjs
-uv run --locked python tests/e2e/frontend_api.py
-uv run --locked python tests/e2e/table_modules.py
-```
-
-Browser tests require the development dependencies and installed Playwright browser; see [testing](testing.md). Exercise activation/deactivation, a failed mount, scene changes, membership loss, reconnect, stale storage revisions, and the GM/player views of any new operation. Existing schema files and tests are concrete contract references; this checkout does not include a TypeScript SDK package or an automated major-version compatibility release checker.
-
-### Installation-wide language packages
-
-A manifest may declare `locales`, mapping locale IDs to `{ "name": "Português (Brasil)", "path": "locales/pt-BR.json" }`. Catalog files are nonempty JSON objects mapping original UI strings to translations, preserving `{name}`-style placeholders. English is built into the host and cannot be overridden; every other language, including ones the host has never seen, comes from its package without a host change. A package cannot combine `system` and `locales`. Language packages cannot contain Python.
-
-Language packages appear in Installed modules and, like every module, in each table's Settings → Extensions list, where the GM turns them on or off for that table. An installed language is offered at once on pages outside tables, where each person chooses their language; a table page offers it only while the table has it on. New tables start with the installed language packages on; a migration turns on the language package that was previously active installation-wide in every existing table, so updating does not change any table's language. Turning one on or off reloads the GM's page; other people see the change on their next page load. There is no installation-wide switch: `POST /api/module-packages/activation` remains only for Django apps and answers language packages with `invalid_data`. Turning a language on in a table verifies its installed signed archive like any module.
-
-Each authenticated user chooses a language in their account preferences. The choice is stored in `UserPreference.locale`; a signed cookie supports the anonymous login screen. A different signed-in account does not inherit the previous account's cookie preference. Turning a language package off in a table removes its languages from that table on the next page load; it does not disable them outside tables. Removing or revoking the package removes its languages wherever it supplied them. The host falls back to English when the chosen locale is unavailable. Reload existing pages after changing availability.
-
-The host translates application dictionaries and literal template text. Reactive template labels are translated before Datastar processes them to avoid conflicting DOM observers. Browser-created controls use the static catalog; user-authored names, chat and editable content are excluded. This does not translate PDFs, rule content or arbitrary third-party interfaces.
-
-The Translator Django app is maintained at <https://github.com/Gravewright/translator>. Its build command creates the portable signed release input; the Django authoring app is not needed after marketplace installation. See that package's documentation for its build and validation workflow. The host owns the locale activation contract and runtime translation hooks documented here; package versions and VTT versions follow separate release histories.
-
-After changing native labels, run `python scripts/audit_translations.py --catalogs data/translator-source/gravewright_translator/catalogs` against an explicit Translator source checkout. The audit checks catalog parity, placeholders and literal `t(...)`, adapter `.t(...)`, `gwText`, `modalText`, `text` and `label` calls. It does not inventory every dynamic expression or template, so also check the rendered interface. The visibility panel translates its icon title, mode hints, status, accessibility labels and detached-window title through the same host adapter, including locale changes while open. Reviewed host corrections also supply its new labels to already installed Translator packages without modifying their signed archives.
-
-### Package library and installation browser
-
-Inside now has separate **Systems** and **Modules** libraries, with a tile/list view preference, search and pagination. **Install system** or **Install module** opens the configured catalog in a dialog filtered to that category. The native PDF system remains visible without remote configuration. Installed libraries never require a catalog fetch; catalog diagnostics appear when opening the installation browser. The old `section=marketplace` link resolves to Modules for compatibility.
-
-An installation keeps **one release per package ID**, so each library shows one
-card per package. Installing another version of an installed package, from the
-catalog or from a local ZIP, replaces it exactly as **Update** does: tables using
-the old release switch to the new one, interface replacements and module storage
-are kept, language-package activation in each table is preserved, and the old files are removed
-after commit. The response lists the replaced versions in `replaced`. An active
-Django app switches only after the supervised restart, so its running release
-stays installed until then and the response sets `restartRequired`. The host
-refuses an older version while a newer usable one is installed
-(`newer_installed`) and a release whose package kind differs from the installed
-one under the same ID (`package_type_changed`); remove the installed package
-first. This also rejects replacing a language package with an ordinary browser
-module, or the reverse. A release ID/version still cannot be replaced with different bytes.
-Revoked releases stay recorded so their bytes cannot be installed again. The
-library shows the newest non-revoked release, or the newest revoked release
-when none remains usable. In the installation browser, a newer catalog release
-of an installed package appears on that package's card as an update.
-
-Hosts before 0.3.9 could leave several releases of a package installed. The
-table's Extensions list also shows one row per package: the release that table
-uses, or the newest one. **Update** on the newest release replaces the older
-ones, and **Remove** takes them away with it, so an earlier version never
-returns. When a table's packages change, open pages load the new release and
-read its compendiums, document types and rules again without a reload. The same
-applies to the table's system, whose name and version in Settings follow the update. Interface
-languages are the exception: they change on the next page load.
-
-Installed cards also show what a package provides: **Django · Server** for
-trusted server code, **Compendiums** when it declares `content.compendiums`, and
-**For** followed by the required system's name for a compendium module. These
-labels are derived from the installed manifest and do not affect catalog
-categories.
-
-New signed catalog records should include `"type": "system"`, `"type": "module"`, or `"type": "django"`. Django records require an explicit type and a `django` manifest block. This field participates in the signature and must match the ZIP manifest (`system` means the manifest declares `system`). Invalid values and mismatches are rejected. Legacy records without a type remain valid and default to modules when not yet installed; installed manifests determine their actual category. Publishers of system packages must include the signed type for correct discovery before installation.
-
-Catalog records may also declare `tags`: up to 24 unique, trimmed, nonempty Unicode strings of at most 64 characters. They participate in the canonical signature and form creator-defined categories in the installation modal. Categories are scoped to the selected package type. Missing tags remain valid and packages still appear under All packages.
-
-Tag labels follow the interface language selected through Translator. The host
-translates their presentation and recognizes aliases for Portuguese tags already
-in the official catalog, such as `Tradução` and `Dados`. Those aliases are data
-that keeps published packages working, not interface text. Package IDs, original
-tag values, signed records and category filters retain their original identities.
-Search accepts both original and translated tags. Unknown tags without a
-translation remain as provided by the publisher. This host integration works
-with Translator 0.1.2 and requires no change to its signed
-package or the Marketplace catalog.
-
-The installation modal receives NDJSON progress from `POST /api/marketplace/install` when `Accept: application/x-ndjson` is sent. Events have `stage` values `catalog`, `download` (actual `received` bytes and nullable `total`), `verify`, `complete` (manifest), or `error` (code). Completion is emitted only after archive verification, extraction and database installation. Without a known Content-Length, download progress is indeterminate with a byte count. The ordinary JSON endpoint remains compatible. Disconnecting a browser does not roll back an installation already running; refresh the installed library to check its result.
-
-### Optional per-user customization
-
-An active browser module may export `customize(context)` alongside its required
-lifecycle methods. The table extension list displays **Customize** immediately
-before Deactivate (or on its own for players). The active system exposes the
-same callback under **Settings → System → Customize**, only for its exact
-active, non-revoked release. This does not enable changing the selected system.
-The callback receives the same
-module-scoped assets, storage and lifetime as `start`; no new permissions are
-granted. Use `storage.user` for personal choices, and close dialogs and dispose
-resources on `onDispose`. The host only supplies the button; the module owns its
-UI, assets and validation. Modules without this optional callback are unchanged.
-
-### Explicitly installed Django apps
-
-The marketplace also accepts signed catalog records with `"type": "django"`.
-These appear in **Modules** with a **Django · Server** badge. A local Django ZIP
-can be installed through **Install from ZIP** in the same library. Installation
-only validates and extracts the archive; use its activation button to execute
-the trusted server code and restart the host. This requires the managed native runtime and `uv`. There is no manual `.env` change for marketplace apps.
-
-Use the normal manifest identity, SDK, description, author and license fields,
-omit `entry`, `system` and `locales`, and add:
-
-```json
-"django": {
-  "apps": ["my_extension.apps.MyExtensionConfig"],
-  "requirements": ["some-library==1.2.3"]
-}
-```
-
-The ZIP must contain `my_extension/__init__.py` and the app's Python sources,
-migrations, templates and static assets. `requirements` is optional and accepts
-exact `name==version` pins from the configured Python package index, without
-URLs, local paths, extras or installer flags. Dependency resolution cannot
-replace the core versions locked by Gravewright. Apps must use distinct import
-names and Django labels. An AppConfig may define `gravewright_urlconf`; each
-app is responsible for authentication, CSRF and resource permissions on its routes.
-
-Activation prepares a separate Python environment, checks Django, backs up the
-database and files, applies migrations, collects static files and restarts.
-Failures restore the previous environment, package selection and data. Only
-one server operation may run at a time. Enabled selections live in
-`MEDIA_ROOT/modules/server-apps.json` (or the configured modules directory),
-survive core updates, and have their dependency pins reapplied during updates.
-Deactivation restarts the host without the app; it does not reverse migrations
-or delete the app's data. Revoked releases cannot be newly activated; an already
-running app must be deactivated by the owner. Python sources are not served by
-the browser-package asset endpoint or offered as table-level modules.
-
-The following remains an alternative for operator-managed source checkouts:
-
-A host operator may install a trusted Python app in the server's environment and
-set `GRAVEWRIGHT_SERVER_APPS` to its import path (comma-separated for multiple
-apps). An AppConfig may expose `gravewright_urlconf` to append its URL patterns.
-These apps run as trusted server code and must enforce authentication, CSRF and
-native domain permissions. This setting is never populated from browser package
-manifests. Environment rebuilds require reinstalling these separately managed
-Python dependencies. An invalid app import prevents startup rather than silently
-disabling its server functionality.
-
-Native item rows expose `application/x-gravewright-item` drag data containing
-`{id, tableId}`. Resolve the ID through the authenticated item API before copying
-it into a sheet; do not treat data supplied by a drag payload as authoritative.
-
-Actor and token sheet replacements own the **complete window body**. The host
-provides only the movable title bar, detach/minimize/close controls, permissions
-and document identity. PDF, Token and Notes tabs belong exclusively to the
-bundled PDF system module; other systems never load its controller, templates or
-styles. The bundled module registers its descriptor, sheet provider and data
-validator through its AppConfig. Legacy PDF campaigns keep their existing ID
-and stored data, with no conversion required.
-
-Signed system packages can register different sheets for declared actor types:
-
-```js
-register("actor.sheet", {
-  mode: "replace",
-  types: ["hero"],
-  mount({ root, context, api, signal }) {
-    // Render the entire sheet, including any navigation your system needs.
-    // context includes actorId, actorType, systemId and canEdit.
-    // Use api.actors.sheet(...) and api.actors.saveSheet(...) for document data.
-  }
-});
-```
-
-Omitting `types` applies the registration to all actor types. Disjoint type lists
-allow multiple registrations on the same surface. An explicit table replacement
-wins; otherwise the campaign's system sheet takes precedence over competing
-add-ons. A token uses the system's actor sheet with `tokenId` and `sceneId` in its
-context unless that package registers a matching `token.sheet` replacement.
-Actor and snapshot-token data for external systems retain their own JSON shape;
-the host enforces size, JSON safety, ownership and revision checks without
-injecting PDF fields. Optional `token` and `bars` presentation hints still work;
-missing hints use neutral scene defaults without changing stored sheet data.
-
-Before closing, the window emits `gravewright:sheet-flush`; a mounted extension
-can call `event.detail.waitUntil(promise)` synchronously to await pending writes.
-A rejection keeps the window open and displays the error. Bind listeners on
-`root.closest('.gw-window')` using the mount abort signal. Custom sheets own
-flush/refresh behavior when switching their internal tabs. The PDF provider
-continues emitting `gravewright:sheet-flush` and `gravewright:sheet-refresh` when
-switching its own tabs.
-
-Item sheet replacements retain the native title bar and also emit
-`gravewright:sheet-flush` before closing. Bind the listener on
-`root.closest('.item-sheet')` and call `event.detail.waitUntil(promise)` to
-await writes, including when the user presses ESC. Rejection keeps the item
-open. Losing read access forces immediate closure without waiting for writes.
-
-For separately maintained source checkouts, set `GRAVEWRIGHT_SERVER_APP_PATHS`
-to their package root directories (`:` separated on Linux/macOS, `;` on Windows).
-Relative paths resolve against the VTT checkout. These explicitly trusted paths
-survive virtual-environment synchronization; app dependencies still require
-installation. The Python packages remain outside the VTT repository.
-
-The checkout ships a default folder for these apps: `extensions/django`, set by
-`GRAVEWRIGHT_DJANGO_MODULES_ROOT`. It is appended to `sys.path` when it exists,
-so a package placed directly in it only needs its import path in
-`GRAVEWRIGHT_SERVER_APPS`; explicit `GRAVEWRIGHT_SERVER_APP_PATHS` entries
-precede it. Browser module sources have a matching default folder,
-`extensions/api` (`GRAVEWRIGHT_API_MODULES_ROOT`), which is documentation and
-authoring space only — installed signed packages still live under
-`MEDIA_ROOT/modules`. A configured folder that does not exist prevents startup;
-deleting the shipped defaults without configuring them is supported. Git ignores
-the contents of both folders, so extensions stay out of this repository.
-
-[Ethical module porting](ethical-module-porting.md)
-
-## Table-wide system variants
+### Table-wide system variants
 
 A system can declare `system.variants` to restrict the whole table to one
 compatible set of documents and catalogs:
@@ -813,8 +308,8 @@ compatible set of documents and catalogs:
 }
 ```
 
-The GM writes the selection using the system's existing shared table storage
-and compare-and-swap revision. The host validates the selected value and refreshes
+The GM writes the selection to `api.storage.table`, at the `storageKey` key, with
+the revision that was read. The host validates the selected value and refreshes
 dependent projections after commit. A missing selection uses `default`; deleting
 the setting restores that default. Paths contain at most four object keys, never
 array indices or prototype names. Collection paths must be declared in
@@ -837,9 +332,9 @@ host, and changing the selection never converts existing document data.
 
 <a id="compendiums-supplied-by-a-system-package"></a>
 
-## Compendiums supplied by packages
+## Compendiums
 
-Two kinds of browser package may declare up to 16 JSON collections in their
+Two kinds of package may declare up to 16 JSON collections in their
 manifest:
 
 ```json
@@ -848,7 +343,7 @@ manifest:
 
 - A **system package** supplies actor, item and spell packs of its own
   registered document types, plus journal packs.
-- A **compendium module** is an ordinary module (no `system`, `django` or
+- A **compendium module** is an ordinary module (no `system` or
   `locales`) that declares `content`. It may supply packs for one required
   system or, without that requirement, journal packs for any table. Its `entry`
   is optional: a module without one has no browser code and only supplies
@@ -877,7 +372,7 @@ as SDK ranges:
 
 Without `requiresSystem`, a compendium module supplies only `journal_pack`
 packs and is available in tables of every system. A system package cannot
-declare `requiresSystem`, and language packages and Django apps cannot declare
+declare `requiresSystem`, and language packages cannot declare
 `content`. A built-in system has no package release, so a module requiring one
 must omit `version`. A compendium module is installed as an ordinary module
 (`kind: "module"` for local installation, type `module` in a signed catalog
@@ -1012,50 +507,7 @@ and revocation are checked on each request and are never cached with content.
 Legacy actor imports without a type use the system's declared actor default,
 the same contract as actor creation, instead of a built-in actor type.
 
-## Module modal windows
-
-Use `api.ui.openModal(element, {nested = true, canClose = () => true})` for
-module windows. It mounts the shared Gravewright modal component synchronously
-and returns the same element, with `close()`, `suspend()` and `resume()` methods.
-Pass a `section`, `div` or `form` created in the host document. Native HTML
-`dialog` elements and elements from another document are rejected. The host adds
-`table-modal-window`, traps focus, makes the background inert, restores focus
-on close, and handles Escape. Modules provide their content, accessible name,
-translated labels and close button; a modal does not automatically gain a
-movable title bar.
-
-```js
-mount({root, api, signal}) {
-  const doc = root.ownerDocument;
-  const panel = doc.createElement('section');
-  panel.setAttribute('aria-label', 'Details'); // Use your translated label.
-  const close = doc.createElement('button');
-  close.type = 'button';
-  close.textContent = 'Close'; // Use your translated label.
-  panel.append(close);
-  const modal = api.ui.openModal(panel);
-  close.addEventListener('click', () => modal.close(), {signal});
-}
-```
-
-`nested: true` keeps an existing modal underneath the new one; closing the child
-restores the parent. Set `nested: false` to request closing the previous modal.
-`canClose` is a synchronous guard for Escape; explicit `close()` calls remain
-under the module's control. `close()` emits `gravewright:sheet-flush`, so attach
-a listener to the returned element and call `event.detail.waitUntil(promise)`
-during the event to await pending writes. A rejected write keeps the modal open.
-`suspend()` temporarily hides the modal for interactions such as picking on
-the map; `resume()` restores it.
-
-The API is bound to the activation or surface lifetime. Disposal forces the
-modal closed, even when a save is pending, and releases its focus and background
-state. Normal close releases the lifetime cleanup immediately. Opening a modal
-after disposal throws `stale_context`; opening an already mounted element
-throws `conflict`. This helper is available to `start`, `customize`, registration
-and surface callbacks. `api.ui.register` retains its existing registration-phase
-behavior.
-
-## Map Builder image modules
+## Images for the Map Builder
 
 Image modules are ordinary browser packages containing a manifest, one or more
 JSON image catalogs and local PNG/JPEG/WebP artwork. They need no `entry` or
@@ -1105,7 +557,7 @@ is `top-down`. Declaring this value does not automatically convert perspective.
 A package can declare at most 16 catalogs, each with 1–512 images. JSON is capped
 at 1 MiB, individual static images at 16 MiB/16 million pixels, and a catalog at
 256 million decoded pixels. Normal archive quotas still apply. `mapBuilder`
-cannot be combined with `system`, `content`, `locales` or `django` in one package.
+cannot be combined with `system`, `content` or `locales` in one package.
 Paths, decoded formats, release integrity and campaign activation are validated
 on the server; remote image URLs and executable catalogs are not supported.
 
@@ -1133,8 +585,166 @@ await api.mapBuilder.save({
 });
 ```
 
-Python callers use `api.map_builder.asset_packs(campaign_id, user_id)` and
-`api.map_builder.import_asset_pack(campaign_id, user_id, module_id, pack_id,
-request_id=uuid)`. Both require a campaign GM; mounted browser calls additionally
-retain their activation lease. Read the current project before saving; handle
-revision conflicts by refreshing instead of replacing the expected version.
+Both calls require the GM. Read the project before saving and, on a `conflict`, read it again instead of replacing the
+expected version.
+
+## Languages
+
+A manifest may declare `locales`, mapping locale IDs to `{ "name": "Português (Brasil)", "path": "locales/pt-BR.json" }`. Catalog files are nonempty JSON objects mapping original UI strings to translations, preserving `{name}`-style placeholders. English is built into the host and cannot be overridden; every other language, including ones the host has never seen, comes from its package without a host change. A package cannot combine `system` and `locales`.
+
+Language packages appear in Installed modules and, like every module, in each table's Settings → Extensions list, where the GM turns them on or off for that table. An installed language is offered at once on pages outside tables, where each person chooses their language; a table page offers it only while the table has it on. New tables start with the installed language packages on; a migration turns on the language package that was previously active installation-wide in every existing table, so updating does not change any table's language. Turning one on or off reloads the GM's page; other people see the change on their next page load. There is no installation-wide switch. Turning a language on in a table verifies its installed signed archive like any module.
+
+Each authenticated user chooses a language in their account preferences. The choice is stored in `UserPreference.locale`; a signed cookie supports the anonymous login screen. A different signed-in account does not inherit the previous account's cookie preference. Turning a language package off in a table removes its languages from that table on the next page load; it does not disable them outside tables. Removing or revoking the package removes its languages wherever it supplied them. The host falls back to English when the chosen locale is unavailable. Reload existing pages after changing availability.
+
+The host translates application dictionaries and literal template text. Reactive template labels are translated before Datastar processes them to avoid conflicting DOM observers. Browser-created controls use the static catalog; user-authored names, chat and editable content are excluded. This does not translate PDFs, rule content or arbitrary third-party interfaces.
+
+[Translator](https://github.com/Gravewright/translator) maintains the official catalogs and builds their ZIP; the documentation of that repository describes the workflow. Package and VTT versions are independent.
+
+After changing native labels, run `python scripts/audit_translations.py --catalogs data/translator-source/gravewright_translator/catalogs` against an explicit Translator source checkout. The audit checks catalog parity, placeholders and literal `t(...)`, adapter `.t(...)`, `gwText`, `modalText`, `text` and `label` calls. It does not inventory every dynamic expression or template, so also check the rendered interface. The visibility panel translates its icon title, mode hints, status, accessibility labels and detached-window title through the same host adapter, including locale changes while open. Reviewed host corrections also supply its new labels to already installed Translator packages without modifying their signed archives.
+
+## Signed catalog and activation
+
+The marketplace uses the publisher catalog configured by the host owner; there is no built-in public feed. Installed modules load from `/api/module-packages` independently of the remote catalog and its configuration. Refreshing the marketplace discards previous remote results before loading the current catalog, and re-reads installed packages after signed revocations or installation.
+
+The owner-only `GET /api/marketplace/status` checks local configuration without contacting the publisher or writing package files. It returns HTTP 200 with `catalogConfigured`, `trustedKeysConfigured`, `ready`, `sdk`, and `errors` (an array of `{field, code}`, where `field` is `catalog` or `keys`). The booleans indicate valid local configuration, not publisher availability. `ready` is true only when the HTTPS URL is valid and the trust store contains at least one valid key. Configuration failures return HTTP 503 from catalog and installation requests with `{ "error": "<code>" }`:
+
+| Code | Owner action |
+| --- | --- |
+| `marketplace_catalog_missing` | Set the publisher's HTTPS JSON catalog URL. |
+| `marketplace_catalog_invalid` | Correct the URL; credentials, invalid ports and fragments are rejected. |
+| `marketplace_keys_missing` | Set the trusted public keys file path. |
+| `marketplace_keys_unreadable` | Check that the file exists and the server can read it. |
+| `marketplace_keys_invalid` | Correct its JSON object, key IDs or base64 Ed25519 public keys. |
+| `marketplace_keys_empty` | Add at least one trusted publisher key. |
+
+Restart the host after changing environment settings; edits to the configured keys file are read on the next request. Publisher/network failure remains `unavailable` (503), invalid catalog/package data is `invalid_data` (400), and untrusted or invalid signatures remain `permission_denied` (403). Failed trust configuration never disables signature verification.
+
+Set `GRAVEWRIGHT_MARKETPLACE_URL` to an HTTPS JSON catalog, and `GRAVEWRIGHT_MARKETPLACE_KEYS_FILE` to a JSON file containing `{ "key-id": "base64-encoded-32-byte-Ed25519-public-key" }`. Keep private signing keys outside distributed packages and public catalogs. The catalog is an array of records:
+
+```json
+[
+  {
+    "id": "example.actor-counter",
+    "version": "1.0.0",
+    "sdk": ">=1.0.0 <2.0.0",
+    "download": "https://your-publisher.example/actor-counter-1.0.0.zip",
+    "sha256": "<64 lowercase hexadecimal characters>",
+    "keyId": "publisher-key",
+    "signature": "<base64 Ed25519 signature>"
+  }
+]
+```
+
+Replace the placeholders with real values. The signature covers every field except `signature`, including optional `status`, serialized with sorted keys, compact separators, ASCII escaping, and no NaN. All record values must be ASCII strings. An equivalent signer in initialized Django code is:
+
+```python
+import base64
+import hashlib
+from gravewright.modules.packages import canonical
+
+# archive: the final ZIP bytes; private_key: publisher's Ed25519PrivateKey.
+# record: the record above without its signature field.
+record["sha256"] = hashlib.sha256(archive).hexdigest()
+record["signature"] = base64.b64encode(private_key.sign(canonical(record))).decode("ascii")
+```
+
+Publish the archive and catalog over HTTPS, configure the public key, then use the owner's Marketplace screen to install the release. A GM activates it under the table's Settings → Extensions. The HTTP installation route takes only `id` and `version`, looks up the configured catalog, and verifies the selected archive. It does not accept an arbitrary archive URL from the request.
+
+As a fully local alternative, the owner can use **Install from ZIP** in the same modal. This flow does not contact the marketplace or require a catalog or publisher keys: the local upload is the owner's explicit trust decision. The ZIP still undergoes the same manifest, compatibility, path, file-type, quota, and executable-content validation. In Systems it must declare `system`; in Modules it must not. Because module JavaScript runs on the application origin, install only trusted files.
+
+Installation checks the archive digest, manifest identity and SDK range, entry-file presence, filenames, entry types, and extracted bytes. Limits are 64 MiB compressed, 256 MiB expanded, 4,096 entries, and 64 active modules per table. Paths cannot traverse directories or contain backslashes, percent escapes, URL punctuation, or NUL. Symlinks, encrypted entries, case-insensitive duplicate paths, disallowed extensions, and recognized native executable headers are rejected. Supported file extensions are listed in `ModulePackages.install`; license texts should use `.txt` or `.md` because extensionless files are not accepted.
+
+By default, installed archives live under `MEDIA_ROOT/modules/archives/`; extracted packages live under `MEDIA_ROOT/modules/packages/<id>/<version>/<digest>/`. Set, for example, `GRAVEWRIGHT_MODULES_ROOT=/srv/gravewright/modules` in `.env` to choose another folder; relative paths start at the source root and changing it requires a host restart. The database stores manifests and the trusted origin of each installation. A release ID/version cannot be replaced with different bytes. Activation and authenticated asset access recheck stored content; do not edit extracted files to develop an update. Publish a new version instead.
+
+Activation uses `{modules, replacements, expectedRevision}`. `modules` maps IDs to exact versions, `replacements` maps [areas](module-api.md#areas) such as `sheet` or `chat` to module IDs, and `expectedRevision` must equal the last read `moduleSetRevision` (`"0"` initially). A stale revision produces `conflict`. Successful changes issue a fresh revision and notify table clients. Clients also poll and reconcile on reconnect, so activation does not depend solely on socket delivery.
+
+A signed catalog record with `status: "revoked"` revokes an installed release when that catalog is fetched, removes it from affected tables, clears its replacement preferences, and changes their revisions. This is catalog-fetch-driven revocation, not an always-connected publisher push. Returning to an older release means removing the newer one and installing the older one; stored module data is not reverted.
+
+## Library and installation
+
+Inside now has separate **Systems** and **Modules** libraries, with a tile/list view preference, search and pagination. **Install system** or **Install module** opens the configured catalog in a dialog filtered to that category. The native PDF system remains visible without remote configuration. Installed libraries never require a catalog fetch; catalog diagnostics appear when opening the installation browser. The old `section=marketplace` link resolves to Modules for compatibility.
+
+An installation keeps **one release per package ID**, so each library shows one
+card per package. Installing another version of an installed package, from the
+catalog or from a local ZIP, replaces it exactly as **Update** does: tables using
+the old release switch to the new one, interface replacements and module storage
+are kept, language-package activation in each table is preserved, and the old files are removed
+after commit. The response lists the replaced versions in `replaced`. The host
+refuses an older version while a newer usable one is installed
+(`newer_installed`) and a release whose package kind differs from the installed
+one under the same ID (`package_type_changed`); remove the installed package
+first. This also rejects replacing a language package with an ordinary
+module, or the reverse. A release ID/version still cannot be replaced with different bytes.
+Revoked releases stay recorded so their bytes cannot be installed again. The
+library shows the newest non-revoked release, or the newest revoked release
+when none remains usable. In the installation browser, a newer catalog release
+of an installed package appears on that package's card as an update.
+
+Hosts before 0.3.9 could leave several releases of a package installed. The
+table's Extensions list also shows one row per package: the release that table
+uses, or the newest one. **Update** on the newest release replaces the older
+ones, and **Remove** takes them away with it, so an earlier version never
+returns. When a table's packages change, open pages load the new release and
+read its compendiums, document types and rules again without a reload. The same
+applies to the table's system, whose name and version in Settings follow the update. Interface
+languages are the exception: they change on the next page load.
+
+Installed cards also show what a package provides: **Compendiums** when it declares `content.compendiums`, and
+**For** followed by the required system's name for a compendium module. These
+labels are derived from the installed manifest and do not affect catalog
+categories.
+
+New signed catalog records should include `"type": "system"` or `"type": "module"`. This field participates in the signature and must match the ZIP manifest (`system` means the manifest declares `system`). Invalid values and mismatches are rejected. Legacy records without a type remain valid and default to modules when not yet installed; installed manifests determine their actual category. Publishers of system packages must include the signed type for correct discovery before installation.
+
+Catalog records may also declare `tags`: up to 24 unique, trimmed, nonempty Unicode strings of at most 64 characters. They participate in the canonical signature and form creator-defined categories in the installation modal. Categories are scoped to the selected package type. Missing tags remain valid and packages still appear under All packages.
+
+Tag labels follow the interface language selected through Translator. The host
+translates their presentation and recognizes aliases for Portuguese tags already
+in the official catalog, such as `Tradução` and `Dados`. Those aliases are data
+that keeps published packages working, not interface text. Package IDs, original
+tag values, signed records and category filters retain their original identities.
+Search accepts both original and translated tags. Unknown tags without a
+translation remain as provided by the publisher. This host integration works
+with Translator 0.1.2 and requires no change to its signed
+package or the Marketplace catalog.
+
+The installation modal receives NDJSON progress from `POST /api/marketplace/install` when `Accept: application/x-ndjson` is sent. Events have `stage` values `catalog`, `download` (actual `received` bytes and nullable `total`), `verify`, `complete` (manifest), or `error` (code). Completion is emitted only after archive verification, extraction and database installation. Without a known Content-Length, download progress is indeterminate with a byte count. The ordinary JSON endpoint remains compatible. Disconnecting a browser does not roll back an installation already running; refresh the installed library to check its result.
+
+Django packages are not accepted: installation answers `django_module`, and the catalog leaves out records of that type. One
+left by a VTT up to 0.5.2 is no longer loaded, appears in the library as **Not accepted** and can be removed. The tables it
+created in the database and the files in `extensions/django` are not deleted.
+
+## Where the code is
+
+| File | Responsibility |
+| --- | --- |
+| [`packages.py`](../../gravewright/modules/packages.py) | Signatures, archive validation, immutable installation, activation revisions, JSON storage |
+| [`models.py`](../../gravewright/modules/models.py) | Installed releases, table activation, stored values, live data |
+| [`views.py`](../../gravewright/modules/views.py) | Owner/GM routes, downloads, assets, storage |
+| [`frontend.py`](../../gravewright/modules/frontend.py) | Data calls of a module, checked and sent to the domain |
+| [`live.py`](../../gravewright/modules/live.py), [`cards.py`](../../gravewright/modules/cards.py) | Live data and its audience; chat cards |
+| [`database.py`](../../gravewright/modules/database.py) | Declared collections: format, readers, queries and limits |
+| [`module-runtime.js`](../../gravewright/modules/static/gravewright_modules/module-runtime.js) | Import, `setup(api)`, status and end of each module |
+| [`module-api.js`](../../gravewright/modules/static/gravewright_modules/module-api.js) | The `api` a module receives |
+| [`areas.js`](../../gravewright/modules/static/gravewright_modules/areas.js) | Buttons, menus, sections, tabs and replacements in each part of the table |
+| [`renderer.js`](../../gravewright/modules/static/gravewright_modules/renderer.js) | What modules draw on the map: checks, limits, attachments and animations |
+| [`browser-bridge.js`](../../gravewright/modules/static/gravewright_modules/browser-bridge.js) | Requests of a module: domains, storage, database, live data, cards and package files |
+| [`workspace.js`](../../gravewright/modules/static/gravewright_modules/workspace.js) | Finds the open sheets and panels, runs the modules of the table and lists them in Settings |
+
+The `extensions/api` folder (`GRAVEWRIGHT_API_MODULES_ROOT`) is for the sources of the modules you write. Nothing is
+loaded from it, and git ignores its content. A configured folder that does not exist prevents startup.
+
+Before porting a module from another platform, read [ethical module porting](ethical-module-porting.md).
+
+## Verification
+
+From the repository root:
+
+```sh
+uv run --locked python manage.py test gravewright.modules gravewright.table.tests.test_frontend_api gravewright.table.tests.test_public_api
+node --test tests/modules/*.test.mjs
+uv run --locked python tests/e2e/frontend_api.py
+uv run --locked python tests/e2e/module_api.py
+```
+
+Browser tests require the development dependencies and installed Playwright browser; see [testing](testing.md). Exercise activation/deactivation, a failed `setup`, scene changes, membership loss, reconnect, stale storage revisions, and the GM/player views of any new operation.

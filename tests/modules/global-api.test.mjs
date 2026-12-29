@@ -167,30 +167,24 @@ test('administrative actions require caller-provided confirmations and exact nat
 test('module lifecycle adapters preserve revision and removal approval payloads', async () => {
   const { api, calls, life } = fixture();
   const pkg = { id: 'example.module', version: '1.0.0' };
-  const activation = { ...pkg, enabled: false };
   const removal = { ...pkg, confirmedTables: ['table'] };
-  const revision = { moduleSetRevision: '17' };
-  await api.modules.activation(activation);
   await api.modules.update(pkg);
   await api.modules.removalPreview(pkg);
   await api.modules.remove(removal);
   await api.modules.defaultMarketplace();
   await api.modules.configureDefaultMarketplace();
   await api.modules.catalogLatest();
-  await api.modules.acknowledge('table', revision);
   await api.modules.localInstallationInfo();
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [
-    ['POST', '/api/module-packages/activation'], ['POST', '/api/module-packages/update'],
+    ['POST', '/api/module-packages/update'],
     ['POST', '/api/module-packages/removal-preview'], ['POST', '/api/module-packages/remove'],
     ['GET', '/api/marketplace/default'], ['POST', '/api/marketplace/default'],
-    ['GET', '/api/marketplace?latest=1'], ['POST', '/api/tables/table/modules/ack'],
+    ['GET', '/api/marketplace?latest=1'],
     ['GET', '/api/module-packages/install-local'],
   ]);
-  assert.equal(calls[0].body, activation);
-  assert.equal(calls[1].body, pkg);
-  assert.equal(calls[3].body, removal);
-  assert.equal(calls[7].body, revision);
-  assert.deepEqual(calls[5].body, {});
+  assert.equal(calls[0].body, pkg);
+  assert.equal(calls[2].body, removal);
+  assert.deepEqual(calls[4].body, {});
   await life.close();
 });
 

@@ -106,10 +106,8 @@ targets become inert and authored text/local topic IDs stay exact. Portable
 archives clear source editor grants; snapshots restore grants in the same
 campaign. A campaign archive does not replace an installation backup.
 
-Python exposes `api.mindmaps.state`, `read`, `resources`, `resolve` and `command`.
-The browser exposes the same reads plus `create`, `update`, `node`, `delete`,
-`list`, `get` and `mindmaps.changed`. See the [API reference](api.md) for payloads,
-operation UUIDs and required versions. Apply migration
+Modules use [`api.mindmaps`](api.md#collaborative-mind-maps-and-typed-resource-links): that page has the
+methods, payloads, operation UUIDs and required versions. Apply migration
 [`0005_mind_maps`](../../gravewright/table/migrations/0005_mind_maps.py) before
 starting this code against an existing installation.
 

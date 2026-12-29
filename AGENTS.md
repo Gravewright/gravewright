@@ -23,6 +23,9 @@ while preserving campaigns, compatibility and existing work.
 - **Each new RPG system is one installable system package.** Keep its sheets,
   items, rules, automation, translations and assets together. Do not introduce
   a separately installed Server Rules companion under Modules.
+- **Modules have one API, in the browser.** A package exports `setup(api)` and uses
+  only the module API in `docs/en/module-api.md`. Django or Python packages are not
+  accepted, and no document presents host internals as a second interface.
 - **Table-wide rules variants are authoritative.** A selected edition filters
   catalogs, choices and existing documents. Preserve inactive-edition data and
   restore its visibility when that edition is selected again. Variant semantics
@@ -84,7 +87,7 @@ relevant to the task; do not invent tools, commands, files or project goals.
 | `gravewright/web/` and `gravewright/table/` | Interface, navigation, windows and modals |
 | `gravewright/maps/` | Tabletop, maps, geometry and rendering |
 | `gravewright/modules/` | SDK, installation, permissions and module lifecycle |
-| `api/` | Public Python interface, distinct from HTTP `/api/` routes |
+| `api/` | Internal service functions behind the module API routes; not an extension point |
 | `scripts/` | Native launcher, private bootstrap/runtime services, tools and packaging |
 | `tests/` | JavaScript, browser and native acceptance scenarios |
 | `extensions/` | Extension locations; operator installations are not core source |

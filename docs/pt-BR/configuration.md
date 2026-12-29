@@ -151,9 +151,6 @@ hospeda o servidor pode alterá-los.
 | `GRAVEWRIGHT_MODULES_ROOT` | `GRAVEWRIGHT_MEDIA_ROOT/modules` | Arquivos de módulos instalados e pacotes extraídos |
 | `GRAVEWRIGHT_CONTENT_ROOT` | `data/vtt/compendiums` | Coleções de conteúdo em disco; o Runner usa `compendiums/` da sua pasta de dados |
 | `GRAVEWRIGHT_API_MODULES_ROOT` | `extensions/api` | Fontes de módulos do navegador |
-| `GRAVEWRIGHT_DJANGO_MODULES_ROOT` | `extensions/django` | Apps Django confiáveis; entra no `sys.path` quando existe |
-| `GRAVEWRIGHT_SERVER_APPS` | vazio | Caminhos de importação de apps Django confiáveis, separados por vírgula, adicionados a `INSTALLED_APPS` |
-| `GRAVEWRIGHT_SERVER_APP_PATHS` | vazio | Raízes de pacotes extras desses apps (`:` no Linux/macOS, `;` no Windows) |
 | `GRAVEWRIGHT_REDIS_URL` | vazio | URL Redis do Channels; vazio entrega no próprio processo, permitido só no modo debug |
 | `GRAVEWRIGHT_AUTOMATION_WORKER_ENABLED` | `true` | Executa o [executor de Delay do Blueprint](#executor-de-delay-do-blueprint) |
 | `GRAVEWRIGHT_RELEASES_REPOSITORY` | `Gravewright/gravewright` | owner/repo usado para descobrir releases; vazio deixa sem configuração |

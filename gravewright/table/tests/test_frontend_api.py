@@ -111,22 +111,19 @@ class MountedFrontendApiTests(TestCase):
     package = module_fixtures.ModuleTests.package
     activate = module_fixtures.ModuleTests.activate
 
-    def test_module_lease_revision_scene_and_closed_context(self):
+    def test_a_module_answers_for_its_activation_set_only(self):
         from gravewright.maps.models import Scene
         state = self.activate()
         scene = Scene.objects.create(campaign=self.campaign, name='First', width=100, height=100)
-        other = Scene.objects.create(campaign=self.campaign, name='Second', width=100, height=100)
         base = f'/api/tables/{self.campaign.pk}/modules/example.test'
-        identity = {'mountId':'frontend-mount', 'moduleSetRevision':state['moduleSetRevision'], 'sceneId':str(scene.pk)}
-        data = {**identity, 'domain':'tokens', 'method':'state', 'payload':{}}
-        response = self.client.post(base+'/api', data, content_type='application/json')
-        self.assertEqual(response.status_code, 409)
-        response = self.client.post(base+'/context', {**identity,'action':'open'}, content_type='application/json')
-        self.assertEqual(response.status_code, 200, response.content)
+        data = {'moduleSetRevision': state['moduleSetRevision'], 'domain': 'tokens', 'method': 'state',
+                'payload': {'sceneId': str(scene.pk)}}
         response = self.client.post(base+'/api', data, content_type='application/json')
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.json()['value']['mapId'], str(scene.pk))
-        response = self.client.post(base+'/api', {**data,'payload':{'mapId':str(other.pk)}}, content_type='application/json')
-        self.assertEqual(response.status_code, 409)
-        self.client.post(base+'/context', {'mountId':identity['mountId'],'action':'close'}, content_type='application/json')
+        for change, status in (({'moduleSetRevision': 'another'}, 409), ({'moduleSetRevision': None}, 400),
+                               ({'mountId': 'previous-api'}, 400)):
+            response = self.client.post(base+'/api', {**data, **change}, content_type='application/json')
+            self.assertEqual(response.status_code, status, change)
+        self.host.configure(self.campaign.pk, {}, {}, state['moduleSetRevision'])
         self.assertEqual(self.client.post(base+'/api', data, content_type='application/json').status_code, 409)

@@ -18,7 +18,7 @@ it, see [Getting started](getting-started.md); for file-level navigation, see th
 flowchart TD
     Browser[Browser: Jinja2 pages and JavaScript] -->|HTTP| HTTP[Django views]
     Browser -->|Campaign WebSocket| WS[TableConsumer]
-    Extension[Trusted Python integration] --> API[api package]
+    HTTP -->|Calls of a module| API[Functions of api/]
     HTTP --> Services[Domain services]
     WS --> Services
     API --> Services
@@ -36,7 +36,8 @@ flowchart TD
   `config/proxy.py` restores forwarded schemes from trusted socket peers before
   routing. The socket stack checks the browser origin before resolving the session.
 - `config/urls.py` composes app URL modules. HTTP paths beginning with `/api/` are
-  view routes; the top-level `api/` directory is a **Python import interface**.
+  view routes. The top-level `api/` folder gathers the service functions those routes call; it is internal and not an
+  extension point: modules use only the [module API](module-api.md), in the browser.
 - `gravewright/<domain>/services.py` contains most business rules. Some upload,
   media and administration workflows live directly in view/helper modules, so a
   change should be traced through its actual URL or socket entry point.
@@ -67,7 +68,7 @@ flowchart TD
   and liveness do not wait for the database, and a disconnect abandons pending
   handlers so presence cleanup finishes within Daphne's close timeout.
 - `gravewright/realtime/dispatch.py` schedules committed resource invalidations,
-  chat delivery and trusted Python extension signals. Each commit becomes one
+  chat delivery and signals inside the process. Each commit becomes one
   `room.changes` event listing the projections to refresh (`dispatch.refreshes`),
   so a socket authorizes once, delivers each projection once (board first,
   dependent resources last) and sends `api.changed` once per domain. Playback,
@@ -91,6 +92,8 @@ flowchart TD
 - Module storage reads (`get`, `list`) run outside a transaction; only writes take
   SQLite's write lock (`gravewright/modules/views.py` `storage`). Modules poll their
   storage, and an `IMMEDIATE` transaction held the lock for the whole read.
+  Questions to a module's collections (`gravewright/modules/database.py`) follow the same
+  rule, and are GET requests because a streamer may send no other.
 
 This guide describes the current transport. The approved
 [realtime design direction](realtime-direction.md) records planned changes to it and
@@ -145,12 +148,12 @@ Public service entry points receive identifiers and resolve membership again.
 The browser domain registry is generated from `modules/contracts/frontend.json`.
 Its authenticated dispatch delegates transactions to owning services, so map
 rendering is not held inside a transport transaction. Binary domain calls use a
-separate multipart/byte route with the same campaign and module lease checks.
+separate multipart/byte route with the same campaign and module activation checks.
 `maps/library_services.py` and `table/permission_services.py` share native library
-and ownership rules with the public Python facades and browser methods.
+and ownership rules between the screens and modules.
 
 `campaigns/system_api.py` provides an explicit callback registry for the active
-campaign system. Trusted packages register descriptions and read/write handlers
+campaign system, used only by systems that come with the VTT. They register descriptions and read/write handlers
 at startup; membership, JSON bounds and streamer write restrictions remain host
 checks. Resource access, revisions and receipts remain provider responsibilities.
 The PDF package registers its own mapping, template and saved-roll operations;
@@ -233,8 +236,7 @@ artwork first, then compare the entry's revision again inside the transaction an
 fail with `conflict` if it changed. Token commands look for a receipt before taking
 the lock (and again inside it), store only created IDs and teleport markers in the
 transaction, and build the acknowledgement's visible tokens after commit; region
-automation still commits with the move. Original SDK 1.0 operations stay inside a
-transaction because every call renews its mount lease.
+automation still commits with the move.
 
 | Identity store | Used by | Retry behavior |
 | --- | --- | --- |
@@ -277,7 +279,7 @@ projection sends nothing, and tokens, map layers and audio send `delta` frames
 (`upserts`, `removes`, `order`, `unset`) computed from the recipient's own complete
 projection, so they never carry data that projection would not. An audio delta
 is nested inside `resources.state.state`; the browser reconstructs
-complete native and SDK payloads before dispatching events. The first
+complete native and module payloads before dispatching events. The first
 projection after a subscription, scene change or reconnection is sent whole. A
 `resources.sync` for one table module resets only that module's projections, so the
 burst that subscribes every module does not make later envelopes resend the others.
@@ -292,7 +294,7 @@ a `digest` of the recipient's projection. The browser keeps its newest copy in
 IndexedDB (`gravewright-resources`), keyed by table and member, for the eight tables
 whose directory changed most recently, and names that digest in `resources.sync`.
 While it still matches, the server answers `unchanged` instead of sending the
-directory again; native and SDK consumers receive the same payload either way. A
+directory again; native code and modules receive the same payload either way. A
 copy holds only the directory its member already received (pack and entry names,
 never documents), and the sign-in page deletes every copy, so signing out clears
 them; on a shared browser profile they otherwise remain until then. An unexpected
@@ -301,9 +303,8 @@ its lanes, channel groups and presence lease do not outlive it.
 Heavy projection reads share a configurable per-event-loop concurrency limit;
 per-projection locks still preserve read/send order. Presence, samples, writes and
 socket sends do not consume those permits. See [Realtime direction](realtime-direction.md).
-Python `resource_changed` handlers are
-trusted in-process callbacks; they are neither cross-process durable jobs nor an
-untrusted-code sandbox.
+`resource_changed` handlers are
+callbacks inside the process, not durable jobs across processes.
 
 ## Domain behavior
 
@@ -626,8 +627,7 @@ model definition.
 `administration/updates.py` discovers configured source release metadata and caches
 status. `administration/automatic_updates.py` hands owner-requested updates to
 `scripts/update_supervisor.py`, which replaces project files and manages backup,
-migration, restart and recovery. The same supervisor activates marketplace Django
-apps in isolated Python environments. Host preferences and audit
+migration, restart and recovery. Host preferences and audit
 records are separate models; feature toggles come from configuration. See
 [Deployment](deployment.md) and [Development](development.md) before extending
 these workflows.

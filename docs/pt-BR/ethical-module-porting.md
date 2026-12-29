@@ -86,10 +86,10 @@ Depois de identificar o que está autorizado, descreva cada funcionalidade pelo 
 
 | Funcionalidade | Domínio do Gravewright | Como interpretar o mapeamento |
 | --- | --- | --- |
-| Personagens, criaturas e dados de ficha | `actors` | O personagem é um ator nativo. A apresentação específica da ficha corresponde à superfície `actor.sheet`. |
-| Representação do personagem no mapa, posição, visão e condições | `tokens` | Diferencie os dados do ator dos dados de sua representação em uma cena. A superfície de ficha correspondente é `token.sheet`. |
+| Personagens, criaturas e dados de ficha | `actors` | O personagem é um ator nativo. A apresentação específica da ficha é `api.sheet.replace`. |
+| Representação do personagem no mapa, posição, visão e condições | `tokens` | Diferencie os dados do ator dos dados de sua representação em uma cena. A ficha dela é a mesma `api.sheet`, com `sheet.kind` igual a `token`. |
 | Inventário, equipamentos, poderes, heranças, complicações e habilidades adicionáveis | `items` + `actors` | Modele os componentes como itens; a ficha mantém os dados da associação ou cópia pertencente ao personagem, conforme a regra. O drag and drop conecta a biblioteca de itens à ficha. |
-| Edição dos dados específicos de um item | `items` | Use o item nativo como documento e `item.sheet` como superfície de apresentação. |
+| Edição dos dados específicos de um item | `items` | Use o item nativo como documento e `api.sheet` para a apresentação. |
 | Mapas e objetos de cena | `maps` | Relacione os recursos aos mapas e às operações de cena disponíveis no contrato. |
 | Notas, documentos, aventuras e informações compartilhadas | `journals` | Mapeie o documento e seu acesso, incluindo conteúdo reservado ao mestre. |
 | Participantes, iniciativa, rodadas e turnos | `combat` | O domínio controla o estado do combate; a regra específica determina como calcular os valores. |
@@ -97,7 +97,7 @@ Depois de identificar o que está autorizado, descreva cada funcionalidade pelo 
 | Trilhas, playlists e sons posicionais | `audio` | Mapeie o comportamento de reprodução; a autorização para distribuir o áudio continua sendo independente. |
 | Bibliotecas reutilizáveis de documentos | `compendiums` | Mapeie a coleção e seus documentos, incluindo os direitos e permissões de cada conteúdo. |
 
-Domínios cuidam dos dados e das operações. Superfícies como `actor.sheet` e `item.sheet` cuidam da apresentação. Uma ficha personalizada não implica criar outro diretório de personagens; tipos próprios de item não implicam criar outro inventário global. Use a estrutura nativa correspondente.
+Domínios cuidam dos dados e das operações. `api.sheet` cuida da apresentação. Uma ficha personalizada não implica criar outro diretório de personagens; tipos próprios de item não implicam criar outro inventário global. Use a estrutura nativa correspondente.
 
 Para cada funcionalidade, registre:
 
@@ -107,9 +107,9 @@ Para cada funcionalidade, registre:
 | Material envolvido | Lógica de cálculo, dados do equipamento, descrição e ícone. |
 | Direitos identificados | Licença e autorização de cada parte, incluindo exclusões. |
 | Domínios | `items` para o equipamento; `actors` para os dados do personagem. |
-| Apresentação | `item.sheet` para editar; `actor.sheet` para visualizar o equipamento na ficha. |
+| Apresentação | `api.sheet` do item para editar; do ator para visualizar o equipamento na ficha. |
 | Limite do porte | Implementar o comportamento autorizado e excluir descrição ou ícone sem permissão. |
 
 Uma funcionalidade pode envolver vários domínios. Uma carta que altera a iniciativa combina `cards` e `combat`; um poder aplicado a uma criatura pode envolver `items`, `actors` e `tokens`. Se não houver uma operação correspondente no contrato, registre a lacuna em vez de presumir que qualquer comportamento da origem já tem suporte.
 
-Os domínios e as operações disponíveis estão na [documentação da API](api.md); as superfícies estão na [documentação de módulos](modules.md). Esse mapeamento deve preservar as permissões nativas de acesso e distinguir os dados compartilhados daqueles pertencentes a cada personagem ou cena.
+Os domínios e as operações disponíveis estão na [página dos métodos de dados](api.md); as partes da mesa estão na [API de módulos](module-api.md). Esse mapeamento deve preservar as permissões nativas de acesso e distinguir os dados compartilhados daqueles pertencentes a cada personagem ou cena.

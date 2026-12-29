@@ -182,12 +182,13 @@ class Supervisor:
         if runner_data:
             self.protected.append(Path(runner_data).resolve())
         for key, default in (('GRAVEWRIGHT_MODULES_ROOT', 'data/media/modules'),
-                             ('GRAVEWRIGHT_API_MODULES_ROOT', 'extensions/api'),
-                             ('GRAVEWRIGHT_DJANGO_MODULES_ROOT', 'extensions/django')):
+                             ('GRAVEWRIGHT_API_MODULES_ROOT', 'extensions/api')):
             value = os.environ.get(key, default)
             if value:
                 path = Path(value)
                 self.protected.append((path if path.is_absolute() else self.origin / path).resolve())
+        # Django modules are not loaded anymore, but the operator's files in their old folder stay.
+        self.protected.append((self.origin / 'extensions/django').resolve())
 
     def resolve_active(self, path):
         path = Path(path).resolve()
@@ -357,8 +358,6 @@ class Supervisor:
             return old
 
     def apply(self, job):
-        if job.get('kind') == 'django':
-            return self.apply_django(job)
         previous = self.active
         previous_python = self.python(previous)
         ident = uuid.uuid4().hex
@@ -404,7 +403,6 @@ class Supervisor:
                 raise RuntimeError('uv is required')
             self.env['GW_UV'] = uv
             self.command(candidate, uv, 'sync', '--locked', '--no-dev', '--project', str(candidate), '--python', previous_python)
-            self.install_django_dependencies(candidate, self.python(candidate), read(self.modules / 'server-apps.json', {}), uv)
             if generator is not None:
                 self.command(candidate, self.python(candidate), generator,
                              '--data-dir', self.env['GRAVEWRIGHT_RUNNER_DATA'], '--runtime-project', str(self.origin))
@@ -474,84 +472,6 @@ class Supervisor:
             self.notify('rolled_back' if transaction_started else 'failed', error=type(error).__name__)
         finally:
             # Keep maintenance if recovery itself failed; the journal is retried at next start.
-            if not (self.state / 'transaction.json').exists():
-                (self.state / 'maintenance').unlink(missing_ok=True)
-                (self.state / 'job.json').unlink(missing_ok=True)
-                shutil.rmtree(self.state / 'job.lock', ignore_errors=True)
-
-    def install_django_dependencies(self, project, python, registry, uv):
-        requirements = sorted({value for row in registry.values() for value in row['django'].get('requirements', [])})
-        if not requirements:
-            return
-        constraints = self.state / 'django-core-constraints.txt'
-        self.command(project, uv, 'export', '--locked', '--no-dev', '--no-hashes', '--no-emit-project',
-                     '--format', 'requirements.txt', '--output-file', str(constraints))
-        self.command(project, uv, 'pip', 'install', '--python', python, '--constraint', str(constraints), *requirements)
-
-    def apply_django(self, job):
-        """Prepare a new interpreter and restart atomically with data rollback."""
-        previous, previous_python = self.active, self.runtime_python
-        ident = uuid.uuid4().hex
-        staging = self.state / 'releases' / ident
-        staging.mkdir(parents=True)
-        plan = staging / 'server-apps.json'
-        backup = self.state / 'backups' / ident
-        journal_started = False
-        try:
-            self.notify('verify', kind='django')
-            self.command(previous, previous_python, 'manage.py', 'prepare_django_packages',
-                         job['id'], job['version'], str(job['enabled']).lower(), str(plan))
-            registry = read(plan)
-            uv = self.env.get('GW_UV') or shutil.which('uv')
-            if not uv:
-                raise RuntimeError('uv is required to activate Django packages')
-            self.notify('dependencies', kind='django')
-            self.command(previous, uv, 'sync', '--locked', '--no-dev', '--project', str(previous), '--python', previous_python,
-                         environment={'UV_PROJECT_ENVIRONMENT': str(staging / '.venv')})
-            python = str(environment_python(staging))
-            self.install_django_dependencies(previous, python, registry, uv)
-            proposed = {'GRAVEWRIGHT_DJANGO_REGISTRY': str(plan)}
-            self.command(previous, python, 'manage.py', 'check', environment=proposed)
-            (self.state / 'maintenance').touch()
-            self.stop()
-            self.notify('backup', kind='django')
-            self.backup(backup)
-            write(self.state / 'transaction.json', {'previous': str(previous), 'previous_python': previous_python,
-                                                   'backup': ident, 'restore': True})
-            journal_started = True
-            self.notify('migrate', kind='django')
-            self.command(previous, python, 'manage.py', 'migrate', '--noinput', environment=proposed)
-            self.command(previous, python, 'manage.py', 'collectstatic', '--noinput', environment=proposed)
-            write(self.modules / 'server-apps.json', registry)
-            self.runtime_python = python
-            self.notify('restart', kind='django')
-            self.start(previous)
-            self.ready()
-            write(self.state / 'active.json', {'path': str(previous), 'python': python})
-            (self.state / 'job.json').unlink(missing_ok=True)
-            (self.state / 'transaction.json').unlink()
-            journal_started = False
-            self.notify('complete', kind='django')
-            try:
-                remove_work_tree(backup, self.state / 'backups')
-            except OSError:
-                pass
-        except Exception as error:
-            try:
-                with open(self.state / 'update.log', 'a', encoding='utf-8') as log:
-                    log.write(f'Django activation failed: {type(error).__name__}: {error}\n')
-                    traceback.print_exc(file=log)
-            except OSError:
-                pass
-            if (self.state / 'maintenance').exists():
-                self.stop()
-                if journal_started:
-                    self.recover()
-                self.runtime_python = previous_python
-                self.start(previous)
-                self.ready()
-            self.notify('rolled_back' if journal_started else 'failed', kind='django', error=type(error).__name__)
-        finally:
             if not (self.state / 'transaction.json').exists():
                 (self.state / 'maintenance').unlink(missing_ok=True)
                 (self.state / 'job.json').unlink(missing_ok=True)

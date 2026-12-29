@@ -1,6 +1,6 @@
 # Gravewright PDF System
 
-[Documentation](../README.md) · [Português (Brasil)](../pt-BR/pdf-system.md) · [Campaign management](campaign-management.md) · [API reference](api.md#system-owned-operations-and-the-pdf-system)
+[Documentation](../README.md) · [Português (Brasil)](../pt-BR/pdf-system.md) · [Campaign management](campaign-management.md) · [Operations](api.md#system-operations)
 
 The bundled PDF System uses an uploaded PDF or a bundled template as a character
 sheet. Native PDF form fields and manually drawn fields share character values,
@@ -113,8 +113,8 @@ Streamers remain read-only. Text in the host's controls passes through Translato
 authored names, formulas and document content retain their wording.
 
 Browser integrations discover the campaign system with `await api.system.state()`
-and call its `pdf.*` operations through `api.system.call()`. Python integrations
-use the public `api.pdf_system` facade or the `api.systems` dispatcher. See the [API guide](api.md) for
+and call its `pdf.*` operations through `api.system.call()`. See the
+[operations](api.md#system-operations) for
 payloads, token contexts, revisions, templates and diagnostics. PDF inspection,
 flattened rendering and layout history run in the browser; server diagnostics
 inspect stored mappings and an optional observed descriptor without parsing PDF

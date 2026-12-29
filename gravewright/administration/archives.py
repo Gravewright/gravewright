@@ -20,7 +20,7 @@ from django.db import DataError, IntegrityError, models, transaction
 from gravewright.accounts.services import AuthError
 from gravewright.campaigns.models import Campaign, Membership
 from gravewright.campaigns.systems import default_system_id
-from . import preparation_archives, mindmap_archives, journal_archives
+from . import preparation_archives, mindmap_archives, journal_archives, module_archives
 
 MAX_ARCHIVE = 256 * 1024 * 1024
 MAX_EXPANDED = 1024 * 1024 * 1024
@@ -70,6 +70,8 @@ GROUPS = {
     "clues": ["gravewright_table.progressclue"],
     "mindmaps": ["gravewright_table.mindmap"],
     "preparation": ["gravewright_campaigns.sessionplan", "gravewright_campaigns.campaignevent"],
+    # What modules keep has its own entry in the archive (module_archives).
+    "modules": [],
 }
 SNAPSHOT_MODELS = {
     "gravewright_table.documentaccess",
@@ -270,6 +272,11 @@ def export_campaign(campaign, selected=None, *, include_files=True, snapshot=Fal
             files[name] = path
             blobs[path] = raw
         payload["files"] = files
+        if resource is None and selected["modules"]:
+            # Tells an archive without module data from one made before it was kept.
+            payload["modules"] = module_archives.count(campaign) > 0
+            if payload["modules"]:
+                blobs[module_archives.ENTRY] = module_archives.export(campaign, snapshot=snapshot)
         raw = json.dumps(
             payload, cls=serializers.json.DjangoJSONEncoder, separators=(",", ":")
         ).encode()
@@ -376,6 +383,11 @@ def read_archive(raw):
                     raise ValueError()
         preparation_archives.validate_payload(payload)
         mindmap_archives.validate_limit(payload['records'])
+        if payload.get("modules") is not None:
+            if type(payload["modules"]) is not bool or payload["modules"] != (module_archives.ENTRY in blobs):
+                raise ValueError()
+            payload["modules"] = (module_archives.read(blobs.pop(module_archives.ENTRY)) if payload["modules"]
+                                  else {"storage": [], "collections": []})
         if set(payload["files"].values()) != set(blobs):
             raise ValueError()
         return payload, blobs
@@ -884,6 +896,8 @@ def _import_validated_campaign(payload, blobs, user, title="", *, target=None, m
             preparation_archives.import_dashboards(payload, campaign, user, model_ids, inert_ids,
                 snapshot=bool(target and not merge), merge=merge)
             preparation_archives.validate_imported_quests(campaign, model_ids)
+            if payload.get("modules") is not None and not merge:
+                module_archives.restore(campaign, payload["modules"], model_ids, inert_ids, identifiers, snapshot=bool(target))
             from gravewright.maps.surface_validation import validate_campaign_surfaces
             from gravewright.maps.blueprint_actions import validate_campaign_sprites
             from gravewright.maps.builder_services import validate_imported_projects

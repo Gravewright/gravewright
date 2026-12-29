@@ -107,10 +107,8 @@ locais de tópicos permanecem exatos. Arquivos portáteis limpam concessões de
 edição da origem; snapshots restauram concessões na mesma campanha. Um arquivo
 de campanha não substitui um backup da instalação.
 
-Python expõe `api.mindmaps.state`, `read`, `resources`, `resolve` e `command`.
-O navegador expõe as mesmas leituras, além de `create`, `update`, `node`, `delete`,
-`list`, `get` e `mindmaps.changed`. Veja a [API](api.md) para payloads,
-UUIDs de operação e versões obrigatórias. Aplique a migração
+Módulos usam [`api.mindmaps`](api.md#mapas-mentais-colaborativos-e-vínculos-tipados): aquela página traz os
+métodos, payloads, UUIDs de operação e versões obrigatórias. Aplique a migração
 [`0005_mind_maps`](../../gravewright/table/migrations/0005_mind_maps.py) antes de
 iniciar este código em uma instalação existente.
 

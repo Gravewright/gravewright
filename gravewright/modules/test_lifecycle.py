@@ -11,7 +11,7 @@ from django.test import TestCase, override_settings
 from gravewright.accounts.models import User
 from gravewright.campaigns.models import Campaign
 from .models import ModuleSet, ModuleValue, Package
-from .packages import canonical, host
+from .packages import ModuleFailure, canonical, host
 from . import test_marketplace
 
 
@@ -139,20 +139,19 @@ class LifecycleTests(TestCase):
         self.assertEqual(self.post('remove', path='elsewhere').status_code, 400)
         self.assertTrue(Package.objects.exists())
 
-    def test_active_server_module_is_deactivated_before_removal(self):
-        row = Package.objects.create(module_id='publisher.test', version='1.0.0', digest='f' * 64,
-                                     manifest={'django': {'apps': ['review_app']}}, record={})
-        with patch('gravewright.modules.views.server_active', return_value=True), patch(
-            'gravewright.modules.server_apps.queue_activation',
-            return_value={'restartRequired': True, 'stage': 'queued'},
-        ) as queue:
-            response = self.post('remove')
-        self.assertEqual(response.status_code, 202)
-        queue.assert_called_once_with(row, False)
-        self.assertTrue(Package.objects.exists())
-        with patch('gravewright.modules.views.server_active', return_value=False):
-            response = self.post('remove')
-        self.assertEqual(response.status_code, 200)
+    def test_a_django_module_from_an_earlier_host_is_listed_and_only_removable(self):
+        Package.objects.create(module_id='publisher.test', version='1.0.0', digest='f' * 64,
+                               manifest={'id': 'publisher.test', 'version': '1.0.0', 'name': 'Old server module',
+                                         'sdk': {'requires': '>=1.0.0 <2.0.0', 'tested': '1.0.0'},
+                                         'django': {'apps': ['review_app']}}, record={})
+        listed = self.client.get('/api/module-packages').json()
+        self.assertEqual([row['id'] for row in listed], ['publisher.test'])
+        campaign = Campaign.objects.create(owner=self.user, name='Table')
+        with self.assertRaises(ModuleFailure) as failure:
+            host().configure(campaign.pk, {'publisher.test': '1.0.0'}, {}, ModuleSet.objects.get_or_create(campaign=campaign)[0].revision)
+        self.assertEqual(failure.exception.code, 'django_module')
+        self.assertFalse(ModuleSet.objects.exclude(modules={}).exists())
+        self.assertEqual(self.post('remove').status_code, 200)
         self.assertFalse(Package.objects.exists())
 
     def test_removal_rejects_paths_outside_module_directory(self):
@@ -356,17 +355,3 @@ class SingleReleaseTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.json()['replaced'], [])
         self.assertEqual(sorted(Package.objects.values_list('version', 'revoked')), [('1.0.0', False), ('1.1.0', True)])
-
-    def test_an_active_server_app_switches_after_a_supervised_restart(self):
-        Package.objects.create(module_id='publisher.test', version='1.0.0', digest='f' * 64,
-                               manifest={'django': {'apps': ['review_app']}}, record={})
-        replacement = Package.objects.create(module_id='publisher.test', version='1.1.0', digest='e' * 64,
-                                             manifest={'django': {'apps': ['review_app']}}, record={})
-        from .lifecycle import supersede
-        with patch('gravewright.modules.server_apps.queue_activation',
-                   return_value={'restartRequired': True, 'stage': 'queued'}) as queue:
-            result = supersede(host(), replacement, lambda engine, row: row.version == '1.0.0')
-        queue.assert_called_once_with(replacement, True)
-        self.assertEqual(result['replaced'], ['1.0.0'])
-        self.assertTrue(result['restartRequired'])
-        self.assertEqual(Package.objects.count(), 2, 'The running release stays until the restart switches it.')

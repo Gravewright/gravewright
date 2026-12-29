@@ -138,7 +138,7 @@ Aplique migrações pendentes antes de reiniciar uma instalação existente:
 uv run --locked python manage.py migrate
 ```
 
-Extensões podem usar o domínio `clues` da [API pública](api.md). A API aplica as
+Módulos usam [`api.clues`](api.md#descoberta-de-pistas). A API aplica as
 mesmas verificações de descoberta, privacidade, escopo e função da interface nativa.
 
 Use **Permissões** no diretório para definir o acesso padrão e as exceções de

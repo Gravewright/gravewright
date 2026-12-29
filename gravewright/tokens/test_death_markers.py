@@ -343,7 +343,7 @@ class MountedModuleTests(TestCase):
         self.scene = Scene.objects.create(campaign=self.campaign, name="Mounted", width=500, height=500)
         self.token = Token.objects.create(scene=self.scene, actor=Actor.objects.create(campaign=self.campaign, name="Foe", data={}))
         self.base = f"/api/tables/{self.campaign.pk}/modules/example.test"
-        self.identity = {"mountId": "marker", "moduleSetRevision": self.activate()["moduleSetRevision"]}
+        self.identity = {"moduleSetRevision": self.activate()["moduleSetRevision"]}
 
     def post(self, path, **body):
         return self.client.post(self.base + path, {**self.identity, **body}, content_type="application/json")
@@ -353,8 +353,6 @@ class MountedModuleTests(TestCase):
                          payload={"tokenIds": [str(self.token.pk)], **payload})
 
     def test_active_module_of_the_gm_writes_with_its_own_attribution(self):
-        self.assertEqual(self.call().status_code, 409)  # Not mounted.
-        self.assertEqual(self.post("/context", action="open").status_code, 200)
         with patch("gravewright.realtime.dispatch.send") as send, self.captureOnCommitCallbacks(execute=True):
             response = self.call(options={"label": "Module"})
         self.assertEqual(response.status_code, 200, response.content)
@@ -369,22 +367,14 @@ class MountedModuleTests(TestCase):
         self.assertEqual((bad.status_code, bad.json()["error"]), (400, "invalid_data"))
         self.assertIn("project icon", bad.json()["message"])
 
-    def test_player_inactive_or_foreign_scene_mounts_are_refused(self):
-        other = Scene.objects.create(campaign=self.campaign, name="Other", width=500, height=500)
-        self.identity["sceneId"] = str(other.pk)
-        self.assertEqual(self.post("/context", action="open").status_code, 200)
-        wrong = self.call()
-        self.assertEqual((wrong.status_code, wrong.json()["error"]), (409, "stale_context"))
-        del self.identity["sceneId"]
-        self.identity["mountId"] = "second"
-        self.assertEqual(self.post("/context", action="open").status_code, 200)
+    def test_inactive_modules_and_players_are_refused(self):
         self.host.configure(self.campaign.pk, {}, {}, self.identity["moduleSetRevision"])
-        self.assertGreaterEqual(self.call().status_code, 400)
+        inactive = self.call()
+        self.assertEqual((inactive.status_code, inactive.json()["error"]), (409, "stale_context"))
         Membership.objects.filter(campaign=self.campaign, user=self.user).update(role="player")
         state = self.host.configure(self.campaign.pk, {"example.test": "1.0.0"}, {},
                                     self.host.state(self.campaign.pk)["moduleSetRevision"])
-        self.identity.update(mountId="player", moduleSetRevision=state["moduleSetRevision"])
-        self.assertEqual(self.post("/context", action="open").status_code, 200)
+        self.identity["moduleSetRevision"] = state["moduleSetRevision"]
         denied = self.call()
         self.assertEqual((denied.status_code, denied.json()["error"]), (403, "permission_denied"))
         self.token.refresh_from_db()

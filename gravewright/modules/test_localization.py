@@ -99,10 +99,6 @@ class LocalizationTests(TestCase):
         record['signature'] = base64.b64encode(self.key.sign(canonical(record))).decode()
         return record, raw
 
-    def activate(self, enabled=True):
-        return self.client.post('/api/module-packages/activation',
-            {'id': 'gravewright.translator', 'version': '0.1.0', 'enabled': enabled}, content_type='application/json')
-
     def install(self):
         host().install(*self.release())
 
@@ -111,11 +107,6 @@ class LocalizationTests(TestCase):
         self.install()
         listed = self.client.get('/api/module-packages').json()[0]
         self.assertEqual(listed['name'], 'Translator')
-        self.assertNotIn('globalEnabled', listed)
-        # Languages, like every module, are switched in each table, never installation-wide.
-        response = self.activate()
-        self.assertEqual(response.status_code, 400, response.content)
-        self.assertEqual(response.json()['error'], 'invalid_data')
         response = self.client.post('/inside/language', {'locale': 'pt-BR'})
         self.assertEqual(response.status_code, 302, response.content)
         self.user.name = 'Settings'; self.user.save()
@@ -128,7 +119,6 @@ class LocalizationTests(TestCase):
         from django.test import Client
         other = Client(); other.force_login(player)
         self.assertContains(other.get('/inside?section=profile'), '>Profile</h1>')
-        self.assertEqual(other.post('/api/module-packages/activation', {'id':'gravewright.translator','version':'0.1.0','enabled':False},content_type='application/json').status_code,403)
         Package.objects.update(revoked=True)
         response = self.client.get('/inside?section=profile')
         self.assertNotContains(response, 'data-language-settings')

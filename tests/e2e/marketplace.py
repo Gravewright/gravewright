@@ -98,7 +98,7 @@ def signed_system(base, state):
     archive = BytesIO()
     with zipfile.ZipFile(archive, 'w') as zipped:
         zipped.writestr('manifest.json', json.dumps(manifest))
-        zipped.writestr('main.js', 'export default {start(){},register(){},stop(){}};')
+        zipped.writestr('main.js', 'export default {setup(){}};')
         zipped.writestr('data/padding.json', json.dumps({'testData':'x' * 524288}))
     state['archive'] = archive.getvalue()
     record = {
@@ -126,7 +126,7 @@ def signed_version(base, state, kind, version, tags):
     archive = BytesIO()
     with zipfile.ZipFile(archive, 'w') as zipped:
         zipped.writestr('manifest.json', json.dumps(manifest))
-        zipped.writestr('main.js', 'export default {start(){},register(){},stop(){}};')
+        zipped.writestr('main.js', 'export default {setup(){}};')
     path = f'/{kind}-{version}.zip'
     state.setdefault('archives', {})[path] = archive.getvalue()
     record = {
@@ -347,7 +347,7 @@ def check_local_install(page, base):
         archive = BytesIO()
         with zipfile.ZipFile(archive, 'w') as zipped:
             zipped.writestr('manifest.json', json.dumps(manifest))
-            zipped.writestr('main.js', 'export default {start(){},register(){},stop(){}};')
+            zipped.writestr('main.js', 'export default {setup(){}};')
         page.goto(base + '/inside?section=' + section)
         page.locator('[data-action=browse]').click()
         page.locator('[data-action=install-local]').click()
@@ -392,8 +392,6 @@ def main():
                 'GRAVEWRIGHT_MODULES_ROOT': str(directory / 'modules'),
                 'GRAVEWRIGHT_CONTENT_ROOT': str(directory / 'compendiums'),
                 'GRAVEWRIGHT_API_MODULES_ROOT': str(directory / 'extensions' / 'api'),
-                'GRAVEWRIGHT_DJANGO_MODULES_ROOT': str(directory / 'extensions' / 'django'),
-                'GRAVEWRIGHT_SERVER_APPS': '', 'GRAVEWRIGHT_SERVER_APP_PATHS': '',
                 'GRAVEWRIGHT_RUNNER_DATA': str(directory / 'runner'),
                 'GRAVEWRIGHT_RUNNER_ROOT': str(directory / 'runner'),
                 'GRAVEWRIGHT_PUBLIC_ORIGIN': '', 'DJANGO_SECURE_COOKIES': 'false',

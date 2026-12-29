@@ -98,6 +98,8 @@ def catalog(engine, *, fetcher=None):
         raise ModuleFailure("invalid_data") from None
     if not isinstance(rows, list) or len(rows) > 5000:
         raise ModuleFailure("invalid_data")
+    # An older catalog may still list Django packages, which are not accepted.
+    rows = [row for row in rows if not (isinstance(row, dict) and row.get("type") == "django")]
     seen = set()
     for record in rows:
         engine.verify(record, require_compatible=False)

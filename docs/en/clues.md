@@ -136,7 +136,7 @@ Apply pending migrations before restarting an existing installation:
 uv run --locked python manage.py migrate
 ```
 
-Extension authors can use the `clues` domain of the [public API](api.md).
+Modules use [`api.clues`](api.md#clue-discoveries).
 The API applies the same discovery, privacy, scope and role checks as the native UI.
 
 Use **Permissions** in the directory to set the default access and individual

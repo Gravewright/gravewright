@@ -18,7 +18,8 @@ function openPackageModal(element) {
   mountModal(element, {canClose: () => !element.querySelector('button:disabled')});
   element.parentElement.classList.add('module-catalog__overlay');
 }
-import { packageAction, waitForRestartPoll } from "/static/gravewright_modules/package-actions.js";
+import { confirmRemoval } from "/static/gravewright_table/form-modal.js";
+import { packageAction } from "/static/gravewright_modules/package-actions.js";
 import { HttpClient } from "/static/gravewright_modules/http-client.js";
 const http = new HttpClient();
 const text = (root, selector, value) => {
@@ -27,8 +28,6 @@ const text = (root, selector, value) => {
 };
 const show = (root, selector, visible) => root.querySelector(selector)?.toggleAttribute("hidden", !visible);
 const marketplaceErrors = {
-  managed_start_required: "Start Gravewright with the 0.1.2 or newer Runner or main.py to activate Django apps. When upgrading from 0.1.1, replace the old launcher using the new release ZIP and installer.",
-  update_in_progress: "Another server operation is running. Wait for it to finish before activating Django apps.",
   marketplace_catalog_missing: "Set GRAVEWRIGHT_MARKETPLACE_URL to the publisher's HTTPS JSON catalog, then restart the host.",
   marketplace_catalog_invalid: "GRAVEWRIGHT_MARKETPLACE_URL must be a valid HTTPS catalog URL without credentials or a fragment. Correct it and restart the host.",
   marketplace_keys_missing: "Set GRAVEWRIGHT_MARKETPLACE_KEYS_FILE to the publisher's trusted public keys file, then restart the host.",
@@ -98,10 +97,9 @@ function modules(root) {
     ? t('A newer version of this package is installed. Remove it before installing an older version.')
     : code === 'package_type_changed'
       ? t('This package ID is installed as another kind of package. Remove it before installing this one.')
+      : code === 'django_module' ? t('Django modules are not accepted.')
       : undefined;
-  // A replaced active language or server app takes effect after a reload.
-  const replacedActive = (result, previous) => !!result?.restartRequired || !!(result?.replaced?.length && previous?.globalEnabled);
-  const badgeLabels = pkg => packageBadges(pkg, installed).map(badge => badge.kind === 'django' ? translator.t('Django · Server')
+  const badgeLabels = pkg => packageBadges(pkg, installed).map(badge => badge.kind === 'django' ? t('Not accepted')
     : badge.kind === 'compendiums' ? translator.t('Compendiums') : t('For ') + badge.name);
   const normalize = value => String(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const installedOnly = root.dataset.moduleCatalog === "installed";
@@ -220,7 +218,6 @@ function modules(root) {
       const badges = badgeLabels(installedRelease ?? r);
       return (!category || tags.includes(category)) && normalize(`${r.id} ${info.name ?? ''} ${r.version} ${info.description ?? ''} ${info.author ?? ''} ${tags.join(' ')} ${tags.map(tagLabel).join(' ')} ${badges.join(' ')}`).includes(q)
         && (filter === 'all' || filter === 'installed' && !!installedRelease
-          || filter === 'active' && local?.globalEnabled && !local.revoked
           || filter === 'available' && !installedRelease || filter === 'revoked' && local?.revoked);
     }).sort((a,b) => direction * (collator.compare(localOf(a)?.name ?? a.name ?? a.id,
       localOf(b)?.name ?? b.name ?? b.id) || collator.compare(a.id,b.id) || collator.compare(b.version,a.version)));
@@ -234,7 +231,7 @@ function modules(root) {
     const grid = root.querySelector(".module-catalog__grid");
     grid.replaceChildren();
     for (const row of rows.slice((page - 1) * size, page * size)) {
-      const local = localOf(row), upgrade = upgradeOf(row), card = root.querySelector("template:not([data-power-icon])").content.firstElementChild.cloneNode(true);
+      const local = localOf(row), upgrade = upgradeOf(row), card = root.querySelector("template").content.firstElementChild.cloneNode(true);
       text(card, "h3", local?.name ?? row.name ?? row.id);
       text(card, '[data-card-description]', row.description ?? local?.description ?? '');
       const tags = card.querySelector('[data-tags]');
@@ -243,9 +240,9 @@ function modules(root) {
         for (const label of labels) { const badge = document.createElement('span'); badge.textContent = label; tags.append(badge); }
       }
       text(card, "[data-version]", row.builtin ? "PDF" : upgrade ? `v${upgrade.version} → v${row.version}` : `v${(local ?? row).version}`);
-      const status = row.builtin ? t('Built-in') : local?.revoked ? t('Revoked') : local?.globalEnabled ? t('Active') : local ? t('Installed') : upgrade ? t('Update available') : t('Available');
+      const status = row.builtin ? t('Built-in') : local?.revoked ? t('Revoked') : local ? t('Installed') : upgrade ? t('Update available') : t('Available');
       text(card, '[data-status]', status);
-      card.dataset.status = row.builtin ? 'builtin' : local?.revoked ? 'revoked' : local?.globalEnabled ? 'active' : 'installed';
+      card.dataset.status = row.builtin ? 'builtin' : local?.revoked ? 'revoked' : 'installed';
       card.dataset.packageId = row.id;
       card.dataset.packageVersion = row.version;
       for (const action of ['update', 'remove']) {
@@ -257,8 +254,7 @@ function modules(root) {
           if (result.cancelled) return;
           await refresh();
           for (const catalog of manager.querySelectorAll('[data-module-catalog]')) if (catalog !== root) catalog.dispatchEvent(new Event('packages-changed'));
-          if ((local?.globalEnabled && (action === 'remove' || result.updated)) || result.restartRequired) location.reload();
-          else if (action === 'update' && !result.updated) {
+          if (action === 'update' && !result.updated) {
             const current = [...grid.querySelectorAll('[data-package-id]')].find(card => card.dataset.packageId === row.id && card.dataset.packageVersion === row.version);
             const update = current?.querySelector('[data-action=update]');
             if (update) {
@@ -295,49 +291,12 @@ function modules(root) {
           render();
           throw error;
         }
-        if (replacedActive(result, upgrade)) { location.reload(); return; }
         await refresh();
         manager.querySelector('[data-module-catalog=installed]').dispatchEvent(new Event('packages-changed'));
         text(root, '[role=status]', upgrade ? t('Package updated. The previous version was replaced.')
           : t('Package installed. It is now in your library.'));
         show(root, "[role=status]", true);
       });
-      // Modules, language packages included, are turned on in each table; only Django apps run server-wide.
-      if (installedOnly && local?.django && (!local.revoked || local.globalEnabled)) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.dataset.action = 'global-activation';
-        button.append(root.querySelector('[data-power-icon]').content.firstElementChild.cloneNode(true));
-        button.title = local.globalEnabled ? t('Deactivate languages') : t('Activate languages');
-        button.setAttribute('aria-label', button.title);
-        if (local.django) {
-          button.title = local.globalEnabled ? 'Deactivate Django app and restart server' : 'Activate trusted Django server code and restart server';
-          button.setAttribute('aria-label', button.title);
-        }
-        button.setAttribute('aria-pressed', String(!!local.globalEnabled));
-        button.onclick = () => perform(root, async () => {
-          await http.post('/api/module-packages/activation', {id: row.id, version: row.version, enabled: !local.globalEnabled});
-          if (local.django) {
-            show(root, '[role=status]', true);
-            text(root, '[role=status]', 'Preparing Django apps. The server will restart automatically.');
-            const deadline = Date.now() + 15 * 60 * 1000;
-            let complete = false;
-            while (Date.now() < deadline) {
-              await waitForRestartPoll(events.signal);
-              let progress;
-              try { progress = (await http.get('/api/admin/status')).updates.automatic; }
-              catch { events.signal.throwIfAborted(); continue; }
-              if (progress.busy) continue;
-              if (progress.stage !== 'complete') throw Error('Django activation failed. Previous configuration preserved; check the host update log.');
-              complete = true;
-              break;
-            }
-            if (!complete) throw Error('The server is still unavailable. Check the host update log before retrying.');
-          }
-          location.reload();
-        });
-        card.querySelector(".module-catalog__actions").append(button);
-      }
       grid.append(card);
     }
     text(root, '.module-catalog__empty', (q || filter !== 'all') ? t('No matching packages.') : installedOnly ? t('Your library is empty. Use Install to add packages.') : t('No compatible packages of this type are available.'));
@@ -447,8 +406,6 @@ function modules(root) {
         }
         closeLocal();
         closeBrowser();
-        const previous = currentReleases(installed).find(row => row.id === result?.manifest?.id);
-        if (replacedActive(result, previous)) { location.reload(); return; }
         await refresh();
         text(root, '[role=status]', result?.replaced?.length
           ? t('Package updated from ZIP. The previous version was replaced.')
@@ -521,6 +478,7 @@ function administration(root) {
     'updates.check':t('Update check'),
     'updates.channel':t('Update channel changed'),
     'campaign.clone':t('Table copied'),
+    'module.data_remove':t('Module data deleted'),
     'campaign.import':t('Table imported'),
     'campaign.export':t('Table exported'),
     'snapshot.create':t('Backup created'),
@@ -649,6 +607,26 @@ function administration(root) {
   }
   async function refresh() {
     updates((await http.get('/api/admin/status')).updates);
+    await moduleData();
+  }
+  /** The records modules keep at each table, whether or not the module is still installed. */
+  async function moduleData() {
+    const area = root.querySelector('[data-module-data]'), rows = await http.get('/api/admin/module-data');
+    area.querySelector('table').hidden = !rows.length;
+    area.querySelector('[data-module-data-empty]').hidden = !!rows.length;
+    area.querySelector('tbody').replaceChildren(...rows.map(row => {
+      const line = area.querySelector('template').content.firstElementChild.cloneNode(true), kilobytes = row.bytes / 1024;
+      const name = row.installed ? row.name : t('{name} (not installed)', {name: row.name});
+      text(line, '[data-module]', name);
+      text(line, '[data-table]', row.table.name);
+      text(line, '[data-records]', row.records.toLocaleString(language));
+      text(line, '[data-size]', kilobytes < 1024 ? `${Math.ceil(kilobytes).toLocaleString(language)} KB` : `${(kilobytes / 1024).toLocaleString(language, {maximumFractionDigits: 1})} MB`);
+      const button = line.querySelector('button');
+      button.onclick = () => confirmRemoval({ title: t('Delete module data'), name: row.name, key: 'module-data', owner: button,
+        text: t('The {count} records of {table} are deleted.', {count: row.records, table: row.table.name}),
+        action: async () => { await http.post('/api/admin/module-data/remove', {module: row.module, table: row.table.id}); await moduleData(); } });
+      return line;
+    }));
   }
   function events() {
     const area = root.querySelector('[data-events]');
@@ -747,7 +725,7 @@ function administration(root) {
         return;
       }
       if (form.dataset.form === "clone") {
-        const options = Object.fromEntries(["scenes", "actors", "items", "journals", "settings", "clocks", "clues", "mindmaps", "trade", "preparation"].map((k) => [k, data.has(k)]));
+        const options = Object.fromEntries(["scenes", "actors", "items", "journals", "settings", "clocks", "clues", "mindmaps", "trade", "preparation", "modules"].map((k) => [k, data.has(k)]));
         const result = await http.post(`/api/admin/campaigns/${data.get("source")}/clone/${preview ? "create" : "preview"}`, { title: data.get("title"), options }, { timeoutMs: null });
         if (preview) {
           location.assign("/inside");
@@ -817,7 +795,7 @@ function openBackups(id, name) {
   const scrim = document.createElement("div");
   scrim.className = "campaign-backups-scrim";
   Object.assign(scrim.style, { position: "fixed", inset: 0, zIndex: 1e3, display: "grid", placeItems: "center", background: "#0009" });
-  scrim.innerHTML = `<div class="campaign-backups" role="dialog" aria-modal="true" aria-labelledby="backup-title"><header><h2 id="backup-title"></h2><button type="button" data-close>Close</button></header><p>Snapshots restore this campaign's native state on this host. Account sessions and JavaScript module packages/settings are separate.</p><a data-export download>Export portable campaign ZIP</a><p>Exports transfer native campaign content and supported assets; they do not include accounts, invitations or chat history.</p><form data-create><label>Snapshot name<input name="name" required minlength="2" maxlength="120" value="Before the next session" /></label><button>Create snapshot</button></form><p role="alert" hidden></p><p data-empty>No snapshots yet.</p><div data-snapshots></div><form data-confirm hidden><h3></h3><p data-warning></p><details><summary>Restoration details</summary><pre></pre></details><label><span data-prompt></span><input name="confirm" required autocomplete="off" /></label><button>Confirm</button><button type="button" data-cancel>Cancel</button></form></div>`;
+  scrim.innerHTML = `<div class="campaign-backups" role="dialog" aria-modal="true" aria-labelledby="backup-title"><header><h2 id="backup-title"></h2><button type="button" data-close>Close</button></header><p>Snapshots restore this campaign's native state on this host. Account sessions and JavaScript module packages are separate.</p><a data-export download>Export portable campaign ZIP</a><p>Exports transfer native campaign content and supported assets; they do not include accounts, invitations or chat history.</p><form data-create><label>Snapshot name<input name="name" required minlength="2" maxlength="120" value="Before the next session" /></label><button>Create snapshot</button></form><p role="alert" hidden></p><p data-empty>No snapshots yet.</p><div data-snapshots></div><form data-confirm hidden><h3></h3><p data-warning></p><details><summary>Restoration details</summary><pre></pre></details><label><span data-prompt></span><input name="confirm" required autocomplete="off" /></label><button>Confirm</button><button type="button" data-cancel>Cancel</button></form></div>`;
   const root = scrim.firstElementChild, base = `/api/containers/${id}`;
   let confirmation;
   document.body.append(scrim);

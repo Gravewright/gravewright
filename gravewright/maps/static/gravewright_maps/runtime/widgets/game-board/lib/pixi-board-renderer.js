@@ -6,6 +6,7 @@ import { Assets, ColorMatrixFilter, Container, Graphics, Mesh, MeshGeometry, Spr
 import { createPixiApplication } from "./pixi-application.js";
 import * as engine from "/static/gravewright_maps/vendor/pixi.js";
 import { BOARD_STACK } from "../model/board-renderer.js";
+import { forgetText, ModuleGraphics } from "./module-graphics.js";
 import { AssetReferencePool } from "../model/asset-reference-pool.js";
 import { pieceDisc } from "../model/piece-disc.js";
 import { hexCount, hexLines, isHex } from "/static/gravewright_maps/hex-grid.js";
@@ -45,31 +46,55 @@ var PixiBoardRenderer = class {
   #wanted = /* @__PURE__ */ new Map();
   #destroyed = false;
   #renderFrame = 0;
+  #changed = false;
+  #moduleGraphics;
+  #host;
   #exploredTerrain;
   #rememberedImages;
   #contextRestored = () => {
-    const pending = [this.#application.stage];
-    while (pending.length) {
-      const node = pending.pop();
-      if (node instanceof Text) node.unload();
-      if (node.children) pending.push(...node.children);
-    }
+    forgetText(this.#application.stage);
     this.#application.renderer.resetState();
     this.invalidate();
   };
   /** Coalesce visual changes; a still scene consumes no render-loop frames. */
   invalidate() {
+    this.#changed = true;
+    this.#schedule();
+  }
+  #schedule() {
     if (this.#destroyed || this.#renderFrame) return;
     this.#renderFrame = requestAnimationFrame(() => {
       this.#renderFrame = 0;
-      if (!this.#destroyed) {
-        this.#exploredTerrain?.sync(this.#tiles, this.#layers.get("native:images")?.container, this.#rememberedImages);
-        this.#application.render();
-      }
+      if (this.#destroyed) return;
+      const changed = this.#changed;
+      this.#changed = false;
+      if (changed) this.#draw();
+      this.#moduleGraphics?.drawOverlay(changed);
     });
   }
-  constructor(application, label) {
+  #draw() {
+    this.#exploredTerrain?.sync(this.#tiles, this.#layers.get("native:images")?.container, this.#rememberedImages);
+    if (this.#moduleGraphics)
+      this.#moduleGraphics.drawBoard(() => this.#application.render(), () => this.#application.renderer.resetState());
+    else
+      this.#application.render();
+  }
+  /** Where modules draw; it exists from the first layer one of them adds. */
+  moduleGraphics() {
+    if (this.#destroyed) return void 0;
+    return this.#moduleGraphics ??= new ModuleGraphics({
+      host: this.#host,
+      world: this.#world,
+      view: () => this.viewport(),
+      density: () => this.#application.renderer.resolution,
+      textResolution: () => this.#textResolution,
+      cover: (id) => this.#layers.get(id)?.container,
+      invalidate: (over) => over ? this.#schedule() : this.invalidate()
+    });
+  }
+  constructor(application, label, host) {
     this.#application = application;
+    this.#host = host;
     this.#textResolution = Math.min(MAX_RESOLUTION, application.renderer.resolution);
     this.#tiles.sortableChildren = true;
     this.#world.sortableChildren = true;
@@ -93,7 +118,7 @@ var PixiBoardRenderer = class {
   /** A copy of what is on the canvas, which survives this renderer. */
   still() {
     if (this.#destroyed) return void 0;
-    this.#application.render();
+    this.#draw();
     const { canvas } = this.#application, copy = document.createElement("canvas");
     copy.width = canvas.width;
     copy.height = canvas.height;
@@ -135,6 +160,7 @@ var PixiBoardRenderer = class {
         for (const icon of piece.conditions.children) icon.resolution = resolution;
       }
     }
+    this.#moduleGraphics?.zoomed();
     this.invalidate();
   }
   /** Invalidate pending revisions without removing the tiles already on screen. */
@@ -296,8 +322,10 @@ var PixiBoardRenderer = class {
     this.#grid.clear();
   }
   resize() {
-    if (!this.#destroyed)
+    if (!this.#destroyed) {
       this.#application.resize();
+      this.#moduleGraphics?.resize();
+    }
     this.invalidate();
   }
   setLabel(label) {
@@ -323,6 +351,8 @@ var PixiBoardRenderer = class {
       texture.destroy(true);
     this.#markerTextures.clear();
     this.#deathFilter?.destroy();
+    this.#moduleGraphics?.destroy();
+    this.#moduleGraphics = void 0;
     for (const { layer } of [...this.#layers.values()])
       layer.dispose();
     try {
@@ -574,7 +604,7 @@ var PixiBoardRenderer = class {
 var createPixiBoardRenderer = async ({ host, background, label }) => {
   const application = await createPixiApplication({ resizeTo: host, background, antialias: true, autoDensity: true, autoStart: false, resolution: Math.min(devicePixelRatio, MAX_RESOLUTION) });
   host.appendChild(application.canvas);
-  return new PixiBoardRenderer(application, label);
+  return new PixiBoardRenderer(application, label, host);
 };
 export {
   PixiBoardRenderer,

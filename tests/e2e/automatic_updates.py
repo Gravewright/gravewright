@@ -38,7 +38,7 @@ def main():
         ignored = set(local_patterns(folder, names))
         ignored.update(name for name in names if name.startswith('.env.') and name != '.env.example')
         # Operator-installed systems are not part of the VTT acceptance fixture.
-        if Path(folder) in (source_root / 'extensions/api', source_root / 'extensions/django'):
+        if Path(folder) == source_root / 'extensions/api':
             ignored.update(name for name in names if not (name.startswith('README') and name.endswith('.md')))
         return ignored
     shutil.copytree(source_root, ROOT, ignore=ignore_local)
@@ -82,25 +82,23 @@ def main():
     User.objects.create_user(name='Preserved owner',email='upgrade@example.test',password='upgrade-test-password',role='owner')
     (media/'fixture').write_bytes(b'preserved')
     (content/'fixture').write_bytes(b'preserved')
-    # An enabled marketplace app must survive environment rebuilds and rollback.
+    # An installed package must survive environment rebuilds and rollback.
     import io
     import json
-    from importlib.metadata import version as dependency_version
+    from gravewright.modules.models import Package
     from gravewright.modules.packages import host
-    from gravewright.modules.server_apps import plan
     from scripts.update_supervisor import write
     raw = io.BytesIO()
     manifest = {'id': 'test.update', 'name': 'Update fixture', 'version': '1.0.0',
-                'description': '', 'author': 'Tests', 'license': 'MIT',
-                'sdk': {'requires': '>=1.0.0 <2.0.0', 'tested': '1.0.0'},
-                'django': {'apps': ['update_fixture'], 'requirements': ['jsonschema==' + dependency_version('jsonschema')]}}
+                'description': '', 'author': 'Tests', 'license': 'MIT', 'entry': 'main.js',
+                'sdk': {'requires': '>=1.0.0 <1.1.0', 'tested': '1.0.0'}}
     with zipfile.ZipFile(raw, 'w') as archive_file:
         archive_file.writestr('manifest.json', json.dumps(manifest))
-        archive_file.writestr('update_fixture/__init__.py', '')
-        archive_file.writestr('update_fixture/apps.py', 'from django.apps import AppConfig\nclass FixtureConfig(AppConfig):\n name="update_fixture"\n gravewright_urlconf="update_fixture.urls"\n')
-        archive_file.writestr('update_fixture/urls.py', 'from django.http import HttpResponse\nfrom django.urls import path\nurlpatterns=[path("__update_fixture",lambda request: HttpResponse("preserved"))]\n')
+        archive_file.writestr('main.js', 'export function setup() {}')
     host().install_local(raw.getvalue())
-    write(host().directory / 'server-apps.json', plan('test.update', '1.0.0', True))
+    package = Package.objects.get(module_id='test.update')
+    # A Django module enabled by an earlier host is only a leftover file now.
+    write(host().directory / 'server-apps.json', {'old.server': {'version': '1.0.0', 'django': {'apps': ['old_app']}}})
     connections.close_all()
     supervisor=Supervisor(ROOT,directory/'updates',settings.DATABASES['default']['NAME'],media,'127.0.0.1',port)
     files=subprocess.check_output(['git','ls-files','-z','--cached','--others','--exclude-standard'],cwd=source_root).decode().split('\0')
@@ -155,10 +153,8 @@ def main():
         assert User.objects.get().name=='Preserved owner'
         assert (media/'fixture').read_bytes()==b'preserved'
         assert (content/'fixture').read_bytes()==b'preserved'
-        assert read(host().directory / 'server-apps.json')['test.update']['version'] == '1.0.0'
-        if supervisor.child is not None:
-            with urllib.request.urlopen(f'http://127.0.0.1:{port}/__update_fixture') as response:
-                assert response.read() == b'preserved'
+        assert Package.objects.get().version == '1.0.0'
+        assert (host().directory / 'packages/test.update/1.0.0' / package.digest / 'main.js').read_text() == 'export function setup() {}'
         connections.close_all()
     try:
         supervisor.start(ROOT);supervisor.ready()

@@ -18,7 +18,7 @@ Compendium directories use continuous scrolling within their existing folders an
 
 ## Follow a page from its template
 
-[`base.html`](../../gravewright/web/jinja2/gravewright_web/base.html) loads the shared stylesheet, vendored Datastar, and `gravewright_modules/frontend-api.js`, which creates `window.gravewright`. The `/inside` workspace and game table extend that shell. [`table/page.html`](../../gravewright/table/jinja2/gravewright_table/page.html) composes feature templates and loads table, map, journal, actor, dice and module controllers.
+[`base.html`](../../gravewright/web/jinja2/gravewright_web/base.html) loads the shared stylesheet, vendored Datastar, and `gravewright_modules/frontend-api.js`, which creates the [internal client](#internal-client-of-the-screens). The `/inside` workspace and game table extend that shell. [`table/page.html`](../../gravewright/table/jinja2/gravewright_table/page.html) composes feature templates and loads table, map, journal, actor, dice and module controllers.
 
 Useful areas to inspect:
 
@@ -32,7 +32,7 @@ Useful areas to inspect:
 | `gravewright/web/static/gravewright_web/plain-http.js` | `crypto.randomUUID`, SHA-256 `crypto.subtle.digest` and `navigator.clipboard.writeText` for pages opened over plain HTTP outside localhost, where browsers remove them; loaded before every other script, also for packages |
 | `gravewright/web/static/gravewright_web/resource-cache.js` | IndexedDB copies of cached table projections; `signed-out.js` deletes them from the sign-in page |
 | `gravewright/table/static/gravewright_table/realtime.js` | Socket connection, subscriptions, authenticated fragments and event dispatch |
-| `gravewright/modules/static/gravewright_modules/` | Public browser API, signed-module runtime, transport and lifecycle |
+| `gravewright/modules/static/gravewright_modules/` | Module API, what runs it and the internal client of the screens |
 | `gravewright/maps/frontend/` | Editable board, wall, token, lighting, selection and tool sources |
 | `gravewright/maps/static/gravewright_maps/workspace.js` | Native map workspace integration |
 | `gravewright/pdf_system/frontend/` | Editable PDF mapping/controller sources |
@@ -51,11 +51,11 @@ Do not add static explanatory paragraphs or tutorial banners to host or
 system-package screens. Prefer labels, counters and results.
 
 `modules/static/gravewright_modules/domain-api.js` exposes the generated domain
-contract to pages and leased modules. `file-api.js` keeps file bytes in multipart
+contract to pages and modules. `file-api.js` keeps file bytes in multipart
 requests and returns authenticated blobs; `global-api.js` owns account, campaign,
 administration and package adapters on the page lifetime. These adapters preserve
-caller cancellation and native permission checks. See the [extended public API](api.md)
-for MapBuilder, blueprints, ownership, library files and system-owned operations.
+caller cancellation and native permission checks. See the
+[internal client](#internal-client-of-the-screens).
 
 ### Manual PDF fields
 
@@ -900,11 +900,11 @@ synthetic data; operating-system file selection remains the native file picker.
 
 ## Native state and realtime
 
-Native UI code calls the shared domain API where implemented and still has dedicated HTTP/socket adapters for specialized flows such as uploads, board subscriptions and rendered fragments. The public browser API does not replace every native transport.
+The screens use the [internal client](#internal-client-of-the-screens) and keep their own HTTP/socket adapters for uploads, board subscriptions and rendered fragments.
 
 The realtime controller connects the current table's authenticated WebSocket, tracks subscriptions and reconnect state, and dispatches `gravewright:*` browser events. `realtime-state.js` keeps the last complete `tokens.state`, `maps.layers` and audio `resources.state.state` per scene, merges `delta` frames into them and dispatches the same events with complete payloads, so the board and modules never see a delta; a delta without its base state requests a full projection, and a reconnection discards the cache. It joins `frame.part` frames into the message they split before handling it, and keeps the newest compendium directory in IndexedDB so that `resources.sync` names its digest and an `unchanged` answer delivers that copy; consumers receive the same payload either way (see [architecture](architecture.md#commands-retries-and-revisions)). It also gives commands that end in an acknowledgement a 45-second deadline and retries `busy` replies with the same request ID. The server sends user-authorized projections and rendered HTML; private actor data, chat audiences and scene visibility are enforced before delivery. Insert user-provided text with `textContent`. Existing HTML fragment insertion is for HTML rendered by the trusted server templates, not arbitrary module or chat text.
 
-`gravewright:api-event` is the internal adapter event consumed by the domain API; `api.changed` notifications trigger fresh authorized reads. Public integrations should use `api.events.on(...)` as documented in [API events](api.md#domain-events), rather than copying the native socket command protocol. Subscriptions are not a durable change stream: reconnect and reread current state. Creating `gravewright.forTable(...)` alone does not open a socket.
+`gravewright:api-event` is the internal event that feeds the subscriptions; `api.changed` notifications trigger fresh authorized reads. Subscriptions are not a durable stream: reconnect and read the state again. A module uses `onChange` of the [module API](api.md#following-changes).
 
 The native item and compendium directories sort copies of visible entries by
 their displayed names using the active locale; stored document order and IDs
@@ -921,6 +921,91 @@ can create the first compendium from the empty directory; read access does not
 expose import or permission controls. System-owned item editors remain in their
 packages and use the existing host contracts. Repeated item projections preserve
 open action menus and focus; document or permission changes invalidate them.
+
+## Internal client of the screens
+
+The screens of the VTT read and change data through `frontend-api.js`, which the base template loads as
+`window.gravewright`. This is not an API for modules: it changes without notice together with the screens. Modules use only
+the [module API](module-api.md).
+
+`gravewright.forTable(tableId, {sceneId})` binds the calls to a table and, when given, to a scene. The names are those of
+the [`contracts/frontend.json`](../../gravewright/modules/contracts/frontend.json) registry; its `maps` domain is what the
+module API shows as `scenes`, `objects` and `travel`. Pages outside the table also use these adapters, from
+[`global-api.js`](../../gravewright/modules/static/gravewright_modules/global-api.js):
+
+| Adapter | Methods |
+| --- | --- |
+| `accounts` | `status`, `session`, `login(payload)`, `register(payload)`, `setup(payload)`, `logout`, `update(payload)`, `home(kind)`, `privacy` |
+| `campaigns` | `list`, `management(id)`, `create(payload)`, `update(id, payload)`, `join(code)`, `remove(id, code)`, `invite(id, payload)`, `removalCode(id, payload)`, `invitationStatus(id)`, `revokeInvitation(id)`, `banMember(id, payload)`, `onboarding(id)`, `configureOnboarding(id, payload)`, `claimCharacter(id)`, `streamerLink(id)`, `revokeStreamer(id)`, `rulesets`, `preparation(id)`, `prepare(id, action, payload, requestId)`, `references(id, type, documentId)`, `viewAs(id, userId)`, `journalHistory(id, journalId)`, `journalRevision(id, revisionId)`, `journalTrash(id)` |
+| `administration` | `status`, `diagnostics`, `settings`, `updateSettings(section, payload)`, `snapshots(id)`, `createSnapshot(id, payload)`, `snapshotAction(id, snapshotId, action, payload)`, `previewSnapshot(id, snapshotId)`, `restoreSnapshot(id, snapshotId, payload)`, `deleteSnapshot(id, snapshotId, payload)`, `clonePreview(id, payload)`, `clone(id, payload)`, `exportCampaign(id)`, `importCampaign(file, payload)` |
+| `administration.updates` | `check`, `notification`, `channel(payload)`, `apply(payload)` |
+| `modules` | `list`, `catalog`, `catalogLatest`, `status`, `install(payload)`, `state(tableId)`, `configure(tableId, payload)`, `update(payload)`, `removalPreview(payload)`, `remove(payload)`, `defaultMarketplace`, `configureDefaultMarketplace`, `localInstallationInfo`, `installLocal(file, payload)` |
+
+Every method accepts an optional final `options` argument with `signal` and `timeoutMs`; file transfers also accept `onProgress`. Signatures and native payload field names are documented in [`global-api.js`](../../gravewright/modules/static/gravewright_modules/global-api.js). Snapshot actions preserve caller-supplied `{confirm}` values, and package removal preserves `confirmedTables`; the adapters do not synthesize approvals. Export returns `{blob, name, contentType, size}`. Campaign import takes a ZIP `File`/`Blob` and optional `{title}`; local package installation takes a ZIP and `{kind: "module" | "system"}`. There is no native snapshot-download endpoint.
+
+`campaigns.management(id, options)` reads the GM-only campaign overview without loading the tabletop or joining its presence. The [management workspace](campaign-management.md) uses the same native document services and current campaign-local GM checks.
+
+The [preparation tools](campaign-management.md#preparation-tools) use further GM-only methods. `preparation(id)` reads session plans, timeline events, the caller's dashboard, pending work and system sheet diagnostics. `prepare(id, action, payload, requestId)` runs one command: `session-create`, `session-update`, `session-finish`, `session-reopen`, `session-delete`, `event-create`, `event-update`, `event-delete` or `board-update`. A retry of the same command reuses its request UUID. Updates and deletes send the record's current `revision`; a stale revision is rejected with HTTP 409. `references(id, type, documentId)` lists a character, item, journal or scene's links and usages. `viewAs(id, userId)` returns the native journal, actor, item and scene projections that one player receives. `journalHistory(id, journalId)`, `journalRevision(id, revisionId)` and `journalTrash(id)` read journal versions, a line comparison with the current version, and deleted journals. Failed preparation requests return the reason in the JSON `error` field.
+
+Preparation command payloads use these native fields. Create returns `{id,
+revision}`; dashboard changes return `{revision}`. Fields omitted during an update
+retain their current values.
+
+| Action | Payload |
+| --- | --- |
+| `session-create` / `session-update` | `{title, scheduledFor?, steps?, checklist?, notes?, summaryPublic?}`; update also requires `{id, revision}` |
+| `session-finish` | `{id, revision, summary, summaryPublic?, pending?}`; pending uses checklist entries; `summaryPublic` (default `false`) shows the title, date and summary to players |
+| `session-reopen` / `session-delete` | `{id, revision}` |
+| `event-create` / `event-update` | `{title, worldDate?, position?, date?, upcoming?, description?, links?}`; update also requires `{id, revision}` |
+| `event-delete` | `{id, revision}` |
+| `board-update` | `{revision, pins?, widgets?}`; edits only the caller's dashboard |
+
+A step is `{id, kind, refId, label, done}`; `kind` is `actor`, `item`, `journal`,
+`scene`, `encounter`, `track`, `playlist` or `note` (notes have `refId: null`). A
+checklist entry is `{id, text, done}`. Event links and dashboard pins use
+`{type, id}` for the same resource kinds except `note`. Dates use `YYYY-MM-DD`
+or `null`; in-world dates remain text. Widget IDs are `pins`, `session`, `pending`,
+`diagnostics`, `events`, in the desired order, without duplicates. The service
+validates campaign ownership and [preparation limits](campaign-management.md).
+
+Owner-only operations and campaign management remain checked on the server. These methods use session cookies and send a CSRF token with writes; each client reads the token once, reuses it, and reads it again once when the server refuses it. The views and tests of each app define the payloads.
+
+The Inside header uses owner-only `POST /api/admin/updates/notification` with an empty JSON body and the normal CSRF token. Its compact response includes `status`, `available`, installed/available versions and labels, `channel`, `checkedAt` and the internal Updates URL. It reuses the 24-hour discovery cache; concurrent stale checks return `checking` while one request refreshes metadata. It does not start installation or expose release artifacts or internal errors.
+
+Owner-only `GET /api/marketplace?latest=1` returns one compatible, non-revoked release per package ID, selecting the highest numeric `X.Y.Z` version after validating the full signed catalog and applying its revocations. Systems and Modules use this selection for installation. Without `latest=1`, the endpoint continues returning all compatible non-revoked releases; exact-version installation remains available.
+
+`GET /api/admin/status` includes `updates.installedRelease` with `version`, full `name`, `notes`, canonical GitHub `url` and `source` (`bundled`, `published` or `metadata`). Explicit update-check responses include the same presentation. Bundled notes are available without discovery or network access and are not stored in the update cache. Notes are bounded to 128 KiB of UTF-8; numeric update versions and comparison rules remain independent of the display name.
+
+### Internal events
+
+`events.on(name, handler)` returns a function that ends the subscription. Names:
+
+```text
+actors.changed       tokens.changed       maps.changed
+maps.layersChanged   journals.changed     items.changed
+combat.changed       cards.changed        audio.changed
+compendiums.changed  chat.changed         chat.message
+table.presence       table.lobbyChanged   clocks.changed   clues.changed
+mindmaps.changed     tokens.deathMarker.changed                trade.changed
+```
+
+Collection change subscriptions perform an authorized HTTP read initially, on matching socket invalidations, and on reconnect. For tokens, map layers and combat of the scene the page shows, an invalidation instead delivers a copy of the projection that same page just received, with the same shape; another scene, a document presentation or a page without a current projection still reads over HTTP. A token movement, a map object, combat, card or audio commit that left that projection equal for this member does not call the handler again. A player's page is not told that such a commit happened, nor that a token or actor this player cannot read was created, changed or deleted. Concurrent invalidations are coalesced; they do not carry every intermediate mutation. Actor/token/map/journal callbacks receive the projected state plus table/scene identity; item/combat/card/audio/compendium/clock/clue/mindmap callbacks receive `{module, state, tableId, sceneId?}`. `chat.changed`, `chat.message`, presence, and lobby callbacks forward matching socket payloads rather than automatically reading an initial snapshot. Read their initial state separately as needed. `chat.changed` carries the complete visible history when it differs from the last one the socket sent, after a chat scope change and after a live message; a scene refresh that leaves it unchanged sends nothing.
+
+Subscriptions use the current page's socket event source. A `forTable` handle on `/inside`, or one targeting another table, can make HTTP requests but does not create a socket for that table. Do not assume it receives ongoing changes. Callbacks should be synchronous; start async work explicitly with error handling. `api.<area>.onChange` of the module API is built on these subscriptions.
+
+### Routes and method registry
+
+The host browser domain endpoint is `POST /api/tables/<table_id>/api`; installed modules use `POST /api/tables/<table_id>/modules/<module_id>/api`. Both receive `{domain, method, payload, requestId?}` and return `{value}`. Module calls also carry `moduleSetRevision`: the server refuses with `stale_context` a module that is not active at the table at that revision. Binary domain methods use the respective `/files` suffix, with JSON metadata in multipart `metadata` and the file in `file`; download calls return bytes. Under the same module prefix, `/live` writes and reads live data, `/card` publishes a chat card and `/storage` keeps values. Live data travels on the table's socket as `live.state`, whole and already filtered for its reader; its pictures are served by `/api/tables/<table_id>/live-images/<entry>/<image>` to the same audience. Queries to `/database` are GET, and writes are POST.
+
+After changing the domain method registry, run:
+
+```sh
+uv run --locked python scripts/generate_frontend_api.py
+uv run --locked python manage.py test gravewright.table.tests.test_frontend_api gravewright.table.tests.test_public_api gravewright.modules
+node --test tests/modules/*.test.mjs
+```
+
+`frontend-contract.js` is generated from `frontend.json`; update the source registry first. Screens and modules reach the same services: keep authorization, payloads and post-commit behavior the same.
 
 ## Sources and generated assets
 
@@ -1002,7 +1087,7 @@ The module domain-method registry has its own generation command:
 uv run --locked python scripts/generate_frontend_api.py
 ```
 
-This generates only `modules/static/gravewright_modules/frontend-contract.js` from `contracts/frontend.json`. The original SDK's `generated.js` and JSON schemas are separate artifacts; this script does not regenerate them. `collectstatic` gathers deployable assets but does not run either JavaScript build.
+This generates only `modules/static/gravewright_modules/frontend-contract.js` from `contracts/frontend.json`. `collectstatic` gathers deployable assets but does not run either JavaScript build.
 
 ## Board layers and resource lifetimes
 
@@ -1310,11 +1395,29 @@ not completion, and headless software WebGL results do not establish hardware
 GPU performance. Rebuild both board and worker entries together with the normal
 asset build.
 
+### What modules draw
+
+[`module-graphics.js`](../../gravewright/maps/frontend/widgets/game-board/lib/module-graphics.js) holds the
+layers of `api.renderer`. `aboveMap` and `belowTokens` are render groups inside the world of the
+board. Tokens are SVG over the canvas, so `aboveTokens` uses a second transparent canvas over them,
+created with the first such layer and removed with the last; copies of the vision, fog and cell
+masks cut from it what the member cannot see. A failure while drawing one of these layers removes
+that layer and draws the frame again without it (`model/render-guard.js`).
+
 ## Extending the interface
 
-The host's [`SurfaceRegistry`](../../gravewright/modules/static/gravewright_modules/surface-registry.js) accepts `gravewright.ui.register(domain, declaration)` and returns an unregister function. It supports registered table surfaces plus `app.shell` and `inside.content`. A mount receives `{root, context, api, signal, onDispose}`. It gets a fresh lifetime and a dedicated root; failed mounts are cleaned up, and replaced native elements have their previous visibility restored. This global registry permits one replacement per domain.
+Modules add to the table through the [module API](module-api.md); there is no other registry.
+[`areas.js`](../../gravewright/modules/static/gravewright_modules/areas.js) knows the *instances*
+of each area (an open sheet, the chat panel, a message on the screen) and what modules added to
+it, and applies one to the other as either appears. [`workspace.js`](../../gravewright/modules/static/gravewright_modules/workspace.js)
+finds the instances in the page.
 
-Installed signed packages use `ModuleRuntime` instead. Its registrations are synchronous during module activation, its calls carry module identity/lease/revision, and competing replacements are chosen using table preferences. Use the module's `register` callback for installed packages; global UI registration is for host-page integrations and has different ownership/selection rules. Full examples and supported names are in [modules](modules.md).
+Native code does not import the engine. It publishes what it draws and asks for menu entries,
+commands and shortcuts through
+[`table-hooks.js`](../../gravewright/modules/static/gravewright_modules/table-hooks.js), which does
+nothing without modules. To open a new part of the table to modules, declare the area in
+`contracts/frontend.json`, regenerate the contract and attach its instances in `workspace.js`.
+A replaced element keeps its native content in the page, hidden with `data-gw-covered`.
 
 ## Frontend verification
 

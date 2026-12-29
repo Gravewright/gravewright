@@ -166,6 +166,129 @@
       "required": ["compendiums"],
       "additionalProperties": false
     },
+    "database": {
+      "type": "object",
+      "description": "Collections of records this module keeps at each table, read and written through api.database.",
+      "properties": {
+        "version": {
+          "type": "integer",
+          "description": "The version of these declarations, apart from the package and SDK versions.",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "collections": {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 16,
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_]{0,39}$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "fields": {
+                "type": "object",
+                "minProperties": 1,
+                "maxProperties": 64,
+                "propertyNames": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_]{0,39}$"
+                },
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "string",
+                        "number",
+                        "boolean",
+                        "object",
+                        "array",
+                        "timestamp",
+                        "actor",
+                        "token",
+                        "item",
+                        "scene",
+                        "journal"
+                      ]
+                    },
+                    "required": {
+                      "type": "boolean"
+                    },
+                    "maxLength": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 32768
+                    },
+                    "min": {
+                      "type": "number"
+                    },
+                    "max": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "indexes": {
+                "type": "array",
+                "maxItems": 4,
+                "description": "Fields whose values together may not repeat.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "fields": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 4,
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "string",
+                        "maxLength": 40
+                      }
+                    },
+                    "unique": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "fields",
+                    "unique"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "read": {
+                "enum": [
+                  "gm",
+                  "owner",
+                  "everyone"
+                ],
+                "description": "Who reads the records; the GM alone unless told otherwise."
+              },
+              "write": {
+                "enum": [
+                  "gm"
+                ]
+              }
+            },
+            "required": [
+              "fields"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "version",
+        "collections"
+      ],
+      "additionalProperties": false
+    },
     "mapBuilder": {
       "type": "object",
       "description": "Declarative top-down image packs for the Map Builder. Paths are relative to the package root. Image-only modules do not require a JavaScript entry.",
@@ -254,7 +377,7 @@
             "formula": { "type": "string", "minLength": 1, "maxLength": 120 },
             "manualInput": { "enum": ["number", "text"] },
             "showRoll": { "type": "boolean", "description": "Whether the native tracker shows initiative roll controls. Defaults to true." },
-            "requiresProvider": { "type": "boolean", "description": "Require a trusted server extension registered for this system identity. The host supplies no game rules." }
+            "requiresProvider": { "type": "boolean", "description": "Refuse combat actions unless the host registers rules for this system. Only systems that come with the host have them." }
           },
           "required": ["formula"],
           "additionalProperties": false
@@ -346,34 +469,6 @@
         "actorTypes"
       ],
       "additionalProperties": false
-    },
-    "django": {
-      "type": "object",
-      "properties": {
-        "apps": {
-          "type": "array",
-          "minItems": 1,
-          "maxItems": 32,
-          "uniqueItems": true,
-          "items": {
-            "type": "string",
-            "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*(\\.[a-zA-Z_][a-zA-Z0-9_]*)*$"
-          }
-        },
-        "requirements": {
-          "type": "array",
-          "maxItems": 64,
-          "uniqueItems": true,
-          "items": {
-            "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*==[A-Za-z0-9][A-Za-z0-9.!+_-]*$"
-          }
-        }
-      },
-      "required": [
-        "apps"
-      ],
-      "additionalProperties": false
     }
   },
   "required": [
@@ -394,8 +489,7 @@
           "anyOf": [
             { "required": ["system"] },
             { "required": ["content"] },
-            { "required": ["locales"] },
-            { "required": ["django"] }
+            { "required": ["locales"] }
           ]
         }
       }
@@ -410,46 +504,13 @@
     },
     {
       "if": {
-        "required": [
-          "django"
-        ]
-      },
-      "then": {
-        "not": {
-          "anyOf": [
-            {
-              "required": [
-                "entry"
-              ]
-            },
-            {
-              "required": [
-                "system"
-              ]
-            },
-            {
-              "required": [
-                "locales"
-              ]
-            },
-            {
-              "required": [
-                "content"
-              ]
-            }
-          ]
-        }
+        "anyOf": [{ "required": ["content"] }, { "required": ["mapBuilder"] }],
+        "not": { "required": ["system"] }
       },
       "else": {
-        "if": {
-          "anyOf": [{ "required": ["content"] }, { "required": ["mapBuilder"] }],
-          "not": { "required": ["system"] }
-        },
-        "else": {
-          "required": [
-            "entry"
-          ]
-        }
+        "required": [
+          "entry"
+        ]
       }
     }
   ]

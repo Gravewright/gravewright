@@ -83,7 +83,7 @@ def main():
             "DJANGO_DEBUG": "true", "GRAVEWRIGHT_PORT": str(port),
             "GRAVEWRIGHT_DATABASE": str(work / "browser.sqlite3"), "GRAVEWRIGHT_MEDIA_ROOT": str(work / "media"),
             "GRAVEWRIGHT_CONTENT_ROOT": str(work / "content"), "GRAVEWRIGHT_MODULES_ROOT": str(work / "modules"),
-            "GRAVEWRIGHT_API_MODULES_ROOT": str(work / "api"), "GRAVEWRIGHT_DJANGO_MODULES_ROOT": str(work / "django"),
+            "GRAVEWRIGHT_API_MODULES_ROOT": str(work / "api"),
             "GRAVEWRIGHT_MANAGED_STATE": str(work / "runtime"), "GRAVEWRIGHT_MARKETPLACE_URL": "",
             "GRAVEWRIGHT_RELEASES_REPOSITORY": "example/gravewright",
         })

@@ -16,7 +16,6 @@ fixture.mkdir(parents=True)
 settings.DATABASES['default']['NAME'] = fixture / 'review.sqlite3'
 settings.MEDIA_ROOT = fixture / 'media'
 settings.GRAVEWRIGHT_MODULES_ROOT = fixture / 'modules'
-settings.GRAVEWRIGHT_SERVER_APPS_REGISTRY = fixture / 'server-apps.json'
 settings.ALLOWED_HOSTS = ['127.0.0.1', 'localhost', 'testserver']
 settings.DEBUG = True
 settings.PASSWORD_HASHERS = ['django.contrib.auth.hashers.MD5PasswordHasher']

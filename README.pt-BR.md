@@ -9,7 +9,7 @@
 
 Gravewright é uma mesa virtual que você pode hospedar para jogar RPG pelo navegador. Este repositório contém a implementação em Django: páginas renderizadas com Jinja2, interações com Datastar, tabuleiro JavaScript/PixiJS e WebSockets com Django Channels.
 
-A versão atual do projeto é **0.5.2**, uma prévia alpha. O código inclui campanhas, mapas e cenas, fichas independentes por sistema e o PDF System integrado, tokens, chat e dados, diários e missões, relógios de progresso e pistas, mapas mentais colaborativos, áudio, cartas, combate, compêndios e módulos de navegador e apps Django confiáveis instaláveis. Regras e tipos de documento pertencem aos provedores de cada sistema. O [guia de uso](docs/pt-BR/user-guide.md) apresenta os principais fluxos e as limitações atuais; consulte os [identificadores da versão](docs/pt-BR/development.md#identificadores-da-versão) para os nomes de pacotes e tags.
+A versão atual do projeto é **0.5.2**, uma prévia alpha. O código inclui campanhas, mapas e cenas, fichas independentes por sistema e o PDF System integrado, tokens, chat e dados, diários e missões, relógios de progresso e pistas, mapas mentais colaborativos, áudio, cartas, combate, compêndios e módulos instaláveis. Regras e tipos de documento pertencem aos provedores de cada sistema. O [guia de uso](docs/pt-BR/user-guide.md) apresenta os principais fluxos e as limitações atuais; consulte os [identificadores da versão](docs/pt-BR/development.md#identificadores-da-versão) para os nomes de pacotes e tags.
 
 ## Preparação da campanha e jogo
 
@@ -140,16 +140,15 @@ Comece pelo [índice da documentação](docs/README.pt-BR.md), pela [arquitetura
 | Área | Por onde começar |
 | --- | --- |
 | Inicialização, configuração e rotas | `main.py`, `manage.py`, `config/` |
-| Fachada pública Python | `api/` |
 | Regras de negócio e persistência | `gravewright/<domínio>/services.py`, `models.py` |
 | Autenticação WebSocket e despacho de comandos | `gravewright/realtime/` |
 | Composição da mesa e código do navegador | `gravewright/table/`, `gravewright/maps/frontend/` |
 | Módulos, contratos e SDK | `gravewright/modules/` |
 | Cenários de regressão no navegador | `tests/e2e/` |
 
-O [guia de APIs](docs/pt-BR/api.md) distingue chamadas Python, rotas HTTP e contratos WebSocket/do navegador. O [guia de módulos](docs/pt-BR/modules.md) explica manifestos, verificação de pacotes, ciclo de vida e exemplos. O [guia de frontend](docs/pt-BR/frontend.md) apresenta os recursos estáticos, a renderização e os contratos gerados.
+Para escrever um módulo, comece pela [API de módulos](docs/pt-BR/module-api.md); os [métodos de dados](docs/pt-BR/api.md) e o [guia de pacotes](docs/pt-BR/modules.md) a completam. O [guia de frontend](docs/pt-BR/frontend.md) apresenta os recursos estáticos, a renderização e os contratos gerados.
 
-Sistemas que usam `system.combat`, `content.compendiums` ou a API de modais de módulos exigem **VTT 0.2.1 ou superior**. São capacidades adicionais do host; uma faixa de SDK isolada não comprova suporte em versões antigas do VTT. Sistemas e seu conteúdo são distribuídos separadamente. Confira o guia de instalação e os requisitos de host de cada pacote no [Marketplace](https://github.com/Gravewright/marketplace).
+Sistemas e seu conteúdo são distribuídos separadamente. Confira o guia de instalação e os requisitos de host de cada pacote no [Marketplace](https://github.com/Gravewright/marketplace).
 
 Verificação rápida:
 

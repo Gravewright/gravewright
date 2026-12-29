@@ -3,7 +3,6 @@
 import uuid
 from copy import deepcopy
 from tempfile import TemporaryDirectory
-from types import SimpleNamespace
 
 from django.test import TestCase, override_settings
 
@@ -14,7 +13,7 @@ from gravewright.items import services as items
 from gravewright.journals.services import member
 from gravewright.maps.services import MapError
 from gravewright.modules.models import ModuleSet, Package
-from gravewright.modules.operations import invoke
+from gravewright.modules.frontend import invoke
 from gravewright.modules.packages import ModuleFailure
 from gravewright.table import domain
 
@@ -100,12 +99,10 @@ class SystemDocumentTypeTests(TestCase):
 
     def test_custom_sdk_data_update_uses_system_shape(self):
         actor = self.create_actor(data={'health': 12})
-        request = SimpleNamespace(user=self.gm)
-        view = invoke(request, self.campaign.pk, None, 'actor.data.read', {'id': str(actor.pk)})
-        invoke(request, self.campaign.pk, None, 'actor.data.update', {
-            'id': str(actor.pk), 'data': {'health': 9, 'skills': ['sneak']},
-            'expectedRevision': view['revision'],
-        })
+        view = invoke(self.campaign.pk, self.gm.pk, 'actors', 'sheet', {'id': str(actor.pk)})
+        invoke(self.campaign.pk, self.gm.pk, 'actors', 'saveSheet', {
+            **view, 'actorId': str(actor.pk), 'data': {'health': 9, 'skills': ['sneak']},
+        }, uuid.uuid4())
         actor.refresh_from_db()
         self.assertEqual(actor.data, {'health': 9, 'skills': ['sneak']})
 
@@ -170,15 +167,13 @@ class SystemDocumentTypeTests(TestCase):
         self.assertContains(response, 'actor-sheet-window')
 
     def test_sdk_create_read_and_list_preserve_type(self):
-        request = SimpleNamespace(user=self.gm)
-        created = invoke(request, self.campaign.pk, None, "actor.create", {"name": "SDK creature", "type": "creature"})
-        read = invoke(request, self.campaign.pk, None, "actor.read", {"id": created["id"]})
-        listed = invoke(request, self.campaign.pk, None, "actor.list", {})["items"]
-        for view in (created, read, listed[0]):
-            self.assertEqual(view["type"], "creature")
-            self.assertEqual(view["systemId"], "example.rules")
+        created = invoke(self.campaign.pk, self.gm.pk, "actors", "create", {"name": "SDK creature", "type": "creature"}, uuid.uuid4())
+        state = invoke(self.campaign.pk, self.gm.pk, "actors", "state", {})
+        self.assertEqual(state["systemId"], "example.rules")
+        listed = next(row for row in state["actors"] if row["id"] == created["id"])
+        self.assertEqual(listed["actorType"], "creature")
         with self.assertRaises(ModuleFailure) as error:
-            invoke(request, self.campaign.pk, None, "actor.create", {"name": "Invalid", "type": "character"})
+            invoke(self.campaign.pk, self.gm.pk, "actors", "create", {"name": "Invalid", "type": "character"}, uuid.uuid4())
         self.assertEqual(error.exception.code, "invalid_data")
 
     def test_items_use_declared_types_and_reject_other_types(self):
@@ -202,11 +197,10 @@ class SystemDocumentTypeTests(TestCase):
         )
         Package.objects.create(module_id=self.package.module_id, version="2.0.0", digest="b" * 64, manifest=manifest, record={})
         ModuleSet.objects.create(campaign=self.campaign, modules={"example.rules": "1.0.0"})
-        request = SimpleNamespace(user=self.gm)
-        created = invoke(request, self.campaign.pk, None, "actor.create", {"name": "Pinned creature", "type": "creature"})
-        self.assertEqual(created["type"], "creature")
+        created = invoke(self.campaign.pk, self.gm.pk, "actors", "create", {"name": "Pinned creature", "type": "creature"}, uuid.uuid4())
+        self.assertTrue(created["id"])
         with self.assertRaises(ModuleFailure) as error:
-            invoke(request, self.campaign.pk, None, "actor.create", {"name": "Wrong release", "type": "adventurer"})
+            invoke(self.campaign.pk, self.gm.pk, "actors", "create", {"name": "Wrong release", "type": "adventurer"}, uuid.uuid4())
         self.assertEqual(error.exception.code, "invalid_data")
         self.assertEqual(services.state(self.campaign.pk, self.gm.pk)["actorTypes"], self.definition["actorTypes"])
         item = domain.command(self.campaign.pk, self.gm.pk, "items", "create", {"name": "Pinned sword", "type": "gear"}, uuid.uuid4())["item"]

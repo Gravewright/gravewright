@@ -146,7 +146,7 @@ class ArchiveTests(SimpleTestCase):
                 expected = root / 'app/data/media/modules' if configured else root / 'media/modules'
                 self.assertEqual(supervisor.environment(root / 'candidate')['GRAVEWRIGHT_MODULES_ROOT'], str(expected.resolve()))
 
-    def test_django_crash_restores_registry_and_previous_interpreter(self):
+    def test_a_crash_restores_the_data_and_the_previous_interpreter(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             database = root / 'database.sqlite3'
@@ -154,17 +154,27 @@ class ArchiveTests(SimpleTestCase):
                 connection.execute('create table fixture(value text)')
             with patch.dict(os.environ, {'GRAVEWRIGHT_MODULES_ROOT': str(root / 'media/modules')}):
                 supervisor = Supervisor(root / 'app', root / 'state', database, root / 'media', '127.0.0.1', 3000)
-            registry = supervisor.modules / 'server-apps.json'
-            write(registry, {'original': {}})
+            package = supervisor.modules / 'package.json'
+            write(package, {'original': {}})
             supervisor.backup(supervisor.state / 'backups/test')
-            write(registry, {'broken': {}})
+            write(package, {'broken': {}})
             write(supervisor.state / 'transaction.json', {'previous': str(supervisor.origin),
                   'previous_python': 'original-python', 'backup': 'test', 'restore': True})
             supervisor.runtime_python = 'broken-python'
             supervisor.recover()
-            self.assertEqual(read(registry), {'original': {}})
+            self.assertEqual(read(package), {'original': {}})
             self.assertEqual(supervisor.runtime_python, 'original-python')
             self.assertEqual(read(supervisor.state / 'active.json')['python'], 'original-python')
+
+    def test_files_left_in_the_old_django_folder_are_protected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            old = root / 'app/extensions/django/operator_app'
+            old.mkdir(parents=True)
+            (old / 'apps.py').write_text('operator code')
+            (root / 'app/manage.py').write_text('source')
+            supervisor = Supervisor(root / 'app', root / 'state', root / 'db.sqlite3', root / 'media', '127.0.0.1', 3000)
+            self.assertEqual(source_files(supervisor.origin, supervisor.protected), ['manage.py'])
 
     def test_staged_runner_uses_final_project_even_before_the_swap_completes(self):
         import shutil
@@ -436,8 +446,6 @@ class FailureDiagnosticsTests(SimpleTestCase):
             return Supervisor(origin, root / 'state', database, root / 'media', '127.0.0.1', 3000)
 
     def fail_migration(self, *args, **kwargs):
-        if 'prepare_django_packages' in args:
-            write(args[-1], {})
         if 'migrate' in args:
             raise ValueError('Falha original: migração inválida')
 
@@ -446,6 +454,16 @@ class FailureDiagnosticsTests(SimpleTestCase):
         self.assertIn(f'{prefix}: ValueError: Falha original: migração inválida', log)
         self.assertIn('Traceback (most recent call last):', log)
         self.assertIn('fail_migration', log)
+
+    def failed_update(self, root, supervisor):
+        candidate = root / 'candidate'
+        candidate.mkdir()
+        (candidate / 'pyproject.toml').write_text('[project]\nversion = "0.2.2"\n', encoding='utf-8')
+        with (patch('scripts.update_supervisor.download'),
+              patch('scripts.update_supervisor.extract', return_value=candidate),
+              patch('scripts.update_supervisor.shutil.which', return_value='uv'),
+              patch.object(supervisor, 'command', side_effect=self.fail_migration)):
+            supervisor.apply({'version': '0.2.2', 'artifact': {'size': 0}})
 
     def test_source_failure_is_logged_even_when_backup_recovery_fails(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -467,30 +485,25 @@ class FailureDiagnosticsTests(SimpleTestCase):
             self.assertTrue((supervisor.state / 'transaction.json').exists())
             self.assertTrue((supervisor.state / 'maintenance').exists())
 
-    def test_django_failure_is_logged_even_when_previous_server_cannot_restart(self):
+    def test_failure_is_logged_even_when_previous_server_cannot_restart(self):
         with tempfile.TemporaryDirectory() as directory:
             supervisor = self.supervisor(Path(directory))
-            supervisor.env['GW_UV'] = 'uv'
-            with (patch.object(supervisor, 'command', side_effect=self.fail_migration),
-                  patch.object(supervisor, 'stop'),
+            with (patch.object(supervisor, 'stop'),
                   patch.object(supervisor, 'start'),
                   patch.object(supervisor, 'ready', side_effect=RuntimeError('Previous server unavailable'))):
                 with self.assertRaisesRegex(RuntimeError, 'Previous server unavailable'):
-                    supervisor.apply_django({'id': 'test.fixture', 'version': '1.0.0', 'enabled': True})
-            self.assert_original_failure(supervisor, 'Django activation failed')
-            self.assertEqual(read(supervisor.state / 'progress.json')['stage'], 'rolled_back')
+                    self.failed_update(Path(directory), supervisor)
+            self.assert_original_failure(supervisor, 'Update failed')
 
     def test_unavailable_diagnostic_storage_does_not_prevent_recovery(self):
         with tempfile.TemporaryDirectory() as directory:
             supervisor = self.supervisor(Path(directory))
-            supervisor.env['GW_UV'] = 'uv'
             # A directory at the log path causes a real OSError on all platforms.
             (supervisor.state / 'update.log').mkdir()
-            with (patch.object(supervisor, 'command', side_effect=self.fail_migration),
-                  patch.object(supervisor, 'stop'),
+            with (patch.object(supervisor, 'stop'),
                   patch.object(supervisor, 'start'),
                   patch.object(supervisor, 'ready')):
-                supervisor.apply_django({'id': 'test.fixture', 'version': '1.0.0', 'enabled': True})
+                self.failed_update(Path(directory), supervisor)
             self.assertEqual(read(supervisor.state / 'progress.json')['stage'], 'rolled_back')
             self.assertFalse((supervisor.state / 'transaction.json').exists())
             self.assertFalse((supervisor.state / 'maintenance').exists())

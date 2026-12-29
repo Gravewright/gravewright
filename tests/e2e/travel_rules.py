@@ -8,33 +8,33 @@ from migration_closure import main
 from playwright.sync_api import expect
 
 MAIN = """export default {
-  start() {}, stop() {},
-  register({register}) {
-    register('scene.travel', {mode: 'augment', async mount({root, context, api, signal}) {
-      if (!Object.isFrozen(context)) throw Error('Mutable context');
-      window.travelMounts = [...(window.travelMounts || []), {...context, aborted: () => signal.aborted}];
+  setup(api) {
+    const manage = api.me.role === 'gm';
+    api.travel.addSection(async root => {
+      const mounted = {sceneId: api.map.scene.id, ended: false};
+      window.travelMounts = [...(window.travelMounts || []), mounted];
       const box = document.createElement('div'), count = document.createElement('span'), rest = document.createElement('button');
       box.className = 'fixture-rations'; count.dataset.rations = ''; rest.type = 'button'; rest.textContent = 'Forage';
       let rations = 20;
-      box.append(count, ...(context.canManage ? [rest] : [])); root.append(box);
+      box.append(count, ...(manage ? [rest] : [])); root.append(box);
       const show = () => { count.textContent = 'Rations: ' + rations; };
-      rest.addEventListener('click', () => api.maps.updateTravel({op: 'rest', until: 'day'}), {signal});
-      const read = async () => {
-        const state = await api.maps.travel();
-        if (signal.aborted || !state.enabled) return;
+      rest.onclick = () => api.travel.update({op: 'rest', until: 'day'});
+      const read = async state => {
+        if (mounted.ended || !state.enabled) return;
         for (const entry of state.log) {
-          if (!context.canManage || entry.notes.some(note => note.key === 'fixture.wilds:rations')) continue;
+          if (!manage || entry.notes.some(note => note.key === 'fixture.wilds:rations')) continue;
           const spent = Math.ceil(entry.days) * (entry.terrains.woods ? 2 : 1);
-          try { await api.maps.updateTravel({op: 'note', entryId: entry.id, key: 'fixture.wilds:rations', text: 'Rations: -' + spent, shown: true});
-            await api.maps.updateTravel({op: 'note', entryId: entry.id, key: 'fixture.wilds:lost', text: ['Secret', 'drift', 'north'].join(' '), shown: false});
+          try { await api.travel.update({op: 'note', entryId: entry.id, key: 'fixture.wilds:rations', text: 'Rations: -' + spent, shown: true});
+            await api.travel.update({op: 'note', entryId: entry.id, key: 'fixture.wilds:lost', text: ['Secret', 'drift', 'north'].join(' '), shown: false});
             rations -= spent; }
           catch (error) { if (error.code !== 'conflict') throw error; }
         }
         show();
       };
-      api.events.on('maps.layersChanged', value => { if (value.travel?.enabled) read().catch(error => { if (!signal.aborted) throw error; }); });
-      show(); await read();
-    }});
+      show();
+      const following = api.travel.onChange(read);
+      return () => { mounted.ended = true; following.remove(); };
+    }, {for: 'everyone'});
   }
 };"""
 MANIFEST = {"id": "fixture.wilds", "version": "1.0.0", "name": "Fixture wilds", "description": "Disposable system", "author": "Gravewright tests",
@@ -95,8 +95,8 @@ def check(gm, player, data, output):
     theirs = player.locator(".game-panel--hexes")
     expect(theirs.locator("[data-rations]")).to_have_text("Rations: 20")
     expect(theirs.locator(".fixture-rations button")).to_have_count(0)
-    context = gm.evaluate("({...travelMounts.at(-1),aborted:undefined})")
-    assert context["systemId"] == "fixture.wilds" and context["sceneId"] == data["map"] and context["canManage"] is True, context
+    context = gm.evaluate("travelMounts.at(-1)")
+    assert context == {"sceneId": data["map"], "ended": False}, context
     print("Rules: costs, pace and controls of the system", flush=True)
 
     gm.mouse.click(*screen(travel.END))
@@ -124,7 +124,7 @@ def check(gm, player, data, output):
     gm.wait_for_function("async id=>(await(await fetch(`/api/maps/${id}/travel`)).json()).terrains[0].cost===null", arg=data["map"])
     panel.locator("[data-frame-action=close]").click()
     expect(panel).to_have_count(0)
-    gm.wait_for_function("travelMounts.at(-1).aborted()")
+    gm.wait_for_function("travelMounts.at(-1).ended")
     seen = "".join(heard) + player.content()
     assert "Rations: -4" in seen and "Secret drift" not in seen, "a hidden note reached the player"
     assert not errors, errors

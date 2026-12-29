@@ -9,7 +9,7 @@
 
 Gravewright is a self-hosted virtual tabletop for running role-playing games in a browser. This repository contains the Django implementation: server-rendered Jinja2 pages, Datastar interactions, a JavaScript/PixiJS board and Django Channels WebSockets.
 
-The current project version is **0.5.2**, an alpha preview. The source includes campaigns, maps and scenes, independent system sheets and the bundled PDF System, tokens, chat and dice, journals and quests, progress clocks and clues, collaborative mind maps, audio, cards, combat, compendiums and installable browser modules and trusted Django apps. Game rules and document types belong to their system providers. See the [user guide](docs/en/user-guide.md) for the main workflows and current limitations, and [release identifiers](docs/en/development.md#release-identifiers) for package and tag names.
+The current project version is **0.5.2**, an alpha preview. The source includes campaigns, maps and scenes, independent system sheets and the bundled PDF System, tokens, chat and dice, journals and quests, progress clocks and clues, collaborative mind maps, audio, cards, combat, compendiums and installable modules. Game rules and document types belong to their system providers. See the [user guide](docs/en/user-guide.md) for the main workflows and current limitations, and [release identifiers](docs/en/development.md#release-identifiers) for package and tag names.
 
 ## Campaign preparation and play
 
@@ -140,16 +140,15 @@ Start with the [documentation index](docs/README.md), [architecture](docs/en/arc
 | Area | Where to start |
 | --- | --- |
 | Startup, settings and routing | `main.py`, `manage.py`, `config/` |
-| Public Python facade | `api/` |
 | Business rules and persistence | `gravewright/<domain>/services.py`, `models.py` |
 | WebSocket authentication and command dispatch | `gravewright/realtime/` |
 | Table composition and browser code | `gravewright/table/`, `gravewright/maps/frontend/` |
 | Modules, contracts and SDK | `gravewright/modules/` |
 | Browser regression scenarios | `tests/e2e/` |
 
-The [API guide](docs/en/api.md) distinguishes Python calls, HTTP routes and WebSocket/browser contracts. The [module guide](docs/en/modules.md) explains manifests, package verification, lifecycle and examples. The [frontend guide](docs/en/frontend.md) describes assets, rendering and generated contracts.
+To write a module, start with the [module API](docs/en/module-api.md); its [data methods](docs/en/api.md) and the [package guide](docs/en/modules.md) complete it. The [frontend guide](docs/en/frontend.md) describes assets, rendering and generated contracts.
 
-Systems using `system.combat`, `content.compendiums` or the module modal API require **VTT 0.2.1 or newer**. These are additive host capabilities; an SDK range alone does not establish support in older VTT releases. Systems and their content ship separately from the VTT. Check each package's installation guide and host requirements in the [Marketplace](https://github.com/Gravewright/marketplace).
+Systems and their content ship separately from the VTT. Check each package's installation guide and host requirements in the [Marketplace](https://github.com/Gravewright/marketplace).
 
 For a quick check:
 

@@ -93,6 +93,15 @@ de versões. Siga a atualização manual com o ZIP substituto e seu próprio
 checksum. Não faça downgrade de um banco apenas sobrepondo código antigo;
 recuperação exige código, banco e mídias correspondentes.
 
+## Atualização da 0.5.2 para a próxima versão
+
+- O código dos módulos e sistemas publicados até a 0.5.2 não roda: atualize cada pacote assim que a versão nova dele sair.
+  Os dados, compêndios e traduções deles continuam valendo. Quem publica pacotes lê
+  [Atualizar um pacote antigo](module-upgrade.md).
+- Módulos Django não são mais aceitos nem carregados. O que estava ativo para de rodar, aparece em Módulos como **Not
+  accepted** e pode ser removido; as tabelas dele no banco e os arquivos em `extensions/django` não são apagados. As linhas
+  `GRAVEWRIGHT_DJANGO_MODULES_ROOT`, `GRAVEWRIGHT_SERVER_APPS` e `GRAVEWRIGHT_SERVER_APP_PATHS` do `.env` deixam de valer.
+
 ## Atualização da 0.5.1 para a 0.5.2
 
 Aplique a atualização compatível pelo aplicativo nativo ou pela Administração, só no

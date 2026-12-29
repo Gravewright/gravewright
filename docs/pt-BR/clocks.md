@@ -99,8 +99,7 @@ operação estiver pendente, atualize o estado e revise a ação. Cada alteraç�
 lógica usa um UUID de requisição novo; repetir exatamente a mesma operação
 reutiliza seu UUID para que ela seja aplicada uma única vez.
 
-Integrações de navegador usam o domínio `clocks` da
-[API pública](api.md): `state`, `create`, `update`, `advance`, `reset` e `delete`.
+Módulos usam [`api.clocks`](api.md#relógios-de-progresso): `state`, `create`, `update`, `advance`, `reset` e `delete`.
 Alterações em um relógio existente informam seu `id` e sua `version` inteira;
 avançar também informa `delta`. Criar e atualizar aceitam os campos nativos
 `name`, `description`, `segments`, `value`, `color`, `visibility`, `playersCanEdit`, `pinned`

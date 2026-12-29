@@ -46,40 +46,6 @@ function confirmRemoval(pkg, preview) {
   });
 }
 
-export function waitForRestartPoll(signal) {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) {
-      reject(signal.reason);
-      return;
-    }
-    const timer = setTimeout(() => {
-      signal?.removeEventListener('abort', abort);
-      resolve();
-    }, 2000);
-    function abort() {
-      clearTimeout(timer);
-      signal.removeEventListener('abort', abort);
-      reject(signal.reason);
-    }
-    signal?.addEventListener('abort', abort, {once: true});
-  });
-}
-
-async function awaitRestart(http) {
-  const signal = http.scopeSignal?.();
-  const deadline = Date.now() + 15 * 60 * 1000;
-  while (Date.now() < deadline) {
-    await waitForRestartPoll(signal);
-    let progress;
-    try { progress = (await http.get('/api/admin/status')).updates.automatic; }
-    catch { signal?.throwIfAborted(); continue; }
-    if (progress.busy) continue;
-    if (progress.stage !== 'complete') throw Error(label('Module operation failed.'));
-    return;
-  }
-  throw Error(label('The server is still restarting.'));
-}
-
 export async function packageAction(http, pkg, action) {
   const payload = {id: pkg.id, version: pkg.version};
   if (action === 'remove') {
@@ -87,15 +53,9 @@ export async function packageAction(http, pkg, action) {
     if (!await confirmRemoval(pkg, preview)) return {cancelled: true};
     payload.confirmedTables = preview.tables.map(table => table.id);
   }
-  let result;
-  try { result = await http.post(`/api/module-packages/${action}`, payload, {timeoutMs: null}); }
+  try { return await http.post(`/api/module-packages/${action}`, payload, {timeoutMs: null}); }
   catch (error) {
     if (error.code === 'removal_confirmation_required') return packageAction(http, pkg, action);
     throw error;
   }
-  if (result.restartRequired) {
-    await awaitRestart(http);
-    await http.post('/api/module-packages/remove', payload, {timeoutMs: null});
-  }
-  return result;
 }

@@ -31,6 +31,6 @@
 .token-editor input[type=color]{height:34px;cursor:pointer}
 .token-editor--conditions{width:610px;left:max(13px,calc(50vw - 305px));}
 [data-token-conditions-surface]{padding:var(--space-2);}
-[data-token-conditions-surface]:not(:has(.gw-module-surface :not(:empty))){padding:var(--space-0);}
+[data-token-conditions-surface]:not(:has(.gw-area > *)){padding:var(--space-0);}
 .token-workspace__sight{position:absolute;top:var(--size-42);left:50%;z-index:4;transform:translateX(-50%);max-width:min(90%,640px);margin:0;pointer-events:none;background:#2a1715;}
 .token-workspace__sight[hidden]{display:none;}

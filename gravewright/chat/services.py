@@ -32,6 +32,14 @@ def message_recipients(message):
     return list(message.recipients.select_related("user").order_by("pk"))
 
 
+def public_metadata(message):
+    """A card tells whether it has a picture, not whose it is."""
+    card = message.metadata.get("card")
+    if not card:
+        return message.metadata
+    return {**message.metadata, "card": {**card, "image": bool(card.get("image"))}}
+
+
 def public_message(message):
     """Serialize stored content; callers must still enforce scene and audience access."""
     if message.deleted:
@@ -57,7 +65,7 @@ def public_message(message):
         if message.visibility != "public"
         else None,
         "roll": message.roll,
-        "metadata": message.metadata,
+        "metadata": public_metadata(message),
         "text": message.text,
         "at": int(message.created_at.timestamp() * 1000),
         "html": render_to_string(

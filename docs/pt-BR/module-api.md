@@ -1,0 +1,505 @@
+# API de módulos
+
+[Índice da documentação](../README.pt-BR.md) · [English](../en/module-api.md) · [Pacotes e operação](modules.md) · [Métodos de dados](api.md)
+
+Um módulo é um pacote cuja entrada exporta uma função, `setup(api)`. Tudo o que ele pode fazer em
+uma mesa está nessa `api`, separado pela parte da mesa a que se refere: `api.sheet`, `api.chat`,
+`api.map` e assim por diante. Esta é a única API do Gravewright para módulos, e a versão dela é
+**1.0.0**. O código roda no navegador, em JavaScript; módulos em Python ou Django não são aceitos.
+
+| Página | O que traz |
+| --- | --- |
+| Esta | Telas, botões, menus, desenho no mapa, dados ao vivo, banco de dados e limites |
+| [Métodos de dados](api.md) | Ler e mudar atores, tokens, cenas, diários, combate e o restante da mesa |
+| [Pacotes](modules.md) | O manifesto, sistemas, compêndios, imagens, idiomas, instalação e publicação |
+
+```javascript
+export default {
+  setup(api) {
+    api.sheet.addButton('Cumprimentar', async ({ actor }) => {
+      await api.chat.send(`Olá, ${actor.name}`);
+    });
+  },
+};
+```
+
+Nada mais precisa ser exportado. A entrada é um módulo ES da página, sem isolamento; leia os
+[limites de confiança](modules.md#confiança-e-limites-da-instalação) antes de publicar.
+
+- `setup` pode ser assíncrona e tem 15 segundos para terminar.
+- Tudo o que o módulo acrescenta some sozinho quando o mestre desliga o módulo, quando os módulos
+  da mesa mudam ou quando a página fecha. `api.onStop(fn)` serve só para o que o módulo criou fora
+  da API, como um temporizador. `api.signal` é cancelado no mesmo momento.
+- Um módulo cuja `setup` falha é desligado só naquela página. Os outros continuam, e
+  **Configurações → Extensões** mostra *Could not start.* ao lado dele.
+- Os módulos começam na ordem da mesa, e cada um continua rodando quando outro é ligado ou
+  desligado.
+
+## Regras que valem para todo comando
+
+**Acrescentar devolve uma referência.** `handle.remove()` desfaz. Botões e entradas de menu têm
+também `handle.update({...})`, que muda só os campos informados.
+
+**Botões** recebem um rótulo e uma função, ou um objeto:
+
+| Campo | Significado |
+| --- | --- |
+| `label` | Texto, até 120 caracteres. Obrigatório |
+| `run` | O que o clique faz. Recebe o que foi clicado, descrito em [Áreas](#áreas) |
+| `icon` | `game-icons/<autor>/<nome>` ou `comigo/<nome>` do [catálogo](../../gravewright/web/static/gravewright_web/vendor/rpg-icons/catalog.json), ou o caminho de um SVG do pacote |
+| `for` | Para quem é: `gm` (padrão), `player` ou `everyone` |
+| `when` | Uma função; o botão aparece enquanto ela responde verdadeiro |
+| `key` | Um atalho como `Shift+F`. A pessoa pode trocá-lo nos atalhos da mesa |
+| `active`, `badge`, `disabled`, `danger` | Estado pressionado, contador pequeno, desabilitado e vermelho |
+
+Enquanto `run` trabalha, o botão não aceita outro clique. Se ela falhar, a mensagem aparece para
+quem clicou. Um streamer nunca recebe botões nem entradas de menu.
+
+**Seções** são um espaço do módulo dentro de uma parte da mesa: `addSection(render, {title,
+position, for, types})`. `position` é `top` ou `bottom`. `render(root, instance)` desenha em `root`
+e pode devolver uma função de limpeza.
+
+**Substituir** desenha no lugar do conteúdo nativo: `replace(render)` ou, nas fichas e nos
+diários, `replace(types, render)`. Quando vários módulos substituem a mesma coisa, vale a escolha
+do mestre, depois o módulo do sistema da mesa, depois o único que sobrar; sem nada disso, fica o
+conteúdo nativo. Se `render` falhar, o conteúdo nativo volta.
+
+**Erros** têm um `code`: `not_found`, `permission_denied`, `invalid_data`, `conflict`, `limit`,
+`unavailable`, `cancelled` ou `stale_context`. Um comando que a área não tem falha com
+`unavailable` e diz qual é.
+
+Esconder um botão não protege nada. Toda chamada ao servidor é conferida lá, com as permissões de
+quem está usando o módulo.
+
+## Áreas
+
+| Área | O que é | O que `run` e `when` recebem |
+| --- | --- | --- |
+| `api.toolbar` | A barra de cima do mestre e a barra de ferramentas | `{}` |
+| `api.sheet` | Fichas abertas de atores, tokens e itens | `{sheet, actor, token, item}` |
+| `api.chat` | O painel do chat; o menu é o de uma mensagem | `{}`; no menu, `{message, roll}` |
+| `api.dice` | O resultado de cada rolagem no chat | `{message, roll}` |
+| `api.combat` | O painel de combate | `{}` |
+| `api.map` | A cena aberta | `{scene, point}` |
+| `api.tokens` | Tokens: menu de contexto e, para botões e seções, a janela **Condições** | `{token, tokens}` |
+| `api.scenes`, `api.actors`, `api.items` | Os painéis de cenas, atores e itens | `{}` |
+| `api.journals` | Diários abertos | `{journal}` |
+| `api.travel` | A janela **Viagem** | `{}` |
+| `api.settings` | As preferências da mesa | — |
+| `api.objects`, `api.cards`, `api.audio`, `api.compendiums`, `api.trade`, `api.clocks`, `api.clues`, `api.mindmaps`, `api.mapBuilder`, `api.blueprints`, `api.library`, `api.system`, `api.ownership` | Só dados | — |
+
+Os comandos gerais e onde cada um existe:
+
+| Área | `onOpen` `onClose` | `onChange` | `open` | `addButton` | `addMenu` | `addSection` | `replace` | `root` |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `toolbar` | | ✓ | | ✓ | | | | ✓ |
+| `sheet` | ✓ | ✓ | ✓ | ✓ | | ✓ | ✓ | na ficha |
+| `chat` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `dice` | | | | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `combat`, `scenes`, `actors`, `items`, `journals` | ✓ | ✓ | ✓ | ✓ | | ✓ | ✓ | ✓ |
+| `map` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | | ✓ |
+| `tokens` | | ✓ | | ✓ | ✓ | ✓ | | |
+| `travel` | ✓ | ✓ | | ✓ | | ✓ | | ✓ |
+| `settings` | ✓ | | ✓ | | | ✓ | | ✓ |
+| `objects`, `cards`, `audio`, `compendiums`, `trade`, `clocks`, `clues`, `mindmaps` | | ✓ | | | | | | |
+
+`onOpen(fn)` roda para o que já está aberto e para o que abrir depois. O `onChange(fn)` de uma área
+com dados roda uma vez com o estado atual e de novo a cada mudança; ele acompanha a cena que a
+pessoa tem aberta. Nas fichas, roda quando o documento muda; no mapa, quando a visão se move.
+`root` é o próprio elemento, para o que nenhum comando cobre; o conteúdo dele não faz parte da API
+e pode mudar.
+
+Cada área com dados tem também os [métodos de dados](api.md#métodos-e-payloads) dela, como
+`api.actors.list()`, `api.combat.nextTurn()` e `api.audio.play(...)`.
+
+### Barra de ferramentas
+
+```javascript
+api.toolbar.addButton('Clima', () => weather.open());
+
+api.toolbar.addButton({
+  label: 'Palco', icon: 'game-icons/lorc/drama-masks',
+  tools: [
+    { id: 'place', label: 'Colocar', icon: 'icons/place.svg' },
+    { id: 'clear', label: 'Limpar', icon: 'icons/clear.svg', danger: true, run: () => clearStage() },
+  ],
+});
+api.toolbar.onChange(tool => { root.hidden = tool !== 'place'; });
+```
+
+Um botão com `tools` é um espaço de trabalho, como a Iluminação: escolhê-lo troca as ferramentas
+de baixo. Uma ferramenta com `run` age na hora. Sem `run`, ela fica escolhida, e `api.toolbar.tool`
+responde o `id` dela. As ferramentas nativas aparecem como `camada:ferramenta`, por exemplo
+`game:select`. `api.toolbar.select(tool)` escolhe qualquer uma delas. Só o mestre tem essa barra;
+um espaço de trabalho tem até 12 ferramentas.
+
+### Fichas
+
+`api.sheet.onOpen(sheet => ...)` recebe cada ficha quando ela abre. `{types}` limita um comando a
+alguns tipos de documento.
+
+| Em uma ficha | |
+| --- | --- |
+| `kind`, `actor`, `token`, `item` | `actor`, `token` ou `item`, e os documentos; os que não se aplicam são `null` |
+| `data` | O conteúdo da ficha, uma cópia para este módulo |
+| `canEdit`, `save(changes)` | `save` junta os campos informados a `data`. Objetos se juntam; listas e outros valores são trocados |
+| `addButton`, `addSection`, `addTab(title, render)`, `replace(render)` | Só nesta ficha |
+| `onChange(fn)`, `onClose(fn)` | Só desta ficha |
+| `beforeClose(fn)` | Roda antes de a janela fechar. Uma promessa é aguardada, e uma falha mantém a ficha aberta |
+| `root` | O elemento |
+
+```javascript
+api.sheet.replace('hero', (root, sheet) => {
+  const health = document.createElement('input');
+  health.type = 'number'; health.disabled = !sheet.canEdit;
+  const draw = () => { health.value = sheet.data.health ?? 0; };
+  health.onchange = () => sheet.save({ health: Number(health.value) });
+  root.append(health); draw();
+  sheet.onChange(draw);
+});
+```
+
+`save` falha com `conflict` quando outra pessoa mudou a ficha antes; a ficha é lida de novo,
+`onChange` roda e o módulo decide se repete. Uma ficha que o mestre só apresenta tem
+`canEdit: false` e não recebe botões. `api.sheet.open` recebe o id de um ator, `{token: id}` ou
+`{item: id}`.
+
+### Chat e dados
+
+```javascript
+await api.chat.send('Um sino toca.');
+api.chat.command('sino', { label: 'Tocar o sino', run: ({ text }) => ring(text) });
+
+api.chat.action('defend', ({ message, data }) => defend(data.tokenId));
+await api.chat.addCard({
+  title: 'Ataque', text: 'O ogro brande o porrete.', image: { actor: ogreId },
+  buttons: [{ label: 'Defender', action: 'defend', data: { tokenId }, for: 'player' }],
+});
+
+api.dice.onRoll(({ roll, author }) => { if (roll.total === 20) celebrate(author); });
+```
+
+- **Mensagens.** `api.chat.onMessage(fn)` recebe cada mensagem que está na tela, inclusive o
+  histórico, com `id`, `text`, `author`, `roll`, `card`, `visibility`, `sceneId` e `at`. A mensagem
+  tem seus próprios `addButton` e `addSection`.
+- **Rolagens.** `api.dice.onRoll(fn)` recebe só rolagens novas. `roll.total` é o número que o chat
+  mostra, ou `null` quando o resultado não é um número só; `roll.expression`, `roll.result` e
+  `roll.batch` trazem os detalhes.
+- **Comandos.** `/sino algum texto` roda o comando só no navegador de quem digitou e não é enviado.
+  Nomes usam letras minúsculas sem acento, dígitos e hífens; os da mesa (`roll`, `r`, `rs`,
+  `gmroll`, `w`, `gm`, `me`) já estão ocupados.
+- **Cartões.** Um cartão é uma mensagem, legível também com o módulo desligado. Os botões dizem o
+  nome de uma ação, e `api.chat.action(nome, fn)` diz o que ela faz; por isso continuam funcionando
+  depois de recarregar. `image` é `{actor: id}`, `{token: id}` ou uma imagem do pacote. `audience`
+  é `everyone`, `gm` ou `{players: [ids]}`. Um cartão tem até 6 botões, título de 120 caracteres e
+  texto de 1.800; o `data` de um botão tem até 2 KB.
+
+### Mapa e tokens
+
+Pontos são `{x, y}` em pixels da cena.
+
+| Comando | |
+| --- | --- |
+| `api.map.scene` | `{id, name, width, height, grid}` da cena aberta, ou `null` |
+| `api.map.pick('point')`, `pick('token')` | Pede um clique à pessoa; responde a escolha, ou `null` se ela desistir |
+| `api.map.attach(point, element, options)` | Prende um elemento a um ponto enquanto o mapa se move |
+| `api.tokens.attach(token, element, options)` | Prende um elemento ao lado de um token enquanto ele se move. Some enquanto este membro não vê o token |
+| `api.map.focus(point)` | Centraliza a visão desta página |
+| `api.map.toScreen(point)`, `toMap(point)` | Entre a cena e o tabuleiro na tela |
+| `api.map.root` | Uma camada transparente deste módulo sobre o mapa. Os cliques passam por ela |
+| `api.tokens.selected`, `onSelect(fn)` | Os tokens selecionados |
+| `api.tokens.onMove(({token}) => ...)` | Um token mudou de célula |
+
+Opções de `attach`: `side` (`top`, `bottom`, `left`, `right`, `center`), `offset` em pixels, `scale`
+(`screen` mantém o tamanho, `map` acompanha o zoom) e `clickable`. O lado oposto é usado quando o
+escolhido não cabe. A referência tem `update({point, side, offset})` e `remove()`.
+
+`api.map.addMenu` é o clique direito em um ponto vazio com a ferramenta de seleção.
+`api.map.addButton` e `addSection` ficam no canto do mapa. `api.tokens.deathMarker` está descrito
+com os [métodos de dados](api.md#marcadores-de-morte).
+
+## Desenho no mapa
+
+`api.renderer` desenha formas, textos e imagens dentro do tabuleiro, na placa de vídeo. Cada página desenha
+para si: nada é salvo nem enviado. Envie os dados com [`api.live`](#dados-ao-vivo) ou
+[`api.database`](#banco-de-dados) e desenhe a partir deles em cada página.
+
+```javascript
+api.map.onOpen(async () => {
+  const layer = api.renderer.addLayer({ id: 'auras', position: 'belowTokens' });
+  const aura = layer.draw({ shape: 'circle', radius: 100, fill: '#7C3AED40', stroke: '#7C3AED' });
+  aura.attach({ token: tokenId });
+  aura.animate({ to: { scale: 1.1 }, duration: 900, repeat: Infinity, yoyo: true });
+});
+```
+
+**As camadas** pertencem à cena aberta e acabam com ela, também quando o tamanho ou a grade dela muda. Uma camada
+criada em `setup` vai para a cena que está aberta, ou para a primeira que abrir. Para desenhar em todas as
+cenas, crie as camadas em `api.map.onOpen`.
+
+| Comando | |
+| --- | --- |
+| `api.renderer.addLayer({id, position, order, visible, opacity})` | Uma camada deste módulo. `order` vai de −100 a 100 entre as camadas da mesma posição |
+| `api.renderer.getLayer(id)` | A camada, ou `null` |
+| `layer.draw({shape, ...})`, `addText({...})`, `addSprite({...})` | Acrescenta um objeto |
+| `layer.update({order, visible, opacity})`, `clear()`, `remove()` | Muda, esvazia ou encerra a camada |
+
+| `position` | Onde fica |
+| --- | --- |
+| `aboveMap` | Sobre o mapa e a grade, sob as imagens colocadas pelo mestre |
+| `belowTokens` | Sob os tokens |
+| `aboveTokens` | Sobre os tokens, sempre dentro do que o membro enxerga |
+
+A névoa e a escuridão da cena cobrem as três como cobrem o mapa.
+
+**Objetos.** `x` e `y` são pixels da cena e marcam o centro de círculos, elipses, retângulos, textos e
+imagens; `anchor` (um número ou `{x, y}`, de 0 a 1) muda esse ponto nos três últimos. Os pontos de um polígono ou linha são
+relativos a `x`, `y`.
+
+| Objeto | Campos |
+| --- | --- |
+| `circle` | `radius` |
+| `ellipse`, `rect` | `width`, `height`; `anchor` em `rect` |
+| `polygon`, `line` | `points`, uma lista de `{x, y}` |
+| Texto | `text`, `font`, `size`, `bold`, `color`, `align`, `maxWidth`, `anchor` |
+| Imagem | `asset`, `width`, `height`, `anchor` |
+| Formas e textos | `fill` (não em linhas e textos), `stroke`, `strokeWidth` |
+| Todos | `x`, `y`, `rotation` em graus, `scale`, `opacity`, `visible` |
+
+As cores são `#RGB`, `#RRGGBB` ou `#RRGGBBAA`. `asset` é o endereço de uma imagem deste site, como
+`api.assets.url('icons/skull.svg')`; outros sites são recusados.
+
+| Comando de um objeto | |
+| --- | --- |
+| `update({...})` | Muda só os campos dados |
+| `attach({token: id}, {offset, scale})`, `attach({x, y}, ...)` | Acompanha o token, também durante o arraste, ou fica em um ponto. `scale` é `map` (o padrão) ou `screen`, que mantém o tamanho em qualquer zoom |
+| `detach()`, `remove()` | Deixa onde está, ou remove |
+| `animate({to, duration, easing, repeat, yoyo})` | Muda `x`, `y`, `rotation`, `scale` e `opacity` ao longo de `duration` milissegundos |
+
+O que está preso a um token some enquanto este membro não vê o token. Um objeto preso não aceita `x` e `y`: use
+`offset`.
+
+`easing` é `linear`, `easeIn`, `easeOut` ou `easeInOut` (o padrão). `repeat` é quantas vezes mais ela toca, ou
+`Infinity`; `yoyo` volta a cada segunda vez. A animação tem `pause()`, `resume()`, `cancel()` e a promessa
+`finished`, que responde `finished` ou `cancelled`. Uma mudança mais nova em uma propriedade cancela a animação que a
+mudava. Com a redução de movimento do sistema, a animação vai direto ao fim, e uma sem fim não se move.
+
+Um comando em algo que já acabou falha com `stale_context`. Uma camada que não pode ser desenhada é removida
+e informada; o tabuleiro e as outras camadas continuam. Os desenhos não recebem cliques: use `api.map.pick`,
+`api.map.addMenu` ou `api.map.attach`. O módulo não recebe o motor gráfico.
+
+## Tela
+
+| Comando | |
+| --- | --- |
+| `api.screen.window({title, width, render, onClose})` | Uma janela móvel com a moldura da mesa. Responde `{open, close, update, isOpen}`; abre com `open()` |
+| `api.screen.modal({title, width, render, onClose})` | O mesmo sobre a mesa bloqueada, aberto na hora |
+| `api.screen.form({fields, values, submit})` | Um formulário para colocar em qualquer lugar |
+| `api.screen.confirm({title, text, name, label})` | A pergunta da mesa antes de remover; responde `true` ou `false` |
+| `api.screen.stage({...})` | Uma cena só sobre o mapa ou a mesa, abaixo |
+
+`render(body, window)` desenha e pode devolver uma limpeza.
+
+```javascript
+const panel = api.screen.window({
+  title: api.t('Weather'),
+  render(body) {
+    body.append(api.screen.form({
+      fields: [
+        { id: 'sky', type: 'select', label: api.t('Sky'), options: ['Clear', 'Rain'] },
+        { id: 'wind', type: 'range', label: api.t('Wind'), min: 0, max: 10, step: 1 },
+      ],
+      submit: { label: api.t('Apply'), run: values => sky.set(values) },
+    }));
+  },
+});
+```
+
+Tipos de campo: `text`, `textarea`, `number`, `range`, `toggle`, `select`, `color`, `image`,
+`sound`, `actor` e `token`. Os quatro últimos listam o que o membro pode ler: `actor`, `token` e `sound`
+respondem um id, e `image` responde `{actor: id}`. Um campo aceita ainda `required`, `min`, `max`,
+`step`, `default`, `placeholder` e, no `select`, `options` como textos ou `{label, value}`. Um erro
+lançado por `submit.run` aparece no formulário.
+
+**O palco** mostra uma coisa a todos. Com um `source`, ele abre em cada página que recebe o valor
+e fecha quando o valor acaba:
+
+```javascript
+const line = api.live.value('line', { audience: 'everyone' });
+api.screen.stage({
+  source: line, cover: 'map', backdrop: 'dim', enter: 300, exit: 300,
+  render(root, { text }) { root.textContent = text; },
+});
+await line.set({ text: 'Quem vem lá?' }, { expires: 8000 });
+```
+
+`cover` é `map` ou `table`; `backdrop` é `none`, `dim` ou `blur`. Só um palco fica aberto por vez.
+O mestre sempre pode fechá-lo, para todos; um jogador pode fechar o que não tem `source`. As
+transições respeitam a redução de movimento do sistema.
+
+## Dados ao vivo
+
+O que um módulo escreve em `api.live` chega na hora às páginas do público dele, e às que abrirem ou
+reconectarem depois enquanto durar.
+
+```javascript
+const speech = api.live.value('speech', { audience: 'everyone', expires: 8000 });
+await speech.set({ text: 'Alto lá!' });
+speech.onChange(value => { bubble.hidden = !value; if (value) bubble.textContent = value.text; });
+
+const omens = api.live.list('omens', { audience: { scene: sceneId } });
+const id = await omens.add({ name: 'Corvo' });
+await omens.update(id, omen => ({ ...omen, seen: true }));
+await omens.remove(id);
+```
+
+| Comando | |
+| --- | --- |
+| `value.get()`, `set(value)`, `update(fn)`, `clear()`, `onChange(fn)` | Um valor, ou `null` |
+| `list.items`, `add(value)`, `update(id, fn)`, `remove(id)`, `clear()`, `onChange(fn)` | Até 200 itens, cada um com seu `id`; `onChange` recebe `{items, added, changed, removed}` |
+| `api.live.image({actor: id})`, `image({token: id})` | Uma imagem dentro de um valor. Quem recebe o valor pode vê-la, também sem acesso ao ator |
+
+`audience` é `gm` (o padrão), `everyone`, `{players: [ids]}`, `{scene: id}` ou `{seesToken: id}`. O
+último acompanha a visão: o valor chega ao jogador quando o token aparece e some quando ele sai da
+vista. O mestre recebe tudo. Quem decide é o servidor, e um membro fora do público não fica sabendo
+que o valor existe.
+
+Só o mestre escreve. `expires` é em milissegundos, até 30 dias. `update(fn)` lê de novo e repete
+quando outra pessoa escreveu antes. Um valor tem até 16 KB, um módulo até 1 MB por mesa e 10
+escritas por segundo.
+
+O que precisa durar fica no armazenamento, ou no [banco de dados](#banco-de-dados) quando são muitos registros:
+
+| Armazenamento | Alcance | Quem escreve |
+| --- | --- | --- |
+| `api.storage.user` | Módulo, mesa e usuário | O próprio usuário |
+| `api.storage.table` | Módulo e mesa | O mestre; os membros leem |
+| `api.storage.local` | Módulo e navegador, comum a usuários e mesas dele | Qualquer um ali |
+
+Nos dois primeiros, `get(key)` responde `{value, revision}` ou `null`, e `list(prefix)` as chaves com
+suas revisões. `set(key, value, {expectedRevision})` e `delete(key, {expectedRevision})` recebem a
+revisão que foi lida, ou `null` para criar, e falham com `conflict` se ela mudou. Um valor tem até
+256 KB, e um alcance até 4 MB. `storage.local` tem só `get(key)`, `set(key, value)` e `delete(key)`,
+com o próprio valor. Os valores guardados continuam depois de desligar ou atualizar o módulo.
+
+## Banco de dados
+
+Registros que um módulo guarda em cada mesa: facções, áreas, anotações. As coleções e os campos são
+declarados no manifesto:
+
+```json
+"database": {
+  "version": 1,
+  "collections": {
+    "factions": {
+      "read": "gm",
+      "fields": {
+        "name": { "type": "string", "required": true, "maxLength": 80 },
+        "reputation": { "type": "number", "min": -100, "max": 100 },
+        "leader": { "type": "actor" }
+      },
+      "indexes": [{ "fields": ["name"], "unique": true }]
+    }
+  }
+}
+```
+
+```javascript
+const factions = api.database.collection('factions');
+const guild = await factions.insert({ name: 'Guilda dos Mercadores', reputation: 25 });
+const { items, nextCursor } = await factions.find(
+  { reputation: { $gte: 10 } },
+  { orderBy: [{ field: 'reputation', direction: 'desc' }], limit: 25 });
+await factions.update(guild.id, { reputation: 35 }, { ifVersion: guild.version });
+```
+
+| Comando | |
+| --- | --- |
+| `insert(data, {owner})` | O registro novo. `owner` é o id de um usuário, só em coleções com `read: "owner"` |
+| `get(id)` | O registro, ou `null` |
+| `find(filter, {orderBy, limit, cursor})` | `{items, nextCursor}`, 50 registros por padrão e até 100. Devolva `nextCursor` em `cursor` para a próxima página |
+| `count(filter)` | Quantos o membro pode ler |
+| `update(id, patch, {ifVersion, owner})` | O registro depois da mudança. Só mudam os campos dados, e `null` esvazia um campo |
+| `remove(id, {ifVersion})` | Remove |
+
+Um registro tem todos os campos declarados, com `null` nos vazios, e `id`, `version`, `createdAt` e
+`updatedAt` (em milissegundos); com `read: "owner"`, também `ownerId`. `update` e `remove` precisam da versão que foi lida
+e falham com `conflict` se ela mudou: leia de novo e decida.
+
+**Os campos** são `string`, `number`, `boolean`, `timestamp` (milissegundos), `object`, `array` e as referências
+`actor`, `token`, `item`, `scene` e `journal`, que guardam o id de um documento da mesa. Cada um aceita `required`; um texto
+aceita `maxLength`, e um número, `min` e `max`. Um campo não declarado é recusado. Os únicos índices são os `unique`: dois
+registros não podem repetir aqueles campos, exceto os vazios.
+
+**Os filtros** comparam campos por igualdade, ou com `$in`, `$gt`, `$gte`, `$lt` e `$lte`; todos precisam ser verdadeiros.
+`orderBy` aceita até 3 campos, e os vazios vêm por último. Textos são ordenados pelo código dos 100 primeiros
+caracteres: maiúsculas antes, acentos depois. `object` e `array` não são comparados, e referências só por igualdade e `$in`.
+Um filtro tem até cerca de 7.000 caracteres.
+
+**Quem lê** está na coleção: `gm` (o padrão), `owner` (o mestre e o dono do registro) ou `everyone`. **Só o mestre
+escreve.** Quem decide é o servidor: para os outros, um registro que não podem ler não existe, também em `count`. Uma
+referência a um documento que este membro não pode ler chega como `null`, e filtrar por ela não encontra nada. Não
+coloque o que os jogadores não podem saber nos outros campos de uma coleção que eles leem.
+
+As mudanças não chegam sozinhas às outras páginas. Depois de escrever, avise com `api.live`.
+
+**Uma versão nova** pode acrescentar campos opcionais e coleções e aumentar limites. Com outras mudanças, o pacote é
+instalado normalmente, mas a coleção fica só para leitura nas mesas que já têm registros do formato antigo, e escrever falha
+com `unavailable`. Mostrar registros antigos a mais pessoas é uma dessas mudanças.
+
+Os registros continuam quando o módulo é desligado, atualizado ou removido. O dono da instalação os apaga em
+**Administração → Campanhas → Dados de módulos**. Exportações, cópias e snapshots da campanha os levam, junto
+com `api.storage.table`. Em uma campanha importada ou copiada, os registros têm ids novos, as referências apontam para os
+documentos novos e os registros ficam sem dono.
+
+## O restante
+
+| | |
+| --- | --- |
+| `api.id`, `api.version`, `api.me` | O módulo, a versão da API e `{id, role}` com `gm`, `player` ou `streamer` |
+| `api.t(text, params)`, `api.i18n` | As [traduções](#traduções) do módulo |
+| `api.assets.url`, `text`, `json`, `bytes` | Arquivos do pacote, por caminho relativo |
+| `api.styles.use(path)` | Carrega uma folha de estilo do pacote; `ready` é uma promessa |
+| `api.table` | `present`, `presentation`, `search`, `lobby`, `updateLobby` |
+| `api.capabilities()` | Uma cópia do contrato. Não concede nada |
+| `api.onStop(fn)`, `api.signal` | O fim do módulo |
+
+O CSS é comum à página: comece cada seletor com uma classe do módulo.
+
+### Traduções
+
+```javascript
+setup(api) {
+  api.i18n.register({
+    en: { 'greeting': 'Welcome, {name}' },
+    'pt-BR': { 'greeting': 'Boas-vindas, {name}' },
+  });
+  title.textContent = api.t('greeting', { name: 'Arin' });
+}
+```
+
+Um texto é procurado no idioma exato, no idioma base, em inglês e, por fim, vale a própria chave. O
+inglês é obrigatório, e os marcadores precisam ser os mesmos em todos os idiomas. O catálogo pode vir
+de `await api.assets.json('locales/messages.json')`. `api.i18n` tem ainda `locale`, `has(key)`,
+`number(value, options)` e `onChange(fn)`. Catálogos pertencem ao seu módulo e não pedem permissão.
+Os rótulos que o módulo dá a botões, janelas e seções aparecem como foram dados: traduza antes.
+
+## Limites
+
+40 botões e entradas de menu por módulo nas áreas, e mais 40 em cada janela; 12 ferramentas por
+espaço de trabalho; 50 campos por formulário.
+
+| Desenho | Um módulo | Todos os módulos de uma página |
+| --- | --- | --- |
+| Camadas | 8 | 32 |
+| Objetos | 500, dos quais 256 imagens | 2.000 |
+| Animações em andamento | 64 | 256 |
+| Pontos de um polígono ou linha | 256 | |
+
+| Banco de dados | Um módulo em uma mesa |
+| --- | --- |
+| Coleções | 16, com 4 índices cada |
+| Registros | 10.000 por coleção, 32 KB cada, 16 MB ao todo |
+| Escritas | 10 por segundo |
+
+Acima disso, o comando falha com `limit` ou `invalid_data`.

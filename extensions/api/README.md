@@ -1,8 +1,6 @@
-# Browser API modules
+# Module sources
 
-Default folder for module sources written against the public extension
-interface in `api/` and the browser contracts in
-`gravewright/modules/contracts/`. Configured by `GRAVEWRIGHT_API_MODULES_ROOT`
+Default folder for the sources of the modules you write. Configured by `GRAVEWRIGHT_API_MODULES_ROOT`
 in `.env` and exposed to tooling as the Django setting of the same name.
 
 This folder holds authoring sources and build inputs only. The host installs
@@ -14,4 +12,4 @@ and installed through the marketplace.
 Folder contents are ignored by git, so third-party modules stay outside this
 repository's history. Keep each module in its own subdirectory.
 
-See `docs/en/modules.md` and `docs/en/api.md`.
+See `docs/en/module-api.md` and `docs/en/modules.md`.

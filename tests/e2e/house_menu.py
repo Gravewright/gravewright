@@ -34,7 +34,7 @@ def check_browser(base, seed, output, executable, db_snapshot):
     raw = BytesIO()
     with ZipFile(raw, 'w') as archive:
         archive.writestr('manifest.json', json.dumps(manifest))
-        archive.writestr('main.js', 'export default {start(){},register(){return []},stop(){}}')
+        archive.writestr('main.js', 'export default {setup(){}}')
     engine = host()
     engine.install_local(raw.getvalue(), expected_type='system')
     Campaign.objects.filter(pk=seed['campaign']).update(system=system_id)

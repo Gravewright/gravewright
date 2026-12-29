@@ -30,7 +30,7 @@ manifest={'id':'gravewright.translator','version':'0.1.0','name':'Translator cat
 archive_data=BytesIO()
 with ZipFile(archive_data,'w') as archive:
  archive.writestr('manifest.json',json.dumps(manifest))
- archive.writestr('main.js','export default {start(){},stop(){}};')
+ archive.writestr('main.js','export default {setup(){}};')
  for locale in manifest['locales']:
   archive.writestr('locales/'+locale+'.json',json.dumps(catalogs[locale]))
 host().install_local(archive_data.getvalue(),expected_type='module')

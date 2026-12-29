@@ -1,7 +1,7 @@
 import { FRONTEND_CONTRACT } from './frontend-contract.js';
 import { ModuleError } from './lifetime.js';
 
-const codes = new Set(['not_found', 'permission_denied', 'invalid_data', 'conflict', 'unavailable', 'cancelled', 'stale_context']);
+const codes = new Set(['not_found', 'permission_denied', 'invalid_data', 'conflict', 'unavailable', 'cancelled', 'stale_context', 'limit']);
 const meta = (name, fallback) => globalThis.document?.querySelector(`meta[name="${name}"]`)?.content || fallback;
 
 export function domainTiming(domain, method, options = {}) {
@@ -9,7 +9,7 @@ export function domainTiming(domain, method, options = {}) {
   return FRONTEND_CONTRACT.longRunning?.[domain]?.includes(method) ? { timeoutMs: null } : {};
 }
 
-/** Files keep their bytes, scoped cancellation, CSRF and optional mount lease. */
+/** Files keep their bytes, scoped cancellation and CSRF. */
 export function createFileCaller({ http, life, path, identity = {}, ensure }) {
   return (domain, method, payload = {}, options = {}) => life.wait(async signal => {
     const direction = FRONTEND_CONTRACT.binary?.[domain]?.[method];
@@ -24,8 +24,8 @@ export function createFileCaller({ http, life, path, identity = {}, ensure }) {
       life.check(); signal.throwIfAborted();
       const { file, ...data } = payload;
       const envelope = { domain, method, payload: data, requestId: options.requestId ?? crypto.randomUUID(),
-        ...(identity.moduleId ? { mountId: identity.mountId, moduleSetRevision: identity.moduleSetRevision } : {}),
-        ...(identity.sceneId && identity.moduleId ? { sceneId: identity.sceneId } : {}) };
+        ...(identity.moduleId ? { moduleSetRevision: identity.moduleSetRevision } : {}),
+      };
       const headers = { [csrf.header]: csrf.token };
       let body;
       if (direction === 'upload') {

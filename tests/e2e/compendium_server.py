@@ -47,9 +47,7 @@ def main():
         'GRAVEWRIGHT_MEDIA_ROOT': str(fixture / 'media'),
         'GRAVEWRIGHT_MODULES_ROOT': str(fixture / 'modules'),
         'GRAVEWRIGHT_CONTENT_ROOT': str(fixture / 'content'),
-        'GRAVEWRIGHT_SERVER_APPS': '', 'GRAVEWRIGHT_SERVER_APP_PATHS': '',
-        'GRAVEWRIGHT_API_MODULES_ROOT': '', 'GRAVEWRIGHT_DJANGO_MODULES_ROOT': '',
-        'GRAVEWRIGHT_DJANGO_REGISTRY': str(fixture / 'modules/server-apps.json'),
+        'GRAVEWRIGHT_API_MODULES_ROOT': '',
         'GRAVEWRIGHT_REDIS_URL': '', 'GRAVEWRIGHT_MARKETPLACE_URL': '',
         'GRAVEWRIGHT_MARKETPLACE_KEYS_FILE': '', 'GRAVEWRIGHT_RELEASES_REPOSITORY': '', 'GRAVEWRIGHT_PORT': str(port),
         'GRAVEWRIGHT_PUBLIC_ORIGIN': '', 'TRUSTED_PROXIES': '',
@@ -88,7 +86,7 @@ def main():
     buffer = io.BytesIO()
     with ZipFile(buffer, 'w') as archive:
         archive.writestr('manifest.json', json.dumps(language_manifest))
-        archive.writestr('main.js', 'export default {start(){},stop(){}};')
+        archive.writestr('main.js', 'export default {setup(){}};')
         for locale, messages in translations.items():
             archive.writestr(f'locales/{locale}.json', json.dumps(messages, ensure_ascii=False))
     host().install_local(buffer.getvalue(), expected_type='module')
@@ -102,7 +100,7 @@ def main():
         buffer = io.BytesIO()
         with ZipFile(buffer, 'w') as archive:
             archive.writestr('manifest.json', json.dumps(manifest))
-            archive.writestr('main.js', 'export default {start(){},stop(){}};')
+            archive.writestr('main.js', 'export default {setup(){}};')
         archives.append(buffer.getvalue())
     systems = {}
     for archive in archives:

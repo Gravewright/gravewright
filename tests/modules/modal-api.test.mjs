@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createUiApi, setModalHost } from '../../gravewright/modules/static/gravewright_modules/modal-api.js';
 import { Lifetime } from '../../gravewright/modules/static/gravewright_modules/lifetime.js';
-import { BrowserBridge } from '../../gravewright/modules/static/gravewright_modules/browser-bridge.js';
 
 class Element extends EventTarget {
   constructor(document, name) {
@@ -96,19 +95,4 @@ test('disposal during native mounting immediately removes the modal', async () =
   assert.deepEqual(f.calls[0].forced, [true]);
   assert.equal(life.cleanups.length, 0);
   await life.close();
-});
-
-test('BrowserBridge APIs obtain the host injected at browser initialization', async () => {
-  globalThis.window = new EventTarget();
-  setModalHost(undefined, undefined);
-  const life = new Lifetime(), bridge = new BrowserBridge('table'), register = () => {};
-  const api = bridge.api({ moduleId: 'example.system', tableId: 'table', mountId: 'mount' }, life, { register });
-  assert.equal(api.ui.register, register);
-  assert.throws(() => api.ui.openModal(null), { code: 'unavailable' });
-  const f = fixture();
-  setModalHost(f.host.mountModal, f.document);
-  assert.equal(api.ui.openModal(f.element('section')), f.calls[0].element);
-  await life.close();
-  assert.deepEqual(f.calls[0].forced, [true]);
-  setModalHost(undefined, undefined);
 });

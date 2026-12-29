@@ -28,13 +28,12 @@ alterar a lógica atual dos serviços.
 | [`config/settings.py`](../../config/settings.py) | Apps, SQLite, sessões, templates, mídia e configuração de Channels. |
 | [`config/db_sqlite3/base.py`](../../config/db_sqlite3/base.py) | Backend SQLite do Django com diagnóstico do lock de escrita: transações que seguram ou esperam o lock, e comandos lentos fora de transação, são registrados com a operação e o local no código (`GRAVEWRIGHT_DATABASE_SLOW_MS`). |
 | [`config/server_log.py`](../../config/server_log.py) | Log com data e hora de avisos e erros do processo do servidor supervisionado pelo Runner (`data/logs/server.log`). |
-| [`config/marketplace_apps.py`](../../config/marketplace_apps.py), [`gravewright/modules/server_apps.py`](../../gravewright/modules/server_apps.py) | Seleção verificada de apps Django, importação na inicialização e ativação autorizada pelo proprietário. |
-| [`scripts/update_supervisor.py`](../../scripts/update_supervisor.py) | Atualização do core e ativação Django, ambientes isolados, backup, migrações, reinício e rollback. |
+| [`scripts/update_supervisor.py`](../../scripts/update_supervisor.py) | Atualização do core, ambientes isolados, backup, migrações, reinício e rollback. |
 | [`config/asgi.py`](../../config/asgi.py), [`config/wsgi.py`](../../config/wsgi.py) | Entradas do servidor; ASGI inclui WebSocket da mesa. |
 | [`config/proxy.py`](../../config/proxy.py) | Restaura esquemas HTTP/WebSocket a partir de um único cabeçalho forwarded-proto válido enviado por um par conectado confiável. |
 | [`config/urls.py`](../../config/urls.py) | Reúne rotas HTTP dos apps. |
 | [`config/jinja2.py`](../../config/jinja2.py) | Ambiente de templates da interface Jinja2. |
-| [`api/`](../../api) | Importações Python públicas para extensões, reexportando entradas autorizadas dos domínios. |
+| [`api/`](../../api) | Funções dos serviços que as rotas da API de módulos chamam. Interno; módulos não o importam. |
 | [`scripts/generate_frontend_api.py`](../../scripts/generate_frontend_api.py) | Regenera o registro de métodos do navegador a partir do contrato de transporte. |
 
 ## Domínios da aplicação
@@ -129,14 +128,14 @@ Os caminhos internos abaixo são relativos a `gravewright/`.
 | Alteração | Responsável provável | Revisar em conjunto |
 | --- | --- | --- |
 | Permissão de campanha/recurso | Serviço do domínio, frequentemente `journals.services.member` ou `maps.services.scene` | Entrega HTTP de arquivos, projeções dos sockets, streamers e repetições de comandos. |
-| Novo comando de recurso | `services.py` correspondente e contrato de transporte | Validação, identidade da requisição, revisões, despacho, API Python e geração do wrapper do navegador. |
+| Novo comando de recurso | `services.py` correspondente e contrato de transporte | Validação, identidade da requisição, revisões, despacho, `api/` e geração do registro do navegador. |
 | Novo campo/modelo | `models.py` correspondente e uma nova migration | Projeções, padrões, grafo de importação/exportação e dados de teste. |
 | Novo objeto de cena | `maps/objects.py` ou auxiliar especializado | Filtro por destinatário, revisão, interação com tokens/visão/áudio e renderizador. |
 | Notação de dados | `dice/grammar/` | Limites do compilador, fatos do runtime, compatibilidade de resultados persistidos e testes determinísticos. |
 | Novo formato de upload | View e inspetor do formato | Propriedade do arquivo, download autenticado, limpeza em falhas e extensões permitidas nos arquivos portáteis. |
 | Interface compartilhada da mesa | `table/jinja2/`, `table/static/`, `table/dock.json` | Estado do navegador, contrato da API e capacidades correspondentes no servidor. |
 | Configuração do servidor | `config/engine.py` ou `administration/preferences.py` | Validação de ambiente, exposição na interface, documentação e ativação dos recursos. |
-| Comportamento de extensão/pacote | `modules/` e `api/` | Contratos de manifests instalados, importações públicas, aviso de licença e geração do transporte. |
+| Comportamento de extensão/pacote | `modules/` | Schema do manifesto, contrato da [API de módulos](module-api.md), documentação dela e geração do registro. |
 
 ## Convenções de leitura e documentação
 

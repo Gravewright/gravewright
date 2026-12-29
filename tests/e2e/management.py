@@ -12,7 +12,9 @@ key=Ed25519PrivateKey.generate()
 keys={'test':base64.b64encode(key.public_key().public_bytes_raw()).decode()}
 Path(os.environ['GRAVEWRIGHT_MARKETPLACE_KEYS_FILE']).write_text(json.dumps(keys))
 manifest={'id':'example.probe','name':'Runtime probe','description':'Browser integration test','version':'1.0.0','sdk':{'requires':'>=1.0.0 <2.0.0','tested':'1.0.0'},'entry':'main.js','author':'Test','license':'MIT'}
-code="""export default {async start(ctx){window.moduleStarts=(window.moduleStarts||0)+1;},register(reg){reg.register('actor.directory',async block=>{const p=document.createElement('p');p.dataset.moduleProbe='true';p.textContent='Signed module active';block.root.append(p);const value=await block.host.call('actor.list',{});p.dataset.actorCount=String(value.items.length);});reg.register('scene.overlay',block=>{const p=document.createElement('span');p.dataset.overlayProbe=block.context.sceneId;const at=block.viewport.sceneToViewport({x:70,y:70});p.textContent=at.x+','+at.y;block.root.append(p);});},stop(){window.moduleStops=(window.moduleStops||0)+1;}};"""
+code="""export default {setup(api){window.moduleStarts=(window.moduleStarts||0)+1;window.probeApi=api;api.onStop(()=>{window.moduleStops=(window.moduleStops||0)+1;});
+api.actors.addSection(async root=>{const p=document.createElement('p');p.dataset.moduleProbe='true';p.textContent='Signed module active';root.append(p);p.dataset.actorCount=String((await api.actors.list()).length);},{for:'everyone'});
+api.map.onOpen(map=>{const p=document.createElement('span');p.dataset.overlayProbe=map.scene.id;const at=api.map.toScreen({x:70,y:70});p.textContent=at.x+','+at.y;map.root.append(p);return ()=>p.remove();});}};"""
 out=BytesIO()
 with zipfile.ZipFile(out,'w') as z:z.writestr('manifest.json',json.dumps(manifest));z.writestr('main.js',code)
 raw=out.getvalue();record={'id':manifest['id'],'version':'1.0.0','sdk':manifest['sdk']['requires'],'download':'https://example.test/probe.zip','sha256':hashlib.sha256(raw).hexdigest(),'keyId':'test'}
@@ -24,7 +26,7 @@ ModulePackages(Path(settings.MEDIA_ROOT)/'modules',keys).install(record,raw)
 def check(gm, player, data, output):
     base = gm.url.split("/game/")[0]
     gm.get_by_role("button", name="Settings", exact=True).click()
-    gm.get_by_role("button", name="Extensions", exact=True).click()
+    gm.locator("[data-house-section=extensions]").click()
     expect(gm.get_by_text("Runtime probe", exact=True)).to_be_visible()
     gm.get_by_role("button", name="Activate", exact=True).click()
     gm.wait_for_function("window.moduleStarts===1")

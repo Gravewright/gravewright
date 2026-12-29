@@ -17,7 +17,7 @@ manifest={'id':'gravewright.translator','version':'0.1.0',
 archive_data=BytesIO()
 with ZipFile(archive_data,'w') as archive:
     archive.writestr('manifest.json',json.dumps(manifest))
-    archive.writestr('main.js','export default {start(){},stop(){}};')
+    archive.writestr('main.js','export default {setup(){}};')
     archive.writestr('locales/pt-BR.json',(settings.BASE_DIR/'tests/fixtures/locales/pt-BR.json').read_text(encoding='utf-8'))
 host().install_local(archive_data.getvalue(),expected_type='module')
 language_client=Client();language_client.force_login(owner)
@@ -31,8 +31,7 @@ assert activated.status_code==200,activated.content
 
 def environment(temp):
     return {'GRAVEWRIGHT_MODULES_ROOT': temp + '/modules',
-            'GRAVEWRIGHT_CONTENT_ROOT': temp + '/content',
-            'GRAVEWRIGHT_DJANGO_REGISTRY': temp + '/modules/server-apps.json'}
+            'GRAVEWRIGHT_CONTENT_ROOT': temp + '/content'}
 
 
 def check(gm, player, data, output):

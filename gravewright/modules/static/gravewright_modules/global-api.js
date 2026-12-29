@@ -158,8 +158,6 @@ export function createGlobalApi(http, life) {
     state: (id, options) => get(`/api/tables/${segment(id)}/modules`, options),
     /** configure(id, payload, options?): Save native modules/replacements/expectedRevision fields. */
     configure: (id, payload, options) => post(`/api/tables/${segment(id)}/modules`, payload, options),
-    /** activation(payload, options?): Set native {id, version, enabled} global package activation. */
-    activation: (payload, options) => post('/api/module-packages/activation', payload, options, true),
     /** update(payload, options?): Update the installed native {id, version} package. */
     update: (payload, options) => post('/api/module-packages/update', payload, options, true),
     /** removalPreview(payload, options?): Read affected tables for native {id, version}. */
@@ -170,8 +168,6 @@ export function createGlobalApi(http, life) {
     defaultMarketplace: options => get('/api/marketplace/default', options),
     /** configureDefaultMarketplace(options?): Explicitly install the native default marketplace configuration. */
     configureDefaultMarketplace: options => post('/api/marketplace/default', {}, options, true),
-    /** acknowledge(id, payload, options?): Acknowledge native {moduleSetRevision} for a campaign. */
-    acknowledge: (id, payload, options) => post(`/api/tables/${segment(id)}/modules/ack`, payload, options),
     /** localInstallationInfo(options?): Read the native local package directory and upload bound. */
     localInstallationInfo: options => get('/api/module-packages/install-local', options),
     /** installLocal(file, payload, options?): Upload a package ZIP as file with native {kind: 'module'|'system'}. */

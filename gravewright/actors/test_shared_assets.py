@@ -1,14 +1,14 @@
 """A shared PDF is the GM's until a sheet that the player may read is drawn with it."""
-from types import SimpleNamespace
 import uuid
 
 from django.core.files.base import ContentFile
-from django.test import Client, TestCase, override_settings
+from django.http import Http404
+from django.test import Client, RequestFactory, TestCase, override_settings
 
 from gravewright.actors import services
 from gravewright.actors.models import Asset
 from gravewright.maps.services import MapError
-from gravewright.modules.operations import invoke
+from gravewright.modules.domain_files import invoke
 from gravewright.modules.packages import ModuleFailure
 from gravewright.pdf_system.schema import normalize
 from gravewright.table import resource_links
@@ -40,9 +40,9 @@ class SharedAssetTests(TestCase):
         """What every listing tells, and what every address delivers."""
         client = Client()
         client.force_login(user)
-        request = SimpleNamespace(user=user)
+        request = RequestFactory().get('/files')
+        request.user = user
         listings = [{row['id'] for row in services.state(self.campaign.pk, user.pk)['templates']},
-                    {row['id'] for row in invoke(request, self.campaign.pk, None, 'asset.list', {})['items']},
                     {row['id'] for row in resource_links.catalog(
                         self.campaign.memberships.get(user=user), kinds=['actor-asset'])['resources']}]
         files, downloads = set(), set()
@@ -52,9 +52,9 @@ class SharedAssetTests(TestCase):
                 self.assertEqual(b''.join(response.streaming_content), b'%PDF-synthetic')
                 files.add(str(asset.pk))
             try:
-                invoke(request, self.campaign.pk, None, 'asset.download', {'id': str(asset.pk)}).file_to_stream.close()
+                invoke(request, self.campaign.pk, 'actors', 'downloadAsset', {'id': str(asset.pk)}).file_to_stream.close()
                 downloads.add(str(asset.pk))
-            except ModuleFailure:
+            except (Http404, ModuleFailure):
                 pass
         for other in (*listings, files, downloads):
             self.assertEqual(other, listings[0])

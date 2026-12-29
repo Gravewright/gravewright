@@ -111,7 +111,7 @@ def git_files(root, *, untracked=False):
 
 def extension_readme(name):
     parts = PurePosixPath(name).parts
-    return (len(parts) == 3 and parts[:2] in [('extensions', 'api'), ('extensions', 'django')]
+    return (len(parts) == 3 and parts[:2] == ('extensions', 'api')
             and parts[2].startswith('README') and parts[2].endswith('.md'))
 
 

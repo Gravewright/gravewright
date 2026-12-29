@@ -50,14 +50,13 @@ uv run --locked python manage.py test gravewright.table.tests.test_frontend_api 
 uv run --locked python manage.py test gravewright.dice --noinput
 ```
 
-As verificações de release para apps Django e atualizações gerenciadas incluem:
+As verificações de release das atualizações gerenciadas incluem:
 
 ```bash
-uv run --locked python tests/e2e/django_marketplace.py
 uv run --locked python tests/e2e/automatic_updates.py --runner
 ```
 
-Esses cenários usam dados isolados e verificam dependências, rotas Django,
+Esse cenário usa dados isolados e verifica dependências, pacotes instalados,
 recuperação de falhas de migração, preservação nas atualizações e rollback `.old`.
 
 ## JavaScript
@@ -87,6 +86,18 @@ Os testes de módulos cobrem uploads multipart de imagens de cartas na
 inicialização, duração de ativação, permissões nativas e operações canceladas.
 A suíte Django `gravewright.modules.test_card_assets` também verifica validação
 de imagens, reutilização de recursos, isolamento de mesas e limpeza após falha.
+`test_live` e `test_cards` cobrem quem recebe os dados ao vivo e os cartões, seus
+limites, imagens, conflitos e duração; `test_database` cobre as coleções: formato,
+leitores, consultas, páginas, conflitos e limites. `gravewright.administration.test_module_archives`
+cobre exportação, importação, cópias e snapshots delas.
+
+`tests/e2e/module_api.py` roda a [API de módulos](module-api.md) com um mestre, dois
+jogadores e um streamer na mesma mesa: falhas em `setup`, barra de ferramentas, chat,
+fichas, dados ao vivo por público e por visão, janelas e palco, mapa e tokens, desenhos por posição, zoom, arraste e névoa, registros
+e a tela do dono, painéis,
+modo clássico, tela de 390 px, reconexão e desativação. Os pacotes são sintéticos e só
+existem no banco descartável. Defina `MODULE_API_SECTIONS` para rodar alguns dos casos,
+e use `--output` e `--browser-executable` como nos outros cenários.
 
 ## Cenários no navegador
 
@@ -404,7 +415,7 @@ verificar retentativas `busy`, prazos de comando e a aplicação de deltas.
 câmera e presença não recarregam os mapas mentais, e
 `tests/modules/http-client.test.mjs` cobre o reaproveitamento do token CSRF e sua
 única renovação depois de uma recusa. `gravewright.modules.tests` verifica que
-chamadas de módulo só gravam o lease da montagem na segunda metade da validade.
+a leitura de valores guardados responde enquanto outra escrita ocupa o banco.
 
 As regressões de escala das projeções usam `gravewright.cards.tests`,
 `gravewright.combat.test_projection_cost`, `gravewright.tokens.test_preview` e
@@ -464,7 +475,7 @@ salvamentos pendentes e falha/nova tentativa com persistência real. Também ace
 | Map Builder | `map_builder.py`, `map_builder_studio.py`, `map_builder_expansion.py`, `map_builder_dungeons.py`, `map_builder_hexes.py`, `map_builder_bundled_assets.py`, `map_builder_object_spray.py`, `map_builder_module_packs.py`; Django `gravewright.maps.tests.test_builder_projects`, `test_dungeons`, `test_builder_hexes`, `test_builder_expansion`, `test_builder_update`, `test_builder_render_expansion`, `test_builder_door_art` e `gravewright.administration.test_builder_archives` |
 | Efeitos e renderização | `effects.py`, `effect_editor.py`, `effect_pixels.py`, `light_rendering.py` |
 | Diários e dados | `journals.py`, `journal_types.py`, `dice.py`, `dice_validation.py` |
-| SDK e módulos de mesa | `frontend_api.py`, `table_modules.py`, `management.py`, `marketplace.py`, `modal_flush.py` |
+| SDK e módulos de mesa | `module_api.py`, `frontend_api.py`, `table_modules.py`, `management.py`, `marketplace.py`, `modal_flush.py` |
 | Áudio e chat | `audio_lifecycle.py`, `chat_controls.py` |
 
 `tests/e2e/map_builder_bundled_assets.py` usa uma campanha descartável para

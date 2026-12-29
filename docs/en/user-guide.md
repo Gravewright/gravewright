@@ -164,7 +164,7 @@ tools in its sidebar.
 | Cards | Deck assets, drawing, hands and table card state |
 | Combat | Encounter turns, initiative and effects |
 | Compendiums | Reusable content packs, access controls and imports |
-| Modules | Optional browser extensions and replacement/overlay surfaces |
+| Modules | Optional browser extensions that add to or replace parts of the table |
 
 Use the [dice notation reference](../../gravewright/dice/grammar/notation/GRAMMAR.md) for supported expressions. Journal rich text is stored as structured documents; access to GM sections and handouts is filtered by the server. An export or screenshot may have a different audience from the live table, so select what you share deliberately.
 
@@ -194,6 +194,6 @@ Maps, music, PDFs and other uploads retain their own licenses and ownership. The
 - The host includes English. The official Translator package adds Portuguese (Brazil) and Spanish, and other packages can add more languages. English is the default when no preference is saved. Changing the interface language does not translate authored names, text or assets; installed systems provide their own translations.
 - The native PDF ruleset does not provide item types; the generic item backend should not be read as a complete native item editor/catalog.
 - The provided extension loader runs JavaScript in the main page. Install code you trust; signatures do not provide isolation.
-- Online marketplace discovery requires a catalog and trusted publisher keys. Managed hosts install core updates from Administration after the owner requests them. Django packages in Modules activate for the entire server and restart it automatically; browser modules remain table-specific.
+- Online marketplace discovery requires a catalog and trusted publisher keys. Managed hosts install core updates from Administration after the owner requests them. Each GM chooses the modules of their own table.
 
 For development or integrations, continue with the [API](api.md) and [module](modules.md) guides.

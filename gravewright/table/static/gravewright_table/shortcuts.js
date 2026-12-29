@@ -1,5 +1,6 @@
 import { createTranslator } from '/static/gravewright_modules/i18n.js';
-import { combination, validCombination, reserved, conflicts, displayCombination } from './shortcuts-model.js';
+import { readShortcuts } from '/static/gravewright_modules/table-hooks.js';
+import { combination, validCombination, reserved, conflicts, displayCombination, storedShortcut, suggestedKey } from './shortcuts-model.js';
 
 /** Per-profile keyboard mappings for the table's existing executable controls. */
 export function mountShortcuts(table) {
@@ -33,10 +34,10 @@ export function mountShortcuts(table) {
     function apply() {
         for (const entry of entries) {
             const value = bindings[entry.id] ?? entry.defaultKey;
-            entry.button.setAttribute('aria-keyshortcuts', value);
+            entry.button?.setAttribute('aria-keyshortcuts', value);
             if (entry.id === 'window:search') table.querySelector('[data-command-palette]')?.setAttribute('aria-keyshortcuts', value);
-            if (entry.button.dataset.menubarShortcut) entry.button.title = `${entry.label}${value ? ' · ' + displayCombination(value) : ''}`;
-            const tip = entry.button.querySelector('kbd');
+            if (entry.button?.dataset.menubarShortcut) entry.button.title = `${entry.label}${value ? ' · ' + displayCombination(value) : ''}`;
+            const tip = entry.button?.querySelector('kbd');
             if (tip) { tip.textContent = displayCombination(value); tip.hidden = !value; }
             const field = fields.get(entry.id);
             if (field) { field.value = value ? displayCombination(value) : t('Unassigned'); field.dataset.recording = 'false'; }
@@ -47,7 +48,7 @@ export function mountShortcuts(table) {
         try {
             const stored = JSON.parse(localStorage.getItem(storageKey));
             if (stored && typeof stored === 'object' && !Array.isArray(stored)) {
-                for (const [id, value] of Object.entries(stored)) if (/^(?:tool:[a-z-]+:[a-z-]+|window:[a-z-]+)$/.test(id)
+                for (const [id, value] of Object.entries(stored)) if (storedShortcut(id)
                     && (value === '' || validCombination(value) && !reserved(value))) bindings[id] = value;
             }
         } catch {}
@@ -59,13 +60,14 @@ export function mountShortcuts(table) {
         catch { error.textContent = t('Could not save the change.'); error.hidden = false; apply(); return false; }
     }
     const groups = new Map();
-    for (const entry of entries) {
-        if (!groups.has(entry.group)) {
+    function addRow(entry) {
+        const name = entry.run ? `module:${entry.group}` : entry.group;
+        if (!groups.has(name)) {
             const group = node('section', '', { class: 'shortcut-group' });
-            group.append(node('h3', t(entry.group))); list.append(group); groups.set(entry.group, group);
+            group.append(node('h3', entry.run ? entry.group : t(entry.group))); list.append(group); groups.set(name, group);
         }
         const row = node('div', '', { class: 'shortcut-row', 'data-shortcut-action': entry.id });
-        const fieldId = `shortcut-${entry.id.replaceAll(':', '-')}`;
+        const fieldId = `shortcut-${entry.id.replaceAll(/[:.]/g, '-')}`;
         const field = node('input', '', { id: fieldId, type: 'text', readonly: '', translate: 'no',
             'data-shortcut-record': entry.id });
         fields.set(entry.id, field);
@@ -76,9 +78,28 @@ export function mountShortcuts(table) {
         const clear = node('button', t('Unassign'), { type: 'button', 'data-shortcut-clear': entry.id,
             'aria-label': t('Unassign shortcut for {action}', { action: t(entry.label) }) });
         clear.addEventListener('click', () => save({ ...bindings, [entry.id]: '' }), { signal });
-        row.append(node('label', t(entry.label), { for: fieldId }), field, clear);
-        groups.get(entry.group).append(row);
+        row.append(node('label', entry.run ? entry.label : t(entry.label), { for: fieldId }), field, clear);
+        groups.get(name).append(row);
+        return row;
     }
+    for (const entry of entries) addRow(entry);
+    // Commands of the table's modules come and go with them. A key that is taken stays free to choose.
+    const added = new Map();
+    const stopModules = readShortcuts(commands => {
+        read();
+        for (const [command, { entry, row }] of added) if (!commands.includes(command)) {
+            added.delete(command); entries.splice(entries.indexOf(entry), 1); fields.delete(entry.id);
+            const group = row.parentElement; row.remove();
+            if (!group.querySelector('.shortcut-row')) { group.remove(); groups.delete(`module:${entry.group}`); }
+        }
+        for (const command of commands) if (!added.has(command)) {
+            let id = command.id;
+            for (let n = 2; entries.some(entry => entry.id === id); n++) id = `${command.id}-${n}`;
+            const entry = { id, group: command.group, label: command.label, defaultKey: suggestedKey(entries, command.key, bindings), run: command.run, available: command.available };
+            entries.push(entry); added.set(command, { entry, row: addRow(entry) });
+        }
+        read();
+    });
     panel.querySelector('[data-shortcut-reset]').addEventListener('click', () => save({}), { signal });
     read();
     window.addEventListener('storage', event => { if (event.key === storageKey || event.key === null) read(); }, { signal });
@@ -122,11 +143,11 @@ export function mountShortcuts(table) {
             return button.closest('[data-dock-overflow]')?.hidden
                 && visible(table.querySelector('[data-dock-menu-toggle]'));
         };
-        const entry = entries.find(item => available(item.button) && !item.button.disabled
-            && item.button.getAttribute('aria-disabled') !== 'true'
+        const entry = entries.find(item => (item.run ? item.available() : available(item.button) && !item.button.disabled
+            && item.button.getAttribute('aria-disabled') !== 'true')
             && (bindings[item.id] ?? item.defaultKey).split(' ').includes(value));
         if (!entry) return;
-        event.preventDefault(); event.stopImmediatePropagation(); entry.button.click();
+        event.preventDefault(); event.stopImmediatePropagation(); if (entry.run) entry.run(); else entry.button.click();
     }, { capture: true, signal });
-    return () => abort.abort();
+    return () => { stopModules(); abort.abort(); };
 }

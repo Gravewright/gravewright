@@ -169,7 +169,7 @@ essas ferramentas na barra lateral.
 | Cartas | Recursos de baralho, compra, mãos e estado das cartas na mesa |
 | Combate | Turnos de encontro, iniciativa e efeitos |
 | Compêndios | Pacotes reutilizáveis, controle de acesso e importações |
-| Módulos | Extensões do navegador e superfícies sobrepostas/substituídas |
+| Módulos | Extensões do navegador que completam ou substituem partes da mesa |
 
 Consulte a [referência de notação de dados](../../gravewright/dice/grammar/notation/GRAMMAR.pt-BR.md) para expressões aceitas. O texto rico dos diários é armazenado como documento estruturado; o servidor filtra acesso a seções do mestre e materiais compartilhados. Exportações e capturas podem ter público diferente da mesa ao vivo, então selecione o conteúdo que compartilha.
 
@@ -200,6 +200,6 @@ Mapas, músicas, PDFs e outros uploads mantêm suas próprias licenças e titula
 - O host inclui o inglês. O pacote oficial Translator acrescenta português do Brasil e espanhol, e outros pacotes podem acrescentar mais idiomas. Inglês é o padrão quando não há preferência salva. Mudar o idioma da interface não traduz nomes, textos ou assets criados pelo usuário; sistemas instalados fornecem suas próprias traduções.
 - O sistema PDF nativo não fornece tipos de itens; o backend genérico de itens não representa um editor/catálogo nativo completo.
 - O carregador de extensões executa JavaScript na página principal. Instale código confiável; assinaturas não fornecem isolamento.
-- O marketplace online exige catálogo e chaves confiáveis. Hosts gerenciados instalam atualizações pela Administração mediante solicitação do proprietário. Apps Django da biblioteca de módulos são ativados para todo o servidor e exigem reinício automático; módulos de navegador continuam vinculados às mesas.
+- O marketplace online exige catálogo e chaves confiáveis. Hosts gerenciados instalam atualizações pela Administração mediante solicitação do proprietário. Cada mestre escolhe os módulos da própria mesa.
 
 Para desenvolvimento ou integrações, continue nos guias de [API](api.md) e [módulos](modules.md).

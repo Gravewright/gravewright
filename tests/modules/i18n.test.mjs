@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTranslator } from '../../gravewright/modules/static/gravewright_modules/i18n.js';
-import { BrowserBridge } from '../../gravewright/modules/static/gravewright_modules/browser-bridge.js';
 import { Lifetime } from '../../gravewright/modules/static/gravewright_modules/lifetime.js';
 
 globalThis.window = new EventTarget();
@@ -9,20 +8,20 @@ const locale = id => { window.gravewrightLocale = {id, messages:{Save:'Salvar'}}
 
 test('module catalogs are shared across mounts, isolated from other modules and disposed with activation', async () => {
   locale('pt-BR');
-  const life = new Lifetime(), mount = new Lifetime(), bridge = new BrowserBridge('table');
-  const api = bridge.api({moduleId:'example.one'}, life);
-  const same = bridge.api({moduleId:'example.one'}, mount);
-  const other = bridge.api({moduleId:'example.two'}, mount);
-  api.i18n.register({en:{title:'English title',welcome:'Hello, {name}: {0}'},'pt-BR':{title:'Título',welcome:'Olá, {name}: {0}'}});
-  assert.equal(same.i18n.t('title'), 'Título');
-  assert.equal(same.i18n.t('welcome',{name:'$& <script>',0:7}), 'Olá, $& <script>: 7');
-  assert.equal(other.i18n.t('title'), 'title');
-  assert.equal(other.i18n.has('title'), false);
+  const life = new Lifetime(), mount = new Lifetime();
+  const api = createTranslator('example.one', life);
+  const same = createTranslator('example.one', mount);
+  const other = createTranslator('example.two', mount);
+  api.register({en:{title:'English title',welcome:'Hello, {name}: {0}'},'pt-BR':{title:'Título',welcome:'Olá, {name}: {0}'}});
+  assert.equal(same.t('title'), 'Título');
+  assert.equal(same.t('welcome',{name:'$& <script>',0:7}), 'Olá, $& <script>: 7');
+  assert.equal(other.t('title'), 'title');
+  assert.equal(other.has('title'), false);
   assert.equal(createTranslator().t('Save'), 'Salvar');
-  assert.equal(same.i18n.t('welcome'), 'Olá, {name}: {0}');
+  assert.equal(same.t('welcome'), 'Olá, {name}: {0}');
   await life.close();
-  assert.equal(same.i18n.t('title'), 'title');
-  assert.throws(() => api.i18n.t('title'), {code:'stale_context'});
+  assert.equal(same.t('title'), 'title');
+  assert.throws(() => api.t('title'), {code:'stale_context'});
   await mount.close();
 });
 

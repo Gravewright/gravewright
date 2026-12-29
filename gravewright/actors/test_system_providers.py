@@ -1,9 +1,9 @@
 """Host resources use registered capabilities, never a particular ruleset ID."""
 
+import json
 import uuid
 import re
 from tempfile import TemporaryDirectory
-from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -16,7 +16,7 @@ from gravewright.campaigns.catalog import get_ruleset, list_rulesets
 from gravewright.campaigns.models import Campaign, Membership
 from gravewright.maps.services import MapError
 from gravewright.modules.models import ModuleSet
-from gravewright.modules.operations import invoke
+from gravewright.modules.domain_files import invoke
 
 from . import services
 from .models import Actor, Asset
@@ -138,14 +138,12 @@ class SystemProviderTests(TestCase):
         file = SimpleUploadedFile('source.card', b'CARD:crew', content_type='application/x-test-card')
         request = RequestFactory().post('/upload', {'file': file})
         request.user = self.user
-        uploaded = invoke(request, self.campaign.pk, None, 'asset.upload', {}, upload=request.FILES['file'])
-        self.assertEqual(uploaded['contentType'], 'application/x-test-card')
+        uploaded = json.loads(invoke(request, self.campaign.pk, 'actors', 'uploadAsset', {}, request.FILES['file']).content)['value']
         actor = Actor.objects.create(campaign=self.campaign, name='Private actor', type='crew')
         Asset.objects.create(campaign=self.campaign, actor=actor, kind='portrait', name='Private', file='private.png')
-        request = SimpleNamespace(user=self.user)
-        listed = invoke(request, self.campaign.pk, None, 'asset.list', {})
-        self.assertEqual([row['id'] for row in listed['items']], [uploaded['id']])
-        response = invoke(request, self.campaign.pk, None, 'asset.download', {'id': uploaded['id']})
+        request = RequestFactory().get('/files')
+        request.user = self.user
+        response = invoke(request, self.campaign.pk, 'actors', 'downloadAsset', {'id': uploaded['id']})
         self.assertEqual(response['Content-Type'], 'application/x-test-card')
         self.assertEqual(b''.join(response.streaming_content), b'CARD:crew')
         # This response came directly from invoke(), outside Django's request

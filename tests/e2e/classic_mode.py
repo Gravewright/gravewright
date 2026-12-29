@@ -27,7 +27,7 @@ manifest = {'id':'example.classic-review','version':'0.1.0','name':'Synthetic Cl
 archive = BytesIO()
 with ZipFile(archive,'w') as package:
     package.writestr('manifest.json',json.dumps(manifest))
-    package.writestr('main.js','export default {start(){},stop(){}};')
+    package.writestr('main.js','export default {setup(){}};')
 host().install_local(archive.getvalue(), expected_type='system')
 campaign = Campaign.objects.get(pk=os.environ['CLASSIC_REVIEW_CAMPAIGN'])
 campaign.system = manifest['id']

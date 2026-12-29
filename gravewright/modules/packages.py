@@ -1,7 +1,6 @@
-"""Install browser and trusted Django packages with immutable release identities.
+"""Install browser packages with immutable release identities.
 
-Django packages are activated separately by the server supervisor.
-Browser packages cannot contain Python or native binaries. JavaScript later
+Packages cannot contain Python or native binaries. JavaScript later
 runs in the user's main browser page, without a sandbox; signing keys therefore
 identify trusted publishers, not permissions.
 See ``docs/en/modules.md`` (``docs/pt-BR/modules.md`` in Portuguese).
@@ -11,7 +10,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
-from functools import cached_property
+from functools import cached_property, wraps
 import io
 import json
 import re
@@ -29,8 +28,10 @@ from jsonschema import Draft202012Validator
 
 CONTRACTS = Path(__file__).with_name("contracts")
 # One number for the whole module API: the contract the browser API is generated from.
-SDK_VERSION = tuple(map(int, json.loads(
-    (CONTRACTS / "frontend.json").read_text(encoding="utf-8"))["version"].split(".")))
+CONTRACT = json.loads((CONTRACTS / "frontend.json").read_text(encoding="utf-8"))
+SDK_VERSION = tuple(map(int, CONTRACT["version"].split(".")))
+# Areas whose content a module may take over; the GM picks one when several do.
+REPLACEABLE = frozenset(area for area, commands in CONTRACT["modules"]["areas"].items() if "replace" in commands)
 MAX_ARCHIVE = 64 * 1024 * 1024
 MAX_EXPANDED = 256 * 1024 * 1024
 MAX_FILES = 4096
@@ -38,6 +39,7 @@ MAX_VALUE = 256 * 1024
 MAX_NAMESPACE = 4 * 1024 * 1024
 
 from django.db import transaction
+from django.http import JsonResponse
 
 from gravewright.accounts.services import AuthError
 
@@ -46,8 +48,13 @@ from .models import ModuleSet, ModuleValue, Package
 
 def package_type(manifest):
     if 'django' in manifest:
-        return 'django'
+        return 'django'  # Installed by an earlier host. It never runs and can only be removed.
     return 'system' if 'system' in manifest else 'module'
+
+
+def refuse_django(manifest):
+    if isinstance(manifest, dict) and 'django' in manifest:
+        raise ModuleFailure('django_module', 'Django modules are not accepted.')
 
 
 class ModuleFailure(AuthError):
@@ -62,12 +69,25 @@ class ModuleFailure(AuthError):
                 "newer_installed": 409,
                 "package_type_changed": 409,
                 "system_required": 409,
-                "managed_start_required": 409,
                 "update_in_progress": 409,
                 "stale_context": 409,
+                "limit": 429,
                 "unavailable": 503,
             }.get(code, 400),
         )
+
+
+def explained(view):
+    """Answer a module's request with what went wrong in words too, for who writes the module."""
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        try:
+            return view(request, *args, **kwargs)
+        except ModuleFailure as error:
+            if error.message == error.code:
+                raise
+            return JsonResponse({"error": error.code, "message": error.message}, status=error.status)
+    return wrapped
 
 
 class MarketplaceConfigurationError(ModuleFailure):
@@ -167,7 +187,7 @@ def release(version):
 def compendium_module(manifest) -> bool:
     """A browser module that supplies compendiums without registering a system."""
     return (isinstance(manifest, dict) and "content" in manifest
-            and not {"system", "django", "locales"} & set(manifest))
+            and not {"system", "locales"} & set(manifest))
 
 
 def safe_path(name: str) -> PurePosixPath:
@@ -185,9 +205,8 @@ def safe_path(name: str) -> PurePosixPath:
 
 
 class Contracts:
-    """Load the checked-in SDK registry and validate its JSON data boundaries."""
+    """Load the checked-in schemas and validate their JSON data boundaries."""
     def __init__(self):
-        self.registry = json.loads((CONTRACTS / "registry.json").read_text(encoding="utf-8"))
         self.validators = {}
         for path in (CONTRACTS / "schemas").glob("*.json"):
             schema = json.loads(path.read_text(encoding="utf-8"))
@@ -240,7 +259,7 @@ class ModulePackages:
                        or len(tag) > 64 or any(ord(c) < 32 for c in tag) for tag in tags)
                 or len({tag.casefold() for tag in tags}) != len(tags)):
             raise ModuleFailure("invalid_data", "Invalid package tags")
-        if record.get("type", "module") not in {"module", "system", "django"}:
+        if record.get("type", "module") not in {"module", "system"}:
             raise ModuleFailure("invalid_data", "Invalid package type")
         if not re.fullmatch("[a-f0-9]{64}", record["sha256"]):
             raise ModuleFailure("invalid_data")
@@ -312,12 +331,13 @@ class ModulePackages:
                 manifest = json.loads(package.read(info))
         except (zipfile.BadZipFile, KeyError, ValueError, OSError):
             raise ModuleFailure("invalid_data", "Invalid module archive") from None
+        refuse_django(manifest)
         self.contracts.validate("schemas/manifest.json", manifest)
         return manifest
 
     def install_local(self, archive: bytes, expected_type=None):
         """Install an owner-supplied ZIP without consulting a remote catalog."""
-        if expected_type not in {None, "module", "system", "django"}:
+        if expected_type not in {None, "module", "system"}:
             raise ModuleFailure("invalid_data")
         manifest = self.archive_manifest(archive)
         record = {
@@ -328,8 +348,7 @@ class ModulePackages:
             "sha256": hashlib.sha256(archive).hexdigest(),
             "type": package_type(manifest),
         }
-        if (expected_type is not None and record["type"] != expected_type
-                and not (expected_type == "module" and record["type"] == "django")):
+        if expected_type is not None and record["type"] != expected_type:
             raise ModuleFailure("invalid_data", "Package type does not match this library")
         if not compatible(record["sdk"]):
             raise ModuleFailure("unavailable", "Incompatible SDK")
@@ -342,7 +361,7 @@ class ModulePackages:
             self.verify(record)
             return
         if (set(record) != {"source", "id", "version", "sdk", "sha256", "type"}
-                or record["type"] not in {"module", "system", "django"}
+                or record["type"] not in {"module", "system"}
                 or any(not isinstance(record.get(field), str)
                        for field in ("id", "version", "sdk", "sha256"))
                 or not re.fullmatch("[a-f0-9]{64}", record["sha256"])
@@ -377,8 +396,7 @@ class ModulePackages:
                 if name.casefold() in names:
                     raise ModuleFailure("invalid_data", "Duplicate package path")
                 names.add(name.casefold())
-                python_source = record.get("type") == "django" and Path(name).suffix == ".py"
-                if not entry.is_dir() and not python_source and Path(name).suffix.lower() not in {
+                if not entry.is_dir() and Path(name).suffix.lower() not in {
                     ".js",
                     ".mjs",
                     ".css",
@@ -410,6 +428,8 @@ class ModulePackages:
             from gravewright.campaigns.variants import validate_manifest
             try:
                 validate_manifest(manifest)
+                from .database import validate_manifest as validate_database
+                validate_database(manifest)
             except (ValueError, KeyError, TypeError):
                 raise ModuleFailure("invalid_data") from None
             locale_catalogs = {}
@@ -476,13 +496,7 @@ class ModulePackages:
                 )
             if "type" in record and record["type"] != package_type(manifest):
                 raise ModuleFailure("invalid_data", "Package type does not match signed record")
-            if "django" in manifest:
-                if record.get("type") != "django":
-                    raise ModuleFailure("invalid_data", "Django packages require an explicit signed type")
-                for app in manifest["django"]["apps"]:
-                    if app.split(".")[0] + "/__init__.py" not in package.namelist():
-                        raise ModuleFailure("invalid_data", "Missing Django app package")
-            elif "entry" in manifest or not (compendium_module(manifest) or "mapBuilder" in manifest):
+            if "entry" in manifest or not (compendium_module(manifest) or "mapBuilder" in manifest):
                 entry = str(safe_path(manifest["entry"]))
                 if Path(entry).suffix not in (".js", ".mjs") or entry not in package.namelist():
                     raise ModuleFailure("invalid_data", "Missing JavaScript entry")
@@ -624,6 +638,12 @@ class ModulePackages:
                 # Declarative compendium/image modules may have no browser code, and a language package
                 # only translates the table; both stay in the selection without mounting.
                 language = bool(installed.locale_catalogs)
+                requires = installed.manifest["sdk"]["requires"]
+                if not compatible(requires):
+                    # Written for another module API: listed for the GM, never started.
+                    descriptors.append({"id": module_id, "version": version, "incompatible": requires,
+                                        **({"language": True} if language else {})})
+                    continue
                 descriptors.append(
                     {
                         "id": module_id,
@@ -638,7 +658,8 @@ class ModulePackages:
             "tableId": str(table_id),
             "moduleSetRevision": revision,
             "modules": descriptors,
-            "replacements": replacements,
+            # Choices saved for areas an earlier module API had are left out.
+            "replacements": {area: chosen for area, chosen in replacements.items() if area in REPLACEABLE},
         }
 
     @transaction.atomic
@@ -651,11 +672,7 @@ class ModulePackages:
             or not all(
                 isinstance(k, str) and isinstance(v, str) for k, v in modules.items()
             )
-            or any(
-                k not in self.contracts.registry["domains"] or v not in modules
-                or "replace" not in self.contracts.registry["domains"][k]["modes"]
-                for k, v in replacements.items()
-            )
+            or any(k not in REPLACEABLE or v not in modules for k, v in replacements.items())
         ):
             raise ModuleFailure("invalid_data")
         from gravewright.campaigns.models import Campaign
@@ -671,7 +688,13 @@ class ModulePackages:
             if not installed:
                 raise ModuleFailure("not_found")
             if "django" in installed.manifest:
-                raise ModuleFailure("invalid_data", "Django apps are activated for the installation.")
+                raise ModuleFailure("django_module", "Django modules are not accepted.")
+            if not compatible(installed.manifest["sdk"]["requires"]):
+                # One selected before the module API changed stays, so the GM can turn it off
+                # or change something else; it does not start (see state).
+                if row.modules.get(module_id) != version:
+                    raise ModuleFailure("unavailable", "Incompatible SDK")
+                continue
             self.verify_installed(installed)
             # Already selected releases stay selectable, so an unrelated change
             # never fails because their required system later changed; reads

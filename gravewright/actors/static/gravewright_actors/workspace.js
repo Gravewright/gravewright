@@ -48,7 +48,7 @@ export function context(event, items, label = "Directory actions") {
     b.setAttribute("role", "menuitem");
     b.disabled = !!item.disabled;
     if (item.danger) b.className = "is-danger";
-    b.append(icon(item.icon), document.createTextNode(item.label));
+    b.append(typeof item.icon === "string" ? icon(item.icon) : item.icon || "", document.createTextNode(item.label));
     b.onclick = async (e) => {
       e.stopPropagation();
       el.remove();

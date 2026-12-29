@@ -37,7 +37,6 @@
         {% if table_system.version %}<div><dt>{{ tr('Version') }}</dt><dd translate="no" data-table-system-version>{{ table_system.version }}</dd></div>{% endif %}
         <div><dt>{{ tr('Status') }}</dt><dd>{{ tr('Available') if table_system.available else tr('Unavailable') }}</dd></div>
       </dl>
-      <div data-system-customization hidden></div>
     </section>
     <section id="house-extensions" role="tabpanel" aria-labelledby="house-tab-extensions" class="house-menu__extensions" data-show="$_houseSection==='extensions'" style="display:none">
       <section data-table-modules data-package-manage="{{ 'true' if request.user.role=='owner' else 'false' }}" data-manage="{{ 'true' if owner else 'false' }}"></section>

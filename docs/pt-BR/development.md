@@ -45,7 +45,7 @@ O registro do navegador é gerado de `gravewright/modules/contracts/frontend.jso
 uv run --locked python scripts/generate_frontend_api.py
 ```
 
-Inclua no mesmo commit o contrato-fonte e `gravewright/modules/static/gravewright_modules/frontend-contract.js`. O restante do contrato do SDK usa [contracts/registry.json](../../gravewright/modules/contracts/registry.json), [contracts/api.json](../../gravewright/modules/contracts/api.json) e os arquivos de [contracts/schemas/](../../gravewright/modules/contracts/schemas/), inclusive `manifest.json`. Veja [módulos](modules.md) e [frontend](frontend.md) antes de alterá-los.
+Inclua no mesmo commit o contrato-fonte e `gravewright/modules/static/gravewright_modules/frontend-contract.js`. O bloco `modules` declara as áreas, os comandos e os limites da [API de módulos](module-api.md); [contracts/schemas/manifest.json](../../gravewright/modules/contracts/schemas/manifest.json) descreve o manifesto de um pacote. Veja [módulos](modules.md) e [frontend](frontend.md) antes de alterá-los.
 
 O frontend usa módulos JavaScript nativos. Deixe explícita a limpeza de listeners, timers, objetos de renderização e tarefas assíncronas. Alguns bundles de terceiros têm metadados próprios de build; reconstruí-los é separado de iniciar o Django. Preserve avisos de licença e atualize os [avisos de terceiros](../../THIRD_PARTY_NOTICES.pt-BR.md) ao trocar um bundle.
 
@@ -79,7 +79,9 @@ A API do navegador o informa em `api.version`, e a instalação de pacotes compa
 `sdk.requires` de cada manifesto com ele. Quando uma API usada por módulos é
 removida ou deixa de funcionar como documentada, muda o primeiro número (`1.x`
 para `2.0.0`), e pacotes que declaram `<2.0.0` param. Um acréscimo aumenta o
-segundo número. Regenere o registro do frontend ao alterar o contrato-fonte e revise o diff gerado:
+segundo número. `replaces` traz o último número de uma API que foi refeita e recomeçou a
+numeração, como a 1.0.0 fez com a 1.4.0; a release então lista a quebra sem um novo primeiro
+número. Regenere o registro do frontend ao alterar o contrato-fonte e revise o diff gerado:
 
 ```bash
 uv run --locked python scripts/generate_frontend_api.py

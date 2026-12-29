@@ -7,7 +7,6 @@ See docs/en/configuration.md and docs/en/deployment.md for server configuration.
 """
 
 import os
-import sys
 from pathlib import Path
 
 from config.environment import env_bool, env_path, load_environment
@@ -82,37 +81,11 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
 ]
 
-# Trusted Python extensions are explicitly installed by the host operator.
-# Marketplace Django apps are added below from the supervisor's registry.
-GRAVEWRIGHT_SERVER_APP_PATHS = tuple(dict.fromkeys(
-    value.strip() for value in os.environ.get('GRAVEWRIGHT_SERVER_APP_PATHS', '').split(os.pathsep)
-    if value.strip()
-))
-for value in GRAVEWRIGHT_SERVER_APP_PATHS:
-    app_path = Path(value).expanduser()
-    app_path = (app_path if app_path.is_absolute() else BASE_DIR / app_path).resolve()
-    if not app_path.is_dir():
-        raise ValueError(f'GRAVEWRIGHT_SERVER_APP_PATHS directory does not exist: {app_path}')
-    if str(app_path) not in sys.path:
-        sys.path.append(str(app_path))
-# Default in-checkout extension folders. The API folder keeps browser module
-# sources; the Django folder is importable, so a trusted app dropped there only
-# needs its package name in GRAVEWRIGHT_SERVER_APPS. Explicitly configured
-# GRAVEWRIGHT_SERVER_APP_PATHS entries keep precedence over this default folder.
+# Sources of browser modules, for who writes one here. Nothing in it is loaded.
 GRAVEWRIGHT_API_MODULES_ROOT = env_path('GRAVEWRIGHT_API_MODULES_ROOT', 'extensions/api').resolve()
-GRAVEWRIGHT_DJANGO_MODULES_ROOT = env_path('GRAVEWRIGHT_DJANGO_MODULES_ROOT', 'extensions/django').resolve()
-for _name, _root in (('GRAVEWRIGHT_API_MODULES_ROOT', GRAVEWRIGHT_API_MODULES_ROOT),
-                     ('GRAVEWRIGHT_DJANGO_MODULES_ROOT', GRAVEWRIGHT_DJANGO_MODULES_ROOT)):
-    # A deployment may delete the shipped folders; a configured one must exist.
-    if not _root.is_dir() and os.environ.get(_name, '').strip():
-        raise ValueError(f'{_name} directory does not exist: {_root}')
-if GRAVEWRIGHT_DJANGO_MODULES_ROOT.is_dir() and str(GRAVEWRIGHT_DJANGO_MODULES_ROOT) not in sys.path:
-    sys.path.append(str(GRAVEWRIGHT_DJANGO_MODULES_ROOT))
-GRAVEWRIGHT_SERVER_APPS = tuple(dict.fromkeys(
-    name.strip() for name in os.environ.get('GRAVEWRIGHT_SERVER_APPS', '').split(',')
-    if name.strip()
-))
-INSTALLED_APPS += [name for name in GRAVEWRIGHT_SERVER_APPS if name not in INSTALLED_APPS]
+# A deployment may delete the shipped folder; a configured one must exist.
+if not GRAVEWRIGHT_API_MODULES_ROOT.is_dir() and os.environ.get('GRAVEWRIGHT_API_MODULES_ROOT', '').strip():
+    raise ValueError(f'GRAVEWRIGHT_API_MODULES_ROOT directory does not exist: {GRAVEWRIGHT_API_MODULES_ROOT}')
 
 MIDDLEWARE = [
     'gravewright.administration.network.AllowedAddressMiddleware',
@@ -254,10 +227,6 @@ GRAVEWRIGHT_MODULES_ROOT = (
     if os.environ.get('GRAVEWRIGHT_MODULES_ROOT', '').strip() else None
 )
 
-from config.marketplace_apps import load_apps as _load_marketplace_apps
-_marketplace_directory = GRAVEWRIGHT_MODULES_ROOT or Path(MEDIA_ROOT) / 'modules'
-GRAVEWRIGHT_SERVER_APPS += tuple(_load_marketplace_apps(_marketplace_directory))
-INSTALLED_APPS += [name for name in GRAVEWRIGHT_SERVER_APPS if name not in INSTALLED_APPS]
 GRAVEWRIGHT_CONTENT_ROOT = env_path('GRAVEWRIGHT_CONTENT_ROOT', 'data/vtt/compendiums')
 DATA_UPLOAD_MAX_MEMORY_SIZE = 8 * 1024 * 1024
 GRAVEWRIGHT_MAP_MAX_PIXELS = int(os.environ.get('GRAVEWRIGHT_MAP_MAX_PIXELS', '64000000'))

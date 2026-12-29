@@ -27,7 +27,7 @@ export function currentReleases(rows) {
 
 /**
  * Describe what a package provides, independently of signed catalog
- * categories: trusted server code, compendiums and the system a
+ * categories: a Django module of an earlier host, compendiums and the system a
  * compendium module requires (named after the installed system when known).
  */
 export function packageBadges(pkg, installed = []) {

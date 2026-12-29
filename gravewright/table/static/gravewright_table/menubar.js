@@ -7,9 +7,14 @@ export function mountMenubar(table) {
     const abort = new AbortController(), { signal } = abort;
     const more = bar.querySelector('[data-menubar-more]'), menu = bar.querySelector('[data-menubar-menu]');
     const audio = bar.querySelector('[data-menubar-audio-toggle]'), popover = bar.querySelector('[data-menubar-audio-popover]');
-    const layers = [...bar.querySelectorAll('[data-menubar-shortcut^="layer-"]')];
-    const actions = [...bar.querySelectorAll('[data-menubar-overflow-action]')];
-    const sources = [...layers, ...actions];
+    // Modules add and remove layer buttons while the table is open.
+    let layers, actions, sources;
+    function readButtons() {
+        layers = [...bar.querySelectorAll('[data-menubar-shortcut^="layer-"]')];
+        actions = [...bar.querySelectorAll('[data-menubar-overflow-action]')];
+        sources = [...layers, ...actions];
+    }
+    readButtons();
     const logo = bar.querySelector('.game-menubar__logo'), house = table.querySelector('.house-menu');
     bar.querySelector('.game-menubar__settings').addEventListener('click', () => logo.click(), { signal });
     // Both entry points use the existing House modal and share its keyboard focus.
@@ -71,6 +76,7 @@ export function mountMenubar(table) {
     function layout() {
         frame = 0;
         if (disposed) return;
+        readButtons();
         sources.forEach(button => button.removeAttribute('data-menubar-overflowed'));
         more.hidden = true;
         const active = layers.find(button => button.getAttribute('aria-pressed') === 'true') || layers[0];
@@ -97,7 +103,7 @@ export function mountMenubar(table) {
                 button.setAttribute('role', layers.includes(original) ? 'menuitemradio' : 'menuitem');
                 if (layers.includes(original)) button.setAttribute('aria-checked', original.getAttribute('aria-pressed') || 'false');
                 button.disabled = original.disabled || original.getAttribute('aria-disabled') === 'true';
-                const icon = original.querySelector('svg')?.cloneNode(true);
+                const icon = original.querySelector('svg,.rpg-icon')?.cloneNode(true);
                 if (icon) button.append(icon);
                 const label = document.createElement('span'); label.textContent = original.getAttribute('aria-label') || original.textContent;
                 button.append(label); button.setAttribute('aria-label', label.textContent);
@@ -151,7 +157,8 @@ export function mountMenubar(table) {
     }, { signal });
     const observer = new MutationObserver(records => {
         if (records.some(record => sources.some(button => button === record.target || button.contains(record.target))
-            || (record.target.nodeType === 1 ? record.target : record.target.parentElement)?.closest('.game-menubar__brand,.game-menubar__roster'))) schedule();
+            || (record.target.nodeType === 1 ? record.target : record.target.parentElement)?.closest('.game-menubar__brand,.game-menubar__roster')
+            || record.type === 'childList' && record.target.matches('.game-menubar__layers'))) schedule();
     });
     observer.observe(bar, { subtree:true, childList:true, characterData:true, attributes:true,
         attributeFilter:['aria-pressed','aria-label','aria-keyshortcuts','aria-disabled','hidden','disabled','title'] });

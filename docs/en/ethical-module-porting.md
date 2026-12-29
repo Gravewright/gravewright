@@ -86,10 +86,10 @@ After identifying what is authorized, describe each feature in terms of what it 
 
 | Feature | Gravewright domain | How to interpret the mapping |
 | --- | --- | --- |
-| Characters, creatures and sheet data | `actors` | The character is a native actor. The sheet's specific presentation corresponds to the `actor.sheet` surface. |
-| Character representation on the map, position, vision and conditions | `tokens` | Distinguish actor data from the data of its representation in a scene. The corresponding sheet surface is `token.sheet`. |
+| Characters, creatures and sheet data | `actors` | The character is a native actor. The sheet's specific presentation is `api.sheet.replace`. |
+| Character representation on the map, position, vision and conditions | `tokens` | Distinguish actor data from the data of its representation in a scene. Its sheet is the same `api.sheet`, with `sheet.kind` of `token`. |
 | Inventory, equipment, powers, ancestries, hindrances and addable abilities | `items` + `actors` | Model components as items; the sheet retains the character-owned association or copy data, according to the rule. Drag and drop connects the item library to the sheet. |
-| Editing an item's specific data | `items` | Use the native item as the document and `item.sheet` as the presentation surface. |
+| Editing an item's specific data | `items` | Use the native item as the document and `api.sheet` for its presentation. |
 | Maps and scene objects | `maps` | Relate resources to maps and scene operations available in the contract. |
 | Notes, documents, adventures and shared information | `journals` | Map the document and its access, including GM-only content. |
 | Participants, initiative, rounds and turns | `combat` | The domain controls combat state; the specific rule determines how to calculate values. |
@@ -97,7 +97,7 @@ After identifying what is authorized, describe each feature in terms of what it 
 | Tracks, playlists and positional sounds | `audio` | Map playback behavior; authorization to distribute audio remains independent. |
 | Reusable document libraries | `compendiums` | Map the collection and its documents, including the rights and permissions of each piece of content. |
 
-Domains handle data and operations. Surfaces such as `actor.sheet` and `item.sheet` handle presentation. A custom sheet does not imply creating another character directory; custom item types do not imply creating another global inventory. Use the corresponding native structure.
+Domains handle data and operations. `api.sheet` handles presentation. A custom sheet does not imply creating another character directory; custom item types do not imply creating another global inventory. Use the corresponding native structure.
 
 For each feature, record:
 
@@ -107,9 +107,9 @@ For each feature, record:
 | Material involved | Calculation logic, equipment data, description and icon. |
 | Identified rights | License and authorization for each part, including exclusions. |
 | Domains | `items` for equipment; `actors` for character data. |
-| Presentation | `item.sheet` for editing; `actor.sheet` for displaying equipment on the sheet. |
+| Presentation | `api.sheet` of the item for editing; of the actor for displaying equipment on the sheet. |
 | Port boundary | Implement the authorized behavior and exclude any description or icon without permission. |
 
 A feature may involve several domains. A card that changes initiative combines `cards` and `combat`; a power applied to a creature may involve `items`, `actors` and `tokens`. If the contract has no corresponding operation, record the gap rather than assuming every behavior of the source is already supported.
 
-Available domains and operations are listed in the [API documentation](api.md); surfaces are described in the [module documentation](modules.md). This mapping must preserve native access permissions and distinguish shared data from data belonging to each character or scene.
+Available domains and operations are listed in the [API documentation](api.md); the parts of the table are described in the [module API](module-api.md). This mapping must preserve native access permissions and distinguish shared data from data belonging to each character or scene.

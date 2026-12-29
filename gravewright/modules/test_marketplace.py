@@ -36,11 +36,6 @@ class MarketplaceTests(TestCase):
         )
         override.enable()
         self.addCleanup(override.disable)
-        environment = patch.dict(os.environ, {
-            'GRAVEWRIGHT_DJANGO_REGISTRY': str(self.directory / 'modules' / 'server-apps.json'),
-        })
-        environment.start()
-        self.addCleanup(environment.stop)
         self.user = User.objects.create_user(
             email="owner@marketplace.test", name="Owner", role="owner"
         )
@@ -200,6 +195,24 @@ class MarketplaceTests(TestCase):
         self.assertEqual(response.json(), [active])
         self.assertTrue(self.client.get("/api/module-packages").json()[0]["revoked"])
 
+    def test_django_modules_are_refused_signed_or_local(self):
+        manifest = {"id": "publisher.server", "version": "1.0.0", "name": "Server module", "description": "",
+                    "author": "Publisher", "license": "MIT", "sdk": {"requires": ">=1.0.0 <2.0.0", "tested": "1.0.0"},
+                    "django": {"apps": ["review_app"]}}
+        output = io.BytesIO()
+        with zipfile.ZipFile(output, "w") as archive:
+            archive.writestr("manifest.json", json.dumps(manifest))
+            archive.writestr("review_app/apps.py", "raise RuntimeError('This must never run')")
+        raw = output.getvalue()
+        record, _ = self.release(id="publisher.server", type="django", sha256=hashlib.sha256(raw).hexdigest())
+        with self.assertRaises(ModuleFailure):
+            host().install(record, raw)
+        response = self.client.post("/api/module-packages/install-local", {
+            "kind": "module", "file": SimpleUploadedFile("module.zip", raw, "application/zip")})
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(response.json(), {"error": "django_module"})
+        self.assertFalse(Package.objects.exists())
+
     def test_latest_catalog_selects_numeric_versions_for_each_package(self):
         older, _ = self.release(version="1.9.0")
         system_older, _ = self.release(id="publisher.system", version="0.9.0", type="system")
@@ -212,10 +225,12 @@ class MarketplaceTests(TestCase):
         with patch("gravewright.modules.views.download", return_value=json.dumps(records).encode()):
             response = self.client.get("/api/marketplace?latest=1")
             self.assertEqual(response.status_code, 200, response.content)
-            self.assertEqual(response.json(), [newest, system_newest, server_newest])
+            self.assertEqual(response.json(), [newest, system_newest])
             # The existing SDK catalog retains every eligible exact release.
-            self.assertEqual(self.client.get("/api/marketplace").json(), records)
-            self.assertEqual(self.client.get("/api/marketplace?latest=0").json(), records)
+            # Django modules of an older catalog are left out without spoiling the rest of it.
+            accepted = [older, system_older, newest, oldest, system_newest]
+            self.assertEqual(self.client.get("/api/marketplace").json(), accepted)
+            self.assertEqual(self.client.get("/api/marketplace?latest=0").json(), accepted)
 
     def test_latest_catalog_falls_back_from_revoked_and_incompatible_releases(self):
         older, _ = self.release(version="1.9.0")

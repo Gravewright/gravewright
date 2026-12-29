@@ -104,8 +104,6 @@ def serve(fixture, port):
     for kind in ('system', 'module'):
         for suffix, name, tags, install in samples:
             records.append(package(f'example.tags-{kind}-{suffix}', name, kind, tags, install=install))
-    server = dict(records[-2], id='example.tags-server', name='Synthetic Django package', type='django', tags=['Automation'])
-    records.append(server)
     seed = {'records': records, 'installed': installed,
             'session': {'name': settings.SESSION_COOKIE_NAME, 'value': client.session.session_key}}
     (fixture / 'seed.json').write_text(json.dumps(seed, ensure_ascii=False), encoding='utf-8')
@@ -186,7 +184,6 @@ def check_browser(base, seed, output, executable):
                     expect(card.locator('h3')).to_have_text(row['name'])
                     expect(card.locator('[data-card-description]')).to_have_text(row['description'])
                     expected_tags = [label(tag, locale) for tag in row['tags']]
-                    if row['type'] == 'django': expected_tags.insert(0, label('Django · Server', locale))
                     assert card.locator('[data-tags] span').all_text_contents() == expected_tags
                 category = catalog.locator('[data-category]').evaluate_all('els=>els.map(el=>({raw:el.dataset.category,label:el.firstElementChild.textContent,count:el.lastElementChild.textContent}))')
                 for tag, count in expected_counts.items():

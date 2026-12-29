@@ -10,6 +10,8 @@ urlpatterns = [
     path("api/admin/status", views.status),
     path("api/admin/diagnostics", views.diagnostics),
     path("api/admin/updates/<str:action>", views.updates),
+    path("api/admin/module-data", views.module_data),
+    path("api/admin/module-data/remove", views.remove_module_data),
     path("api/admin/campaigns/import", views.import_campaign),
     path("api/admin/campaigns/<uuid:campaign_id>/clone/<str:action>", views.clone),
     path("api/containers/<uuid:campaign_id>/export", views.export_campaign),

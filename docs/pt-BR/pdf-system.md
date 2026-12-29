@@ -1,6 +1,6 @@
 # Gravewright PDF System
 
-[Documentação](../README.pt-BR.md) · [English](../en/pdf-system.md) · [Gestão de campanha](campaign-management.md) · [Referência da API](api.md)
+[Documentação](../README.pt-BR.md) · [English](../en/pdf-system.md) · [Gestão de campanha](campaign-management.md) · [Operações](api.md#operações-do-sistema)
 
 O PDF System incluído usa um PDF enviado ou um modelo incluído como ficha de
 personagem. Campos nativos do PDF e campos desenhados manualmente compartilham
@@ -118,9 +118,8 @@ um mestre. Streamers continuam somente leitura. Textos dos controles do host
 passam pelo Translator; nomes, fórmulas e conteúdo autorais mantêm sua redação.
 
 Integrações de navegador descobrem o sistema com `await api.system.state()` e
-chamam suas operações `pdf.*` por `api.system.call()`. Integrações Python usam
-a fachada pública `api.pdf_system` ou o dispatcher `api.systems`. Veja os payloads, contextos de
-token, revisões, modelos e diagnósticos no [guia da API](api.md). Inspeção do PDF,
+chamam suas operações `pdf.*` por `api.system.call()`. Veja os payloads, contextos de
+token, revisões, modelos e diagnósticos nas [operações do sistema](api.md#operações-do-sistema). Inspeção do PDF,
 renderização achatada e histórico de layout executam no navegador; diagnósticos
 do servidor inspecionam mapeamentos armazenados e um descritor observado opcional,
 sem analisar os bytes do PDF. Os pontos de implementação e verificação estão em

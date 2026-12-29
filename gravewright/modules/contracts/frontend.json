@@ -1,8 +1,19 @@
 {
-  "version": "1.4.0",
+  "version": "1.0.0",
+  "replaces": "1.4.0",
   "presentations": {
-    "kinds": ["actor", "item", "clock", "clue", "mindmap"],
-    "requiresExistingAccess": ["clock", "clue", "mindmap"]
+    "kinds": [
+      "actor",
+      "item",
+      "clock",
+      "clue",
+      "mindmap"
+    ],
+    "requiresExistingAccess": [
+      "clock",
+      "clue",
+      "mindmap"
+    ]
   },
   "domains": {
     "mindmaps": {
@@ -219,42 +230,170 @@
     }
   },
   "reads": {
-    "mindmaps": ["read", "resources", "resolve"],
-    "journals": ["resources", "resolve"],
-    "actors": ["sheet"],
-    "maps": ["layers", "travel"],
-    "tokens": ["deathMarkers"],
-    "trade": ["goods"],
-    "ownership": ["read"]
+    "mindmaps": [
+      "read",
+      "resources",
+      "resolve"
+    ],
+    "journals": [
+      "resources",
+      "resolve"
+    ],
+    "actors": [
+      "sheet"
+    ],
+    "maps": [
+      "layers",
+      "travel"
+    ],
+    "tokens": [
+      "deathMarkers"
+    ],
+    "trade": [
+      "goods"
+    ],
+    "ownership": [
+      "read"
+    ]
   },
   "services": {
-    "chat": ["history", "send", "remove", "clear"],
-    "dice": ["roll"],
-    "table": ["search", "lobby", "updateLobby", "present", "presentation"]
+    "chat": [
+      "history",
+      "send",
+      "remove",
+      "clear"
+    ],
+    "dice": [
+      "roll"
+    ],
+    "table": [
+      "search",
+      "lobby",
+      "updateLobby",
+      "present",
+      "presentation"
+    ]
   },
   "binary": {
-    "maps": {"upload": "upload", "importUniversalVtt": "upload"},
-    "library": {"upload": "upload", "download": "download"},
-    "actors": {"uploadAsset": "upload", "uploadImage": "upload", "downloadAsset": "download"},
-    "audio": {"upload": "upload"},
-    "cards": {"uploadAsset": "upload"},
-    "journals": {"uploadAsset": "upload", "downloadAsset": "download"}
+    "maps": {
+      "upload": "upload",
+      "importUniversalVtt": "upload"
+    },
+    "library": {
+      "upload": "upload",
+      "download": "download"
+    },
+    "actors": {
+      "uploadAsset": "upload",
+      "uploadImage": "upload",
+      "downloadAsset": "download"
+    },
+    "audio": {
+      "upload": "upload"
+    },
+    "cards": {
+      "uploadAsset": "upload"
+    },
+    "journals": {
+      "uploadAsset": "upload",
+      "downloadAsset": "download"
+    }
   },
   "longRunning": {
-    "mapBuilder": ["generate", "update"],
-    "maps": ["exportUniversalVtt"],
-    "blueprints": ["test", "testDraft"]
+    "mapBuilder": [
+      "generate",
+      "update"
+    ],
+    "maps": [
+      "exportUniversalVtt"
+    ],
+    "blueprints": [
+      "test",
+      "testDraft"
+    ]
   },
   "global": {
-    "accounts": ["status", "session", "login", "register", "setup", "logout", "update", "home", "privacy"],
-    "campaigns": ["list", "create", "update", "join", "remove", "invite", "removalCode", "invitationStatus", "revokeInvitation", "banMember", "onboarding", "configureOnboarding", "claimCharacter", "streamerLink", "revokeStreamer", "rulesets", "management", "preparation", "prepare", "references", "viewAs", "journalHistory", "journalRevision", "journalTrash"],
-    "administration": ["status", "diagnostics", "settings", "updateSettings", "snapshots", "createSnapshot", "snapshotAction", "previewSnapshot", "restoreSnapshot", "deleteSnapshot", "clonePreview", "clone", "exportCampaign", "importCampaign", "updates"],
-    "administration.updates": ["check", "notification", "channel", "apply"],
-    "modules": ["list", "catalog", "catalogLatest", "status", "install", "state", "configure", "activation", "update", "removalPreview", "remove", "defaultMarketplace", "configureDefaultMarketplace", "acknowledge", "localInstallationInfo", "installLocal"]
+    "accounts": [
+      "status",
+      "session",
+      "login",
+      "register",
+      "setup",
+      "logout",
+      "update",
+      "home",
+      "privacy"
+    ],
+    "campaigns": [
+      "list",
+      "create",
+      "update",
+      "join",
+      "remove",
+      "invite",
+      "removalCode",
+      "invitationStatus",
+      "revokeInvitation",
+      "banMember",
+      "onboarding",
+      "configureOnboarding",
+      "claimCharacter",
+      "streamerLink",
+      "revokeStreamer",
+      "rulesets",
+      "management",
+      "preparation",
+      "prepare",
+      "references",
+      "viewAs",
+      "journalHistory",
+      "journalRevision",
+      "journalTrash"
+    ],
+    "administration": [
+      "status",
+      "diagnostics",
+      "settings",
+      "updateSettings",
+      "snapshots",
+      "createSnapshot",
+      "snapshotAction",
+      "previewSnapshot",
+      "restoreSnapshot",
+      "deleteSnapshot",
+      "clonePreview",
+      "clone",
+      "exportCampaign",
+      "importCampaign",
+      "updates"
+    ],
+    "administration.updates": [
+      "check",
+      "notification",
+      "channel",
+      "apply"
+    ],
+    "modules": [
+      "list",
+      "catalog",
+      "catalogLatest",
+      "status",
+      "install",
+      "state",
+      "configure",
+      "update",
+      "removalPreview",
+      "remove",
+      "defaultMarketplace",
+      "configureDefaultMarketplace",
+      "localInstallationInfo",
+      "installLocal"
+    ]
   },
-  "surfaces": ["actor.directory", "actor.sheet", "token.sheet", "item.directory", "item.sheet", "scene.directory", "scene.controls", "scene.overlay", "chat.log", "combat.tracker", "journal.sheet", "preferences", "table.interface", "dice.result", "token.conditions", "scene.travel"],
   "local": {
-    "ui": ["register", "openModal"],
+    "ui": [
+      "openModal"
+    ],
     "i18n": [
       "locale",
       "t",
@@ -263,5 +402,272 @@
       "register",
       "onChange"
     ]
+  },
+  "modules": {
+    "areas": {
+      "toolbar": [
+        "onChange",
+        "addButton",
+        "root",
+        "tool",
+        "select"
+      ],
+      "sheet": [
+        "onOpen",
+        "onClose",
+        "onChange",
+        "open",
+        "addButton",
+        "addSection",
+        "replace",
+        "root"
+      ],
+      "chat": [
+        "onOpen",
+        "onClose",
+        "onChange",
+        "open",
+        "addButton",
+        "addMenu",
+        "addSection",
+        "replace",
+        "root",
+        "onMessage",
+        "command",
+        "addCard",
+        "action"
+      ],
+      "dice": [
+        "addButton",
+        "addMenu",
+        "addSection",
+        "replace",
+        "root",
+        "onRoll"
+      ],
+      "combat": [
+        "onOpen",
+        "onClose",
+        "onChange",
+        "open",
+        "addButton",
+        "addSection",
+        "replace",
+        "root"
+      ],
+      "map": [
+        "onOpen",
+        "onClose",
+        "onChange",
+        "open",
+        "addButton",
+        "addMenu",
+        "addSection",
+        "root",
+        "pick",
+        "attach",
+        "focus",
+        "scene",
+        "toScreen",
+        "toMap"
+      ],
+      "tokens": [
+        "onChange",
+        "addButton",
+        "addMenu",
+        "addSection",
+        "attach",
+        "selected",
+        "onSelect",
+        "onMove"
+      ],
+      "scenes": [
+        "onOpen",
+        "onClose",
+        "onChange",
+        "open",
+        "addButton",
+        "addSection",
+        "replace",
+        "root"
+      ],
+      "travel": [
+        "onOpen",
+        "onClose",
+        "onChange",
+        "addButton",
+        "addSection",
+        "root",
+        "read",
+        "update"
+      ],
+      "objects": [
+        "onChange",
+        "list",
+        "update"
+      ],
+      "actors": [
+        "onOpen",
+        "onClose",
+        "onChange",
+        "open",
+        "addButton",
+        "addSection",
+        "replace",
+        "root"
+      ],
+      "items": [
+        "onOpen",
+        "onClose",
+        "onChange",
+        "open",
+        "addButton",
+        "addSection",
+        "replace",
+        "root"
+      ],
+      "journals": [
+        "onOpen",
+        "onClose",
+        "onChange",
+        "open",
+        "addButton",
+        "addSection",
+        "replace",
+        "root"
+      ],
+      "settings": [
+        "onOpen",
+        "onClose",
+        "open",
+        "addSection",
+        "root"
+      ],
+      "cards": [
+        "onChange"
+      ],
+      "audio": [
+        "onChange"
+      ],
+      "compendiums": [
+        "onChange"
+      ],
+      "trade": [
+        "onChange"
+      ],
+      "clocks": [
+        "onChange"
+      ],
+      "clues": [
+        "onChange"
+      ],
+      "mindmaps": [
+        "onChange"
+      ],
+      "mapBuilder": [],
+      "blueprints": [],
+      "library": [],
+      "system": [],
+      "ownership": []
+    },
+    "instances": {
+      "sheet": [
+        "kind",
+        "actor",
+        "token",
+        "item",
+        "data",
+        "canEdit",
+        "save",
+        "addTab",
+        "beforeClose"
+      ],
+      "chat": [
+        "text",
+        "author",
+        "roll"
+      ]
+    },
+    "domains": {
+      "scenes": "maps"
+    },
+    "moved": {
+      "maps.travel": "travel.read",
+      "maps.updateTravel": "travel.update",
+      "maps.layers": "objects.list",
+      "maps.updateObjects": "objects.update"
+    },
+    "limits": {
+      "liveValueBytes": 16384,
+      "liveItems": 200,
+      "liveTotalBytes": 1048576,
+      "liveWritesPerSecond": 10,
+      "commands": 40,
+      "tools": 12,
+      "renderLayers": 8,
+      "renderObjects": 500,
+      "renderSprites": 256,
+      "renderVertices": 256,
+      "renderAnimations": 64,
+      "renderTotalLayers": 32,
+      "renderTotalObjects": 2000,
+      "renderTotalAnimations": 256,
+      "databaseCollections": 16,
+      "databaseRecordBytes": 32768,
+      "databaseTotalBytes": 16777216,
+      "databaseRecords": 10000,
+      "databaseIndexes": 4,
+      "databasePage": 50,
+      "databasePageMax": 100,
+      "databaseWritesPerSecond": 10
+    },
+    "screen": [
+      "window",
+      "modal",
+      "stage",
+      "form",
+      "confirm"
+    ],
+    "live": [
+      "value",
+      "list",
+      "image"
+    ],
+    "renderer": [
+      "addLayer",
+      "getLayer"
+    ],
+    "database": [
+      "insert",
+      "get",
+      "find",
+      "count",
+      "update",
+      "remove"
+    ],
+    "support": {
+      "i18n": [
+        "locale",
+        "t",
+        "has",
+        "number",
+        "register",
+        "onChange"
+      ],
+      "storage": [
+        "user",
+        "table",
+        "local"
+      ],
+      "assets": [
+        "url",
+        "text",
+        "json",
+        "bytes"
+      ],
+      "styles": [
+        "use"
+      ]
+    }
   }
 }

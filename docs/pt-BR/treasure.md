@@ -76,7 +76,7 @@ Escolher **Nenhuma ficha** também devolve a lista a um baú fechado.
 
 ## Integração
 
-O domínio `trade` da [API pública](api.md#mercadores-e-baús) lê e altera os baús. Exportações,
+[`api.trade`](api.md#mercadores-e-baús), da API de módulos, lê e altera os baús. Exportações,
 snapshots e clones de campanha os tratam como os mercadores. O recurso adiciona as migrações
 `0002_chests` e `0003_drops` de `gravewright_trade`. Uma exportação sem atores e cenas deixa de fora
 o saque dos tokens.

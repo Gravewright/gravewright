@@ -8,8 +8,8 @@ from zipfile import ZipFile
 from migration_closure import main
 from playwright.sync_api import expect
 
-MAIN = """export default {start(context){context.styles.use('look.css');window.packageRuns=(window.packageRuns||[]).concat('%s')},stop(){},
-register({register}){register('chat.log',({root})=>{root.dataset.release='%s';root.textContent='Release %s'})}};"""
+MAIN = """export default {setup(api){api.styles.use('look.css');window.packageRuns=(window.packageRuns||[]).concat('%s');
+api.map.root.dataset.release='%s';api.map.root.textContent='Release %s';}};"""
 
 
 def package(version, entries, identifier="fixture.atlas", name="Fixture atlas"):

@@ -92,6 +92,16 @@ version discovery. Use the manual upgrade procedure with the replacement ZIP
 and its own checksum. Do not downgrade a database by swapping older source over
 it; recovery requires matching source, database and media.
 
+## Updating from 0.5.2 to the next version
+
+- The code of modules and systems published up to 0.5.2 does not run: update each package as soon as its new release is out.
+  Their data, compendiums and translations stay valid. Package publishers read
+  [Updating an old package](module-upgrade.md).
+- Django modules are no longer accepted or loaded. One that was active stops running, appears in Modules as **Not accepted**
+  and can be removed; its database tables and the files in `extensions/django` are not deleted. The
+  `GRAVEWRIGHT_DJANGO_MODULES_ROOT`, `GRAVEWRIGHT_SERVER_APPS` and `GRAVEWRIGHT_SERVER_APP_PATHS` lines of `.env` no longer
+  apply.
+
 ## Updating from 0.5.1 to 0.5.2
 
 Apply the compatible update through the native application or Administration, only on

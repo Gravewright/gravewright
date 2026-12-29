@@ -12,6 +12,7 @@ import { quickControls, conditionLayout, conditionTooltip, conditionDurationFiel
 import { markerArt, markerLabel } from './death-marker-art.js';
 import { lootMarkers } from '/static/gravewright_trade/loot-markers.js';
 import { attachTokenConditionsSurfaces } from './conditions-surface.js';
+import { moduleMenu, tokensDrawn } from '/static/gravewright_modules/table-hooks.js';
 export function createTokens(surface, board, map, gm, initial) {
   const translator = createTranslator(), text = (key, params) => translator.t(key, params);
   const camera = new TokenCamera();
@@ -173,6 +174,12 @@ export function createTokens(surface, board, map, gm, initial) {
     y: view.y + (token.gridY + (token.heightCells ?? token.cells)) * g.cell * view.scale,
     size: token.cells * g.cell * view.scale,
   }));
+  // Module elements attached to a token follow it here, during a drag too.
+  const showModules = (tokens, view, g) => tokensDrawn({ sceneId: map.id, rows: tokens, place: token => ({
+    x: view.x + token.gridX * g.cell * view.scale, y: view.y + token.gridY * g.cell * view.scale,
+    width: token.cells * g.cell * view.scale, height: (token.heightCells ?? token.cells) * g.cell * view.scale,
+  }), area: token => ({ x: g.x + token.gridX * g.cell, y: g.y + token.gridY * g.cell,
+    width: token.cells * g.cell, height: (token.heightCells ?? token.cells) * g.cell }) });
   const quick = quickControls(surface, { campaign, gm, command, read, repaint,
     openSheet: token => controller.call('openSheet', token) });
   const conditionsChanged = () => repaint();
@@ -450,6 +457,8 @@ export function createTokens(surface, board, map, gm, initial) {
         if (t.canControl) item("Heart", "Conditions", () =>
           controller.call("edit", "conditions"),
         );
+        for (const entry of moduleMenu('tokens', { token: t, tokens: v.selection }))
+          item(entry.glyph, entry.label, entry.run, entry.disabled, entry.danger);
         if (gm) {
           item("Copy", "Copy", () => controller.call("copy"));
           item(
@@ -513,6 +522,7 @@ export function createTokens(surface, board, map, gm, initial) {
       y: view.y + token.gridY * g.cell * scale,
     }));
     showLoot(v.displayed, view, g);
+    showModules(v.displayed, view, g);
     svg.classList.toggle("token-workspace--pass", !v.interactive);
     svg.classList.toggle("token-workspace--routing", !!v.route.length);
     const group = node("g", {
@@ -848,6 +858,7 @@ export function createTokens(surface, board, map, gm, initial) {
         y: next.y + token.gridY * g.cell * next.scale,
       }));
       showLoot(v.displayed, next, g);
+      showModules(v.displayed, next, g);
       controller.update({ viewport: next }, false);
       // Panning only translates the existing world-coordinate hit targets.
       if (previous?.scale === next.scale && svg.firstElementChild)
@@ -858,7 +869,9 @@ export function createTokens(surface, board, map, gm, initial) {
     const token=rows.find(row=>row.id===detail.id);if(!token)return;
     const g=grid();board.ping({x:g.x+(token.gridX+token.cells/2)*g.cell,y:g.y+(token.gridY+(token.heightCells||token.cells)/2)*g.cell},true);
   };
+  const openTokenSheet=({detail})=>{const token=rows.find(row=>row.id===detail.id);if(token?.canOpenSheet)controller.call('openSheet',token);};
   window.addEventListener('gravewright:focus-token',focusToken);
+  window.addEventListener('gravewright:open-token-sheet',openTokenSheet);
   window.addEventListener("gravewright:token.drag", motion);
   window.addEventListener("gravewright:tokens.state", snapshot);
   window.addEventListener("gravewright:map-layers", layers);
@@ -940,6 +953,7 @@ export function createTokens(surface, board, map, gm, initial) {
       snapshots.clear();
       quick.destroy();
       loot.destroy();
+      tokensDrawn({ sceneId: map.id, rows: [] });
       window.removeEventListener('storage', conditionsChanged);
       window.removeEventListener('gravewright:combat-state', combatChanged);
       window.removeEventListener('gravewright:condition-layout', conditionsChanged);
@@ -952,6 +966,7 @@ export function createTokens(surface, board, map, gm, initial) {
       window.gravewrightRealtime.tokensSubscribe(null);
       for (const [name, fn] of [
         ["gravewright:focus-token", focusToken],
+        ["gravewright:open-token-sheet", openTokenSheet],
         ["gravewright:token.drag", motion],
         ["gravewright:tokens.state", snapshot],
         ["gravewright:tokens.sight", sightStatus],

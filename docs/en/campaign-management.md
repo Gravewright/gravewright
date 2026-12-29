@@ -110,6 +110,10 @@ adding campaign members or user permissions. Snapshots restore each current GM's
 own dashboard. Older archives that did not store preparation keep existing
 preparation and history when restored into a campaign.
 
+They also include what modules keep at the table; select **Module Data** when copying.
+In **Administration → Campaigns**, **Module data** lists the records of each module and
+table, also of modules no longer installed, and deletes them after a confirmation.
+
 Select **Mind maps** separately to copy collaborative graphs. Typed links point
 to copied resources; omitted targets become unavailable without binding to the
 source campaign. Portable copies clear selected editor grants, while snapshots
@@ -161,6 +165,5 @@ players and streamers remains filtered by the corresponding native services.
 
 The Inside page adds `can_manage` to its presentation rows using current
 memberships; the public campaign JSON format is unchanged. Management tools reuse
-the public browser API and native domain services instead of writing documents
-directly or creating separate stores. See the [API reference](api.md) for
-revisions, receipts, file transfers and system-owned capabilities.
+the [internal client of the screens](frontend.md#internal-client-of-the-screens) and native domain services instead of
+writing documents directly or creating separate stores. Revisions, receipts and file transfers work as in the table.

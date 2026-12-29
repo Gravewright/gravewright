@@ -9,6 +9,8 @@ const contentSource = read('../../gravewright/table/static/gravewright_table/con
 const contentExports = 'contentStates, initialContent, contentReady, afterContentReady, clearContent, restoreContent';
 const stateSource = read('../../gravewright/table/static/gravewright_table/realtime-state.js').replace(/^export /gm, '');
 const stateExports = 'createCommandRecovery, createFrameAssembler, createProjectionState, createResourceCache';
+const hooksSource = read('../../gravewright/modules/static/gravewright_modules/table-hooks.js').replace(/^export /gm, '');
+const hooksExports = 'commandChoices, liveReceived, messageHidden, messageShown, provideCommand, readLive, runCommand, serverClock, serverNow';
 const source = read('../../gravewright/table/static/gravewright_table/realtime.js').replace(/^import .* from .*;$/gm, '');
 
 // A virtual clock: timers only run when a test advances time.
@@ -85,10 +87,11 @@ function table({storage = null, ready = false} = {}) {
     setTimeout: time.setTimeout, clearTimeout: time.clearTimeout,
   };
   runInNewContext(`const {${contentExports}} = (() => {\n${contentSource}\nreturn {${contentExports}};\n})();
-const {${stateExports}} = (() => {\n${stateSource}\nreturn {${stateExports}};\n})();\n${source}
+const {${stateExports}} = (() => {\n${stateSource}\nreturn {${stateExports}};\n})();
+const {${hooksExports}} = window.hooks = (() => {\n${hooksSource}\nreturn {${hooksExports}};\n})();\n${source}
 ${ready ? "restoreContent('items', () => {});" : ''}`, context);
   sockets[0].receive('table.joined');
-  return {api: window.gravewrightRealtime, sockets, latest: () => sockets.at(-1), clock: time, events, signals};
+  return {api: window.gravewrightRealtime, hooks: window.hooks, sockets, latest: () => sockets.at(-1), clock: time, events, signals};
 }
 
 const sent = (socket, type) => socket.sent.filter(message => message.type === type);
@@ -632,4 +635,26 @@ test('a lost connection, a new subscription or lost access forget what modules m
   combat(3);
   latest().handlers.close({code: 1006});
   assert.equal(api.projection('combat', 's'), undefined);
+});
+
+test('what modules share arrives whole, and a change this page cannot apply asks for it again', () => {
+  const {hooks, latest} = table(), seen = [];
+  hooks.readLive(state => seen.push(plain(state.entries.map(row => row.value))));
+  const asked = sent(latest(), 'api.watch').length;
+  assert.equal(asked, 1);
+  const entry = (id, value) => ({id, value});
+  latest().receive('live.state', {tableId: 'table', delta: true, upserts: {entries: [entry('b', 2)]}});
+  assert.equal(sent(latest(), 'api.watch').length, 2);
+  latest().receive('live.state', {tableId: 'table', entries: [entry('a', 1)]});
+  latest().receive('live.state', {tableId: 'table', delta: true, upserts: {entries: [entry('b', 2)]}});
+  assert.deepEqual(seen, [[1], [1, 2]]);
+});
+
+test('a command of a module runs in this page and is not sent as a message', async () => {
+  const {api, hooks, latest} = table(), heard = [];
+  hooks.provideCommand('shout', {label: 'Shout', run: ({text}) => { heard.push(text); }});
+  await api.say('/shout hello');
+  await api.say('/unknown hello');
+  assert.deepEqual(heard, ['hello']);
+  assert.deepEqual(sent(latest(), 'chat.say').map(message => message.payload.text), ['/unknown hello']);
 });

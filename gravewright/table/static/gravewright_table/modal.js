@@ -96,7 +96,7 @@ export function mountModal(modal, {canClose = () => true, nested = false} = {}) 
     if (!pending.length) return finishClose();
     closing = Promise.all(pending).then(finishClose).catch(error => {
       if (closed) return;
-      const alert = modal.querySelector('.gw-module-root [role=status], [role=alert]');
+      const alert = modal.querySelector('.gw-area [role=status], .gw-area [role=alert], [role=alert]');
       if (alert) { alert.hidden = false; if (!alert.textContent) alert.textContent = error.message; }
     }).finally(() => { closing = undefined; });
     return closing;

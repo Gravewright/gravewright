@@ -37,11 +37,10 @@ __pycache__/
 /backups/
 /tmp/
 
-# Operator-installed extensions; keep the folders and their documentation.
+# Module sources written here, and what an operator left in the former Django folder.
 /extensions/api/*
 /extensions/django/*
 !/extensions/api/README*.md
-!/extensions/django/README*.md
 
 # Test diagnostics, coverage reports and runtime logs.
 /test-results/

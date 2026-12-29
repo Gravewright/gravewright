@@ -124,16 +124,33 @@ def merge(releases):
 
 
 def api_names(contract):
-    """Every dotted name a module can reach through the browser contract."""
-    names = set(contract.get('surfaces', ()))
-    for group in ('domains', 'reads', 'services', 'binary', 'global', 'local'):
+    """Every dotted name a module can reach through the browser contract.
+
+    Data commands keep their wire names in the contract; ``modules`` states what a
+    module calls them and adds the commands that act on the screen.
+    """
+    modules = contract.get('modules', {})
+    renamed = {wire: name for name, wire in modules.get('domains', {}).items()}
+    moved = modules.get('moved', {})
+    names = set()
+    for group in ('domains', 'reads', 'services', 'binary', 'global'):
         for domain, methods in contract.get(group, {}).items():
-            names.update(f'{domain}.{method}' for method in methods)
+            names.update(moved.get(f'{domain}.{method}', f'{renamed.get(domain, domain)}.{method}')
+                         for method in methods)
+    for group in ('areas', 'instances', 'support'):
+        for area, methods in modules.get(group, {}).items():
+            names.update(f'{area}.{method}' for method in methods)
+    for group in ('screen', 'live', 'renderer', 'database'):
+        names.update(f'{group}.{method}' for method in modules.get(group, ()))
     return names
 
 
 def check_sdk(release, contract, baseline):
-    """Compare the module API with the previous release's and demand its number."""
+    """Compare the module API with the previous release's and demand its number.
+
+    A contract that ``replaces`` the released number starts its own numbering. That
+    holds once: the baseline of the next release already carries the new number.
+    """
     if release['sdk'] != contract['version']:
         raise ValueError(f"sdk {release['sdk']} differs from the module contract {contract['version']}")
     current, previous = sdk_version(release['sdk']), sdk_version(baseline['sdk'])
@@ -145,6 +162,8 @@ def check_sdk(release, contract, baseline):
     present = sorted(declared & names)
     if present:
         raise ValueError('api.removed lists APIs that still exist: ' + ', '.join(present))
+    if contract.get('replaces') == baseline['sdk']:
+        return
     breaks = declared or any(row['area'] == 'modules' and row['severity'] == 'breaks'
                              for row in release['changes'])
     if breaks and current[0] <= previous[0]:

@@ -574,7 +574,7 @@ function createBoard(element, options, emit) {
       look();
     });
   }
-  return { viewport, worldAt, settled, still: () => ready ? board?.still?.() : void 0, followToken, cancelTokenFollow, drawingOverlay(active) {
+  return { viewport, worldAt, settled, moduleGraphics: () => ready ? board?.moduleGraphics?.() : void 0, still: () => ready ? board?.still?.() : void 0, followToken, cancelTokenFollow, drawingOverlay(active) {
     props.drawingOverlay = active;
     sceneLayers?.setDrawingOverlay(active);
   }, editingLayer(layer) {

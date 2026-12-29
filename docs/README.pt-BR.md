@@ -31,8 +31,10 @@ Inglês é o idioma principal da documentação. Cada guia tem uma versão corre
 | [Arquitetura](pt-BR/architecture.md) | Requisições, persistência, autorização e tempo real |
 | [Mapa do código](pt-BR/code-map.md) | Responsabilidade de cada domínio e onde alterar |
 | [Desenvolvimento](pt-BR/development.md) | Fluxo de contribuição, convenções e contratos |
-| [API](pt-BR/api.md) | Fachada Python, API do navegador e transportes |
-| [Módulos](pt-BR/modules.md) | Manifestos, confiança, ciclo de vida e exemplos |
+| [API de módulos](pt-BR/module-api.md) | `setup(api)`: áreas da mesa, desenho no mapa, janelas, dados ao vivo, banco de dados e limites |
+| [Métodos de dados](pt-BR/api.md) | Segunda parte da API de módulos: ler e mudar os dados da mesa |
+| [Pacotes](pt-BR/modules.md) | Manifesto, sistemas, compêndios, imagens, idiomas, confiança, instalação e publicação |
+| [Atualizar um pacote antigo](pt-BR/module-upgrade.md) | Para pacotes publicados para o VTT 0.5.2 ou anterior |
 | [Porte ético de módulos](pt-BR/ethical-module-porting.md) | Licenças, direitos sobre conteúdo e mapeamento para os domínios nativos |
 | [Frontend](pt-BR/frontend.md) | Jinja2, Datastar, JavaScript, renderização e dependências |
 | [Configuração](pt-BR/configuration.md) | Variáveis de ambiente, padrões e preferências persistidas |
@@ -43,7 +45,7 @@ Políticas: [contribuição](../CONTRIBUTING.pt-BR.md), [segurança](../SECURITY
 
 Para a implementação de dados, consulte os documentos existentes de [arquitetura da gramática](../gravewright/dice/grammar/ARCHITECTURE.pt-BR.md) e [notação](../gravewright/dice/grammar/notation/GRAMMAR.pt-BR.md).
 
-Os contratos de módulos processáveis por máquina ficam em [contracts/](../gravewright/modules/contracts/), acompanhados da [nota de transporte](../gravewright/modules/contracts/transport.pt-BR.md).
+Os contratos de módulos processáveis por máquina ficam em [contracts/](../gravewright/modules/contracts/).
 
 Versão atual do projeto: [Gravewright 0.5.2 — Alpha](releases/0.5.2.md). As fichas abrem por HTTP na rede local ou em uma VPN. As [notas da 0.5.1](releases/0.5.1.md) cobrem mercadores e baús em qualquer sistema; as [notas da 0.5.0](releases/0.5.0.md) cobrem mapas hexagonais, mapas dentro de mapas, exploração e viagem. Veja [atualização e recuperação](pt-BR/upgrading.md) antes de atualizar.
 

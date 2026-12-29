@@ -90,7 +90,7 @@ Streamers see the same as players.
 
 ## Integration
 
-The `trade` domain of the [public API](api.md#merchants-and-chests) reads and changes the same
+[`api.trade`](api.md#merchants-and-chests), of the module API, reads and changes the same
 records. Campaign exports, snapshots and clones include merchants, and clone options
 can omit them with `trade: false`. This feature adds the `gravewright_trade`
 migration `0001_stocks`. Places on maps are scene objects of kind `stockPins`, and need no

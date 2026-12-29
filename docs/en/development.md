@@ -45,7 +45,7 @@ The browser registry is generated from `gravewright/modules/contracts/frontend.j
 uv run --locked python scripts/generate_frontend_api.py
 ```
 
-Commit the source contract and generated `gravewright/modules/static/gravewright_modules/frontend-contract.js` together. The rest of the SDK contract uses [contracts/registry.json](../../gravewright/modules/contracts/registry.json), [contracts/api.json](../../gravewright/modules/contracts/api.json) and the files in [contracts/schemas/](../../gravewright/modules/contracts/schemas/), including `manifest.json`. See [modules](modules.md) and [frontend](frontend.md) before changing them.
+Commit the source contract and generated `gravewright/modules/static/gravewright_modules/frontend-contract.js` together. Its `modules` block declares the areas, commands and limits of the [module API](module-api.md); [contracts/schemas/manifest.json](../../gravewright/modules/contracts/schemas/manifest.json) describes a package manifest. See [modules](modules.md) and [frontend](frontend.md) before changing them.
 
 Frontend code is native JavaScript modules. Keep lifecycle cleanup explicit for listeners, timers, render objects and asynchronous work. Some third-party bundles have their own build metadata; rebuilding those is separate from launching the Django application. Preserve license banners and update [third-party notices](../../THIRD_PARTY_NOTICES.md) when replacing a bundle.
 
@@ -78,7 +78,9 @@ The SDK has one number: `version` in `gravewright/modules/contracts/frontend.jso
 The browser API reports it as `api.version` and package installation compares each
 manifest's `sdk.requires` with it. When an API that modules use is removed or
 stops working as documented, the major number changes (`1.x` to `2.0.0`), and
-packages that declare `<2.0.0` stop. An addition raises the minor number. Regenerate the frontend registry after changing its source
+packages that declare `<2.0.0` stop. An addition raises the minor number. `replaces` names the
+last number of an API that was written again and restarted its numbering, as 1.0.0 did with
+1.4.0; the release then lists the break without a new major number. Regenerate the frontend registry after changing its source
 contract, then review the generated diff:
 
 ```bash

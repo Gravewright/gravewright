@@ -145,9 +145,6 @@ may change them.
 | `GRAVEWRIGHT_MODULES_ROOT` | `GRAVEWRIGHT_MEDIA_ROOT/modules` | Installed module archives and extracted packages |
 | `GRAVEWRIGHT_CONTENT_ROOT` | `data/vtt/compendiums` | Disk content collections; the Runner uses its data folder's `compendiums/` |
 | `GRAVEWRIGHT_API_MODULES_ROOT` | `extensions/api` | Browser module sources |
-| `GRAVEWRIGHT_DJANGO_MODULES_ROOT` | `extensions/django` | Trusted Django apps; added to `sys.path` when it exists |
-| `GRAVEWRIGHT_SERVER_APPS` | empty | Comma-separated import paths of trusted Django apps added to `INSTALLED_APPS` |
-| `GRAVEWRIGHT_SERVER_APP_PATHS` | empty | Extra package roots for those apps (`:` on Linux/macOS, `;` on Windows) |
 | `GRAVEWRIGHT_REDIS_URL` | empty | Channels Redis URL; empty uses in-process delivery, allowed only in debug mode |
 | `GRAVEWRIGHT_AUTOMATION_WORKER_ENABLED` | `true` | Run the [Blueprint Delay worker](#blueprint-delay-worker) |
 | `GRAVEWRIGHT_RELEASES_REPOSITORY` | `Gravewright/gravewright` | owner/repo used for release discovery; empty leaves it unconfigured |

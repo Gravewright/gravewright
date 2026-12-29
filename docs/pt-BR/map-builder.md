@@ -2877,7 +2877,7 @@ ou pacotes de sistema.
 os pacotes dos módulos ativos na campanha. Selecione um pacote para ver autor,
 licença e fonte; a instalação adiciona as categorias de chão, paredes, portas e
 objetos ao projeto atual. As cópias e os créditos permanecem na campanha mesmo
-após remover o módulo. Veja o [formato e a API](modules.md#módulos-de-imagens-para-o-map-builder).
+após remover o módulo. Veja o [formato e a API](modules.md#imagens-para-o-map-builder).
 Criar ou atualizar uma cena retorna o mestre à camada **Imagens**; os objetos
 permanecem imagens editáveis separadas, preservando a visibilidade pública ou
 restrita ao mestre.

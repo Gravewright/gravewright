@@ -8,12 +8,10 @@ const example = (await import('data:text/javascript,' + encodeURIComponent(sourc
 
 function mount(role) {
   const calls = [];
-  let changed, surface;
+  let changed;
   const record = method => async (...args) => { calls.push([method, ...args]); };
-  const api = { events: { on: (name, handler) => { assert.equal(name, 'tokens.changed'); changed = handler; } },
-    tokens: { deathMarker: { set: record('set'), clear: record('clear') } } };
-  example.register({ register: (name, callback) => { assert.equal(name, 'scene.controls'); surface = callback; } });
-  surface({ api, context: { role } });
+  example.setup({ me: { role }, tokens: { onChange: handler => { changed = handler; },
+    deathMarker: { set: record('set'), clear: record('clear') } } });
   return { calls, change: async tokens => { changed?.({ tokens }); await new Promise(resolve => setTimeout(resolve)); } };
 }
 const token = (id, wounds, deathMarker = null) => ({ id, deathMarker, conditions: Array(wounds).fill({ label: 'Wound' }) });

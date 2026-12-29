@@ -2,8 +2,6 @@
 from migration_closure import main
 from management import SEED
 
-SEED = SEED.replace("reg.register('actor.directory'", "reg.api.ui.register('actor.directory'")
-SEED = SEED.replace("const value=await block.host.call('actor.list',{});", "window.probeApi=block.api;const value={items:await block.api.actors.list()};")
 
 
 def check(gm, player, data, output):
@@ -30,16 +28,8 @@ def check(gm, player, data, output):
     delivered.wait_for(state='attached')
     assert 'Domain API hello' in delivered.inner_text()
     print('Global API writes, private projections and live events passed',flush=True)
-    gm.evaluate("""()=>{window.releaseApiUI=gravewright.ui.register('actor.directory',({root,api,onDispose})=>{
-      root.dataset.globalProbe='true';root.textContent='Global surface';
-      window.surfaceApi=api;onDispose(()=>window.surfaceDisposed=true);
-    });}""")
-    gm.wait_for_function("document.querySelector('[data-global-probe]')")
-    gm.evaluate('window.releaseApiUI()')
-    assert gm.evaluate('window.surfaceDisposed')
-    assert gm.evaluate("async()=>{try{await window.surfaceApi.actors.list();return false;}catch(e){return e.code==='stale_context';}}")
     gm.get_by_role('button',name='Settings',exact=True).click()
-    gm.get_by_role('button',name='Extensions',exact=True).click()
+    gm.locator('[data-house-section=extensions]').click()
     gm.get_by_role('button',name='Activate',exact=True).click()
     gm.wait_for_function('window.probeApi')
     assert gm.evaluate('async()=> (await window.probeApi.actors.list()).length')==1
@@ -50,9 +40,9 @@ def check(gm, player, data, output):
     gm.goto(base+'/inside')
     gm.wait_for_function('window.gravewright')
     assert len(gm.evaluate('async()=>await gravewright.campaigns.list()'))>=1
-    assert gm.evaluate("typeof gravewright.ui.register")=='function'
+    assert gm.evaluate("gravewright.ui.register")is None
     assert not errors,errors
-    print('Global surfaces, module-scoped API disposal and Inside API passed',flush=True)
+    print('Module-scoped API disposal and Inside API passed',flush=True)
 
 
 if __name__=='__main__':

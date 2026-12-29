@@ -76,7 +76,7 @@ closed chest. Choosing **No sheet** also makes the list a closed chest again.
 
 ## Integration
 
-The `trade` domain of the [public API](api.md#merchants-and-chests) reads and changes chests.
+[`api.trade`](api.md#merchants-and-chests), of the module API, reads and changes chests.
 Campaign exports, snapshots and clones treat them like merchants. This feature adds the
 `gravewright_trade` migrations `0002_chests` and `0003_drops`. An export without actors and scenes
 leaves the loot of tokens out.

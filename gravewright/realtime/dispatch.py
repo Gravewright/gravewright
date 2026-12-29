@@ -31,17 +31,17 @@ def message(campaign_id, message_id):
 
 # Projections a socket can refresh after a commit, in delivery order: the board
 # first, then directories and the scene list, then dependent resources (audio and
-# combat last). `chat.history` is reloaded with the scene list it depends on.
+# combat near the end) and last what modules attach to all of it. `chat.history` is reloaded with the scene list it depends on.
 PROJECTIONS = (
     'maps.layers', 'maps.hexes', 'tokens', 'actors', 'journals', 'maps', 'chat.history',
     'resources:items', 'resources:trade', 'resources:cards', 'resources:compendiums', 'resources:clocks',
-    'resources:clues', 'resources:mindmaps', 'resources:audio', 'resources:combat',
+    'resources:clues', 'resources:mindmaps', 'resources:audio', 'resources:combat', 'live',
 )
 # What a table shows from its active packages: document types, compendium content, trade
 # rules and the documents that a rules variant filters. Read again when a package or its
 # variant changes.
 PACKAGE_PROJECTIONS = ('maps.layers', 'tokens', 'actors', 'journals', 'resources:items', 'resources:trade',
-                       'resources:compendiums', 'resources:combat')
+                       'resources:compendiums', 'resources:combat', 'live')
 SHARED_RESOURCES = ('items', 'combat', 'cards', 'audio', 'compendiums')
 # Commits that change nothing beyond the projections they refresh. A recipient whose
 # projection stayed the same has nothing to read again. Any other commit may also change
@@ -68,7 +68,7 @@ def linked_mindmaps(campaign_id, resource, action):
     link nothing pay one small query; a token's movement only matters to links whose
     visibility depends on where the tokens are.
     """
-    if resource in ('chat', 'dice', 'library'):
+    if resource in ('chat', 'dice', 'library', 'live'):
         return False
     from gravewright.table.models import MindMap
     providers = frozenset().union(*(_link_providers(*row) for row in MindMap.objects.filter(
@@ -90,7 +90,8 @@ def refreshes(campaign_id, resource, action, result):
     What a player sees through doors, walls and lights is personal, so it is not
     listed here: each socket adds tokens and combat when its own sight changed
     (``sight_changed`` in gravewright/realtime/consumers.py). Mind maps that link a
-    changed resource are added after the commit (``linked_mindmaps``).
+    changed resource are added after the commit (``linked_mindmaps``), and so is what
+    modules attached to the board (``moves_live``).
 
     The table is declarative and lives in the core: system packages extend data
     through these generic resources, never through system-specific branches.
@@ -168,6 +169,23 @@ def refreshes(campaign_id, resource, action, result):
     return [name for name in PROJECTIONS if name in names]
 
 
+def moves_live(campaign_id, resource, refresh):
+    """Whether this commit may change who receives what modules attached to the board."""
+    if resource not in ('actors', 'tokens', 'maps', 'compendiums') or not {'maps.layers', 'tokens', 'maps'} & set(refresh):
+        return False
+    from gravewright.modules.live import follows_board
+    return follows_board(campaign_id)
+
+
+def live_changed(campaign_id):
+    """Deliver what modules share after this commit. Members it does not reach hear nothing."""
+    envelope = {'type': 'room.changes', 'resource': 'live', 'action': 'write', 'refresh': ['live'], 'state_only': True}
+    number = next_revision(campaign_id)
+    if number is not None:
+        envelope['revision'] = number
+    transaction.on_commit(lambda: send(campaign_id, envelope), robust=True)
+
+
 def revision(campaign_id):
     """The campaign's latest committed envelope number (0 before the first one)."""
     from .models import CampaignRevision
@@ -240,10 +258,13 @@ def changed(campaign_id, user_id, resource, action, request_id, result=None, abo
         events.append(envelope)
 
     def publish(event):
-        # Read after commit, so a write never holds the database lock for this question.
-        if (event['type'] == 'room.changes' and 'resources:mindmaps' not in event['refresh']
-                and linked_mindmaps(campaign_id, resource, action)):
-            names = {*event['refresh'], 'resources:mindmaps'}
+        # Read after commit, so a write never holds the database lock for these questions.
+        if event['type'] == 'room.changes':
+            names = set(event['refresh'])
+            if 'resources:mindmaps' not in names and linked_mindmaps(campaign_id, resource, action):
+                names.add('resources:mindmaps')
+            if moves_live(campaign_id, resource, names):
+                names.add('live')
             event['refresh'] = [name for name in PROJECTIONS if name in names]
         send(campaign_id, event)
     for event in events:

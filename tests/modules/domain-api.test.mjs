@@ -2,9 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDomainApi, createEvents, executeNative } from '../../gravewright/modules/static/gravewright_modules/domain-api.js';
 import { Lifetime } from '../../gravewright/modules/static/gravewright_modules/lifetime.js';
-import { BrowserBridge } from '../../gravewright/modules/static/gravewright_modules/browser-bridge.js';
 
-// BrowserBridge subscriptions need only an EventTarget, not a renderer.
+// Subscriptions need only an EventTarget, not a renderer.
 globalThis.window = new EventTarget();
 
 test('explicit domain methods share one transport and preserve request options', async () => {
@@ -179,25 +178,6 @@ test('event subscriptions filter table, scene and resource and release on dispos
   emit({tableId:'table',sceneId:'scene',module:'combat'});
   assert.equal(values.length,1);
   assert.throws(() => events.on('actors.changed',()=>{}),{code:'stale_context'});
-});
-
-test('module API retains its own identity during interleaved calls and cancels stale mounts', async () => {
-  const bridge = new BrowserBridge('table'), calls = [], first = new Lifetime(), second = new Lifetime();
-  bridge.ensure = async () => {};
-  bridge.request = async (path,payload,signal) => { calls.push({path,payload,signal}); return {id:payload.mountId}; };
-  const a = bridge.api({moduleId:'one',tableId:'table',mountId:'a',moduleSetRevision:'1',sceneId:'scene-a'}, first);
-  const b = bridge.api({moduleId:'two',tableId:'table',mountId:'b',moduleSetRevision:'1',sceneId:'scene-b'}, second);
-  await Promise.all([a.chat.send({text:'one'}),b.chat.send({text:'two'})]);
-  assert.equal(calls[0].payload.mountId,'a');
-  assert.equal(calls[1].payload.mountId,'b');
-  assert.equal(calls[0].payload.sceneId,'scene-a');
-  assert.match(calls[1].path,/modules\/two\/api$/);
-  await first.close();
-  await assert.rejects(a.items.state(),{code:'stale_context'});
-  await b.items.state();
-  const controller = new AbortController(); controller.abort();
-  await assert.rejects(b.items.state({}, {signal:controller.signal}),{code:'cancelled'});
-  await second.close();
 });
 
 test('death markers take one token or several and keep marker options apart from call options', async () => {

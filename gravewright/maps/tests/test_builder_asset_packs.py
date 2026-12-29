@@ -148,8 +148,7 @@ class BuilderAssetPackTests(TestCase):
     def test_conflicting_package_kinds_and_manifest_pack_bounds(self):
         conflicting = {"system": {"actorTypes": [{"id": "actor", "label": "Actor"}]},
                        "content": {"compendiums": ["journal.json"]},
-                       "locales": {"pt-BR": {"name": "Português", "path": "pt.json"}},
-                       "django": {"apps": ["example"]}}
+                       "locales": {"pt-BR": {"name": "Português", "path": "pt.json"}}}
         for field, value in conflicting.items():
             with self.subTest(field=field), self.assertRaises(ModuleFailure):
                 manifest, files = pack_fixture()

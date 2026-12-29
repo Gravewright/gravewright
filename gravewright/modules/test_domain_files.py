@@ -227,34 +227,19 @@ class MountedDomainFileTests(TestCase):
         self.addCleanup(setting.disable)
         state = self.activate()
         self.base = f"/api/tables/{self.campaign.pk}/modules/example.test"
-        self.identity = {"mountId": "domain-files", "moduleSetRevision": state["moduleSetRevision"]}
-        response = self.client.post(self.base + "/context", {**self.identity, "action": "open"}, content_type="application/json")
-        self.assertEqual(response.status_code, 200, response.content)
+        self.identity = {"moduleSetRevision": state["moduleSetRevision"]}
 
     def upload(self, **extra):
         return self.client.post(self.base + "/files", {"metadata": json.dumps({
             **self.identity, "domain": "library", "method": "upload", "payload": {}, **extra,
         }), "file": image_file()})
 
-    def test_active_module_can_upload_and_closed_lease_prevents_more_files(self):
+    def test_a_module_uploads_until_it_is_turned_off(self):
         response = self.upload()
         self.assertEqual(response.status_code, 201, response.content)
-        self.client.post(self.base + "/context", {"mountId": self.identity["mountId"], "action": "close"}, content_type="application/json")
+        self.assertEqual(self.upload(moduleSetRevision="99999").status_code, 409)
+        self.host.configure(self.campaign.pk, {}, {}, self.identity["moduleSetRevision"])
         response = self.upload()
         self.assertEqual(response.status_code, 409, response.content)
         self.assertEqual(response.json()["error"], "stale_context")
         self.assertEqual(MapAsset.objects.count(), 1)
-
-    def test_stale_activation_revision_and_payload_scene_cannot_extend_mount_scope(self):
-        response = self.upload(moduleSetRevision="99999")
-        self.assertEqual(response.status_code, 409, response.content)
-        self.assertFalse(MapAsset.objects.exists())
-        scene = Scene.objects.create(campaign=self.campaign, name="Mounted scene", width=32, height=32)
-        self.identity["sceneId"] = str(scene.pk)
-        self.identity["mountId"] = "scene-files"
-        response = self.client.post(self.base + "/context", {**self.identity, "action": "open"}, content_type="application/json")
-        self.assertEqual(response.status_code, 200, response.content)
-        response = self.upload(payload={"sceneId": str(uuid.uuid4())})
-        self.assertEqual(response.status_code, 409, response.content)
-        self.assertEqual(response.json()["error"], "stale_context")
-        self.assertFalse(MapAsset.objects.exists())

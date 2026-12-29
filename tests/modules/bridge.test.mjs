@@ -1,98 +1,93 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {BrowserBridge} from '../../gravewright/modules/static/gravewright_modules/browser-bridge.js';
-import {Lifetime} from '../../gravewright/modules/static/gravewright_modules/lifetime.js';
-import {OPERATION_TRANSPORTS} from '../../gravewright/modules/static/gravewright_modules/generated.js';
+import { ModuleBridge, encodeJson, normalized } from '../../gravewright/modules/static/gravewright_modules/browser-bridge.js';
+import { createDomainApi } from '../../gravewright/modules/static/gravewright_modules/domain-api.js';
+import { HttpClient } from '../../gravewright/modules/static/gravewright_modules/http-client.js';
+import { Lifetime } from '../../gravewright/modules/static/gravewright_modules/lifetime.js';
 
-test('an idle mount renews its lease before calls and closes once', async () => {
- const bridge = new BrowserBridge('table'),life = new Lifetime(),calls=[];
- bridge.http={post:async(path,payload)=>{calls.push(payload.action);return {};}};
- const identity={moduleId:'example.test',tableId:'table',mountId:'mount',moduleSetRevision:'revision'};
- await bridge.ensure(identity,life);
- await bridge.ensure(identity,life);
- assert.deepEqual(calls,['open']);
- bridge.leaseTimes.set(life,Date.now()-31*60*1000);
- await bridge.ensure(identity,life);
- assert.deepEqual(calls,['open','open']);
- await life.close();
- assert.deepEqual(calls,['open','open','close']);
- assert.throws(()=>bridge.ensure(identity,life),e=>e.code==='stale_context');
+function fixture({ scene, reply = () => ({ value: {} }) } = {}) {
+  const sent = [], world = { scene, revision: 'r1' };
+  const http = { post: async (path, body, options) => { sent.push({ path, body, options }); return reply(path, body); },
+    get: async (path, options) => { sent.push({ path, options }); return reply(path); } };
+  return { sent, world, bridge: new ModuleBridge('table', () => world.revision, { http, scene: () => world.scene }) };
+}
+
+test('questions to a collection go in the address and changes in a body', async () => {
+  const { bridge, sent } = fixture(), life = new Lifetime(), send = bridge.database('module.one', life);
+  await send({ action: 'find', collection: 'zones', filter: { label: 'a&b' } });
+  await send({ action: 'insert', collection: 'zones', data: {} });
+  const url = new URL(sent[0].path, 'https://host.test');
+  assert.equal(url.pathname, '/api/tables/table/modules/module.one/database');
+  assert.deepEqual(JSON.parse(url.searchParams.get('question')),
+    { action: 'find', collection: 'zones', filter: { label: 'a&b' }, moduleSetRevision: 'r1' });
+  assert.deepEqual([sent[1].path, sent[1].body.action], ['/api/tables/table/modules/module.one/database', 'insert']);
+  await assert.rejects(send({ action: 'count', collection: 'zones', filter: { label: 'x'.repeat(7000) } }), { code: 'limit' });
+  await life.close();
 });
 
-test('lifecycle context exposes multipart card uploads with its bound lease', async t => {
- const previousWindow = globalThis.window;
- const previousFetch = globalThis.fetch;
- globalThis.window = new EventTarget();
- t.after(() => { globalThis.window = previousWindow; globalThis.fetch = previousFetch; });
- const bridge = new BrowserBridge('table'), life = new Lifetime(), leases = [], requests = [];
- bridge.http = {
-  post: async (path, payload) => { leases.push({path, payload}); return {}; },
-  get: async () => ({header:'X-CSRFToken', token:'test-csrf'}),
- };
- globalThis.fetch = async (url, options) => {
-  requests.push({url, options});
-  return new Response(JSON.stringify({value:{assetId:'native-asset'}}), {status:200});
- };
- const identity = {moduleId:'example.test',tableId:'table',mountId:'customize',moduleSetRevision:'revision'};
- const context = bridge.context({id:'example.test'},identity,life);
- const file = new File(['pixels'],'front.png',{type:'image/png'}), progress = [];
- assert.equal(OPERATION_TRANSPORTS['card.asset.upload'],'multipart');
- assert.deepEqual(await context.host.call('card.asset.upload',{file,purpose:'card_front'},{onProgress:value=>progress.push(value)}),{assetId:'native-asset'});
- assert.deepEqual(leases.map(call=>call.payload.action),['open']);
- const {url, options} = requests[0];
- assert.equal(url,'/api/tables/table/modules/example.test/call');
- assert.equal(options.credentials,'same-origin');
- assert.equal(options.headers['X-CSRFToken'],'test-csrf');
- assert.equal(options.signal,life.signal);
- assert.equal(options.body.get('file').name,'front.png');
- assert.deepEqual(JSON.parse(options.body.get('metadata')),{
-  name:'card.asset.upload',payload:{purpose:'card_front'},moduleSetRevision:'revision',mountId:'customize',
- });
- assert.deepEqual(progress,[{loaded:file.size,total:file.size}]);
- await life.close();
- assert.deepEqual(leases.map(call=>call.payload.action),['open','close']);
- await assert.rejects(context.host.call('card.asset.upload',{file,purpose:'card_back'}),{code:'stale_context'});
- assert.equal(requests.length,1);
+test('every call names its module and the module set of the moment', async () => {
+  const { bridge, sent, world } = fixture(), one = new Lifetime(), two = new Lifetime();
+  const a = createDomainApi(bridge.domain('module.one', one).call), b = createDomainApi(bridge.domain('module.two', two).call);
+  await a.chat.send({ text: 'one' });
+  world.revision = 'r2';
+  await b.chat.send({ text: 'two' });
+  assert.deepEqual(sent.map(({ path, body }) => [path, body.moduleSetRevision, body.payload.text]), [
+    ['/api/tables/table/modules/module.one/api', 'r1', 'one'], ['/api/tables/table/modules/module.two/api', 'r2', 'two']]);
+  assert.notEqual(sent[0].body.requestId, sent[1].body.requestId);
+  await one.close();
+  await assert.rejects(a.items.state(), { code: 'stale_context' });
+  await b.items.state();
+  await two.close();
 });
 
-test('card uploads retain public permission errors and caller cancellation', async t => {
- const previousFetch = globalThis.fetch;
- t.after(() => { globalThis.fetch = previousFetch; });
- const bridge = new BrowserBridge('table'), life = new Lifetime();
- bridge.http = {post:async()=>({}),get:async()=>({header:'X-CSRFToken',token:'test-csrf'})};
- const host = bridge.host({moduleId:'example.test',mountId:'customize',moduleSetRevision:'revision'},life);
- const payload = {file:new File(['pixels'],'front.png',{type:'image/png'}),purpose:'card_front'};
- globalThis.fetch = async () => new Response(JSON.stringify({error:'permission_denied'}),{status:403});
- await assert.rejects(host.call('card.asset.upload',payload),{code:'permission_denied'});
- const cancellation = new AbortController();
- cancellation.abort();
- await assert.rejects(host.call('card.asset.upload',payload,{signal:cancellation.signal}),{code:'cancelled'});
- await life.close();
+test('calls follow the scene this member views unless they name another', async () => {
+  const { bridge, sent, world } = fixture({ scene: 'viewed' }), life = new Lifetime();
+  const api = createDomainApi(bridge.domain('module.one', life).call);
+  await api.dice.roll('1d20');
+  await api.dice.roll('1d20', { mapId: 'explicit' });
+  await api.mindmaps.state();
+  world.scene = undefined;
+  await api.dice.roll('1d20');
+  assert.deepEqual(sent.map(({ body: { payload } }) => [payload.sceneId, payload.mapId]), [
+    ['viewed', 'viewed'], [undefined, 'explicit'], [undefined, undefined], [undefined, undefined]]);
+  await life.close();
 });
 
-test('unscoped mounts post rolls and chat to the scene the user is viewing', async t => {
- const previous = {window: globalThis.window, document: globalThis.document};
- t.after(() => { globalThis.window = previous.window; globalThis.document = previous.document; });
- globalThis.window = Object.assign(new EventTarget(), {gravewrightMaps: {current: {id: 'viewed-scene'}}});
- globalThis.document = {querySelector: selector => selector === '#table-workspace' ? {dataset: {tableId: 'table'}} : null};
- const bridge = new BrowserBridge('table'), life = new Lifetime(), sent = [];
- bridge.http = {post: async (path, payload) => { if (path.endsWith('/api')) sent.push(payload); return {value: {}}; }};
- const unscoped = bridge.api({moduleId: 'example.test', mountId: 'sheet', moduleSetRevision: 'revision'}, life);
- await unscoped.dice.roll('1d20', {label: 'Check', visibility: 'public'});
- await unscoped.chat.send({text: 'hello'});
- await unscoped.dice.roll('1d20', {mapId: 'explicit-scene'});
- await unscoped.actors.state();
- const scoped = bridge.api({moduleId: 'example.test', mountId: 'token', moduleSetRevision: 'revision', sceneId: 'token-scene'}, life);
- await scoped.dice.roll('1d20');
- assert.deepEqual(sent.map(call => [call.domain, call.payload.sceneId, call.payload.mapId, call.sceneId]), [
-  ['dice', 'viewed-scene', 'viewed-scene', undefined],
-  ['chat', 'viewed-scene', 'viewed-scene', undefined],
-  ['dice', undefined, 'explicit-scene', undefined],
-  ['actors', undefined, undefined, undefined],
-  ['dice', undefined, undefined, 'token-scene'],
- ]);
- globalThis.document = {querySelector: () => ({dataset: {tableId: 'another-table'}})};
- await unscoped.dice.roll('1d20');
- assert.equal(sent.at(-1).payload.sceneId, undefined);
- await life.close();
+test('errors keep the code of the server and what it explained', async () => {
+  const http = new HttpClient({ send: async () => ({ ok: false, status: 429, text: JSON.stringify({ error: 'limit', message: 'A live list takes at most 200 items.' }) }) });
+  const error = await http.get('/x').catch(value => normalized(value));
+  assert.deepEqual([error.code, error.message], ['limit', 'A live list takes at most 200 items.']);
+  assert.equal(normalized(Object.assign(Error('?'), { code: 'invalid_request' })).code, 'invalid_data');
+  assert.equal(normalized(Error('anything else')).code, 'unavailable');
+});
+
+test('only JSON leaves the page', async () => {
+  const { bridge, sent } = fixture(), life = new Lifetime();
+  for (const value of [{ run() {} }, { n: NaN }, { n: 1n }, { s: Symbol('x') }]) {
+    assert.throws(() => encodeJson(value), { code: 'invalid_data' });
+    await assert.rejects(async () => bridge.live('module.one', life)({ value }), { code: 'invalid_data' });
+  }
+  assert.deepEqual(sent, []);
+  await life.close();
+});
+
+test('stored values name their scope and key', async () => {
+  const { bridge, sent } = fixture(), life = new Lifetime(), storage = bridge.storage('module.one', life);
+  await storage.table.set('options', { loud: true }, { expectedVersion: 2 });
+  await storage.user.get('seen');
+  assert.deepEqual(sent.map(({ path, body: { moduleSetRevision, ...body } }) => [path, body]), [
+    ['/api/tables/table/modules/module.one/storage', { scope: 'table', action: 'set', key: 'options', value: { loud: true }, expectedVersion: 2 }],
+    ['/api/tables/table/modules/module.one/storage', { scope: 'user', action: 'get', key: 'seen' }]]);
+  await life.close();
+  await assert.rejects(async () => storage.user.get('seen'), { code: 'stale_context' });
+});
+
+test('package files are addressed inside the package only', async t => {
+  const previous = globalThis.location;
+  globalThis.location = { origin: 'http://table.test' };
+  t.after(() => { globalThis.location = previous; });
+  const life = new Lifetime(), { assets } = fixture().bridge.assets({ baseUrl: '/api/module-packages/m/1.0.0/digest/' }, life);
+  assert.equal(assets.url('img/mark.svg'), 'http://table.test/api/module-packages/m/1.0.0/digest/img/mark.svg');
+  for (const path of ['../other', '/absolute', 'https://elsewhere.test/a', 'a//b', 'a?x', '', 7]) assert.throws(() => assets.url(path), { code: 'invalid_data' }, String(path));
+  await life.close();
 });

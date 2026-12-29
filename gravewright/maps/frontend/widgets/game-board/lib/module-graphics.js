@@ -1,0 +1,357 @@
+import { CanvasSource, Container, Graphics, Sprite, Text, Texture } from "pixi.js";
+import { createPixiApplication } from "./pixi-application.js";
+import { AssetReferencePool } from "../model/asset-reference-pool.js";
+import { drawGuarded } from "../model/render-guard.js";
+/**
+ * What modules draw on the map. The module SDK speaks to it in plain data (positions, sizes,
+ * colors) and never receives an engine object, so the engine can change without breaking modules.
+ *
+ * Tokens are SVG over the board's canvas. Layers above them therefore need a canvas of their own,
+ * created when the first one appears and removed with the last. What the board hides from this
+ * member (vision, manual fog and unexplored cells) is erased from it, as it covers the canvas below.
+ */
+const ORDER = { aboveMap: 130, belowTokens: 190 };
+const VEILS = ["native:vision", "native:fog", "native:cells"];
+/** An SVG has no pixels of its own; this many keep it sharp at the sizes a map uses. */
+const SVG_SIDE = 512;
+const IMAGE_SIDE = 4096;
+async function loadImage(url) {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const width = image.naturalWidth || SVG_SIDE, height = image.naturalHeight || SVG_SIDE;
+    const vector = /\.svg$/i.test(new URL(url, location.href).pathname);
+    const scale = vector ? SVG_SIDE / Math.max(width, height) : Math.min(1, IMAGE_SIDE / Math.max(width, height));
+    // Drawn once here: the texture keeps pixels only, whatever the file was.
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+    // Mipmaps keep a large image clean when it is drawn small.
+    const texture = new Texture({ source: new CanvasSource({ resource: canvas, autoGenerateMipmaps: true }) });
+    loaded.set(url, texture);
+    return texture;
+}
+const loaded = new Map();
+const images = new AssetReferencePool(loadImage, async (url) => {
+    loaded.get(url)?.destroy(true);
+    loaded.delete(url);
+});
+/** Pixi hands text canvases back to its pool after upload, so a lost context needs them again. */
+export function forgetText(root) {
+    const pending = [root];
+    while (pending.length) {
+        const node = pending.pop();
+        if (node instanceof Text)
+            node.unload();
+        if (node.children)
+            pending.push(...node.children);
+    }
+}
+/** One thing a module drew. `paint` takes its looks and `place` where it stands. */
+class ModuleObject {
+    #owner;
+    #kind;
+    #image;
+    #revision = 0;
+    #removed = false;
+    #at = { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, visible: true, screen: false, offsetX: 0, offsetY: 0 };
+    constructor(owner, layer, kind) {
+        this.#owner = owner;
+        this.#kind = kind;
+        this.node = kind === "sprite" ? new Sprite(Texture.EMPTY) : kind === "text" ? new Text({ text: "" }) : new Graphics();
+        this.layer = layer;
+        layer.container.addChild(this.node);
+    }
+    paint(look) {
+        if (this.#kind === "sprite")
+            this.#paintSprite(look);
+        else if (this.#kind === "text")
+            this.#paintText(look);
+        else
+            this.#paintShape(look);
+        this.#owner.changed(this.layer);
+    }
+    #paintShape({ shape, radius, width, height, anchor, points, fill, stroke, strokeWidth }) {
+        const graphics = this.node.clear();
+        if (shape === "circle")
+            graphics.circle(0, 0, radius);
+        else if (shape === "ellipse")
+            graphics.ellipse(0, 0, width / 2, height / 2);
+        else if (shape === "rect")
+            graphics.rect(-width * anchor.x, -height * anchor.y, width, height);
+        else
+            graphics.poly(points, shape === "polygon");
+        if (fill)
+            graphics.fill({ color: fill.color, alpha: fill.alpha });
+        if (stroke && strokeWidth)
+            graphics.stroke({ width: strokeWidth, color: stroke.color, alpha: stroke.alpha, join: "round", cap: "round" });
+    }
+    #paintText({ text, font, size, bold, color, align, maxWidth, anchor, stroke, strokeWidth }) {
+        const node = this.node;
+        node.text = text;
+        node.style = {
+            fontFamily: font, fontSize: size, fontWeight: bold ? "bold" : "normal", fill: { color: color.color, alpha: color.alpha }, align,
+            ...(maxWidth ? { wordWrap: true, wordWrapWidth: maxWidth, breakWords: true } : {}),
+            ...(stroke && strokeWidth ? { stroke: { color: stroke.color, alpha: stroke.alpha, width: strokeWidth, join: "round" } } : {}),
+        };
+        node.anchor.set(anchor.x, anchor.y);
+        node.resolution = this.#resolution();
+    }
+    #paintSprite({ asset, width, height, anchor }) {
+        this.node.anchor.set(anchor.x, anchor.y);
+        const size = () => {
+            const { texture } = this.node, ratio = texture.width / texture.height || 1;
+            this.#size = { width: width ?? (height ? height * ratio : texture.width), height: height ?? (width ? width / ratio : texture.height) };
+            this.#transform();
+        };
+        if (asset === this.#image) {
+            size();
+            return;
+        }
+        const revision = ++this.#revision, before = this.#image;
+        this.#image = asset;
+        void images.acquire(asset).then((texture) => {
+            // Replaced or removed while it loaded: that change already released it.
+            if (this.#removed || revision !== this.#revision)
+                return;
+            this.node.texture = texture ?? Texture.EMPTY;
+            if (before)
+                images.release(before);
+            size();
+            this.#owner.changed(this.layer);
+            if (!texture)
+                this.layer.missing?.(asset);
+        });
+    }
+    #size;
+    /** Where it stands, in map pixels; with `screen` it keeps its size on the screen at any zoom. */
+    place(at) {
+        Object.assign(this.#at, at);
+        this.#transform();
+        this.#owner.changed(this.layer);
+    }
+    zoomed() {
+        if (this.#at.screen)
+            this.#transform();
+        if (this.#kind === "text" && this.node.resolution !== this.#resolution())
+            this.node.resolution = this.#resolution();
+    }
+    #resolution() { return this.#at.screen ? this.#owner.density : this.#owner.textResolution; }
+    #transform() {
+        const { x, y, scale, rotation, opacity, visible, screen, offsetX, offsetY } = this.#at, node = this.node;
+        const unit = screen ? 1 / this.#owner.zoom : 1;
+        node.position.set(x + offsetX * unit, y + offsetY * unit);
+        const size = this.#size;
+        if (size)
+            node.scale.set(scale * unit * size.width / (node.texture.width || 1), scale * unit * size.height / (node.texture.height || 1));
+        else
+            node.scale.set(scale * unit);
+        node.angle = rotation;
+        node.alpha = opacity;
+        node.visible = visible;
+    }
+    remove() {
+        if (this.#removed)
+            return;
+        this.#removed = true;
+        this.#revision++;
+        this.layer.objects.delete(this);
+        this.node.removeFromParent();
+        this.node.destroy();
+        if (this.#image)
+            images.release(this.#image);
+        this.#owner.changed(this.layer);
+    }
+}
+/** The canvas over the tokens. */
+class Overlay {
+    world = new Container({ isRenderGroup: true });
+    #veils = new Container();
+    #copies = new Map();
+    #application;
+    #closed = false;
+    constructor(host, changed) {
+        this.element = document.createElement("div");
+        this.element.className = "game-board__overlay";
+        this.element.setAttribute("aria-hidden", "true");
+        // First among its siblings: doors and the tools of the table stay over it.
+        host.prepend(this.element);
+        this.world.sortableChildren = true;
+        void createPixiApplication({ resizeTo: this.element, backgroundAlpha: 0, antialias: true, autoDensity: true, autoStart: false,
+            resolution: Math.min(devicePixelRatio, 2) }).then((application) => {
+            if (this.#closed) {
+                this.#release(application);
+                return;
+            }
+            this.#application = application;
+            application.stage.addChild(this.world, this.#veils);
+            this.element.append(application.canvas);
+            application.canvas.addEventListener("webglcontextrestored", () => {
+                forgetText(application.stage);
+                this.recover();
+                changed();
+            });
+            changed();
+        }).catch((error) => console.error("[gravewright] the layer over the tokens failed to start", error));
+    }
+    get ready() { return !!this.#application; }
+    resize() { this.#application?.resize(); }
+    recover() { this.#application?.renderer.resetState(); }
+    /** The covers of the board, cut out of this canvas. They share its textures. */
+    sync(view, covers) {
+        this.world.position.set(view.x, view.y);
+        this.world.scale.set(view.scale);
+        this.#veils.position.copyFrom(this.world.position);
+        this.#veils.scale.copyFrom(this.world.scale);
+        const kept = new Set();
+        for (const container of covers)
+            if (container?.visible)
+                for (const original of container.children) {
+                    if (!(original instanceof Sprite) || !original.visible)
+                        continue;
+                    kept.add(original);
+                    let copy = this.#copies.get(original);
+                    if (!copy) {
+                        copy = new Sprite(original.texture);
+                        copy.blendMode = "erase";
+                        this.#copies.set(original, copy);
+                        this.#veils.addChild(copy);
+                    }
+                    copy.texture = original.texture;
+                    copy.position.copyFrom(original.position);
+                    copy.scale.copyFrom(original.scale);
+                    copy.alpha = original.alpha * container.alpha;
+                }
+        for (const [original, copy] of this.#copies)
+            if (!kept.has(original)) {
+                this.#copies.delete(original);
+                copy.destroy();
+            }
+    }
+    render() { this.#application?.render(); }
+    #release(application) {
+        // Other boards and previews share Pixi's global pools.
+        try {
+            application.destroy({ removeView: true, releaseGlobalResources: false }, { children: true });
+        }
+        catch { /* Already torn down. */ }
+    }
+    close() {
+        if (this.#closed)
+            return;
+        this.#closed = true;
+        if (this.#application)
+            this.#release(this.#application);
+        else {
+            this.world.destroy({ children: true });
+            this.#veils.destroy({ children: true });
+        }
+        this.element.remove();
+    }
+}
+export class ModuleGraphics {
+    #board;
+    #layers = new Set();
+    #groups = new Map();
+    #overlay;
+    #overlayDirty = false;
+    /** `board` lends { host, world, view, density, textResolution, cover(id), invalidate(over) }. */
+    constructor(board) { this.#board = board; }
+    get zoom() { return this.#board.view().scale || 1; }
+    get density() { return this.#board.density(); }
+    get textResolution() { return this.#board.textResolution(); }
+    /** The layers on one canvas, for the guard around its frame. */
+    layers(over) { return [...this.#layers].filter((layer) => (layer.position === "aboveTokens") === over); }
+    changed(layer) {
+        const over = layer.position === "aboveTokens";
+        if (over)
+            this.#overlayDirty = true;
+        this.#board.invalidate(over);
+    }
+    #group(position) {
+        if (position === "aboveTokens") {
+            this.#overlay ??= new Overlay(this.#board.host, () => { this.#overlayDirty = true; this.#board.invalidate(true); });
+            return this.#overlay.world;
+        }
+        let group = this.#groups.get(position);
+        if (!group) {
+            // A render group: moving the map moves all of it at once instead of each object.
+            group = new Container({ isRenderGroup: true });
+            group.zIndex = ORDER[position];
+            group.sortableChildren = true;
+            this.#board.world.addChild(group);
+            this.#groups.set(position, group);
+        }
+        return group;
+    }
+    /** `failed(error)` hears that the layer could not be drawn and is off; `missing(url)`, that an image did not load. */
+    addLayer({ position, order = 0, failed, missing }) {
+        const container = new Container(), group = this.#group(position), layer = { position, container, objects: new Set(), failed, missing,
+            attach: () => { group.addChild(container); }, detach: () => { container.removeFromParent(); } };
+        container.zIndex = order;
+        layer.attach();
+        this.#layers.add(layer);
+        const remove = () => {
+            if (!this.#layers.delete(layer))
+                return;
+            for (const object of [...layer.objects])
+                object.remove();
+            container.removeFromParent();
+            container.destroy({ children: true });
+            this.changed(layer);
+            if (position === "aboveTokens" && !this.layers(true).length) {
+                this.#overlay.close();
+                this.#overlay = undefined;
+            }
+        };
+        return {
+            add: (kind) => {
+                const object = new ModuleObject(this, layer, kind);
+                layer.objects.add(object);
+                return object;
+            },
+            set: ({ visible, opacity, order: next }) => {
+                if (visible !== undefined)
+                    container.visible = visible;
+                if (opacity !== undefined)
+                    container.alpha = opacity;
+                if (next !== undefined)
+                    container.zIndex = next;
+                this.changed(layer);
+            },
+            remove,
+        };
+    }
+    zoomed() {
+        for (const layer of this.#layers)
+            for (const object of layer.objects)
+                object.zoomed();
+    }
+    resize() { this.#overlay?.resize(); }
+    /** Draws the board's frame, whose canvas also holds the layers under the tokens. */
+    drawBoard(draw, recover) {
+        drawGuarded(draw, this.layers(false), recover, (layer, error) => layer.failed?.(error));
+    }
+    /** Draws the canvas over the tokens, when it or the board under it changed. */
+    drawOverlay(boardChanged) {
+        const overlay = this.#overlay;
+        if (!overlay?.ready || !boardChanged && !this.#overlayDirty)
+            return;
+        this.#overlayDirty = false;
+        overlay.sync(this.#board.view(), VEILS.map((id) => this.#board.cover(id)));
+        drawGuarded(() => overlay.render(), this.layers(true), () => overlay.recover(), (layer, error) => layer.failed?.(error));
+    }
+    destroy() {
+        for (const layer of [...this.#layers]) {
+            for (const object of [...layer.objects])
+                object.remove();
+            this.#layers.delete(layer);
+        }
+        this.#overlay?.close();
+        this.#overlay = undefined;
+        for (const group of this.#groups.values())
+            group.destroy({ children: true });
+        this.#groups.clear();
+    }
+}

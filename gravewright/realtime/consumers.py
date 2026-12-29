@@ -18,7 +18,7 @@ import logging
 import re
 import uuid
 from contextlib import suppress
-from time import monotonic
+from time import monotonic, time
 
 from asgiref.sync import SyncToAsync, ThreadSensitiveContext
 from channels.exceptions import StopConsumer
@@ -36,6 +36,7 @@ from gravewright.dice import services as dice
 from gravewright.dice.engine import RollError, evaluate
 from gravewright.journals import services as journals
 from gravewright.maps import services as maps
+from gravewright.modules import live
 from gravewright.tokens import death_markers, services as tokens, visibility
 
 from . import access, dispatch, metrics, projection_reads, projections, services
@@ -664,7 +665,7 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
         await self.accept()
         await self.emit(
             "table.joined", {"tableId": str(self.campaign_id), "role": self.member.role,
-                             "limits": message_limits()}
+                             "limits": message_limits(), "serverTime": int(time() * 1000)}
         )
         await self.emit_projection(
             "chat.history", None,
@@ -881,6 +882,9 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
                 await self.publish_presence()
         elif kind == 'api.watch':
             self.api_watching = True
+            # The page forgot what an earlier connection received: send it whole.
+            self.forget_projections("live.state")
+            await self.deliver_live()
         elif kind in ('resources.sync','resources.command'):
             from gravewright.table import domain
             area=payload.get('module')
@@ -1223,6 +1227,8 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
                     names |= {"tokens", "resources:combat"}
             elif name == "maps.hexes":
                 await self.deliver_hexes()
+            elif name == "live":
+                await self.deliver_live()
             elif name == "tokens":
                 async with self.projection(name):
                     await self.deliver_tokens(event, notify)
@@ -1240,6 +1246,17 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
             elif name == "chat.history" and "maps" not in refresh:
                 async with self.projection("maps"):
                     await self.chat_history()
+
+    async def deliver_live(self):
+        """Send what modules share with this member; nothing when that did not change."""
+        if not getattr(self, "api_watching", False):
+            return
+        async with self.projection("live"):
+            try:
+                state = await db(live.state)(self.campaign_id, self.user_id)
+            except (maps.MapError, journals.JournalError):
+                state = {"tableId": str(self.campaign_id), "entries": []}
+            await self.emit_projection("live.state", None, state)
 
     async def room_actors(self, event):
         async with self.projection("actors"):

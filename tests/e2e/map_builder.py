@@ -40,9 +40,7 @@ def fixture_environment(fixture, port):
         'GRAVEWRIGHT_MEDIA_ROOT': str(fixture / 'media'),
         'GRAVEWRIGHT_MODULES_ROOT': str(fixture / 'modules'),
         'GRAVEWRIGHT_CONTENT_ROOT': str(fixture / 'content'),
-        'GRAVEWRIGHT_SERVER_APPS': '', 'GRAVEWRIGHT_SERVER_APP_PATHS': '',
-        'GRAVEWRIGHT_API_MODULES_ROOT': '', 'GRAVEWRIGHT_DJANGO_MODULES_ROOT': '',
-        'GRAVEWRIGHT_DJANGO_REGISTRY': str(fixture / 'modules/server-apps.json'),
+        'GRAVEWRIGHT_API_MODULES_ROOT': '',
         'GRAVEWRIGHT_REDIS_URL': '', 'GRAVEWRIGHT_MARKETPLACE_URL': '',
         'GRAVEWRIGHT_MARKETPLACE_KEYS_FILE': '', 'GRAVEWRIGHT_RELEASES_REPOSITORY': '',
         'GRAVEWRIGHT_PUBLIC_ORIGIN': '', 'TRUSTED_PROXIES': '', 'GRAVEWRIGHT_PORT': str(port),
@@ -104,7 +102,7 @@ def serve(fixture, port):
     source = BytesIO()
     with ZipFile(source, 'w') as archive:
         archive.writestr('manifest.json', json.dumps(manifest))
-        archive.writestr('main.js', 'export default {start(){},register(){},stop(){}};')
+        archive.writestr('main.js', 'export default {setup(){}};')
         for locale in manifest['locales']:
             archive.writestr(f'locales/{locale}.json',
                              (ROOT / f'tests/fixtures/locales/{locale}.json').read_text(encoding='utf-8'))

@@ -99,7 +99,7 @@ def ignore_source(directory, names):
     ignored.update(name for name in names if name in excluded or
                    (name.startswith('.env') and name != '.env.example'))
     # Operator-installed systems never belong in a core acceptance fixture.
-    if Path(directory) in (ROOT / 'extensions/api', ROOT / 'extensions/django'):
+    if Path(directory) == ROOT / 'extensions/api':
         ignored.update(name for name in names if not (name.startswith('README') and name.endswith('.md')))
     return ignored
 

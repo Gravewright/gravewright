@@ -1,6 +1,7 @@
 // Generated from contracts/frontend.json; run scripts/generate_frontend_api.py.
 export const FRONTEND_CONTRACT = {
-  "version": "1.4.0",
+  "version": "1.0.0",
+  "replaces": "1.4.0",
   "presentations": {
     "kinds": [
       "actor",
@@ -381,38 +382,17 @@ export const FRONTEND_CONTRACT = {
       "install",
       "state",
       "configure",
-      "activation",
       "update",
       "removalPreview",
       "remove",
       "defaultMarketplace",
       "configureDefaultMarketplace",
-      "acknowledge",
       "localInstallationInfo",
       "installLocal"
     ]
   },
-  "surfaces": [
-    "actor.directory",
-    "actor.sheet",
-    "token.sheet",
-    "item.directory",
-    "item.sheet",
-    "scene.directory",
-    "scene.controls",
-    "scene.overlay",
-    "chat.log",
-    "combat.tracker",
-    "journal.sheet",
-    "preferences",
-    "table.interface",
-    "dice.result",
-    "token.conditions",
-    "scene.travel"
-  ],
   "local": {
     "ui": [
-      "register",
       "openModal"
     ],
     "i18n": [
@@ -423,5 +403,272 @@ export const FRONTEND_CONTRACT = {
       "register",
       "onChange"
     ]
+  },
+  "modules": {
+    "areas": {
+      "toolbar": [
+        "onChange",
+        "addButton",
+        "root",
+        "tool",
+        "select"
+      ],
+      "sheet": [
+        "onOpen",
+        "onClose",
+        "onChange",
+        "open",
+        "addButton",
+        "addSection",
+        "replace",
+        "root"
+      ],
+      "chat": [
+        "onOpen",
+        "onClose",
+        "onChange",
+        "open",
+        "addButton",
+        "addMenu",
+        "addSection",
+        "replace",
+        "root",
+        "onMessage",
+        "command",
+        "addCard",
+        "action"
+      ],
+      "dice": [
+        "addButton",
+        "addMenu",
+        "addSection",
+        "replace",
+        "root",
+        "onRoll"
+      ],
+      "combat": [
+        "onOpen",
+        "onClose",
+        "onChange",
+        "open",
+        "addButton",
+        "addSection",
+        "replace",
+        "root"
+      ],
+      "map": [
+        "onOpen",
+        "onClose",
+        "onChange",
+        "open",
+        "addButton",
+        "addMenu",
+        "addSection",
+        "root",
+        "pick",
+        "attach",
+        "focus",
+        "scene",
+        "toScreen",
+        "toMap"
+      ],
+      "tokens": [
+        "onChange",
+        "addButton",
+        "addMenu",
+        "addSection",
+        "attach",
+        "selected",
+        "onSelect",
+        "onMove"
+      ],
+      "scenes": [
+        "onOpen",
+        "onClose",
+        "onChange",
+        "open",
+        "addButton",
+        "addSection",
+        "replace",
+        "root"
+      ],
+      "travel": [
+        "onOpen",
+        "onClose",
+        "onChange",
+        "addButton",
+        "addSection",
+        "root",
+        "read",
+        "update"
+      ],
+      "objects": [
+        "onChange",
+        "list",
+        "update"
+      ],
+      "actors": [
+        "onOpen",
+        "onClose",
+        "onChange",
+        "open",
+        "addButton",
+        "addSection",
+        "replace",
+        "root"
+      ],
+      "items": [
+        "onOpen",
+        "onClose",
+        "onChange",
+        "open",
+        "addButton",
+        "addSection",
+        "replace",
+        "root"
+      ],
+      "journals": [
+        "onOpen",
+        "onClose",
+        "onChange",
+        "open",
+        "addButton",
+        "addSection",
+        "replace",
+        "root"
+      ],
+      "settings": [
+        "onOpen",
+        "onClose",
+        "open",
+        "addSection",
+        "root"
+      ],
+      "cards": [
+        "onChange"
+      ],
+      "audio": [
+        "onChange"
+      ],
+      "compendiums": [
+        "onChange"
+      ],
+      "trade": [
+        "onChange"
+      ],
+      "clocks": [
+        "onChange"
+      ],
+      "clues": [
+        "onChange"
+      ],
+      "mindmaps": [
+        "onChange"
+      ],
+      "mapBuilder": [],
+      "blueprints": [],
+      "library": [],
+      "system": [],
+      "ownership": []
+    },
+    "instances": {
+      "sheet": [
+        "kind",
+        "actor",
+        "token",
+        "item",
+        "data",
+        "canEdit",
+        "save",
+        "addTab",
+        "beforeClose"
+      ],
+      "chat": [
+        "text",
+        "author",
+        "roll"
+      ]
+    },
+    "domains": {
+      "scenes": "maps"
+    },
+    "moved": {
+      "maps.travel": "travel.read",
+      "maps.updateTravel": "travel.update",
+      "maps.layers": "objects.list",
+      "maps.updateObjects": "objects.update"
+    },
+    "limits": {
+      "liveValueBytes": 16384,
+      "liveItems": 200,
+      "liveTotalBytes": 1048576,
+      "liveWritesPerSecond": 10,
+      "commands": 40,
+      "tools": 12,
+      "renderLayers": 8,
+      "renderObjects": 500,
+      "renderSprites": 256,
+      "renderVertices": 256,
+      "renderAnimations": 64,
+      "renderTotalLayers": 32,
+      "renderTotalObjects": 2000,
+      "renderTotalAnimations": 256,
+      "databaseCollections": 16,
+      "databaseRecordBytes": 32768,
+      "databaseTotalBytes": 16777216,
+      "databaseRecords": 10000,
+      "databaseIndexes": 4,
+      "databasePage": 50,
+      "databasePageMax": 100,
+      "databaseWritesPerSecond": 10
+    },
+    "screen": [
+      "window",
+      "modal",
+      "stage",
+      "form",
+      "confirm"
+    ],
+    "live": [
+      "value",
+      "list",
+      "image"
+    ],
+    "renderer": [
+      "addLayer",
+      "getLayer"
+    ],
+    "database": [
+      "insert",
+      "get",
+      "find",
+      "count",
+      "update",
+      "remove"
+    ],
+    "support": {
+      "i18n": [
+        "locale",
+        "t",
+        "has",
+        "number",
+        "register",
+        "onChange"
+      ],
+      "storage": [
+        "user",
+        "table",
+        "local"
+      ],
+      "assets": [
+        "url",
+        "text",
+        "json",
+        "bytes"
+      ],
+      "styles": [
+        "use"
+      ]
+    }
   }
 };

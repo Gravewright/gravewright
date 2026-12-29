@@ -50,14 +50,13 @@ uv run --locked python manage.py test gravewright.table.tests.test_frontend_api 
 uv run --locked python manage.py test gravewright.dice --noinput
 ```
 
-Release checks for marketplace Django apps and managed updates also include:
+Release checks for managed updates also include:
 
 ```bash
-uv run --locked python tests/e2e/django_marketplace.py
 uv run --locked python tests/e2e/automatic_updates.py --runner
 ```
 
-These use isolated data and exercise dependency preparation, Django routes,
+It uses isolated data and exercises dependency preparation, installed packages,
 migration failure recovery, preservation across core upgrades and `.old` rollback.
 
 ## JavaScript
@@ -83,10 +82,20 @@ PY
 
 Coverage includes module lifetimes and contracts, shader parsing, board input, tile scheduling, visibility, walls, selection, token routes and PDF field mapping. Pure geometry/model tests do not replace checking the actual GPU-rendered board.
 
-Module tests cover multipart card-image uploads from lifecycle contexts,
-activation leases, native permissions and cancelled operations. The Django
+Module tests cover multipart card-image uploads from a module,
+its activation, native permissions and cancelled operations. The Django
 `gravewright.modules.test_card_assets` suite also verifies image validation,
-asset reuse, table isolation and failed-upload cleanup.
+asset reuse, table isolation and failed-upload cleanup. `test_live` and `test_cards` cover who
+receives live data and cards, their limits, pictures, conflicts and expiry; `test_database` covers the
+collections: format, readers, queries, pages, conflicts and limits. `gravewright.administration.test_module_archives`
+covers their export, import, copies and snapshots.
+
+`tests/e2e/module_api.py` runs the [module API](module-api.md) with a GM, two players and a
+streamer in one table: failures in `setup`, toolbar, chat, sheets, live data by audience and
+sight, windows and stage, map and tokens, drawings by position, zoom, drag and fog, records and the owner's page, panels, the Classic layout, a 390px screen,
+reconnection and deactivation. Its packages are synthetic and exist only in the disposable
+database. Set `MODULE_API_SECTIONS` to run some of its cases, and use `--output` and
+`--browser-executable` as in the other scenarios.
 
 ## Browser scenarios
 
@@ -386,8 +395,8 @@ deliveries; timings are observations. Transaction boundaries are covered by
 delta merging. `tests/table/mindmap-workspace.test.mjs` checks that pointer, drag,
 camera and liveness frames do not reload mind maps, and
 `tests/modules/http-client.test.mjs` covers CSRF token reuse and its single renewal
-after a refusal. `gravewright.modules.tests` checks that module calls write their
-mount lease only during its second half.
+after a refusal. `gravewright.modules.tests` checks that reads of stored
+values answer while another writer holds the database.
 
 Projection scaling regressions use `gravewright.cards.tests`,
 `gravewright.combat.test_projection_cost`, `gravewright.tokens.test_preview` and
@@ -442,7 +451,7 @@ failure/retry with real persistence. It also accepts `--browser-executable`.
 | Map Builder | `map_builder.py`, `map_builder_studio.py`, `map_builder_expansion.py`, `map_builder_dungeons.py`, `map_builder_hexes.py`, `map_builder_bundled_assets.py`, `map_builder_object_spray.py`, `map_builder_module_packs.py`; Django `gravewright.maps.tests.test_builder_projects`, `test_dungeons`, `test_builder_hexes`, `test_builder_expansion`, `test_builder_update`, `test_builder_render_expansion`, `test_builder_door_art` and `gravewright.administration.test_builder_archives` |
 | Effects and rendering | `effects.py`, `effect_editor.py`, `effect_pixels.py`, `light_rendering.py` |
 | Journals and dice | `journals.py`, `journal_types.py`, `dice.py`, `dice_validation.py` |
-| SDK and table modules | `frontend_api.py`, `table_modules.py`, `management.py`, `marketplace.py`, `modal_flush.py` |
+| SDK and table modules | `module_api.py`, `frontend_api.py`, `table_modules.py`, `management.py`, `marketplace.py`, `modal_flush.py` |
 | Audio and chat | `audio_lifecycle.py`, `chat_controls.py` |
 
 `tests/e2e/map_builder_bundled_assets.py` uses a disposable campaign to check

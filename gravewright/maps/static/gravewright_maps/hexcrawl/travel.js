@@ -61,7 +61,7 @@ export function travelWorkspace(surface, board, map, gm) {
     finally { pending--; }
   }
 
-  // Packages of the table's system add their rules here (scene.travel in docs/en/modules.md).
+  // Packages of the table's system add their rules here (api.travel in docs/en/module-api.md).
   // The element outlives each drawing of the window, so what they mounted stays.
   const extension = node('div', { class: 'travel-extension', 'data-travel-surface': true, 'data-scene-id': map.id, 'data-can-manage': String(gm) });
 

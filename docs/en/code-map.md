@@ -27,13 +27,12 @@ schema history; they are not the place to document or change current service log
 | [`config/settings.py`](../../config/settings.py) | Installed apps, SQLite, sessions, templates, media and Channels configuration. |
 | [`config/db_sqlite3/base.py`](../../config/db_sqlite3/base.py) | Django's SQLite backend with write-lock diagnostics: transactions that hold or wait for the lock, and slow statements outside transactions, are logged with their operation and code location (`GRAVEWRIGHT_DATABASE_SLOW_MS`). |
 | [`config/server_log.py`](../../config/server_log.py) | Timestamped warning and error log of the Runner's supervised server process (`data/logs/server.log`). |
-| [`config/marketplace_apps.py`](../../config/marketplace_apps.py), [`gravewright/modules/server_apps.py`](../../gravewright/modules/server_apps.py) | Verified Django package selection, startup imports and owner-authorized activation jobs. |
-| [`scripts/update_supervisor.py`](../../scripts/update_supervisor.py) | Core updates and Django app activation, isolated environments, backups, migrations, restart and rollback. |
+| [`scripts/update_supervisor.py`](../../scripts/update_supervisor.py) | Core updates, isolated environments, backups, migrations, restart and rollback. |
 | [`config/asgi.py`](../../config/asgi.py), [`config/wsgi.py`](../../config/wsgi.py) | Server entry points; ASGI includes the tabletop WebSocket transport. |
 | [`config/proxy.py`](../../config/proxy.py) | Restores HTTP/WebSocket schemes from one valid forwarded-proto header sent by a trusted socket peer. |
 | [`config/urls.py`](../../config/urls.py) | Aggregates app HTTP routes. |
 | [`config/jinja2.py`](../../config/jinja2.py) | Template environment shared by the Jinja2 interface. |
-| [`api/`](../../api) | Supported Python extension imports, reexporting authorized domain entry points. |
+| [`api/`](../../api) | Service functions that the module API routes call. Internal; modules do not import it. |
 | [`scripts/generate_frontend_api.py`](../../scripts/generate_frontend_api.py) | Regenerates the browser method registry from its transport contract. |
 
 ## Application domains
@@ -127,14 +126,14 @@ Paths below are relative to `gravewright/`.
 | Change | Likely owner | Review alongside it |
 | --- | --- | --- |
 | Campaign or resource permission | Owning service, often `journals.services.member` or `maps.services.scene` | HTTP file views, socket delivery projections, streamer checks and retries. |
-| New resource command | Owning `services.py` and command transport contract | Validation, request identity, revisions, dispatch, Python API and browser wrapper generation. |
+| New resource command | Owning `services.py` and command transport contract | Validation, request identity, revisions, dispatch, `api/` and browser registry generation. |
 | New database field/model | Owning `models.py` and a new migration | Projections, defaults, import/export graph and test fixtures. |
 | New scene object | `maps/objects.py` or a specialized helper | Recipient filtering, version checks, token/vision/audio interactions and renderer support. |
 | Dice notation | `dice/grammar/` | Compiler bounds, runtime facts, stored result compatibility and deterministic fixtures. |
 | New upload format | Owning upload view and format inspector | File ownership, authenticated download, cleanup on failure and archive extension allowlist. |
 | Shared table UI | `table/jinja2/`, `table/static/`, `table/dock.json` | Browser state/API contract and corresponding server capabilities. |
 | Host setting | `config/engine.py` or `administration/preferences.py` | Environment validation, UI exposure, docs and feature-gated behavior. |
-| Extension/package behavior | `modules/` and `api/` | Installed manifest contracts, supported imports, license notice and transport generation. |
+| Extension/package behavior | `modules/` | Manifest schema, [module API](module-api.md) contract and documentation, and registry generation. |
 
 ## Reading and documentation conventions
 

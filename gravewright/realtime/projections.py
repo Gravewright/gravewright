@@ -9,8 +9,8 @@ any other changed top-level value travels whole, and dropped keys are ``unset``.
 
 import json
 
-# Projections that may travel as deltas, with the key that identifies their scene.
-DELTA_KEYS = {"tokens.state": "mapId", "maps.layers": "sceneId"}
+# Projections that may travel as deltas, with the key that identifies their scene (or table).
+DELTA_KEYS = {"tokens.state": "mapId", "maps.layers": "sceneId", "live.state": "tableId"}
 
 
 # What emit_projection answers when the browser already has the projection. It is true:

@@ -8,7 +8,7 @@ from django.db import transaction
 
 from gravewright.campaigns.models import Campaign
 from gravewright.campaigns.systems import default_system_id
-from .models import ContextLease, ModuleSet, Package
+from .models import ModuleSet, Package
 from .packages import ModuleFailure, package_type, release
 
 
@@ -17,10 +17,9 @@ def leftovers(row):
 
     An installation keeps one release per package ID, but hosts before 0.3.9
     installed them side by side. They go away with the release that is removed,
-    so removing a package never brings an earlier version back. Installed Django
-    releases are left alone: the supervisor decides which one runs.
+    so removing a package never brings an earlier version back.
     """
-    if row.revoked or 'django' in row.manifest:
+    if row.revoked:
         return []
     others = Package.objects.select_for_update().filter(module_id=row.module_id, revoked=False).exclude(pk=row.pk)
     older = [item for item in others if release(item.version) < release(row.version)]
@@ -28,16 +27,13 @@ def leftovers(row):
 
 
 def usage(engine, row, older=()):
-    from config.marketplace_apps import selections
-    global_use = row.global_enabled or ('django' in row.manifest and
-        selections(engine.directory).get(row.module_id, {}).get('version') == row.version)
     last_system = ('system' in row.manifest and not Package.objects.filter(
         module_id=row.module_id, revoked=False).exclude(pk__in=[row.pk, *(item.pk for item in older)]).exists())
     versions = {row.version, *(item.version for item in older)}
     selections = {item.campaign_id: item.modules for item in ModuleSet.objects.all()}
     return [{'id': str(campaign.pk), 'name': campaign.name}
             for campaign in Campaign.objects.order_by('name', 'pk')
-            if global_use or selections.get(campaign.pk, {}).get(row.module_id) in versions
+            if row.global_enabled or selections.get(campaign.pk, {}).get(row.module_id) in versions
             or (last_system and campaign.system == row.module_id)]
 
 
@@ -55,14 +51,12 @@ def check_replacement(module_id, version, kind):
             raise ModuleFailure('newer_installed', f'Version {row.version} is installed. Remove it before installing {version}.')
 
 
-def supersede(engine, replacement, active):
+def supersede(engine, replacement):
     """Replace every other release of ``replacement``'s package with it.
 
     Caller holds an atomic transaction. Tables move to the replacement and
     module storage is kept, exactly as for an update. A revoked release stays
-    recorded so its bytes cannot be installed again. ``active(engine, row)``
-    tells whether a Django release runs on this server; switching it requires
-    a supervised restart, which this returns as an activation result.
+    recorded so its bytes cannot be installed again.
     """
     result = {'replaced': []}
     rows = (Package.objects.select_for_update().filter(module_id=replacement.module_id)
@@ -75,11 +69,7 @@ def supersede(engine, replacement, active):
             continue
         if release(row.version) > release(replacement.version):
             raise ModuleFailure('newer_installed')
-        if active(engine, row):
-            from .server_apps import queue_activation
-            result.update(queue_activation(replacement, True))
-        else:
-            replace_release(engine, row, replacement)
+        replace_release(engine, row, replacement)
         result['replaced'].append(row.version)
     return result
 
@@ -133,7 +123,6 @@ def replace_release(engine, row, replacement=None):
                                          if value != row.module_id}
             selected.revision = uuid.uuid4().hex
             selected.save()
-            ContextLease.objects.filter(campaign=campaign, module_id=row.module_id).update(closed=True)
         if replacement and row.global_enabled:
             replacement.global_enabled = True
             replacement.save(update_fields=['global_enabled'])

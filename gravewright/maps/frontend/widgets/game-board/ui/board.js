@@ -573,7 +573,7 @@ export function createBoard(element, options, emit) {
             look();
         });
     }
-    return { viewport, worldAt, settled, still: () => ready ? board?.still?.() : undefined, followToken, cancelTokenFollow, drawingOverlay(active){props.drawingOverlay=active;sceneLayers?.setDrawingOverlay(active);}, editingLayer(layer){props.editingLayer=layer;sceneLayers?.setEditingLayer(layer);}, previewSelection(value){sceneLayers?.previewSelection(value);}, previewImage(value){sceneLayers?.previewImage(value);}, previewCard(value){sceneLayers?.previewCard(value);}, warm, hint(value) { warm(value.region, value.expires_at_ms, observed(value)); }, streamingStats: prefetchSnapshot, prioritize, ping, ready: readyPromise, update, destroy({preservePrefetch = false} = {}) {
+    return { viewport, worldAt, settled, moduleGraphics: () => ready ? board?.moduleGraphics?.() : undefined, still: () => ready ? board?.still?.() : undefined, followToken, cancelTokenFollow, drawingOverlay(active){props.drawingOverlay=active;sceneLayers?.setDrawingOverlay(active);}, editingLayer(layer){props.editingLayer=layer;sceneLayers?.setEditingLayer(layer);}, previewSelection(value){sceneLayers?.previewSelection(value);}, previewImage(value){sceneLayers?.previewImage(value);}, previewCard(value){sceneLayers?.previewCard(value);}, warm, hint(value) { warm(value.region, value.expires_at_ms, observed(value)); }, streamingStats: prefetchSnapshot, prioritize, ping, ready: readyPromise, update, destroy({preservePrefetch = false} = {}) {
             if (!preservePrefetch) tileBlobCache.clear();
             for (const [name, listener] of Object.entries(listeners))
                 element.removeEventListener(name, listener);

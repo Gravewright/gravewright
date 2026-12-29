@@ -19,7 +19,7 @@ Este documento descreve a implementação deste repositório. Para executá-la, 
 flowchart TD
     Browser[Navegador: páginas Jinja2 e JavaScript] -->|HTTP| HTTP[Views Django]
     Browser -->|WebSocket da campanha| WS[TableConsumer]
-    Extension[Integração Python confiável] --> API[Pacote api]
+    HTTP -->|Chamadas de um módulo| API[Funções de api/]
     HTTP --> Services[Serviços de domínio]
     WS --> Services
     API --> Services
@@ -37,7 +37,8 @@ flowchart TD
   `config/proxy.py` restaura esquemas encaminhados por pares confiáveis antes do
   roteamento. A pilha do socket verifica a origem antes de resolver a sessão Django.
 - `config/urls.py` reúne as rotas dos apps. Caminhos HTTP iniciados por `/api/` são
-  rotas de views; o diretório `api/` da raiz é uma **interface de importação Python**.
+  rotas de views. A pasta `api/` da raiz reúne as funções dos serviços que essas rotas chamam; é interna, e não
+  um ponto de extensão: módulos usam só a [API de módulos](module-api.md), no navegador.
 - `gravewright/<domínio>/services.py` contém a maior parte das regras de negócio.
   Alguns fluxos de upload, mídia e administração ficam nas próprias views ou em
   auxiliares; uma alteração deve ser acompanhada desde sua rota ou mensagem real.
@@ -70,7 +71,7 @@ flowchart TD
   pendentes para que a limpeza de presença termine dentro do limite de
   encerramento do Daphne.
 - `gravewright/realtime/dispatch.py` agenda invalidações de recursos, entrega de
-  chat e sinais para extensões Python após o commit. Cada commit vira um único
+  chat e sinais internos do processo após o commit. Cada commit vira um único
   evento `room.changes` com a lista de projeções a atualizar (`dispatch.refreshes`):
   o socket autoriza uma vez, entrega cada projeção uma vez (tabuleiro primeiro,
   recursos dependentes por último) e envia `api.changed` uma vez por domínio.
@@ -96,6 +97,8 @@ flowchart TD
   só as escritas pegam o lock de escrita do SQLite (`storage` em
   `gravewright/modules/views.py`). Os módulos consultam o armazenamento
   periodicamente, e uma transação `IMMEDIATE` segurava o lock durante toda a leitura.
+  As consultas às coleções de um módulo (`gravewright/modules/database.py`) seguem a
+  mesma regra, e são requisições GET porque um streamer não pode enviar outras.
 
 Este guia descreve o transporte atual. A
 [direção do tempo real](realtime-direction.md) aprovada registra as mudanças
@@ -151,12 +154,12 @@ e resolvem novamente o vínculo.
 O registro de domínios do navegador é gerado de `modules/contracts/frontend.json`.
 O despacho autenticado delega transações aos serviços, mantendo a renderização de
 mapas fora de uma transação global do transporte. Chamadas binárias usam rota
-separada de multipart/bytes com as mesmas verificações de campanha e montagem.
+separada de multipart/bytes com as mesmas verificações de campanha e de ativação do módulo.
 `maps/library_services.py` e `table/permission_services.py` compartilham as regras
-nativas da biblioteca e de permissões com as fachadas Python e o navegador.
+nativas da biblioteca e de permissões entre as telas e os módulos.
 
 `campaigns/system_api.py` fornece registro explícito de callbacks do sistema ativo
-na campanha. Pacotes confiáveis registram descrições e handlers de leitura/escrita
+na campanha, usado só por sistemas que vêm com o VTT. Eles registram descrições e handlers de leitura/escrita
 na inicialização; participação, limites JSON e bloqueio de escritas de streamers
 continuam no host. Recursos, revisões e recibos continuam sob responsabilidade
 do provedor. O pacote PDF registra suas próprias operações de mapeamento,
@@ -242,8 +245,6 @@ transação e falham com `conflict` se ela mudou. Comandos de token procuram o r
 antes de pegar o lock (e de novo dentro dele), gravam na transação só os IDs criados
 e os marcadores de teleporte, e montam os tokens visíveis da confirmação depois do
 commit; as automações de região continuam sendo confirmadas junto com o movimento.
-As operações originais do SDK 1.0 continuam dentro de uma transação porque toda
-chamada renova o lease de montagem.
 
 | Registro de identidade | Usado por | Comportamento da repetição |
 | --- | --- | --- |
@@ -315,9 +316,8 @@ Leituras pesadas de projeção compartilham um limite configurável de concorrê
 por event loop; as travas por projeção ainda preservam a ordem de leitura/envio.
 Presença, amostras, escritas e envios não consomem essas vagas. Veja a
 [Direção de tempo real](realtime-direction.md).
-Manipuladores Python de `resource_changed`
-são callbacks confiáveis dentro do processo; não são tarefas duráveis entre processos
-nem uma sandbox para código não confiável.
+Manipuladores de `resource_changed`
+são callbacks internos do processo, e não tarefas duráveis entre processos.
 
 ## Comportamento dos domínios
 
@@ -653,8 +653,7 @@ definição do modelo.
 `administration/updates.py` consulta metadados de versões de código-fonte do
 repositório configurado e armazena o estado em cache. `administration/automatic_updates.py`
 encaminha atualizações solicitadas pelo proprietário ao supervisor, que substitui
-arquivos e gerencia backup, migrações, reinício e recuperação. O mesmo supervisor
-ativa apps Django do marketplace em ambientes Python isolados.
+arquivos e gerencia backup, migrações, reinício e recuperação.
 Preferências do servidor e auditoria usam modelos separados; recursos
 habilitados dependem da configuração. Leia [Implantação](deployment.md) e
 [Desenvolvimento](development.md) antes de ampliar esses fluxos.

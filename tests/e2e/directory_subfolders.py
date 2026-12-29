@@ -9,7 +9,7 @@ manifest={'id':'example.folder-review','version':'0.1.0','name':'Folder review',
 buffer=BytesIO()
 with ZipFile(buffer,'w') as archive:
  archive.writestr('manifest.json',json.dumps(manifest))
- archive.writestr('main.js','export default {start(){},stop(){}};')
+ archive.writestr('main.js','export default {setup(){}};')
 host().install_local(buffer.getvalue(),expected_type='system')
 c.system=manifest['id'];c.save(update_fields=['system'])
 '''

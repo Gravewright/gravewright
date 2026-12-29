@@ -158,9 +158,9 @@ Use a service manager to supervise ASGI and Redis, retain logs, and shut down gr
 
 ## Backups and restoration
 
-Campaign exports are portable content packages; snapshots are campaign recovery points. Complete exports, clones and snapshots include clocks, clues, session preparation, timeline events, dashboard metadata and journal history/trash with retained attachments. Portable imports remap references and do not create campaign members or restore source-user permissions. Snapshots restore dashboards only for current GMs. Older archives without preparation metadata preserve the target's existing preparation/history data. See [campaign management](campaign-management.md) for selection and dashboard rules and [archives.py](../../gravewright/administration/archives.py) for the content graph.
+Campaign exports are portable content packages; snapshots are campaign recovery points. Complete exports, clones and snapshots include clocks, clues, session preparation, timeline events, dashboard metadata, journal history/trash with retained attachments, and what modules keep at the table (`api.storage.table` and their collections). Portable imports remap references and do not create campaign members or restore source-user permissions. Snapshots restore dashboards only for current GMs. Older archives without preparation metadata or module data preserve what the target already has. See [campaign management](campaign-management.md) for selection and dashboard rules and [archives.py](../../gravewright/administration/archives.py) for the content graph.
 
-Neither format is a full instance backup: user accounts, host settings, installed module state, command receipts and pending Blueprint waits are outside portable content packages. A full database/media backup includes them. Trashed attachments still consume private storage until released by history cleanup; do not prune those files manually.
+Neither format is a full instance backup: user accounts, host settings, installed packages, each user's module storage, command receipts and pending Blueprint waits are outside portable content packages. A full database/media backup includes them. Trashed attachments still consume private storage until released by history cleanup; do not prune those files manually.
 
 For a consistent full backup:
 

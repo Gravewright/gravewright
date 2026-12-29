@@ -725,9 +725,9 @@ def prepare_application(directory):
 def prepare_supervised_application(supervisor, directory):
     """Prepare in the active interpreter while the parent holds the data lock.
 
-    Activated Django packages can have dependencies installed only in the
-    updater's environment. Importing Django applications in this base Runner
-    would fail before the supervisor could select that environment.
+    After an update the active release can have its own environment, with other
+    dependencies than this base Runner. Importing the application here would use
+    the wrong one.
     """
     preparation = (
         'from pathlib import Path\n'

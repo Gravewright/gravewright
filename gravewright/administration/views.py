@@ -15,7 +15,7 @@ from gravewright.accounts.views import read_json
 from gravewright.campaigns.services import get_campaign
 from gravewright.campaigns.views import authenticated
 
-from . import archives, automatic_updates, update_impact
+from . import archives, automatic_updates, module_archives, update_impact
 from .models import AuditEvent, HostSettings, Snapshot
 from .configuration import ConfigurationError, runtime
 from .updates import CoreUpdateService
@@ -138,6 +138,7 @@ def clone(request, campaign_id, action):
         else selected[key]
         for key, labels in archives.GROUPS.items()
     }
+    summary["modules"] = module_archives.count(campaign) if selected["modules"] else 0
     if action == "preview":
         return JsonResponse({"campaignId": str(campaign.pk), "summary": summary})
     if action != "create":
@@ -290,6 +291,42 @@ def snapshot_action(request, campaign_id, snapshot_id, action):
         campaign=str(campaign.pk),
         snapshot=str(snapshot_id),
     )
+    return JsonResponse({"ok": True})
+
+
+@require_GET
+@owner
+def module_data(request):
+    """What each module's collections hold at each table, installed or not."""
+    from django.db.models import Sum
+    from gravewright.modules.models import ModuleCollection, Package
+    names = {row.module_id: row.manifest["name"] for row in Package.objects.filter(revoked=False)}
+    rows = (ModuleCollection.objects.filter(records_count__gt=0).values("module_id", "campaign_id", "campaign__name")
+            .annotate(records=Sum("records_count"), bytes=Sum("bytes_used")).order_by("module_id", "campaign__name", "campaign_id"))
+    return JsonResponse([{
+        "module": row["module_id"], "name": names.get(row["module_id"], row["module_id"]), "installed": row["module_id"] in names,
+        "table": {"id": str(row["campaign_id"]), "name": row["campaign__name"]}, "records": row["records"], "bytes": row["bytes"]}
+        for row in rows], safe=False)
+
+
+@require_POST
+@owner
+@transaction.atomic
+def remove_module_data(request):
+    """Delete the records of one module at one table for good."""
+    from gravewright.campaigns.models import Campaign
+    from gravewright.journals.services import identifier
+    from gravewright.modules.models import ModuleCollection
+    data = read_json(request)
+    if data.keys() != {"module", "table"} or any(not isinstance(value, str) for value in data.values()):
+        raise AuthError("invalid_data")
+    campaign = Campaign.objects.select_for_update().filter(pk=identifier(data["table"])).first()
+    rows = ModuleCollection.objects.filter(campaign=campaign, module_id=data["module"])
+    if campaign is None or not rows.exists():
+        raise AuthError("not_found", 404)
+    records = sum(rows.values_list("records_count", flat=True))
+    rows.delete()
+    audit(request, "module.data_remove", module=data["module"], campaign=str(campaign.pk), records=records)
     return JsonResponse({"ok": True})
 
 

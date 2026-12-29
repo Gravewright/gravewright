@@ -1,220 +1,94 @@
-import { DOMAIN_NAMES } from "./generated.js";
-import { Lifetime, ModuleError, boundedCleanup } from "./lifetime.js";
+import { Lifetime, ModuleError } from './lifetime.js';
+
+const SETUP_MS = 15_000;
+
 /**
- * Own signed-package activations and their visual mounts. Imports run in the
- * main page, without JavaScript isolation; the bridge enforces server contexts.
- * Lifecycle declarations are synchronous, while start/mount/stop may await work.
+ * Runs the browser code of a table's modules: imports each package's entry and calls its
+ * setup(api). Modules run in the page, without isolation; the server authorizes every call.
+ * One module that fails is turned off here alone, and its status says why.
  */
-class ModuleRuntime {
-  constructor(bridge, report = console.error, importer = (url) => import(
-    /* @vite-ignore */
-    url
-  ), domains = DOMAIN_NAMES) {
-    this.bridge = bridge;
-    this.report = report;
-    this.importer = importer;
-    this.domains = domains;
+export class ModuleRuntime {
+  /** `create(descriptor, life)` answers the api of one module; `changed` hears each status. */
+  constructor({ create, report = console.error, changed = () => {}, importer = url => import(url), origin = globalThis.location?.origin, setupMs = SETUP_MS }) {
+    Object.assign(this, { create, report, changed, importer, origin, setupMs });
   }
-  bridge;
-  report;
-  importer;
-  domains;
-  active = [];
-  declarations = [];
-  surfaces = /* @__PURE__ */ new Map();
-  state;
+  active = new Map();
+  status = new Map();
+  revision = '0';
   queue = Promise.resolve();
   closed = false;
-  generation = 0;
-  canCustomize(id) {
-    return this.active.some(module => module.descriptor.id === id && !module.life.signal.aborted && typeof module.api.customize === "function");
-  }
-  async customize(id) {
-    const module = this.active.find(module => module.descriptor.id === id);
-    if (!module || !this.canCustomize(id)) throw new ModuleError("stale_context");
-    return module.life.wait(() => module.api.customize(module.context));
-  }
-  serial(job) {
-    const next = this.queue.then(job);
+
+  /** Starts, stops and keeps modules until exactly those of `state` run. */
+  reconcile(state) {
+    const next = this.queue.then(() => this.apply(state));
     this.queue = next.catch(this.report);
     return next;
   }
-  invalidate() {
-    for (const active of this.active) void active.life.close();
-    for (const lives of this.surfaces.values()) for (const life of lives) void life.close();
-  }
-  reconcile(state) {
-    // Invalidate immediately, before queued teardown can await module cleanups.
-    const generation = ++this.generation;
-    for (const active of this.active) void active.life.close();
-    for (const lives of this.surfaces.values()) for (const life of lives) void life.close();
-    return this.serial(async () => {
-      if (this.closed || generation !== this.generation) throw new ModuleError("stale_context");
-      await this.stopAll();
-      this.state = structuredClone(state);
-      try {
-        for (const descriptor of state.modules) {
-          // Compendium modules may supply only server-read content, no browser code.
-          if (descriptor.entry === undefined) continue;
-          const life = new Lifetime(this.report);
-          let active;
-          try {
-            const base = new URL(descriptor.baseUrl, location.origin);
-            if (base.origin !== location.origin || !base.pathname.startsWith("/api/module-packages/")) throw new ModuleError("invalid_data", "Invalid package URL");
-            const url = new URL(descriptor.entry, base);
-            if (!url.href.startsWith(base.href) || url.search || url.hash) throw new ModuleError("invalid_data");
-            const { default: candidate } = await this.importer(url.href);
-            if (this.closed || generation !== this.generation) throw new ModuleError("stale_context");
-            if (!candidate || typeof candidate !== "object" || !["start", "register", "stop"].every((k) => typeof candidate[k] === "function") || "execute" in candidate) throw new ModuleError("invalid_data", "Expected start/register/stop lifecycle");
-            const api = candidate;
-            const identity = { moduleId: descriptor.id, tableId: state.tableId, moduleSetRevision: state.moduleSetRevision, mountId: crypto.randomUUID() };
-            const context = this.bridge.context(descriptor, identity, life);
-            active = { descriptor, api, life, context };
-            this.active.push(active);
-            await life.wait(async () => api.start(context));
-            let registering = true;
-            const registration = { register: (domain, value) => {
-              life.check();
-              if (!registering || !this.domains.includes(domain)) throw new ModuleError("invalid_data", "Unknown domain or late registration");
-              const declaration = typeof value === "function" ? { mode: "augment", mount: value } : value;
-              if (!declaration || !["augment", "replace"].includes(declaration.mode ?? "augment") || typeof declaration.mount !== "function") throw new ModuleError("invalid_data");
-              if (['token.conditions', 'scene.travel'].includes(domain) && (declaration.mode ?? 'augment') !== 'augment') throw new ModuleError('invalid_data');
-              const types = declaration.types;
-              if (types !== undefined && (!['actor.sheet', 'token.sheet'].includes(domain) || !Array.isArray(types) || !types.length || types.some(type => typeof type !== 'string' || !type.length) || new Set(types).size !== types.length)) throw new ModuleError('invalid_data', 'Invalid sheet types');
-              if (this.declarations.some(d => d.module === active && d.domain === domain && (!types || !d.types || types.some(type => d.types.includes(type))))) throw new ModuleError('conflict', 'Overlapping domain registration');
-              this.declarations.push({ module: active, domain, ...declaration, ...(types ? { types: [...types] } : {}), mode: declaration.mode ?? "augment" });
-            } };
-            try {
-              const result = api.register({ ...registration, api: this.bridge.api?.(identity, life, { register: registration.register }) });
-              if (result && typeof result.then === "function") {
-                Promise.resolve(result).catch(this.report);
-                throw new ModuleError("invalid_data", "register must be synchronous");
-              }
-            } finally {
-              registering = false;
-            }
-          } catch (error) {
-            await life.close();
-            throw error;
-          }
-        }
-        for (const surface of this.surfaces.keys()) await this.mountSurface(surface);
-        await this.bridge.acknowledge(state.moduleSetRevision);
-      } catch (error) {
-        await this.stopAll();
-        for (const surface of this.surfaces.keys()) await surface.defaultVisible(true);
-        throw error;
-      }
-    });
-  }
-  attach(surface) {
-    if (this.closed) throw new ModuleError("stale_context");
-    const lives = [];
-    this.surfaces.set(surface, lives);
-    void this.serial(async () => {
-      // Reconciliation may mount this surface while its attach job is queued.
-      // mountSurface replaces the array even for an empty/default mount.
-      if (this.surfaces.get(surface) === lives && (this.state || !surface.context.systemId)) await this.mountSurface(surface);
-    });
-    return () => {
-      const lives = this.surfaces.get(surface) ?? [];
-      this.surfaces.delete(surface);
-      for (const life of lives) void life.close();
-    };
-  }
-  async mountSurface(surface) {
-    const old = this.surfaces.get(surface);
-    if (!old) return;
-    await Promise.all(old.map((life) => life.close()));
-    if (this.surfaces.get(surface) !== old) return;
-    const lives = [];
-    this.surfaces.set(surface, lives);
-    const eligible = d => !d.types || d.types.includes(surface.context.actorType ?? surface.context.itemType);
-    const matches = d => eligible(d) && (d.domain === surface.domain ||
-      surface.domain === 'token.sheet' && d.domain === 'actor.sheet' && d.mode === 'replace' &&
-      !this.declarations.some(other => other.module === d.module && other.domain === 'token.sheet' && other.mode === 'replace' && eligible(other)));
-    const candidates = this.declarations.filter(d => matches(d) && d.mode === 'replace');
-    const preference = this.state?.replacements[surface.domain] ??
-      (surface.domain === 'token.sheet' ? this.state?.replacements['actor.sheet'] : undefined);
-    const selected = candidates.find(d => d.module.descriptor.id === preference) ??
-      candidates.find(d => d.module.descriptor.id === surface.context.systemId) ??
-      (candidates.length === 1 ? candidates[0] : undefined);
-    await surface.defaultVisible(!selected);
-    for (const declaration of this.declarations.filter(d => matches(d) && (d.mode === 'augment' || d === selected))) {
-      if (!this.surfaces.has(surface)) return;
-      const life = new Lifetime(this.report);
-      lives.push(life);
-      const root = (surface.root.ownerDocument ?? document).createElement("div");
-      root.className = "gw-module-root";
-      root.dataset.moduleId = declaration.module.descriptor.id;
-      surface.root.append(root);
-      life.onDispose(() => root.remove());
-      const unlink = declaration.module.life.link(() => life.close());
-      life.onDispose(unlink);
-      const identity = { moduleId: declaration.module.descriptor.id, tableId: this.state.tableId, moduleSetRevision: this.state.moduleSetRevision, mountId: crypto.randomUUID(), ..."sceneId" in surface.context ? { sceneId: surface.context.sceneId } : {} };
-      if (surface.context.presentationTicket) identity.presentationTicket = surface.context.presentationTicket;
-      const context = freezeContext({ ...structuredClone(surface.context), role: identity.presentationTicket ? "player" : this.state?.role ?? "player", mountId: identity.mountId, moduleSetRevision: identity.moduleSetRevision });
-      const block = {
-        ...this.bridge.context(declaration.module.descriptor, identity, life),
-        root,
-        context,
-        viewport: surface.viewport ? {
-          sceneToViewport: (point) => {
-            life.check();
-            return surface.viewport.sceneToViewport(validPoint(point));
-          },
-          viewportToScene: (point) => {
-            life.check();
-            return surface.viewport.viewportToScene(validPoint(point));
-          }
-        } : void 0,
-        host: this.bridge.host(identity, life),
-        events: this.bridge.events(identity, life)
-      };
-      block.api = this.bridge.api?.(identity, life);
-      try {
-        await life.wait(async () => declaration.mount(block));
-      } catch (error) {
-        await life.close();
-        this.report(error);
-        if (declaration === selected) await surface.defaultVisible(true);
-      }
+  async apply({ modules, moduleSetRevision }) {
+    if (this.closed) return;
+    this.revision = moduleSetRevision;
+    const wanted = new Map(modules.map(descriptor => [descriptor.id, descriptor]));
+    const same = ({ descriptor }, next) => next && descriptor.version === next.version && descriptor.baseUrl === next.baseUrl
+      && descriptor.entry === next.entry && !next.incompatible;
+    for (const [id, running] of [...this.active].reverse()) if (!same(running, wanted.get(id))) await this.stop(id);
+    for (const id of this.status.keys()) if (!wanted.has(id)) this.status.delete(id);
+    const starting = modules.filter(({ id }) => !this.active.has(id));
+    // Packages load side by side; setup runs in the order of the table.
+    const loaded = starting.map(descriptor => descriptor.incompatible || descriptor.entry === undefined ? null
+      : this.load(descriptor).then(entry => ({ entry }), error => ({ error })));
+    for (const [index, descriptor] of starting.entries()) {
+      if (this.closed) return;
+      if (descriptor.incompatible) { this.set(descriptor.id, { state: 'incompatible', requires: descriptor.incompatible }); continue; }
+      if (!loaded[index]) { this.status.delete(descriptor.id); continue; }
+      const { entry, error } = await loaded[index];
+      if (error) this.failed(descriptor.id, error);
+      else await this.start(descriptor, entry);
     }
   }
-  async stopAll() {
-    for (const lives of this.surfaces.values()) await Promise.all(lives.map((life) => life.close()));
-    this.declarations = [];
-    for (const active of this.active.splice(0).reverse()) {
-      await active.life.close();
-      try {
-        await boundedCleanup(Promise.resolve(active.api.stop(active.context)));
-      } catch (error) {
-        this.report(error);
-      }
-    }
+  async load(descriptor) {
+    const base = new URL(descriptor.baseUrl, this.origin), url = new URL(descriptor.entry, base);
+    if (base.origin !== this.origin || !base.pathname.startsWith('/api/module-packages/') || !url.href.startsWith(base.href) || url.search || url.hash)
+      throw new ModuleError('invalid_data', 'The package has an invalid address.');
+    const { default: entry } = await this.importer(url.href);
+    if (typeof entry?.setup === 'function') return entry;
+    if (['start', 'register', 'stop'].some(name => typeof entry?.[name] === 'function'))
+      throw Object.assign(new ModuleError('unavailable', 'Written for the previous module API.'), { previous: true });
+    throw new ModuleError('invalid_data', 'The package does not export { setup(api) }.');
+  }
+  async start(descriptor, entry) {
+    const { id } = descriptor, life = new Lifetime(error => this.report(error, id));
+    this.active.set(id, { descriptor, life });
+    let timer;
+    try {
+      const api = this.create(descriptor, life);
+      const late = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new ModuleError('unavailable', 'The module took too long to start.')), this.setupMs);
+      });
+      await Promise.race([life.wait(async () => entry.setup(api)), late]);
+      this.set(id, { state: 'running' });
+    } catch (error) {
+      if (life.signal.aborted) return;
+      this.active.delete(id);
+      await life.close();
+      this.failed(id, error);
+    } finally { clearTimeout(timer); }
+  }
+  failed(id, error) {
+    this.set(id, { state: error?.previous ? 'previous' : 'failed', message: String(error?.message ?? error) });
+    this.report(error, id);
+  }
+  set(id, status) { this.status.set(id, status); this.changed(id, status); }
+  async stop(id) {
+    const running = this.active.get(id);
+    this.active.delete(id);
+    this.status.delete(id);
+    await running?.life.close();
   }
   close() {
     this.closed = true;
-    ++this.generation;
-    for (const active of this.active) void active.life.close();
-    for (const lives of this.surfaces.values()) for (const life of lives) void life.close();
-    return this.serial(async () => {
-      await this.stopAll();
-      this.surfaces.clear();
-    });
+    for (const { life } of this.active.values()) void life.close();
+    this.active.clear();
+    this.status.clear();
+    return this.queue;
   }
 }
-function freezeContext(value) {
-  if (value && typeof value === "object") {
-    for (const child of Object.values(value)) freezeContext(child);
-    Object.freeze(value);
-  }
-  return value;
-}
-function validPoint(point) {
-  if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) throw new ModuleError("invalid_data");
-  return point;
-}
-export {
-  ModuleRuntime
-};

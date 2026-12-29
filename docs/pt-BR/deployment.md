@@ -159,9 +159,9 @@ Use um gerenciador de serviços para supervisionar ASGI e Redis, guardar logs e 
 
 ## Backup e restauração
 
-Exportações são pacotes portáveis de conteúdo; snapshots são pontos de recuperação da campanha. Exportações completas, cópias e snapshots incluem relógios, pistas, preparação de sessões, cronologia, metadados do painel e histórico/lixeira de diários com anexos retidos. Importações portáveis remapeiam referências, sem criar membros na campanha nem restaurar permissões dos usuários de origem. Snapshots restauram painéis somente de mestres atuais. Pacotes antigos sem metadados de preparação preservam a preparação e o histórico existentes no destino. Consulte [gestão de campanha](campaign-management.md) para as regras de seleção/painel e [archives.py](../../gravewright/administration/archives.py) para o grafo de conteúdo.
+Exportações são pacotes portáveis de conteúdo; snapshots são pontos de recuperação da campanha. Exportações completas, cópias e snapshots incluem relógios, pistas, preparação de sessões, cronologia, metadados do painel, histórico/lixeira de diários com anexos retidos e o que os módulos guardam na mesa (`api.storage.table` e as coleções deles). Importações portáveis remapeiam referências, sem criar membros na campanha nem restaurar permissões dos usuários de origem. Snapshots restauram painéis somente de mestres atuais. Pacotes antigos sem metadados de preparação ou dados de módulos preservam o que já existe no destino. Consulte [gestão de campanha](campaign-management.md) para as regras de seleção/painel e [archives.py](../../gravewright/administration/archives.py) para o grafo de conteúdo.
 
-Nenhum formato é um backup completo da instância: contas de usuário, configurações do host, estado dos módulos instalados, recibos de comandos e esperas pendentes do Blueprint ficam fora dos pacotes portáveis. Um backup completo de banco/mídia os inclui. Anexos da lixeira continuam ocupando armazenamento privado até serem liberados pela limpeza do histórico; não remova esses arquivos manualmente.
+Nenhum formato é um backup completo da instância: contas de usuário, configurações do host, pacotes instalados, armazenamento de cada usuário nos módulos, recibos de comandos e esperas pendentes do Blueprint ficam fora dos pacotes portáveis. Um backup completo de banco/mídia os inclui. Anexos da lixeira continuam ocupando armazenamento privado até serem liberados pela limpeza do histórico; não remova esses arquivos manualmente.
 
 Para um backup completo consistente:
 
@@ -177,7 +177,7 @@ Não copie somente `db.sqlite3` da raiz nem restaure código antigo sobre banco 
 Ao atualizar o pacote publicado 0.1.1 pela Administração, o supervisor antigo
 continua executando. Para essa versão histórica, consulte as notas da 0.1.2; para a versão atual,
 execute o novo instalador usando a mesma pasta de dados pessoais. Essa troca
-única habilita apps Django e a nova substituição de arquivos. Preserve os dados
+única habilita a nova substituição de arquivos. Preserve os dados
 pessoais e a pasta `updates` durante a transição.
 
 A descoberta usa `GRAVEWRIGHT_RELEASES_REPOSITORY`, com padrão `Gravewright/gravewright`; um valor vazio a desativa. Artefatos Django compatíveis exigem metadados SHA-256. Depois da transição obrigatória para o runtime nativo, instalações gerenciadas aplicam atualizações compatíveis pela Administração, com substituição de arquivos, migrações, reinício e recuperação. Servidores ASGI iniciados diretamente exigem atualização pelo operador.

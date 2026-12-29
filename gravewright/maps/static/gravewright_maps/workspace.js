@@ -1111,6 +1111,10 @@ window.gravewrightMaps = {
   get board() {
     return board;
   },
+  /** The scene the board shows, which during a change is not the current one yet. */
+  get shown() {
+    return board && boardMapId;
+  },
   /** The maps of the campaign, for the GM's tools. */
   get scenes() {
     return state.is_gm ? state.maps : [];

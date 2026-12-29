@@ -115,6 +115,11 @@ sem adicionar participantes ou permissões de usuários. Snapshots restauram o
 painel de cada mestre atual. Arquivos antigos que não armazenavam a preparação
 preservam a preparação e o histórico existentes ao restaurar uma campanha.
 
+Eles também incluem o que os módulos guardam na mesa; selecione **Dados de módulos** ao
+copiar. Em **Administração → Campanhas**, **Dados de módulos** lista os registros de cada
+módulo e mesa, também de módulos que não estão mais instalados, e os apaga depois de
+uma confirmação.
+
 Selecione **Mapas mentais** separadamente para copiar os grafos colaborativos.
 Vínculos tipados apontam aos recursos copiados; destinos omitidos ficam
 indisponíveis sem vincular à campanha de origem. Cópias portáteis limpam concessões
@@ -169,7 +174,7 @@ filtrado pelos respectivos serviços nativos.
 
 A página Inside acrescenta `can_manage` às linhas da apresentação usando os
 vínculos atuais; o formato JSON público das campanhas permanece igual. As
-ferramentas de gerenciamento reutilizam a API pública do navegador e os serviços
+ferramentas de gerenciamento reutilizam o [cliente interno das telas](frontend.md#cliente-interno-das-telas) e os serviços
 nativos dos domínios, sem escrever documentos diretamente nem criar depósitos
-separados. Veja a [referência da API](api.md) para revisões, recibos,
-transferências de arquivos e capacidades fornecidas pelo sistema.
+separados. Revisões, recibos e
+transferências de arquivos funcionam como na mesa.

@@ -3,9 +3,87 @@
 
 .module-marketplace select{min-width:0;max-width:100%;padding-inline-end:var(--space-7)}
 
-.gw-module-surface:empty{display:none}.gw-module-root{min-width:0;min-height:0}.gw-module-overlay{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:7}
+/* What modules add to the areas of the table. */
+[data-gw-covered] > :not(.gw-area, header) { display: none !important; }
+.gw-area { min-width: 0; }
+.gw-area[hidden], .gw-area [hidden] { display: none; }
+.gw-area--bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-2); }
+.gw-area--tabs { display: flex; gap: var(--space-1); padding: var(--space-1) var(--space-2) var(--space-0); border-bottom: 1px solid var(--border); overflow-x: auto; }
+.gw-area--tabs [role=tab] { flex: none; min-height: 30px; padding: var(--space-1) var(--space-3); border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-muted); font: inherit; font-size: 13px; cursor: pointer; }
+.gw-area--tabs [role=tab]:hover { color: var(--text); }
+.gw-area--tabs [role=tab][aria-selected=true] { border-bottom-color: var(--accent); color: var(--text-bright); }
+.gw-area--body, .gw-area__replacement, .gw-area__tab { min-height: 0; }
+.gw-area--body:has(> .gw-area__replacement:not([hidden])), .gw-area__replacement { height: 100%; }
+.gw-area__tab { padding: var(--space-3); overflow: auto; }
+.gw-area__button { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 28px; padding: var(--space-1) var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.gw-area__button:hover:not(:disabled) { border-color: var(--accent); color: var(--text-bright); }
+.gw-area__button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+.gw-area__button--danger, .game-dock__item--danger { color: var(--danger-text); }
+.gw-area__button:disabled, .gw-area__button[aria-busy] { opacity: .5; cursor: default; }
+.gw-area__button .rpg-icon { width: 16px; height: 16px; }
+.gw-area__badge { display: inline-grid; min-width: 16px; height: 16px; padding: 0 var(--space-1); place-items: center; border-radius: var(--radius-sm); background: var(--accent); color: #10151b; font-size: 12px; font-weight: 650; line-height: 1; }
+.game-dock__item > .gw-area__badge { position: absolute; top: 2px; right: 2px; }
+.gw-area__no-icon { display: inline-block; width: 16px; height: 16px; }
+.gw-area__section { display: grid; gap: var(--space-2); padding: var(--space-2); border-block: 1px solid var(--border); }
+.gw-area__section > h3 { margin: var(--space-0); color: var(--text-muted); font-size: 12px; font-weight: 600; }
+.gw-area__content { min-width: 0; }
+.gw-area :is(.gw-area__button, [role=tab]):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+article > .gw-area--bar, [data-roll-result] > .gw-area--bar { padding: var(--space-1) var(--space-0) var(--space-0); }
 
-.gw-module-overlay>.gw-module-surface,.gw-module-overlay .gw-module-root{position:absolute;inset:0;pointer-events:none}.gw-module-scene-controls{position:absolute;top:var(--size-13);left:var(--size-13);z-index:15}
+/* The module layer over the map, and what is attached to its points and tokens. */
+.gw-map-layer { position: absolute; inset: 0; z-index: 7; overflow: hidden; pointer-events: none; }
+.gw-map-layer__module { position: absolute; inset: 0; pointer-events: none; }
+.gw-map-attached { position: absolute; top: 0; left: 0; width: max-content; max-width: min(360px, 90vw); transform-origin: 0 0; pointer-events: none; }
+.gw-map-attached[hidden] { display: none; }
+.gw-map-attached[data-clickable] { pointer-events: auto; }
+.gw-map-controls { position: absolute; top: calc(var(--game-menubar-height, 0px) + 13px); left: 13px; z-index: 15; display: grid; justify-items: start; gap: var(--space-1); max-width: min(320px, 90vw); font-size: 14px; }
+.gw-map-controls > .gw-area:not(.gw-area--bar) { border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); }
+.gw-map-controls:not(:has(> *)) { display: none; }
+.gw-map-pick { position: absolute; inset: 0; z-index: 20; cursor: crosshair; }
+.gw-map-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.gw-map-pick__cursor { position: absolute; box-sizing: border-box; border: 2px solid var(--accent); border-radius: var(--radius-sm); pointer-events: none; }
+.gw-map-pick__cursor[hidden] { display: none; }
+[data-pick=point] > .gw-map-pick__cursor { width: 16px !important; height: 16px !important; margin: -8px 0 0 -8px; border-radius: var(--radius-circle); }
+.gw-map-pick__name { position: absolute; top: 48px; left: 50%; max-width: 90%; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); background: #10151b; color: var(--text); font-size: 13px; transform: translateX(-50%); }
+.gw-map-pick__name:empty { display: none; }
+
+/* Screens a module opens. */
+.gw-module-window { position: fixed; top: 64px; left: 50%; z-index: 1000; display: flex; flex-direction: column; box-sizing: border-box; max-height: calc(100dvh - 80px); overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font-size: 14px; transform: translateX(-50%); }
+.ownership-modal-overlay > .gw-module-window { position: relative; top: auto; left: auto; transform: none; }
+.gw-module-window > header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border); }
+.gw-module-window > header strong { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gw-module-window__body { min-height: 0; padding: var(--space-3); overflow: auto; }
+.gw-module-window.gw-frame--minimized > .gw-module-window__body { display: none; }
+.gw-module-form { display: grid; gap: var(--space-3); min-width: 0; }
+.gw-module-form [role=alert] { margin: var(--space-0); color: var(--danger-text); }
+.gw-module-form__field { display: grid; gap: var(--space-1); min-width: 0; font-size: 13px; }
+.gw-module-form__field--toggle { grid-template-columns: auto 1fr; align-items: center; gap: var(--space-2); }
+.gw-module-form__field--range { grid-template-columns: 1fr auto; align-items: center; }
+.gw-module-form__field--range > span { grid-column: 1 / -1; }
+.gw-module-form :is(input:not([type=checkbox], [type=range], [type=color]), select, textarea) { box-sizing: border-box; width: 100%; min-width: 0; min-height: 34px; padding: var(--space-1) var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background-color: var(--surface-field, #10151b); color: inherit; font: inherit; }
+.gw-module-form textarea { resize: vertical; }
+.gw-module-form__field > img { max-width: 120px; max-height: 120px; border-radius: var(--radius-sm); object-fit: contain; }
+.gw-module-form > footer { display: flex; justify-content: flex-end; }
+.gw-module-form button[type=submit] { min-height: 34px; padding: var(--space-1) var(--space-4); border: 1px solid var(--accent); border-radius: var(--radius-sm); background: var(--accent); color: #10151b; font: inherit; font-weight: 600; cursor: pointer; }
+.gw-module-form button[type=submit]:disabled { opacity: .5; cursor: wait; }
+.gw-stage { position: absolute; inset: 0; z-index: 30; display: grid; overflow: hidden; pointer-events: none; }
+.gw-stage[data-cover=table] { position: fixed; z-index: 1100; }
+.gw-stage[data-backdrop=dim] { background: rgb(6 9 12 / 62%); }
+.gw-stage[data-backdrop=blur] { background: rgb(6 9 12 / 38%); backdrop-filter: blur(8px); }
+:root[data-render-profile=performance] .gw-stage[data-backdrop=blur] { background: rgb(6 9 12 / 62%); backdrop-filter: none; }
+.gw-stage__content { position: relative; min-width: 0; min-height: 0; }
+.gw-stage__close { position: absolute; top: 56px; right: 16px; display: grid; width: 36px; height: 36px; place-items: center; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font-size: 20px; line-height: 1; cursor: pointer; pointer-events: auto; }
+.gw-stage__close:focus-visible { outline: 2px solid var(--focus-ring); }
+.gw-module-notice { position: fixed; top: 56px; left: 50%; z-index: 1600; box-sizing: border-box; max-width: min(480px, calc(100vw - 32px)); margin: var(--space-0); padding: var(--space-2) var(--space-3); border: 1px solid var(--danger-text); border-radius: var(--radius-sm); background: #2a1715; color: var(--text); font-size: 13px; overflow-wrap: anywhere; cursor: pointer; transform: translateX(-50%); }
+
+/* A card a module published in the chat. */
+.chat-card { display: grid; gap: var(--space-1); margin-top: var(--space-1); padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm); overflow-wrap: anywhere; }
+.chat-card img { max-width: 100%; max-height: 240px; justify-self: start; border-radius: var(--radius-sm); object-fit: contain; }
+.chat-card strong { color: var(--text-bright); }
+.chat-card p { margin: var(--space-0); white-space: pre-wrap; }
+
+.module-marketplace__status { color: var(--danger-text) !important; font-size: 12px; font-weight: 400; }
+.module-marketplace__replacements { margin: var(--space-3) var(--space-0) var(--space-0); padding: var(--space-3); border-radius: var(--radius-sm); }
 [data-table-modules].module-marketplace{gap:var(--space-0);padding:var(--space-4);align-content:start;min-width:0}
 [data-table-modules] .module-marketplace__header{padding-bottom:var(--space-3);gap:var(--space-3);flex-wrap:wrap}
 [data-table-modules] .module-marketplace__header h3{flex:1;font-size:var(--text-base)}

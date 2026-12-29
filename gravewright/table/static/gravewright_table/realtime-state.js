@@ -173,6 +173,7 @@ export function createProjectionState() {
       }
       if (type === 'resources.state' && payload.module === 'combat')
         hold('combat', payload.sceneId, payload.unavailable ? null : structuredClone(payload.state), true);
+      if (type === 'live.state') return merge(type, payload);
       if (!['tokens.state', 'maps.layers'].includes(type)) return payload;
       const domain = type === 'tokens.state' ? 'tokens' : type, sceneId = type === 'tokens.state' ? payload.mapId : payload.sceneId;
       const key = `${type}:${sceneId}`, state = merge(key, payload);

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createFileCaller, domainTiming } from '../../gravewright/modules/static/gravewright_modules/file-api.js';
 import { createDomainApi, executeNative } from '../../gravewright/modules/static/gravewright_modules/domain-api.js';
-import { BrowserBridge } from '../../gravewright/modules/static/gravewright_modules/browser-bridge.js';
+import { ModuleBridge } from '../../gravewright/modules/static/gravewright_modules/browser-bridge.js';
 import { HttpClient } from '../../gravewright/modules/static/gravewright_modules/http-client.js';
 import { Lifetime } from '../../gravewright/modules/static/gravewright_modules/lifetime.js';
 
@@ -227,35 +227,26 @@ test('file transfers have no default timeout and an explicit deadline aborts tra
   await assert.rejects(deadline, { code: 'unavailable' });
 });
 
-test('module binary calls renew their own lease and retain scene and mount identity', async t => {
+test('module binary calls name the module set and end with the module', async t => {
   browser(t);
-  const bridge = new BrowserBridge('table'), life = new Lifetime(), leases = [], requests = [];
-  bridge.http = { post: async (path, payload) => { leases.push({ path, payload }); return {}; }, get: async () => csrf };
+  const requests = [], life = new Lifetime();
+  const bridge = new ModuleBridge('table', () => 'revision', { http: { get: async () => csrf } });
   globalThis.fetch = async (url, options) => { requests.push({ url, metadata: JSON.parse(options.body.get('metadata')) }); return json({ id: 'asset' }); };
-  const identity = { tableId: 'table', moduleId: 'fixture.files', mountId: 'mount', moduleSetRevision: 'revision', sceneId: 'bound-scene' };
-  const api = bridge.api(identity, life);
-  const payload = { file: new File([BYTES], 'test.png'), sceneId: 'bound-scene' };
+  const { call, files } = bridge.domain('fixture.files', life), api = createDomainApi(call, { files });
+  const payload = { file: new File([BYTES], 'test.png'), sceneId: 'scene' };
   await api.library.upload(payload, { requestId: REQUEST });
-  bridge.leaseTimes.set(life, Date.now() - 11 * 60_000);
-  await api.library.upload(payload, { requestId: REQUEST });
-  assert.deepEqual(leases.map(call => call.payload.action), ['open', 'open']);
   assert.equal(requests[0].url, '/api/tables/table/modules/fixture.files/files');
-  assert.deepEqual(requests[0].metadata, { domain: 'library', method: 'upload', payload: { sceneId: 'bound-scene' }, requestId: REQUEST,
-    mountId: 'mount', moduleSetRevision: 'revision', sceneId: 'bound-scene' });
-  await assert.rejects(api.library.upload({ ...payload, sceneId: 'other' }), { code: 'stale_context' });
-  assert.equal(requests.length, 2);
+  assert.deepEqual(requests[0].metadata, { domain: 'library', method: 'upload', payload: { sceneId: 'scene' }, requestId: REQUEST, moduleSetRevision: 'revision' });
   await life.close();
-  assert.deepEqual(leases.map(call => call.payload.action), ['open', 'open', 'close']);
-  await assert.rejects(api.library.upload(payload), { code: 'stale_context' });
-  assert.equal(requests.length, 2);
+  await assert.rejects(async () => api.library.upload(payload), { code: 'stale_context' });
+  assert.equal(requests.length, 1);
 });
 
 test('heavy JSON operations opt out of the normal timeout while explicit options remain authoritative', async t => {
   browser(t);
-  const bridge = new BrowserBridge('table'), life = new Lifetime(), calls = [];
-  bridge.ensure = async () => {};
-  bridge.http = { post: async (path, payload, options) => { calls.push({ path, payload, options }); return { value: {} }; } };
-  const api = bridge.api({ moduleId: 'fixture.files', tableId: 'table', mountId: 'mount', moduleSetRevision: 'revision' }, life);
+  const life = new Lifetime(), calls = [];
+  const bridge = new ModuleBridge('table', () => 'revision', { http: { post: async (path, payload, options) => { calls.push({ path, payload, options }); return { value: {} }; } } });
+  const { call, files } = bridge.domain('fixture.files', life), api = createDomainApi(call, { files });
   await api.mapBuilder.generate({ projectId: 'project', expectedVersion: 1 });
   await api.maps.exportUniversalVtt({ sceneId: 'scene' });
   await api.blueprints.testDraft({ document: {}, elementId: 'element', event: 'interact' });

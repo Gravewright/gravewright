@@ -22,8 +22,7 @@ from config.options import BY_KEY, ENV_KEEPS, ENV_NAMES, MB, RETIRED
 DEFAULTS = {
     'GRAVEWRIGHT_DATABASE': ('data/gravewright.sqlite3',), 'GRAVEWRIGHT_MEDIA_ROOT': ('data/media',),
     'GRAVEWRIGHT_MODULES_ROOT': ('', 'data/media/modules'), 'GRAVEWRIGHT_API_MODULES_ROOT': ('extensions/api',),
-    'GRAVEWRIGHT_DJANGO_MODULES_ROOT': ('extensions/django',), 'GRAVEWRIGHT_CONTENT_ROOT': ('data/vtt/compendiums',),
-    'GRAVEWRIGHT_SERVER_APPS': ('',), 'GRAVEWRIGHT_SERVER_APP_PATHS': ('',), 'GRAVEWRIGHT_REDIS_URL': ('',),
+    'GRAVEWRIGHT_CONTENT_ROOT': ('data/vtt/compendiums',), 'GRAVEWRIGHT_REDIS_URL': ('',),
     'DJANGO_DEBUG': ('true', 'false'), 'GRAVEWRIGHT_RELEASES_REPOSITORY': ('Gravewright/gravewright',),
     'GRAVEWRIGHT_AUTOMATION_WORKER_ENABLED': ('true',),
 }

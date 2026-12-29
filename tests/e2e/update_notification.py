@@ -69,7 +69,6 @@ def main():
             "GRAVEWRIGHT_CONTENT_ROOT": str(work / "content"),
             "GRAVEWRIGHT_MODULES_ROOT": str(work / "modules"),
             "GRAVEWRIGHT_API_MODULES_ROOT": str(work / "api"),
-            "GRAVEWRIGHT_DJANGO_MODULES_ROOT": str(work / "django"),
             "GRAVEWRIGHT_MANAGED_STATE": str(work / "runtime"),
             # An accidental unmocked discovery request must fail locally.
             "GRAVEWRIGHT_RELEASES_REPOSITORY": "",

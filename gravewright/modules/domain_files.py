@@ -8,7 +8,7 @@ from django.views.decorators.http import require_POST
 from gravewright.campaigns.views import authenticated
 from gravewright.journals.services import JournalError, identifier, member, writable
 from gravewright.maps.services import MapError, manage
-from .packages import ModuleFailure
+from .packages import ModuleFailure, explained
 
 OPERATIONS = {
     ("maps", "upload"), ("maps", "importUniversalVtt"),
@@ -138,8 +138,9 @@ def invoke(request, campaign_id, domain, method, payload, upload=None, *, reques
 
 @require_POST
 @authenticated
+@explained
 def call(request, table_id, module_id=None):
-    """Share binary APIs with native pages and activation/lease-bound modules."""
+    """Share binary APIs with native pages and active modules."""
     try:
         if request.content_type == "multipart/form-data":
             raw = request.POST.get("metadata", "")
@@ -152,15 +153,14 @@ def call(request, table_id, module_id=None):
             data, upload = read_json(request), None
         allowed = {"domain", "method", "payload", "requestId"}
         if module_id is not None:
-            allowed |= {"mountId", "moduleSetRevision", "sceneId"}
+            allowed.add("moduleSetRevision")
         if not isinstance(data, dict) or set(data) - allowed:
             raise ModuleFailure("invalid_data")
-        scene_id = None
         if module_id is not None:
             from .views import identity
-            _, _, scene_id = identity(request, table_id, module_id, data)
+            identity(request, table_id, module_id, data)
         response = invoke(request, table_id, data.get("domain"), data.get("method"), data.get("payload", {}),
-                          upload, request_id=data.get("requestId"), scene_id=scene_id)
+                          upload, request_id=data.get("requestId"))
         response["Cache-Control"] = "private, no-store"
         return response
     except ModuleFailure:

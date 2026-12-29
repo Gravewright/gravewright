@@ -25,9 +25,6 @@ def environment(temp):
         'GRAVEWRIGHT_MODULES_ROOT': temp + '/modules',
         'GRAVEWRIGHT_CONTENT_ROOT': temp + '/content',
         'GRAVEWRIGHT_API_MODULES_ROOT': temp + '/api',
-        'GRAVEWRIGHT_DJANGO_MODULES_ROOT': temp + '/django',
-        'GRAVEWRIGHT_DJANGO_REGISTRY': temp + '/modules/server-apps.json',
-        'GRAVEWRIGHT_SERVER_APPS': '', 'GRAVEWRIGHT_SERVER_APP_PATHS': '',
     }
 
 

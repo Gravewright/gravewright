@@ -2746,6 +2746,6 @@ plans do not change saved project, permission or system-package contracts.
 from modules activated for this campaign. Choose a pack to see its author, license
 and source; installation adds its floor, wall, door and object classifications to
 the current project. Imported campaign copies and credits survive module removal.
-See [image module format and API](modules.md#map-builder-image-modules).
+See [image module format and API](modules.md#images-for-the-map-builder).
 Creating or updating a scene returns the GM to **Images**; placed objects remain
 separate editable images, preserving their public or GM-only visibility.

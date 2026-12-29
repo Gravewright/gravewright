@@ -1,7 +1,7 @@
-import { bindRollResult } from '/static/gravewright_modules/roll-results.js';
 import { confirmRemoval } from './form-modal.js';
 import { createRollSoundTracker, playTableSound } from './sound-effects.js';
 import { createTranslator } from '/static/gravewright_modules/i18n.js';
+import { commandChoices, liveReceived, messageHidden, messageShown, runCommand, serverClock } from '/static/gravewright_modules/table-hooks.js';
 import { openDetachedWindow } from './window-controls.js';
 import {createCommandRecovery, createFrameAssembler, createProjectionState, createResourceCache} from './realtime-state.js';
 import {indexedResourceStorage} from '/static/gravewright_web/resource-cache.js';
@@ -128,7 +128,7 @@ function renderMessages(entries, live = false) {
   const ordered = [...messages.values()].sort((a,b) => Number(a.id)-Number(b.id)).slice(-100);
   const retained = new Set(ordered.map(m => m.id));
   for (const id of messages.keys()) if (!retained.has(id)) messages.delete(id);
-  for (const node of [...log.children]) if (!retained.has(node.dataset.messageId)) node.remove();
+  for (const node of [...log.children]) if (!retained.has(node.dataset.messageId)) { messageHidden(node.dataset.messageId); node.remove(); }
   for (const entry of ordered) {
     if (!log.querySelector(`[data-message-id="${entry.id}"]`)) {
       const template = document.createElement('template');
@@ -139,7 +139,6 @@ function renderMessages(entries, live = false) {
         // Chat fragments are shared across recipients; localize only marked interface text.
         for (const node of element.querySelectorAll('[data-roll-text]')) node.textContent = t(node.dataset.rollText);
         for (const node of element.querySelectorAll('[data-roll-title]')) node.title = t(node.dataset.rollTitle);
-        if (entry.roll) bindRollResult(element.querySelector('[data-roll-result]'), entry);
         const next = [...log.children].find(n => Number(n.dataset.messageId) > Number(entry.id));
         if (root.dataset.role === 'gm') {
           const remove = document.createElement('button');
@@ -150,6 +149,7 @@ function renderMessages(entries, live = false) {
           element.append(remove);
         }
         log.insertBefore(element, next || null);
+        messageShown(entry, element, live);
       }
     }
   }
@@ -182,6 +182,7 @@ function receive(event) {
   const complete = projections.receive(type, payload);
   if (!complete) {
     if (type === 'tokens.state') send('tokens.sync', {mapId: payload.mapId});
+    else if (type === 'live.state') send('api.watch');
     else if (type === 'resources.state') send('resources.sync', {
       module: payload.module, ...(tableSubscriptions.get(payload.module) || {sceneId: payload.sceneId}),
     });
@@ -193,6 +194,7 @@ function receive(event) {
   if (type === 'table.joined') {
     joined = true;
     limits = payload.limits || null;
+    serverClock(payload.serverTime);
     retry = 500;
     status('seated');
     // Restore the scene before directory, chat and optional module subscriptions.
@@ -215,6 +217,8 @@ function receive(event) {
     for (const roll of rolls.values()) send('dice.roll', roll.payload);
   } else if (type === 'session.ping') {
     send('session.pong');
+  } else if (type === 'live.state') {
+    liveReceived(payload);
   } else if (type === 'table.presence') {
     mergePatch({_onlineCount: payload.members.length});
     if (roster && typeof payload.html === 'string') {
@@ -224,6 +228,7 @@ function receive(event) {
     }
       window.dispatchEvent(new CustomEvent('gravewright:presence', {detail:payload}));
   } else if (type === 'chat.history') {
+    for (const id of messages.keys()) messageHidden(id);
     messages.clear(); log.replaceChildren(); renderMessages(payload.messages || []);
   } else if (type === 'chat.message') {
     renderMessages([payload], true);
@@ -436,6 +441,13 @@ window.gravewrightRealtime = {
         .finally(() => mergePatch({_chatPending:false}));
       return;
     }
+    // A module's command runs in this browser and is never sent as a message.
+    const ran = runCommand(text);
+    if (ran) {
+      mergePatch({_chatDraft: '', _chatError: ''});
+      ran.catch(error => mergePatch({_chatError: error.message}));
+      return;
+    }
     pending = {text, mapId:chatMapId, requestId: crypto.randomUUID()};
     mergePatch({_chatPending: true, _chatError: ''});
     if (!send('chat.say', pending)) { pending = undefined; mergePatch({_chatPending: false}); }
@@ -527,7 +539,7 @@ if (composer && root.dataset.role !== 'streamer') {
   }
   composer.addEventListener('input', () => {
     const value = composer.value;
-    matches = /^\/\S*$/.test(value) ? commands.filter(([token]) => token.startsWith(value.toLowerCase())) : [];
+    matches = /^\/\S*$/.test(value) ? [...commands, ...commandChoices()].filter(([token]) => token.startsWith(value.toLowerCase())) : [];
     menu.replaceChildren(); selected = 0;
     if (!matches.length) { hide(); return; }
     matches.forEach(([token, description], index) => {
