@@ -38,7 +38,8 @@ Nada mais precisa ser exportado. A entrada é um módulo ES da página, sem isol
 ## Regras que valem para todo comando
 
 **Acrescentar devolve uma referência.** `handle.remove()` desfaz. Botões e entradas de menu têm
-também `handle.update({...})`, que muda só os campos informados.
+também `handle.update({...})`, que muda só os campos informados. Tudo o que aparece na tela tem
+[`handle.style(...)`](#estilos).
 
 **Botões** recebem um rótulo e uma função, ou um objeto:
 
@@ -192,7 +193,8 @@ api.dice.onRoll(({ roll, author }) => { if (roll.total === 20) celebrate(author)
   nome de uma ação, e `api.chat.action(nome, fn)` diz o que ela faz; por isso continuam funcionando
   depois de recarregar. `image` é `{actor: id}`, `{token: id}` ou uma imagem do pacote. `audience`
   é `everyone`, `gm` ou `{players: [ids]}`. Um cartão tem até 6 botões, título de 120 caracteres e
-  texto de 1.800; o `data` de um botão tem até 2 KB.
+  texto de 1.800; o `data` de um botão tem até 2 KB. `style` é um arquivo do
+  [`api.styles.load`](#estilos).
 
 ### Mapa e tokens
 
@@ -212,7 +214,7 @@ Pontos são `{x, y}` em pixels da cena.
 
 Opções de `attach`: `side` (`top`, `bottom`, `left`, `right`, `center`), `offset` em pixels, `scale`
 (`screen` mantém o tamanho, `map` acompanha o zoom) e `clickable`. O lado oposto é usado quando o
-escolhido não cabe. A referência tem `update({point, side, offset})` e `remove()`.
+escolhido não cabe. A referência tem `update({point, side, offset})`, `style(...)` e `remove()`.
 
 `api.map.addMenu` é o clique direito em um ponto vazio com a ferramenta de seleção.
 `api.map.addButton` e `addSection` ficam no canto do mapa. `api.tokens.deathMarker` está descrito
@@ -288,11 +290,67 @@ Um comando em algo que já acabou falha com `stale_context`. Uma camada que não
 e informada; o tabuleiro e as outras camadas continuam. Os desenhos não recebem cliques: use `api.map.pick`,
 `api.map.addMenu` ou `api.map.attach`. O módulo não recebe o motor gráfico.
 
+## Estilos
+
+```javascript
+const style = api.styles.load('estilos/cumprimento.css');
+
+api.chat.addButton('Cumprimentar', () => api.chat.send('Olá, aventureiros!')).style(style);
+api.sheet.addSection(draw).style(style);
+api.tokens.addMenu('Fazer falar', speak).style({ color: 'var(--accent)' });
+```
+
+`.style(...)` recebe um arquivo carregado com `api.styles.load`, um objeto com propriedades CSS, ou
+os dois, e responde a mesma referência. Qualquer CSS é aceito.
+
+| Onde | O que é `:scope` |
+| --- | --- |
+| `addButton`, `addMenu` | O botão ou a entrada do menu |
+| `addSection`, `addTab`, `replace` | A seção, o conteúdo da aba, a substituição |
+| `api.toolbar.addButton` | O botão da barra de cima. Cada uma das `tools` tem um campo `style`, com um estilo, um objeto ou uma lista deles |
+| `api.map.attach`, `api.tokens.attach` | O elemento preso |
+| `api.screen.window`, `modal`, `stage` | A janela inteira, com a barra de título, ou o palco |
+| `api.chat.addCard({style})` | A mensagem inteira, na página de cada leitor. Só um arquivo carregado |
+
+**Um arquivo** alcança só os itens que o receberam e o que está dentro deles; por isso os seletores
+não precisam de prefixo:
+
+```css
+:scope { background: #5b2a2a; }
+:scope:hover { background: #7a3838; }
+.titulo { font-weight: 700; }
+@media (width < 600px) { :scope { font-size: 13px; } }
+```
+
+- Endereços em `url()` partem do arquivo. `@import` é recusado: carregue cada arquivo.
+- Os nomes de `@keyframes` e `@font-face` valem para a página. Comece-os com um nome do módulo.
+- `load` responde `{path, ready, applyTo, remove}`. `ready` é uma promessa que falha quando o arquivo
+  não está no pacote. `applyTo(element)` aplica o estilo a um elemento que o módulo criou, como um
+  formulário ou algo em `api.map.root`.
+
+**Um objeto** usa os nomes das propriedades em camelCase, `--nomes` como são, e `hover`, `active`,
+`focus` e `disabled` para esses estados. Os valores são textos CSS; um número é escrito sem unidade.
+
+```javascript
+const button = api.chat.addButton('Sussurrar', open).style(style, { opacity: 0.8, hover: { opacity: 1 } });
+button.style({ opacity: null });
+button.style(null);
+```
+
+Cada chamada soma às anteriores. `null` em uma propriedade a remove, e `.style(null)` remove tudo.
+Um objeto vence um arquivo, e os dois vencem o estilo da mesa. Entre arquivos, vence o carregado por
+último.
+
+As cores e medidas da mesa são variáveis, como `--surface`, `--text`, `--text-muted`, `--border`,
+`--accent`, `--danger-text`, `--space-2` e `--radius-sm`. Elas acompanham o tema.
+
+`api.screen.confirm` não tem `.style()`, e o [`api.renderer`](#desenho-no-mapa) tem as próprias opções.
+
 ## Tela
 
 | Comando | |
 | --- | --- |
-| `api.screen.window({title, width, render, onClose})` | Uma janela móvel com a moldura da mesa. Responde `{open, close, update, isOpen}`; abre com `open()` |
+| `api.screen.window({title, width, render, onClose})` | Uma janela móvel com a moldura da mesa. Responde `{open, close, update, style, isOpen}`; abre com `open()` |
 | `api.screen.modal({title, width, render, onClose})` | O mesmo sobre a mesa bloqueada, aberto na hora |
 | `api.screen.form({fields, values, submit})` | Um formulário para colocar em qualquer lugar |
 | `api.screen.confirm({title, text, name, label})` | A pergunta da mesa antes de remover; responde `true` ou `false` |
@@ -459,12 +517,10 @@ documentos novos e os registros ficam sem dono.
 | `api.id`, `api.version`, `api.me` | O módulo, a versão da API e `{id, role}` com `gm`, `player` ou `streamer` |
 | `api.t(text, params)`, `api.i18n` | As [traduções](#traduções) do módulo |
 | `api.assets.url`, `text`, `json`, `bytes` | Arquivos do pacote, por caminho relativo |
-| `api.styles.use(path)` | Carrega uma folha de estilo do pacote; `ready` é uma promessa |
+| `api.styles.load(path)` | Um arquivo CSS do pacote, para o [`.style()`](#estilos) |
 | `api.table` | `present`, `presentation`, `search`, `lobby`, `updateLobby` |
 | `api.capabilities()` | Uma cópia do contrato. Não concede nada |
 | `api.onStop(fn)`, `api.signal` | O fim do módulo |
-
-O CSS é comum à página: comece cada seletor com uma classe do módulo.
 
 ### Traduções
 

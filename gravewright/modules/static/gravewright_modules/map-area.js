@@ -1,4 +1,5 @@
 import { ModuleError } from './lifetime.js';
+import { styler } from './styles.js';
 import { followTokens, moduleMenu } from './table-hooks.js';
 import { make } from './elements.js';
 import { placeBeside } from './placement.js';
@@ -78,7 +79,7 @@ export class MapArea {
   /** The token's box in map pixels; undefined when this member does not see it. */
   area(id) { const token = this.row(id); return token && this.frame.area(token); }
 
-  attach(target, element, options = {}, life) {
+  attach(target, element, options = {}, { life, styles }) {
     if (!(element instanceof Element) || element.isConnected && element.closest('.gw-map-attached'))
       throw new ModuleError('invalid_data', 'attach takes an element that is not attached yet.');
     for (const name of Object.keys(options)) if (!OPTIONS.has(name)) throw new ModuleError('invalid_data', `attach has no option "${name}".`);
@@ -91,15 +92,17 @@ export class MapArea {
     this.layer.append(root);
     this.sizes.observe(root);
     this.draw(row);
-    const remove = () => { if (!this.attached.delete(row)) return; this.sizes.unobserve(root); root.remove(); unlink(); };
-    const unlink = life.link(remove);
-    return Object.freeze({ element, remove, update: changes => {
+    const remove = () => { if (!this.attached.delete(row)) return; this.sizes.unobserve(root); root.remove(); look.close(); unlink(); };
+    const unlink = life.link(remove), look = styles.look();
+    look.dress(element);
+    const handle = Object.freeze({ element, remove, style: styler(look, () => handle), update: changes => {
       life.check();
       if (changes.point) row.point = checkPoint(changes.point);
       if (changes.side && SIDES.has(changes.side)) row.side = changes.side;
       if (Number.isFinite(changes.offset)) row.offset = changes.offset;
       this.draw(row);
     } });
+    return handle;
   }
   draw(row) {
     const view = this.view, scene = this.current()?.id;

@@ -93,7 +93,7 @@ cobre exportação, importação, cópias e snapshots delas.
 
 `tests/e2e/module_api.py` roda a [API de módulos](module-api.md) com um mestre, dois
 jogadores e um streamer na mesma mesa: falhas em `setup`, barra de ferramentas, chat,
-fichas, dados ao vivo por público e por visão, janelas e palco, mapa e tokens, desenhos por posição, zoom, arraste e névoa, registros
+fichas, dados ao vivo por público e por visão, estilos que ficam no próprio item, janelas e palco, mapa e tokens, desenhos por posição, zoom, arraste e névoa, registros
 e a tela do dono, painéis,
 modo clássico, tela de 390 px, reconexão e desativação. Os pacotes são sintéticos e só
 existem no banco descartável. Defina `MODULE_API_SECTIONS` para rodar alguns dos casos,

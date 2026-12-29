@@ -8,6 +8,7 @@ import { iconElement, iconUrl, showNotice } from './elements.js';
 import { createDatabase } from './database.js';
 import { createLive } from './live.js';
 import { createScreen } from './screen.js';
+import { createStyles } from './styles.js';
 import { checkPoint } from './map-area.js';
 import { RESERVED_COMMANDS, followTokens, hasCommand, provideCommand } from './table-hooks.js';
 
@@ -21,10 +22,10 @@ const clone = value => value === undefined || value === null ? null : structured
 /** The `api` one module receives in setup(api). */
 export function createModuleApi({ descriptor, life, bridge, areas, map, renderer, toolbar, store, member, table, report, shortcut }) {
   const { id } = descriptor, translator = createTranslator(id, life), host = createTranslator();
-  const { assets, styles } = bridge.assets(descriptor, life);
-  const own = error => report(error, id);
+  const assets = bridge.assets(descriptor, life), own = error => report(error, id);
+  const styles = createStyles({ life, assets, report: own });
   const module = {
-    id, name: descriptor.name ?? id, life, quota: new Quota(),
+    id, name: descriptor.name ?? id, life, styles, quota: new Quota(),
     checkIcon(name) { if (name !== undefined && name !== null) iconUrl(name, assets.url); },
     icon: (name, doc = document) => name ? iconElement(doc, iconUrl(name, assets.url)) : null,
     /** Runs what somebody clicked: a failure is shown to them and reported as this module's. */
@@ -151,11 +152,12 @@ export function createModuleApi({ descriptor, life, bridge, areas, map, renderer
     const stop = () => { actions.delete(name); contribution.remove(); }, unlink = life.link(stop);
     return Object.freeze({ remove() { unlink(); stop(); } });
   };
+  areas.add(module, 'message', 'card', {});
   api.chat.addCard = card => {
     life.check();
     if (!card || typeof card !== 'object') return Promise.reject(new ModuleError('invalid_data', 'api.chat.addCard takes an object.'));
-    const scene = bridge.scene();
-    return bridge.card(id, life, { ...(scene ? { sceneId: scene } : {}), ...card });
+    const scene = bridge.scene(), { style, ...rest } = card;
+    return bridge.card(id, life, { ...(scene ? { sceneId: scene } : {}), ...rest, ...(style ? { style: styles.pathOf(style) } : {}) });
   };
   api.dice.onRoll = handler => {
     const added = areas.add(module, 'message', 'roll', { run: readHandler('api.dice.onRoll', handler) });
@@ -165,7 +167,7 @@ export function createModuleApi({ descriptor, life, bridge, areas, map, renderer
   Object.defineProperty(api.map, 'scene', { enumerable: true, get: () => clone(table.scene()) });
   Object.assign(api.map, {
     pick: kind => { life.check(); return map.pick(kind, life); },
-    attach: (point, element, options) => { life.check(); return map.attach({ point: checkPoint(point) }, element, options, life); },
+    attach: (point, element, options) => { life.check(); return map.attach({ point: checkPoint(point) }, element, options, module); },
     focus: point => { life.check(); map.focus(point); },
     toScreen: point => { life.check(); return map.toScreen(point); },
     toMap: point => { life.check(); return map.toMap(point); },
@@ -178,7 +180,7 @@ export function createModuleApi({ descriptor, life, bridge, areas, map, renderer
     life.check();
     const tokenId = typeof token === 'string' ? token : token?.id;
     if (typeof tokenId !== 'string') throw new ModuleError('invalid_data', 'api.tokens.attach takes a token or its id.');
-    return map.attach({ token: tokenId }, element, options, life);
+    return map.attach({ token: tokenId }, element, options, module);
   };
   const listen = (name, handler, start) => {
     life.check(); readHandler(name, handler);
@@ -210,7 +212,7 @@ export function createModuleApi({ descriptor, life, bridge, areas, map, renderer
 
   Object.assign(api, {
     version: FRONTEND_CONTRACT.version, id, me: Object.freeze({ ...member }), t: translator.t, i18n: translator,
-    storage: bridge.storage(id, life), assets, styles, signal: life.signal, table: data.table,
+    storage: bridge.storage(id, life), assets, styles: styles.api, signal: life.signal, table: data.table,
     capabilities: data.capabilities,
     onStop: cleanup => life.onDispose(readHandler('api.onStop', cleanup)),
   });

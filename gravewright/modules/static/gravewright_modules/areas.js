@@ -1,7 +1,11 @@
 import { Lifetime, ModuleError } from './lifetime.js';
 import { iconElement, iconUrl, make } from './elements.js';
 import { FRONTEND_CONTRACT } from './frontend-contract.js';
+import { styler } from './styles.js';
 import { Quota, readButton, readHandler, readSection, readTypes, reaches } from './commands.js';
+
+// What a module draws itself and may style.
+const DRAWN = new Set(['button', 'menu', 'section', 'tab', 'replace']);
 
 /**
  * The parts of the table modules add to. An area ("sheet", "chat"...) has instances:
@@ -62,11 +66,12 @@ export class Areas {
   add(module, name, kind, spec, only) {
     module.life.check();
     if (only && !this.area(name).instances.has(only)) throw new ModuleError('stale_context');
-    const area = this.area(name), contribution = { module, kind, spec, only, order: ++this.count };
+    const area = this.area(name), contribution = { module, kind, spec, only, order: ++this.count, look: DRAWN.has(kind) ? module.styles.look() : undefined };
     area.contributions.add(contribution);
     const remove = () => {
       if (!area.contributions.delete(contribution)) return;
       unlink();
+      contribution.look?.close();
       for (const instance of area.instances) {
         const life = instance.mounts.get(contribution);
         instance.mounts.delete(contribution);
@@ -150,28 +155,37 @@ export class Areas {
       button.gravewrightOrder = contribution.order;
       bar.insertBefore(button, before ?? null);
       life.redraw = draw;
+      life.onDispose(contribution.look.dress(button));
       draw();
       life.onDispose(() => { button.remove(); instance.layout.fit('bar'); });
     },
-    section({ module, spec }, instance, life) {
+    section({ module, spec, look }, instance, life) {
       const place = instance.layout.part(spec.position), doc = instance.element.ownerDocument;
       const root = make(doc, 'div', { class: 'gw-area__content' });
       const section = make(doc, 'section', { class: 'gw-area__section', 'data-module': module.id });
       if (spec.title) section.append(make(doc, 'h3', {}, spec.title));
       section.append(root); place.append(section);
+      life.onDispose(look.dress(section));
       life.onDispose(() => { section.remove(); instance.layout.fit(spec.position); });
       return this.contain(life, module, () => spec.render(root, this.view(module, instance)));
     },
     roll(contribution, instance, life) {
       if (instance.rolled) this.show.open.call(this, contribution, instance, life);
     },
-    tab({ module, spec }, instance, life) {
+    /** A card of this module whose message names a stylesheet of the package. */
+    card({ module }, instance) {
+      const { card, element } = instance;
+      if (card?.module === module.id && card.style) module.styles.api.load(card.style).applyTo(element);
+    },
+    tab({ module, spec, look }, instance, life) {
       const root = instance.layout.addTab(spec.title, module.id);
+      life.onDispose(look.dress(root));
       life.onDispose(() => instance.layout.removeTab(root));
       return this.contain(life, module, () => spec.render(root, this.view(module, instance)));
     },
     replace(contribution, instance, life) {
       const { module, spec } = contribution, root = instance.layout.replace(module.id);
+      life.onDispose(contribution.look.dress(root));
       life.onDispose(() => instance.layout.restore(root));
       const failed = error => {
         contribution.failed = true;
@@ -258,14 +272,19 @@ export class Areas {
     const quota = only ? only.quotas.get(module) ?? new Quota() : module.quota;
     if (only) only.quotas.set(module, quota);
     const add = (kind, spec) => Object.assign(this.add(module, area, kind, spec, only), { area });
-    const handle = contribution => Object.freeze({ remove: contribution.remove });
+    const handle = contribution => {
+      const self = Object.freeze({ remove: contribution.remove,
+        ...(contribution.look ? { style: styler(contribution.look, () => self) } : {}) });
+      return self;
+    };
     const drawn = (name, kind, first, second) => {
       const spec = readButton(where(name), first, second);
       module.checkIcon(spec.icon);
       quota.take(where(name));
       const contribution = add(kind, spec), stop = only ? undefined : this.shortcut(module, area, contribution);
       let active = true;
-      return Object.freeze({
+      const self = Object.freeze({
+        style: styler(contribution.look, () => self),
         update: changes => {
           module.life.check();
           if (!active) return;
@@ -276,6 +295,7 @@ export class Areas {
         },
         remove: () => { if (!active) return; active = false; quota.free(); stop?.(); contribution.remove(); },
       });
+      return self;
     };
     const watch = (kind, name, handler, options = {}) => {
       const spec = { run: readHandler(where(name), handler), types: readTypes(where(name), options.types) };
@@ -310,7 +330,7 @@ export class Areas {
       if (kind !== 'menu' || !reaches(spec.for, this.role)) continue;
       const subject = subjectOf(module);
       try { if (spec.when && !spec.when(subject)) continue; } catch (error) { this.report(error, module); continue; }
-      entries.push({ label: spec.label, disabled: !!spec.disabled, danger: !!spec.danger,
+      entries.push({ label: spec.label, disabled: !!spec.disabled, danger: !!spec.danger, dress: contribution.look.paint,
         glyph: module.icon(spec.icon) ?? make(document, 'span', { class: 'gw-area__no-icon', 'aria-hidden': 'true' }),
         run: () => module.act(() => spec.run(subject)) });
     }

@@ -49,7 +49,7 @@ export function readTools(where, tools) {
   const ids = new Set();
   return tools.map((tool, index) => {
     if (!plain(tool)) invalid(`${where}: a tool is an object.`);
-    const known = new Set(['id', 'label', 'icon', 'run', 'disabled', 'active', 'badge', 'danger']);
+    const known = new Set(['id', 'label', 'icon', 'run', 'disabled', 'active', 'badge', 'danger', 'style']);
     for (const name of Object.keys(tool)) if (!known.has(name)) invalid(`${where}: a tool has no field "${name}".`);
     const id = tool.id ?? String(index + 1);
     if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(id) || ids.has(id)) invalid(`${where}: each tool needs its own id.`);

@@ -86,7 +86,7 @@ test('package files are addressed inside the package only', async t => {
   const previous = globalThis.location;
   globalThis.location = { origin: 'http://table.test' };
   t.after(() => { globalThis.location = previous; });
-  const life = new Lifetime(), { assets } = fixture().bridge.assets({ baseUrl: '/api/module-packages/m/1.0.0/digest/' }, life);
+  const life = new Lifetime(), assets = fixture().bridge.assets({ baseUrl: '/api/module-packages/m/1.0.0/digest/' }, life);
   assert.equal(assets.url('img/mark.svg'), 'http://table.test/api/module-packages/m/1.0.0/digest/img/mark.svg');
   for (const path of ['../other', '/absolute', 'https://elsewhere.test/a', 'a//b', 'a?x', '', 7]) assert.throws(() => assets.url(path), { code: 'invalid_data' }, String(path));
   await life.close();

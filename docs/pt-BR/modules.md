@@ -51,16 +51,15 @@ Escolha sua licença real e inclua seu texto em `LICENSE.txt`. A licença da ext
 ```javascript
 export default {
   setup(api) {
-    api.styles.use('styles.css');
+    const style = api.styles.load('styles.css');
     api.actors.addSection(root => {
       const label = document.createElement('p');
-      label.className = 'example-actor-counter';
       root.append(label);
       const watch = api.actors.onChange(({ actors }) => {
         label.textContent = api.t('Visible actors: {count}', { count: actors.length });
       });
       return () => watch.remove();
-    }, { for: 'everyone' });
+    }, { for: 'everyone' }).style(style);
   },
 };
 ```
@@ -68,7 +67,7 @@ export default {
 `styles.css`:
 
 ```css
-.example-actor-counter {
+p {
   margin: var(--space-2);
   font-weight: 600;
 }

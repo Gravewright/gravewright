@@ -406,7 +406,7 @@ export function createTokens(surface, board, map, gm, initial) {
       if (v.context) {
         const t = v.context.token,
           items = [];
-        const item = (glyph, label, run, disabled = false, danger = false) =>
+        const item = (glyph, label, run, disabled = false, danger = false, dress) =>
           items.push({
             icon: glyph,
             label,
@@ -416,6 +416,7 @@ export function createTokens(surface, board, map, gm, initial) {
             },
             disabled,
             danger,
+            dress,
           });
         if (v.selection.length === 1 && t.canOpenSheet)
           item("BookOpenText", "Open character sheet", () =>
@@ -458,7 +459,7 @@ export function createTokens(surface, board, map, gm, initial) {
           controller.call("edit", "conditions"),
         );
         for (const entry of moduleMenu('tokens', { token: t, tokens: v.selection }))
-          item(entry.glyph, entry.label, entry.run, entry.disabled, entry.danger);
+          item(entry.glyph, entry.label, entry.run, entry.disabled, entry.danger, entry.dress);
         if (gm) {
           item("Copy", "Copy", () => controller.call("copy"));
           item(

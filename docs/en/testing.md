@@ -92,7 +92,7 @@ covers their export, import, copies and snapshots.
 
 `tests/e2e/module_api.py` runs the [module API](module-api.md) with a GM, two players and a
 streamer in one table: failures in `setup`, toolbar, chat, sheets, live data by audience and
-sight, windows and stage, map and tokens, drawings by position, zoom, drag and fog, records and the owner's page, panels, the Classic layout, a 390px screen,
+sight, styles that stay on their item, windows and stage, map and tokens, drawings by position, zoom, drag and fog, records and the owner's page, panels, the Classic layout, a 390px screen,
 reconnection and deactivation. Its packages are synthetic and exist only in the disposable
 database. Set `MODULE_API_SECTIONS` to run some of its cases, and use `--output` and
 `--browser-executable` as in the other scenarios.

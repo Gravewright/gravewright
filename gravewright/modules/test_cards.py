@@ -52,6 +52,13 @@ class CardTests(TestCase):
         self.assertEqual(sent["from"]["name"], "Player")
         self.assertEqual(self.readers(), {"gm", "player", "other"})
 
+    def test_a_card_names_only_a_stylesheet_of_its_own_package(self):
+        self.assertIsNone(self.card({"title": "x"})["metadata"]["card"]["style"])
+        for style in ("missing.css", "main.js", "../other/look.css", "https://example.test/look.css", {"color": "red"}, ""):
+            with self.subTest(style=style):
+                self.assertIn(self.post({"title": "x", "style": style}).status_code, (400, 404))
+        self.assertEqual(Message.objects.count(), 1)
+
     def test_an_audience_limits_who_receives_the_card(self):
         self.card({"title": "x", "audience": "gm"})
         self.assertEqual(self.readers(), {"gm"})

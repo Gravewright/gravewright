@@ -84,18 +84,7 @@ export class ModuleBridge {
       try { return JSON.parse(await text(path)); }
       catch (error) { throw error instanceof SyntaxError ? new ModuleError('invalid_data', `${path} is not JSON.`) : error; }
     };
-    const use = path => {
-      const link = document.createElement('link');
-      link.rel = 'stylesheet'; link.href = url(path);
-      const ready = new Promise((resolve, reject) => {
-        link.onload = () => resolve(); link.onerror = () => reject(new ModuleError('not_found', `${path} is not in the package.`));
-      });
-      ready.catch(() => {});
-      document.head.append(link);
-      const unlink = life.link(() => link.remove());
-      return Object.freeze({ ready, remove() { unlink(); link.remove(); } });
-    };
-    return { assets: Object.freeze({ url, text, json, bytes }), styles: Object.freeze({ use }) };
+    return Object.freeze({ url, text, json, bytes });
   }
 
   storage(id, life) {

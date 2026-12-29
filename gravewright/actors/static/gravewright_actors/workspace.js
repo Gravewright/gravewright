@@ -49,6 +49,7 @@ export function context(event, items, label = "Directory actions") {
     b.disabled = !!item.disabled;
     if (item.danger) b.className = "is-danger";
     b.append(typeof item.icon === "string" ? icon(item.icon) : item.icon || "", document.createTextNode(item.label));
+    item.dress?.(b);
     b.onclick = async (e) => {
       e.stopPropagation();
       el.remove();

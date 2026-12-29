@@ -81,6 +81,17 @@ def clean_image(value, who, module_id):
     return {kind: str(identifier(target))}
 
 
+def clean_style(value, who, module_id):
+    """A stylesheet of the package; each reader's page loads it for this card only."""
+    if value is None:
+        return None
+    path = str(safe_path(value)) if isinstance(value, str) else ""
+    if not path.endswith(".css"):
+        raise ModuleFailure("invalid_data", "The card's style is a CSS file of the package.")
+    host().verify_installed(installed(who.campaign_id, module_id), path)
+    return path
+
+
 def recipients(value, who):
     """The chat visibility and readers of a card audience; None means everyone."""
     if value in (None, "everyone"):
@@ -104,7 +115,7 @@ def publish(campaign_id, user_id, module_id, payload, request_id):
     from gravewright.chat.models import Message, Recipient
     from gravewright.chat.services import consume_limit, public_message
     from gravewright.realtime.dispatch import changed, message as deliver
-    if not isinstance(payload, dict) or set(payload) - {"title", "text", "image", "buttons", "audience", "sceneId"}:
+    if not isinstance(payload, dict) or set(payload) - {"title", "text", "image", "buttons", "audience", "sceneId", "style"}:
         raise ModuleFailure("invalid_data", "Unknown card field.")
     title = text(payload.get("title"), 120, "title")
     body = text(payload.get("text"), 1800, "text")
@@ -122,13 +133,15 @@ def publish(campaign_id, user_id, module_id, payload, request_id):
         if previous:
             return public_message(previous)
         image = clean_image(payload.get("image"), who, module_id)
+        style = clean_style(payload.get("style"), who, module_id)
         visibility, readers = recipients(payload.get("audience"), who)
         scene = scene_for(who, payload.get("sceneId"))
         consume_limit(who)
         row = Message.objects.create(
             campaign_id=campaign_id, author=who.user, author_name=who.user.name, scene=scene,
             text="\n".join(filter(None, (title, body))), visibility=visibility, request_id=request_id,
-            metadata={"card": {"module": module_id, "title": title, "text": body, "buttons": buttons, "image": image}})
+            metadata={"card": {"module": module_id, "title": title, "text": body, "buttons": buttons, "image": image,
+                               "style": style}})
         if readers is not None:
             Recipient.objects.bulk_create([Recipient(message=row, user_id=pk) for pk in readers])
         deliver(campaign_id, row.pk)

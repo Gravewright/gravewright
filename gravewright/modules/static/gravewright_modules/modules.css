@@ -4,6 +4,7 @@
 .module-marketplace select{min-width:0;max-width:100%;padding-inline-end:var(--space-7)}
 
 /* What modules add to the areas of the table. */
+[data-gw-style][hidden] { display: none !important; }
 [data-gw-covered] > :not(.gw-area, header) { display: none !important; }
 .gw-area { min-width: 0; }
 .gw-area[hidden], .gw-area [hidden] { display: none; }

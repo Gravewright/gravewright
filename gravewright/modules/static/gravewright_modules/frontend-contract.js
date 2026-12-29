@@ -667,7 +667,7 @@ export const FRONTEND_CONTRACT = {
         "bytes"
       ],
       "styles": [
-        "use"
+        "load"
       ]
     }
   }

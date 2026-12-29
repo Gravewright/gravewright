@@ -12,7 +12,7 @@ export function provideMenu(area, provider) {
   menus.set(area, provider);
   return () => { if (menus.get(area) === provider) menus.delete(area); };
 }
-/** [{ label, glyph, run, danger, disabled }] for what was clicked; glyph is an element or null. */
+/** [{ label, glyph, run, danger, disabled, dress }] for what was clicked; glyph is an element or null and dress styles the entry. */
 export function moduleMenu(area, subject) {
   return menus.get(area)?.(subject) ?? [];
 }

@@ -187,7 +187,7 @@ function mountModules(table) {
     shown({ entry, element }, fresh) {
       const message = { id: entry.id, text: entry.text ?? '', author: entry.from, roll: withTotal(entry.roll), visibility: entry.visibility, sceneId: entry.sceneId ?? null, at: entry.at };
       const describe = () => structuredClone({ ...message, card: entry.metadata?.card ?? null });
-      const added = [areas.attach({ area: 'message', element, end: true, rolled: fresh && !!entry.roll, describe, subject: view => ({ message: view, roll: view.roll }) })];
+      const added = [areas.attach({ area: 'message', element, end: true, card: entry.metadata?.card, rolled: fresh && !!entry.roll, describe, subject: view => ({ message: view, roll: view.roll }) })];
       const result = entry.roll && element.querySelector('[data-roll-result]');
       if (result) added.push(areas.attach({ area: 'dice', element: result, end: true, system: systemId, describe, subject: view => ({ message: view, roll: view.roll }) }));
       messages.set(entry.id, { added, element, message });

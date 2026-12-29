@@ -38,7 +38,8 @@ read [the trust boundary](modules.md#trust-and-installation-boundaries) before p
 ## Rules every command follows
 
 **Adding returns a handle.** `handle.remove()` undoes the addition. Buttons and menu entries
-also have `handle.update({...})`, which changes only the fields given.
+also have `handle.update({...})`, which changes only the fields given. Everything that shows on
+screen has [`handle.style(...)`](#styles).
 
 **Buttons** take a label and a function, or an object:
 
@@ -191,7 +192,7 @@ api.dice.onRoll(({ roll, author }) => { if (roll.total === 20) celebrate(author)
   action and `api.chat.action(name, fn)` says what it does, so they still work after a reload.
   `image` is `{actor: id}`, `{token: id}` or a picture of the package. `audience` is `everyone`,
   `gm` or `{players: [ids]}`. A card takes 6 buttons, a title of 120 characters and a text of
-  1,800; the `data` of a button takes 2 KB.
+  1,800; the `data` of a button takes 2 KB. `style` is a file of [`api.styles.load`](#styles).
 
 ### Map and tokens
 
@@ -211,7 +212,7 @@ Points are `{x, y}` in pixels of the scene.
 
 Options of `attach`: `side` (`top`, `bottom`, `left`, `right`, `center`), `offset` in pixels,
 `scale` (`screen` keeps the size, `map` follows the zoom) and `clickable`. The other side is used
-when the chosen one does not fit. The handle has `update({point, side, offset})` and `remove()`.
+when the chosen one does not fit. The handle has `update({point, side, offset})`, `style(...)` and `remove()`.
 
 `api.map.addMenu` is the right click on an empty point with the selection tool.
 `api.map.addButton` and `addSection` stay in the corner of the map. `api.tokens.deathMarker`
@@ -288,11 +289,67 @@ A command on something that ended fails with `stale_context`. A layer that canno
 reported; the board and the other layers stay. Drawings take no clicks: use `api.map.pick`, `api.map.addMenu`
 or `api.map.attach` for them. The module does not receive the graphics engine.
 
+## Styles
+
+```javascript
+const style = api.styles.load('styles/greeting.css');
+
+api.chat.addButton('Greet', () => api.chat.send('Hello, adventurers!')).style(style);
+api.sheet.addSection(draw).style(style);
+api.tokens.addMenu('Make it speak', speak).style({ color: 'var(--accent)' });
+```
+
+`.style(...)` takes a file loaded with `api.styles.load`, an object with CSS properties, or both,
+and answers the same reference. Any CSS is accepted.
+
+| Where | What `:scope` is |
+| --- | --- |
+| `addButton`, `addMenu` | The button or the menu entry |
+| `addSection`, `addTab`, `replace` | The section, the content of the tab, the replacement |
+| `api.toolbar.addButton` | The button in the top bar. Each of its `tools` has a `style` field, with a style, an object or a list of them |
+| `api.map.attach`, `api.tokens.attach` | The attached element |
+| `api.screen.window`, `modal`, `stage` | The whole window, title bar included, or the stage |
+| `api.chat.addCard({style})` | The whole message, on the page of each reader. Only a loaded file |
+
+**A file** reaches only the items it was given to and what is inside them, so its selectors need
+no prefix:
+
+```css
+:scope { background: #5b2a2a; }
+:scope:hover { background: #7a3838; }
+.title { font-weight: 700; }
+@media (width < 600px) { :scope { font-size: 13px; } }
+```
+
+- Addresses in `url()` start from the file. `@import` is refused: load each file.
+- The names of `@keyframes` and `@font-face` belong to the page. Start them with a name of the module.
+- `load` answers `{path, ready, applyTo, remove}`. `ready` is a promise that fails when the file is
+  not in the package. `applyTo(element)` styles an element the module created, such as a form or
+  something in `api.map.root`.
+
+**An object** uses property names in camelCase, `--names` as they are, and `hover`, `active`,
+`focus` and `disabled` for those states. Values are CSS texts; a number is written without a unit.
+
+```javascript
+const button = api.chat.addButton('Whisper', open).style(style, { opacity: 0.8, hover: { opacity: 1 } });
+button.style({ opacity: null });
+button.style(null);
+```
+
+Each call adds to the previous ones. `null` in a property removes it, and `.style(null)` removes
+everything. An object wins over a file, and both win over the style of the table. Between files,
+the one loaded last wins.
+
+The colors and sizes of the table are variables, such as `--surface`, `--text`, `--text-muted`,
+`--border`, `--accent`, `--danger-text`, `--space-2` and `--radius-sm`. They follow its theme.
+
+`api.screen.confirm` has no `.style()`, and [`api.renderer`](#drawing-on-the-map) has its own options.
+
 ## Screen
 
 | Command | |
 | --- | --- |
-| `api.screen.window({title, width, render, onClose})` | A movable window with the frame of the table. Answers `{open, close, update, isOpen}`; it opens with `open()` |
+| `api.screen.window({title, width, render, onClose})` | A movable window with the frame of the table. Answers `{open, close, update, style, isOpen}`; it opens with `open()` |
 | `api.screen.modal({title, width, render, onClose})` | The same over a blocked table, opened at once |
 | `api.screen.form({fields, values, submit})` | A form element to place anywhere |
 | `api.screen.confirm({title, text, name, label})` | The table's question before a removal; answers `true` or `false` |
@@ -459,12 +516,10 @@ records have no owner.
 | `api.id`, `api.version`, `api.me` | The module, the API version, and `{id, role}` with `gm`, `player` or `streamer` |
 | `api.t(text, params)`, `api.i18n` | The [translations](#translations) of the module |
 | `api.assets.url`, `text`, `json`, `bytes` | Files of the package, by relative path |
-| `api.styles.use(path)` | Loads a stylesheet of the package; `ready` is a promise |
+| `api.styles.load(path)` | A CSS file of the package, for [`.style()`](#styles) |
 | `api.table` | `present`, `presentation`, `search`, `lobby`, `updateLobby` |
 | `api.capabilities()` | A copy of the contract. It grants nothing |
 | `api.onStop(fn)`, `api.signal` | The end of the module |
-
-CSS is shared with the page: start every selector with a class of the module.
 
 ### Translations
 

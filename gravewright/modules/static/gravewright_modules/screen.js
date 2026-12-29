@@ -3,6 +3,7 @@ import { make } from './elements.js';
 import { mountModal } from '/static/gravewright_table/modal.js';
 import { confirmRemoval } from '/static/gravewright_table/form-modal.js';
 import { registerEscapeClose } from '/static/gravewright_web/escape.js';
+import { styler } from './styles.js';
 import { createForm } from './module-form.js';
 
 const invalid = message => { throw new ModuleError('invalid_data', message); };
@@ -32,7 +33,8 @@ export function createScreen({ module, role, t, sources, report }) {
   function frame(where, options, modal) {
     known(where, options, ['title', 'width', 'render', 'onClose']);
     const { width = 420, render, onClose } = options;
-    let { title } = options, element, undo, unlink = () => {}, stopEscape, previous;
+    const look = module.styles.look();
+    let { title } = options, element, undo, unlink = () => {}, stopEscape, previous, undress;
     if (typeof title !== 'string' || !title.trim()) invalid(`${where} needs a title.`);
     if (!Number.isFinite(width) || width < 200 || width > 1600) invalid(`${where}: "width" goes from 200 to 1600.`);
     const key = `module-${module.id}-${++count}`;
@@ -40,12 +42,14 @@ export function createScreen({ module, role, t, sources, report }) {
       if (!element) return;
       const gone = element;
       element = undefined;
+      undress?.();
       unlink(); stopEscape?.(); undo?.(); undo = undefined;
       if (!modal) { gone.dispatchEvent(new Event('close')); gone.remove(); if (previous?.isConnected) previous.focus({ preventScroll: true }); }
       try { onClose?.(); } catch (error) { report(error, module); }
     };
     const handle = Object.freeze({
       get isOpen() { return !!element; },
+      style: styler(look, () => handle),
       open() {
         life.check();
         if (element) { element.focus({ preventScroll: true }); return handle; }
@@ -56,6 +60,7 @@ export function createScreen({ module, role, t, sources, report }) {
           'data-window-sizing': 'content', 'data-window-top-boundary': modal ? null : '.game-menubar', 'data-module': module.id, 'aria-labelledby': id, tabindex: '-1' },
         make(document, 'header', { 'data-move-handle': true }, make(document, 'strong', { id }, title), exit), body);
         element.style.width = `min(${width}px, calc(100vw - 16px))`;
+        undress = look.dress(element);
         exit.onclick = () => handle.close();
         try { undo = draw(render, body, handle); }
         catch (error) { element = undefined; throw error; }
@@ -88,14 +93,15 @@ export function createScreen({ module, role, t, sources, report }) {
     if (!Object.hasOwn(COVERS, cover)) invalid('api.screen.stage: "cover" is map or table.');
     if (![enter, exit].every(time => Number.isFinite(time) && time >= 0 && time <= 10_000)) invalid('api.screen.stage: "enter" and "exit" go up to 10000 ms.');
     if (source !== undefined && !sources.has(source)) invalid('api.screen.stage: "source" is an api.live.value.');
-    let root, undo, showing = null, stopEscape;
+    const look = module.styles.look();
+    let root, undo, showing = null, stopEscape, undress;
     const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
     const fade = (element, from, to, duration) => duration && !calm()
       ? element.animate([{ opacity: from }, { opacity: to }], { duration, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {}) : Promise.resolve();
     const hide = () => {
       if (!root) return;
       const old = root, clean = undo;
-      root = undo = undefined; stopEscape?.(); stopEscape = undefined;
+      root = undo = undefined; undress?.(); stopEscape?.(); stopEscape = undefined;
       if (stage === self) stage = undefined;
       old.setAttribute('data-leaving', '');
       void fade(old, 1, 0, life.signal.aborted ? 0 : exit).then(() => { clean?.(); old.remove(); });
@@ -113,6 +119,7 @@ export function createScreen({ module, role, t, sources, report }) {
         if (stage && stage !== self) stage.hide();
         stage = self;
         root = make(document, 'div', { class: 'gw-stage', 'data-backdrop': backdrop, 'data-cover': cover, 'data-module': module.id });
+        undress = look.dress(root);
         place.append(root);
       } else { undo?.(); undo = undefined; root.replaceChildren(); }
       const content = make(document, 'div', { class: 'gw-stage__content' });
@@ -133,13 +140,15 @@ export function createScreen({ module, role, t, sources, report }) {
       if (value === null) { showing = null; hide(); return; }
       showing = value; show(value);
     });
-    const remove = () => { unlink(); stop?.(); hide(); };
+    const remove = () => { unlink(); stop?.(); hide(); look.close(); };
     unlink = life.link(remove);
-    return Object.freeze({
+    const handle = Object.freeze({
       get isOpen() { return !!root; },
+      style: styler(look, () => handle),
       open(value = showing) { life.check(); show(value); },
       close: hide, remove,
     });
+    return handle;
   }
 
   return Object.freeze({

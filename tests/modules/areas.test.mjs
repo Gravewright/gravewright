@@ -2,11 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Areas } from '../../gravewright/modules/static/gravewright_modules/areas.js';
 import { Quota, readButton, readSection, readTools, reaches } from '../../gravewright/modules/static/gravewright_modules/commands.js';
+import { createStyles } from '../../gravewright/modules/static/gravewright_modules/styles.js';
 import { Lifetime } from '../../gravewright/modules/static/gravewright_modules/lifetime.js';
 
 // Instances here have no element: what they draw is checked in tests/e2e/module_api.py.
 globalThis.document ??= { createElement: () => ({ setAttribute() {}, append() {}, className: '' }) };
-const module = id => ({ id, name: id, life: new Lifetime(), quota: new Quota(), checkIcon() {}, icon: () => null, act: async work => work() });
+const module = id => {
+  const life = new Lifetime();
+  return { id, name: id, life, styles: createStyles({ life }), quota: new Quota(), checkIcon() {}, icon: () => null, act: async work => work() };
+};
 const instance = (area, extra = {}) => ({ area, ...extra });
 const drawable = (areas, row) => {
   row.drawn = [];

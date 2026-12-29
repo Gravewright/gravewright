@@ -37,6 +37,12 @@ from gravewright.modules.packages import host
 from gravewright.tokens.models import Token
 
 ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>'
+LOOK = """@charset "utf-8"; /* } */
+@keyframes fixture-pulse { to { opacity: .9 } }
+:scope { background-color: rgb(10, 60, 90); background-image: url(../mark.svg); animation: fixture-pulse 1s; }
+:scope:hover { color: rgb(1, 2, 3); }
+button, p, strong { text-decoration: underline; }
+} body { visibility: hidden; }"""
 PACKAGES = {
     'fixture.areas': ('Area fixture', 'export default { name: "Area fixture", setup(api) { window.fx = api; window.fxStarts = (window.fxStarts || 0) + 1; window.fxStops ??= 0; api.onStop(() => { window.fxStops = (window.fxStops || 0) + 1; }); } };', {'database': {'version': 1, 'collections': {
         'zones': {'read': 'everyone', 'fields': {'label': {'type': 'string', 'required': True}, 'radius': {'type': 'number', 'min': 1}, 'token': {'type': 'token'}}},
@@ -66,6 +72,7 @@ for identifier, (name, code, extra) in PACKAGES.items():
         package.writestr('manifest.json', json.dumps(manifest))
         package.writestr('main.js', code)
         package.writestr('mark.svg', ICON)
+        package.writestr('css/look.css', LOOK)
     host().install_local(archive.getvalue(), expected_type='system' if 'system' in extra else 'module')
 campaign.system = 'fixture.system'; campaign.save(update_fields=['system'])
 modules = ModuleSet.objects.get(campaign=campaign)
@@ -318,6 +325,81 @@ def check_browser(base, seed, output, executable, db_snapshot):
                 gm.evaluate("scene_.set({text:'Still here'})")
                 player.wait_for_function("speech.at(-1)?.text==='Still here'")
                 cases.append('Live values reach their audience only, in the socket traffic too, and end together')
+
+            def styles():
+                # Styles: a file or an object reaches only the item it was given to, everywhere.
+                def css(locator, name):
+                    return locator.evaluate('(el,name)=>getComputedStyle(el).getPropertyValue(name)', name)
+                blue, red, green = 'rgb(10, 60, 90)', 'rgb(200, 0, 0)', 'rgb(0, 120, 0)'
+                if not gm.locator('#chat-log').is_visible():
+                    gm.evaluate('fx.chat.open()')
+                gm.evaluate('''async()=>{window.look=fx.styles.load('css/look.css');await look.ready;
+                  window.st={plain:fx.chat.addButton('Untouched',()=>{}),file:fx.chat.addButton('From file',()=>{}).style(look),
+                    rules:fx.chat.addButton('From rules',()=>{}).style({backgroundColor:'rgb(200, 0, 0)',hover:{backgroundColor:'rgb(0, 120, 0)'},position:'relative',zIndex:3}),
+                    both:fx.chat.addButton('Both',()=>{}).style(look,{backgroundColor:'rgb(200, 0, 0)'}),
+                    section:fx.chat.addSection(root=>{root.innerHTML='<p>Inside</p>';},{title:'Styled'}).style(look),
+                    bar:fx.toolbar.addButton({label:'Styled tools',tools:[{id:'one',label:'One',style:{backgroundColor:'rgb(200, 0, 0)'}},{id:'two',label:'Two'}]}).style(look),
+                    menu:fx.map.addMenu('Styled entry',()=>{}).style({backgroundColor:'rgb(200, 0, 0)'}),
+                    pin:fx.map.attach({x:120,y:120},Object.assign(document.createElement('p'),{textContent:'Styled pin'})).style(look),
+                    win:fx.screen.window({title:'Styled window',render(root){root.innerHTML='<p>Body</p>';}}).style(look,{borderColor:'rgb(200, 0, 0)'}).open()};}''')
+                button = lambda name: gm.locator('#chat-panel .gw-area__button', has_text=name)
+                assert css(button('Untouched'), 'background-color') not in (blue, red) and css(gm.locator('body'), 'visibility') == 'visible'
+                assert css(button('Untouched'), 'text-decoration-line') == 'none'
+                assert css(button('From file'), 'background-color') == blue
+                assert '/css/' not in css(button('From file'), 'background-image') and css(button('From file'), 'background-image').endswith('/mark.svg")')
+                assert css(button('From file'), 'animation-name') == 'fixture-pulse'
+                assert [css(button('From rules'), name) for name in ('background-color', 'z-index')] == [red, '3']
+                assert [css(button('Both'), name) for name in ('background-color', 'animation-name')] == [red, 'fixture-pulse']
+                button('From rules').hover()
+                gm.wait_for_function("color=>getComputedStyle([...document.querySelectorAll('#chat-panel .gw-area__button')].find(el=>el.textContent==='From rules')).backgroundColor===color", arg=green)
+                section = gm.locator('#chat-panel .gw-area__section', has_text='Styled')
+                assert css(section, 'background-color') == blue and css(section.locator('p'), 'text-decoration-line') == 'underline'
+                assert css(gm.get_by_text('Styled pin'), 'background-color') == blue
+                window = gm.locator('.gw-module-window')
+                assert css(window, 'background-color') == blue and css(window, 'border-top-color') == red
+                top = gm.locator('.game-menubar__layer', has_text='Styled tools')
+                assert css(top, 'background-color') == blue
+                top.click()
+                assert css(gm.locator('[data-module-tool=one]'), 'background-color') == red and css(gm.locator('[data-module-tool=two]'), 'background-color') != red
+                gm.evaluate("()=>st.bar.update({label:'Styled tools',badge:2})")
+                assert css(top, 'background-color') == blue and css(gm.locator('[data-module-tool=one]'), 'background-color') == red
+                gm.screenshot(path=str(output / 'styles.png'))
+                gm.evaluate("()=>{st.win.close();fx.toolbar.select('game:select');}")
+                place = gm.evaluate("()=>{const box=document.querySelector('.game-board__surface').getBoundingClientRect(),p=fx.map.toScreen({x:300,y:100});return {x:box.x+p.x,y:box.y+p.y};}")
+                gm.mouse.click(place['x'], place['y'], button='right')
+                assert css(gm.get_by_role('menuitem', name='Styled entry'), 'background-color') == red
+                gm.keyboard.press('Escape')
+                # A hidden button stays hidden whatever its style says, and null gives the table's look back.
+                gm.evaluate("()=>{st.plain.style({display:'flex'});st.plain.update({when:()=>false});st.both.style(null);st.rules.style({backgroundColor:null});}")
+                expect(button('Untouched')).to_be_hidden()
+                assert css(button('Both'), 'background-color') not in (blue, red) and css(button('From rules'), 'background-color') != red
+                # A card keeps the name of its file: every reader sees it, also after a reload.
+                identifier = gm.evaluate("async()=>(await fx.chat.addCard({title:'Styled card',style:look,buttons:[{label:'Go',action:'go'}]})).id")
+                other = gm.evaluate("async()=>(await fx.chat.addCard({title:'Plain card'})).id")
+                for page in pages.values():
+                    if not page.locator('#chat-log').is_visible():
+                        page.evaluate('fx.chat.open()')
+                    page.wait_for_function("([id,color])=>getComputedStyle(document.querySelector(`[data-message-id=\"${id}\"]`)).backgroundColor===color", arg=[identifier, blue])
+                    assert css(page.locator(f'[data-message-id="{other}"]'), 'background-color') != blue
+                player.reload(); ready(player); player.wait_for_function('!!window.fx')
+                if not player.locator('#chat-log').is_visible():
+                    player.evaluate('fx.chat.open()')
+                player.wait_for_function("([id,color])=>getComputedStyle(document.querySelector(`[data-message-id=\"${id}\"]`)).backgroundColor===color", arg=[identifier, blue])
+                # A window moved to its own browser window takes its style, and changes reach it there.
+                gm.evaluate('st.win.open()')
+                with gm.context.expect_page() as popup:
+                    gm.locator('.gw-module-window [data-frame-action=detach]').click()
+                popup = popup.value
+                moved = popup.locator('.gw-module-window')
+                assert css(moved, 'background-color') == blue
+                gm.evaluate("()=>st.win.style({backgroundColor:'rgb(200, 0, 0)'})")
+                assert css(moved, 'background-color') == red
+                popup.close()
+                gm.evaluate("()=>{st.win.close();for(const one of Object.values(st)) one.remove?.();}")
+                assert gm.evaluate("document.querySelectorAll('style[data-gw-rules]').length") <= 2
+                for wrong in ("fx.chat.addButton('X',()=>{}).style('css/look.css')", "fx.chat.addCard({title:'x',style:'css/look.css'})"):
+                    assert gm.evaluate(f"async()=>{{try{{await {wrong};return null;}}catch(error){{return error.code;}}}}") == 'invalid_data'
+                cases.append('Styles reach only their item: buttons, sections, tools, menus, windows, attachments and cards')
 
             def screen():
                 # Screen: windows, forms, questions and the shared stage.
@@ -621,6 +703,7 @@ def check_browser(base, seed, output, executable, db_snapshot):
                     expect(page.locator('.gw-map-attached')).to_have_count(0)
                     expect(page.locator('.game-board__overlay')).to_have_count(0)
                 expect(gm.get_by_text('Section in')).to_have_count(0)
+                assert gm.evaluate("document.querySelectorAll('style[data-gw-rules]').length") == 0
                 assert gm.evaluate("()=>{try{fx.chat.addButton('Late',()=>{});return null;}catch(error){return error.code;}}") == 'stale_context'
                 gm.screenshot(path=str(output / 'after.png'))
                 activate({'fixture.areas': True})
@@ -629,7 +712,7 @@ def check_browser(base, seed, output, executable, db_snapshot):
 
             failures = {}
             only = os.environ.get('MODULE_API_SECTIONS', '').split()
-            for section in (start, toolbar, chat, sheets, live, screen, map_, renderer, database, owner_page, panels, layouts, reconnect, deactivate):
+            for section in (start, toolbar, chat, sheets, live, styles, screen, map_, renderer, database, owner_page, panels, layouts, reconnect, deactivate):
                 if only and section.__name__ not in only: continue
                 try:
                     section()

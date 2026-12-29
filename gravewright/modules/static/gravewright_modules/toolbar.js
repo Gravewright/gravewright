@@ -1,6 +1,7 @@
 import { ModuleError } from './lifetime.js';
 import { make } from './elements.js';
 import { readButton, readTools, reaches } from './commands.js';
+import { styler } from './styles.js';
 import { getPath, mergePatch } from '/static/gravewright_web/vendor/datastar-1.0.3.js';
 
 /**
@@ -55,12 +56,12 @@ export class Toolbar {
     for (const { icon } of [spec, ...tools ?? []]) module.checkIcon(icon);
     module.quota.take(where);
     const layer = `module-${++Toolbar.count}`;
-    const entry = { module, layer, tools: tools ?? [] };
+    const entry = { module, layer, tools: tools ?? [], looks: [] }, look = module.styles.look();
     let unlink = () => {}, stopShortcut, removed = false;
     const remove = () => {
       if (removed) return;
       removed = true; module.quota.free(); unlink(); stopShortcut?.();
-      this.entries.delete(entry); entry.button?.remove(); entry.group?.remove();
+      this.entries.delete(entry); look.close(); for (const one of entry.looks) one.close(); entry.button?.remove(); entry.group?.remove();
       if (getPath('_layer') === layer) { mergePatch({ _layer: 'game', _tool: 'select' }); this.sync(); }
     };
     unlink = module.life.link(remove);
@@ -71,6 +72,7 @@ export class Toolbar {
         mergePatch({ _layer: layer, _tool: entry.tools.find(tool => !tool.run)?.id ?? 'module' });
         this.sync();
       });
+      look.dress(entry.button);
       this.bar.append(entry.button);
       entry.draw = () => {
         const on = entry.tools.length ? getPath('_layer') === layer : spec.active;
@@ -92,7 +94,7 @@ export class Toolbar {
         entry.button.hidden = hidden; entry.button.disabled = !!spec.disabled;
         entry.button.title = spec.label; entry.button.setAttribute('aria-label', spec.label);
         entry.button.replaceChildren(module.icon(spec.icon) ?? '', make(document, 'span', {}, spec.label), ...badge(spec.badge));
-        const group = entry.tools.length ? this.group(module, layer, spec, entry.tools) : undefined;
+        const group = entry.tools.length ? this.group(module, entry, spec) : undefined;
         if (entry.group) { if (group) entry.group.replaceWith(group); else entry.group.remove(); }
         else if (group) this.dock.insertBefore(group, this.dock.querySelector('.game-dock__split'));
         entry.group = group;
@@ -103,7 +105,7 @@ export class Toolbar {
       if (spec.key) stopShortcut = shortcut?.({ id: `module:${module.id}:toolbar-${entry.tools.length ? 'tools' : 'button'}-${Toolbar.count}`, group: module.name,
         label: spec.label, key: spec.key, available: () => !entry.button.hidden && !spec.disabled, run: () => entry.button.click() });
     }
-    return Object.freeze({ remove, update: changes => {
+    const handle = Object.freeze({ remove, style: styler(look, () => handle), update: changes => {
       module.life.check();
       if (removed) return;
       const next = readButton(where, { ...spec, ...changes }, undefined, ['tools']), list = next.tools && readTools(where, next.tools);
@@ -111,15 +113,22 @@ export class Toolbar {
       spec = next; entry.tools = list ?? [];
       entry.build?.();
     } });
+    return handle;
   }
   static count = 0;
-  group(module, layer, spec, tools) {
+  group(module, entry, spec) {
+    const { layer, tools } = entry;
+    for (const look of entry.looks.splice(0)) look.close();
     const group = make(document, 'div', { class: 'game-dock__group', role: 'group', 'aria-label': spec.label, 'data-module-tools': layer, 'data-module': module.id });
     for (const tool of tools) {
       const button = make(document, 'button', { type: 'button', class: `game-dock__item${tool.danger ? ' game-dock__item--danger' : ''}`, 'aria-label': tool.label, 'data-module-tool': tool.id });
       button.append(module.icon(tool.icon) ?? make(document, 'span', { 'aria-hidden': 'true' }, tool.label.slice(0, 1)),
         make(document, 'span', { class: 'game-dock__tip' }, tool.label), ...badge(tool.badge));
       button.disabled = !!tool.disabled;
+      if (tool.style) {
+        const look = module.styles.look();
+        entry.looks.push(look); look.set([tool.style].flat()); look.dress(button);
+      }
       button.addEventListener('click', () => {
         if (tool.run) void module.act(() => tool.run({}), button);
         else { mergePatch({ _layer: layer, _tool: tool.id }); this.sync(); }
