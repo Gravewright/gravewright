@@ -37,6 +37,11 @@ PROJECTIONS = (
     'resources:items', 'resources:trade', 'resources:cards', 'resources:compendiums', 'resources:clocks',
     'resources:clues', 'resources:mindmaps', 'resources:audio', 'resources:combat',
 )
+# What a table shows from its active packages: document types, compendium content, trade
+# rules and the documents that a rules variant filters. Read again when a package or its
+# variant changes.
+PACKAGE_PROJECTIONS = ('maps.layers', 'tokens', 'actors', 'journals', 'resources:items', 'resources:trade',
+                       'resources:compendiums', 'resources:combat')
 SHARED_RESOURCES = ('items', 'combat', 'cards', 'audio', 'compendiums')
 # Commits that change nothing beyond the projections they refresh. A recipient whose
 # projection stayed the same has nothing to read again. Any other commit may also change

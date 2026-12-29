@@ -12,16 +12,32 @@ from .models import ContextLease, ModuleSet, Package
 from .packages import ModuleFailure, package_type, release
 
 
-def usage(engine, row):
+def leftovers(row):
+    """Older usable releases of ``row``'s package, newest first.
+
+    An installation keeps one release per package ID, but hosts before 0.3.9
+    installed them side by side. They go away with the release that is removed,
+    so removing a package never brings an earlier version back. Installed Django
+    releases are left alone: the supervisor decides which one runs.
+    """
+    if row.revoked or 'django' in row.manifest:
+        return []
+    others = Package.objects.select_for_update().filter(module_id=row.module_id, revoked=False).exclude(pk=row.pk)
+    older = [item for item in others if release(item.version) < release(row.version)]
+    return sorted(older, key=lambda item: release(item.version), reverse=True)
+
+
+def usage(engine, row, older=()):
     from config.marketplace_apps import selections
     global_use = row.global_enabled or ('django' in row.manifest and
         selections(engine.directory).get(row.module_id, {}).get('version') == row.version)
     last_system = ('system' in row.manifest and not Package.objects.filter(
-        module_id=row.module_id, revoked=False).exclude(pk=row.pk).exists())
+        module_id=row.module_id, revoked=False).exclude(pk__in=[row.pk, *(item.pk for item in older)]).exists())
+    versions = {row.version, *(item.version for item in older)}
     selections = {item.campaign_id: item.modules for item in ModuleSet.objects.all()}
     return [{'id': str(campaign.pk), 'name': campaign.name}
             for campaign in Campaign.objects.order_by('name', 'pk')
-            if global_use or selections.get(campaign.pk, {}).get(row.module_id) == row.version
+            if global_use or selections.get(campaign.pk, {}).get(row.module_id) in versions
             or (last_system and campaign.system == row.module_id)]
 
 

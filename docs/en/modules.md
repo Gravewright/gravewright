@@ -636,6 +636,14 @@ library shows the newest non-revoked release, or the newest revoked release
 when none remains usable. In the installation browser, a newer catalog release
 of an installed package appears on that package's card as an update.
 
+Hosts before 0.3.9 could leave several releases of a package installed. The
+table's Extensions list also shows one row per package: the release that table
+uses, or the newest one. **Update** on the newest release replaces the older
+ones, and **Remove** takes them away with it, so an earlier version never
+returns. When a table's packages change, open pages load the new release and
+read its compendiums, document types and rules again without a reload. Interface
+languages are the exception: they change on the next page load.
+
 Installed cards also show what a package provides: **Django · Server** for
 trusted server code, **Compendiums** when it declares `content.compendiums`, and
 **For** followed by the required system's name for a compendium module. These

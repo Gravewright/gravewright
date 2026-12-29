@@ -96,6 +96,18 @@ class DispatchEnvelopeTests(TransactionTestCase):
         self.assertNotIn("resources.state", [call.args[0] for call in consumer.emit.await_args_list])
         consumer.close.assert_awaited()
 
+    async def test_a_package_change_refreshes_what_open_pages_show_from_it(self):
+        consumer = self.subscribed(self.gm)
+        await consumer.room_modules({"type": "room.modules", "state": {"modules": []}})
+        sent = [call.args for call in consumer.emit.await_args_list]
+        self.assertEqual(sent[0], ("modules.updated", {"modules": []}))
+        self.assertTrue({"maps.layers", "tokens.state", "actors.state"} <= {kind for kind, _ in sent})
+        self.assertEqual({payload["module"] for kind, payload in sent if kind == "resources.state"},
+                         {"items", "compendiums", "combat"})
+        consumer.emit.reset_mock()
+        await consumer.room_modules({"type": "room.modules", "state": {"modules": []}})
+        self.assertNotIn("resources.state", [call.args[0] for call in consumer.emit.await_args_list])
+
     async def test_revoked_member_receives_nothing(self):
         [envelope], _ = await db(self.commit)("actors", "sheet.save")
         await db(Membership.objects.filter(pk=self.player_membership.pk).delete)()

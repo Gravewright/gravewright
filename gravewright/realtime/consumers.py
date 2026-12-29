@@ -1133,6 +1133,8 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
     async def room_modules(self, event):
         if await self.authorized():
             await self.emit("modules.updated", event["state"])
+            # An open page also leaves the previous release's compendiums and types.
+            await self.deliver_changes(dispatch.PACKAGE_PROJECTIONS, {})
 
     async def room_changes(self, event):
         """Deliver one commit's projections once each, in dispatch.PROJECTIONS order.

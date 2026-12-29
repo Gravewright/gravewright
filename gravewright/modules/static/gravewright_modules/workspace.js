@@ -202,6 +202,8 @@ if (table) {
   const pane = document.querySelector("[data-table-modules]"), manage = pane?.dataset.manage === "true";
   const systemCustomization = document.querySelector('[data-system-customization]');
   let state, packages = [], timer, fetching = false, again = false, activationError = "";
+  // The revision being started, and whether an event closed what was running or starting.
+  let starting, invalidated = false;
   const report = (error) => {
     if (error?.code === "stale_context" || scope.signal.aborted) return;
     if (error?.status === 401 || error?.code === "authentication_required") {
@@ -245,8 +247,10 @@ if (table) {
       if (scope.signal.aborted) return;
       // Keep package controls available even when a package fails to start.
       render(next);
-      if (force || next.moduleSetRevision !== state?.moduleSetRevision) {
-        await runtime.reconcile(next);
+      if (force || invalidated || next.moduleSetRevision !== state?.moduleSetRevision) {
+        invalidated = false;
+        starting = next.moduleSetRevision;
+        try { await runtime.reconcile(next); } finally { starting = undefined; }
         state = next;
       }
       render();
@@ -285,7 +289,9 @@ if (table) {
   observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-actor-id"] });
   scan();
   window.addEventListener("gravewright:modules.updated", (event) => {
-    if (event.detail.moduleSetRevision !== state?.moduleSetRevision) {
+    // One update may be announced more than once: a repeat must not close the release it started.
+    if (![state?.moduleSetRevision, starting].includes(event.detail.moduleSetRevision)) {
+      invalidated = true;
       runtime.invalidate();
     }
     void refresh();

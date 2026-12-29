@@ -644,6 +644,14 @@ biblioteca mostra a versão não revogada mais nova ou a revogada mais nova quan
 não resta uma utilizável. Na janela de instalação, uma versão mais nova do catálogo
 para um pacote instalado aparece no cartão desse pacote como atualização.
 
+Hosts anteriores ao 0.3.9 podiam deixar várias versões de um pacote instaladas. A
+lista de Extensões da mesa também mostra uma linha por pacote: a versão que a
+mesa usa ou a mais nova. **Atualizar** na versão mais nova substitui as mais
+antigas, e **Remover** as retira junto; assim, uma versão anterior nunca volta.
+Quando os pacotes de uma mesa mudam, as páginas abertas carregam a versão nova e
+leem de novo seus compêndios, tipos de documento e regras, sem recarregar. Os
+idiomas da interface são a exceção: mudam no próximo carregamento da página.
+
 Os cartões instalados também mostram o que o pacote oferece: **Django ·
 Servidor** para código confiável de servidor, **Compêndios** quando ele declara
 `content.compendiums` e **Para** seguido do nome do sistema exigido por um

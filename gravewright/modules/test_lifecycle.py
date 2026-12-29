@@ -211,6 +211,42 @@ class LifecycleTests(TestCase):
         selected.refresh_from_db()
         self.assertEqual(selected.modules, {'publisher.test': '1.1.0'})
 
+    def test_update_and_removal_clear_releases_that_an_earlier_host_kept_side_by_side(self):
+        for version in ('1.0.0', '1.0.1', '1.1.0'):
+            self.install(version=version, system=True)
+        selected = self.campaign()
+        campaign = selected.campaign
+        campaign.system = 'publisher.test'
+        campaign.save()
+        unused = json.dumps([self.release('1.0.0', system=True)[0]]).encode()
+        with patch('gravewright.modules.views.download', return_value=unused):
+            self.assertEqual(self.post('update', '1.0.1').json(), {'updated': False, 'version': '1.0.1'})
+            self.assertEqual(Package.objects.count(), 3)
+            self.assertEqual(self.post('update', '1.1.0').json(), {'updated': True, 'version': '1.1.0'})
+        self.assertEqual(Package.objects.get().version, '1.1.0')
+        selected.refresh_from_db()
+        self.assertEqual(selected.modules, {'publisher.test': '1.1.0'})
+
+        self.install(version='1.0.0', system=True)
+        ModuleSet.objects.update(modules={'publisher.test': '1.0.0'})
+        preview = self.post('removal-preview', '1.1.0').json()
+        self.assertEqual(preview, {'tables': [{'id': str(campaign.pk), 'name': 'Lifecycle'}],
+                                   'system': True, 'resetsSystem': True})
+        self.assertEqual(self.post('remove', '1.1.0', confirmedTables=[]).status_code, 409)
+        self.assertEqual(self.post('remove', '1.1.0').status_code, 200)
+        self.assertFalse(Package.objects.exists())
+        campaign.refresh_from_db()
+        selected.refresh_from_db()
+        self.assertEqual((campaign.system, selected.modules), ('gravewright-pdf-system', {}))
+        self.assertEqual([path for path in (host().directory / 'packages').rglob('*') if path.is_file()], [])
+        self.assertTrue(ModuleValue.objects.exists())
+
+    def test_removing_an_older_release_keeps_the_newer_one(self):
+        self.install()
+        self.install(version='1.1.0')
+        self.assertEqual(self.post('remove').status_code, 200)
+        self.assertEqual(Package.objects.get().version, '1.1.0')
+
 
 class SingleReleaseTests(TestCase):
     """Installing another version replaces the installed release, as an update does."""

@@ -268,13 +268,15 @@ def selected_package(request, *, removal=False):
 
 @require_POST
 @owner
+@transaction.atomic
 def removal_preview(request):
-    from .lifecycle import usage
+    from .lifecycle import leftovers, usage
     row = selected_package(request)
-    system = 'system' in row.manifest
-    return JsonResponse({'tables': usage(host(), row), 'system': system,
+    system, older = 'system' in row.manifest, leftovers(row)
+    return JsonResponse({'tables': usage(host(), row, older), 'system': system,
                          'resetsSystem': system and not Package.objects.filter(
-                             module_id=row.module_id, revoked=False).exclude(pk=row.pk).exists()})
+                             module_id=row.module_id, revoked=False).exclude(
+                             pk__in=[row.pk, *(item.pk for item in older)]).exists()})
 
 
 def server_active(engine, row):
@@ -286,7 +288,7 @@ def server_active(engine, row):
 @require_POST
 @owner
 def update_package(request):
-    from .lifecycle import supersede
+    from .lifecycle import leftovers, supersede
     row = selected_package(request)
     engine = host(require_trust=True)
     candidates = [record for record in catalog(engine)
@@ -294,7 +296,16 @@ def update_package(request):
                   and compatible(record['sdk']) and package_version(record['version']) > package_version(row.version)
                   and record.get('type', 'module') == package_type(row.manifest)]
     if not candidates:
-        return JsonResponse({'updated': False, 'version': row.version})
+        # The newest release still replaces older ones that an earlier host kept beside it.
+        with transaction.atomic():
+            older = [item.version for item in leftovers(row)]
+            others = Package.objects.filter(module_id=row.module_id, revoked=False).exclude(pk=row.pk).count()
+            if len(older) != others:
+                older = []  # A newer release is installed too: that one replaces them.
+            if older:
+                supersede(engine, row, server_active)
+                audit(request, 'module.update', module=row.module_id, version=row.version, replaced=older)
+        return JsonResponse({'updated': bool(older), 'version': row.version})
     record = max(candidates, key=lambda value: package_version(value['version']))
     engine.install(record, download(record['download'], MAX_ARCHIVE))
     with transaction.atomic():
@@ -316,21 +327,24 @@ def update_package(request):
 @transaction.atomic
 def remove_package(request):
     from gravewright.campaigns.models import Campaign
-    from .lifecycle import replace_release, usage
+    from .lifecycle import leftovers, replace_release, usage
     row = selected_package(request, removal=True)
     row = Package.objects.select_for_update().filter(pk=row.pk).first()
     if row is None:
         raise ModuleFailure('not_found')
     engine = host()
     list(Campaign.objects.select_for_update().order_by('pk'))
-    affected = {table['id'] for table in usage(engine, row)}
+    older = leftovers(row)
+    affected = {table['id'] for table in usage(engine, row, older)}
     if not affected <= set(read_json(request).get('confirmedTables', [])):
         return JsonResponse({'error': 'removal_confirmation_required'}, status=409)
     if server_active(engine, row):
         from .server_apps import queue_activation
         return JsonResponse(queue_activation(row, False), status=202)
-    audit(request, 'module.remove', module=row.module_id, version=row.version)
-    replace_release(engine, row)
+    # The oldest goes first: tables only lose their system with its last release.
+    for item in (*reversed(older), row):
+        audit(request, 'module.remove', module=item.module_id, version=item.version)
+        replace_release(engine, item)
     return JsonResponse({'removed': True})
 
 

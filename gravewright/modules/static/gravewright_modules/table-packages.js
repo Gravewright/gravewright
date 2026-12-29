@@ -1,13 +1,17 @@
 import { createTranslator } from './i18n.js';
+import { currentReleases } from '/static/gravewright_web/inside/package-library.js';
 
 // Table controls list every installed module, language packages included;
 // systems have their own section because a table uses exactly one. A
 // compendium module that requires another system stays listed only while
 // selected, so the GM can still deactivate it. Django apps run for the whole
-// server and are not table modules.
+// server and are not table modules. A package has one row: the release this
+// table uses or, when it uses none, the newest one.
 export function tablePackages(packages, systemId, modules = []) {
   const active = pkg => modules.some(row => row.id === pkg.id && row.version === pkg.version);
-  return packages.filter(pkg => !pkg.system && !pkg.django && (
+  const used = new Set(packages.filter(active).map(pkg => pkg.id));
+  const newest = new Set(currentReleases(packages));
+  return packages.filter(pkg => !pkg.system && !pkg.django && (used.has(pkg.id) ? active(pkg) : newest.has(pkg)) && (
     !pkg.content?.requiresSystem || pkg.content.requiresSystem.id === systemId || active(pkg)
   ));
 }

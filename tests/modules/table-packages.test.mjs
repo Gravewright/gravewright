@@ -1,7 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { activeSystemPackage, tablePackages } from '../../gravewright/modules/static/gravewright_modules/table-packages.js';
+import { registerHooks } from 'node:module';
+
+registerHooks({ resolve(specifier, context, next) {
+  return specifier.startsWith('/static/gravewright_web/')
+    ? next(new URL(`../../gravewright/web${specifier}`, import.meta.url).href, context) : next(specifier, context);
+} });
+const { activeSystemPackage, tablePackages } = await import('../../gravewright/modules/static/gravewright_modules/table-packages.js');
 
 const dice = { id: 'dice', version: '1' };
 const translator = { id: 'translator', version: '1', locales: {} };
@@ -24,6 +30,13 @@ test('systems have their own section; modules and languages are listed', () => {
   assert.deepEqual(tablePackages(packages, 'savage', [savage]), [dice, translator]);
   assert.deepEqual(tablePackages(packages, 'savage'), [dice, translator]);
   assert.deepEqual(tablePackages(packages, '', [savage, dnd]), [dice, translator]);
+});
+test('a package has one row: the release in use, or the newest one', () => {
+  const [first, second, tenth] = ['0.1.4', '0.1.9', '0.1.10'].map(version => ({ id: 'dice', version }));
+  const rows = [first, tenth, second, translator];
+  assert.deepEqual(tablePackages(rows, 'savage'), [tenth, translator]);
+  assert.deepEqual(tablePackages(rows, 'savage', [second, translator]), [second, translator]);
+  assert.deepEqual(tablePackages([{ ...tenth, revoked: true }, second], 'savage'), [second]);
 });
 test('django apps are server-wide and never table modules', () => {
   const app = { id: 'app', version: '1', django: {} };

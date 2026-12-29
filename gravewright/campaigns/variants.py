@@ -142,10 +142,9 @@ def notify_storage_change(campaign_id, policy, action, value):
     if selected == policy.selected:
         return
     from django.db import transaction
-    from gravewright.realtime.dispatch import linked_mindmaps, next_revision, send
+    from gravewright.realtime.dispatch import PACKAGE_PROJECTIONS, linked_mindmaps, next_revision, send
     event = {'type': 'room.changes', 'resource': 'compendiums', 'action': 'variant',
-             'refresh': ['maps.layers', 'tokens', 'actors', 'journals', 'resources:items', 'resources:trade',
-                         'resources:compendiums', 'resources:combat',
+             'refresh': [*PACKAGE_PROJECTIONS,
                          *(['resources:mindmaps'] if linked_mindmaps(campaign_id, 'compendiums', 'variant') else [])],
              'revision': next_revision(campaign_id)}
     transaction.on_commit(lambda: send(campaign_id, event), robust=True)
