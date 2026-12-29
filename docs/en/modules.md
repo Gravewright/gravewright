@@ -416,7 +416,7 @@ currency: here `gp` is that unit, and `value: 100` is one.
 | `coins` | Required. The number fields that hold money, in the actor's data, and what one of each is worth. `fraction: true` lets a field hold a part of its coin |
 | `items` | Required. The lists of owned items, in the actor's data. An item goes to the first list that accepts its type; a list without `types` accepts all |
 | `entry` | Required. What an owned item looks like. `$id`, `$source`, `$name`, `$type`, `$data` and `$quantity` are filled in; other values are kept as written. Items can be sold only if `$id`, `$name` and `$type` are present |
-| `price` | Where an item's own data has its price: a number, worth `value` each (100 when omitted), or text such as `15 gp`, with the worth of each unit in `units` |
+| `price` | Where an item's own data has its price: a number, worth `value` each (100 when omitted), or text such as `15 gp`, with the worth of each unit in `units`. A unit is first compared as written, so `PP` and `pp` can differ. Without `price`, the host looks for a field with a usual name |
 | `lot` | Where an item's own data has how many pieces its price buys. Missing means one |
 | `actorTypes` | The actor types that can trade; all when omitted |
 | `currency` | What new merchants show after amounts, up to 12 characters |

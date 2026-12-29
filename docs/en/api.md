@@ -293,7 +293,7 @@ prices of its entries. One that is `shown` but closed reaches them only as `{id,
 | `create` | `name` and any of `kind`, `description`, `assetId`, `money`, `currency`, `open`; `kind` is `merchant` or `chest`; `rate` for a merchant, `shown` and `actorId` for a chest |
 | `update` | `id`, `version` and the fields to change |
 | `delete` | `id`, `version` |
-| `addEntries` | `id`, `sources` (1–100 of `{itemId}` or `{packId, id}`) and optional `price`, `quantity`, `hidden` |
+| `addEntries` | `id`, `sources` (1–100 of `{itemId}`, `{packId, id}` or `{name, type?}` for an item written there) and optional `price`, `quantity`, `hidden` |
 | `updateEntry` | `id`, `entryId`, the entry's `version` and any of `price`, `quantity`, `hidden` |
 | `removeEntry` | `id`, `entryId`, `version` |
 | `buy` | `id`, `entryId`, `quantity`, `price` and `actorId` |
@@ -306,11 +306,12 @@ prices of its entries. One that is `shown` but closed reaches them only as `{id,
 `buy`, `sell`, `take` and `takeMoney` are open to every member who can edit the character and reach
 the open stock, and `split` to every member who reaches it. `actorId` is optional in `take` and
 `takeMoney` without trade rules. `split` returns `conflict` when the shares are different now.
-The other changes are GM-only. Without `price`, `addEntries` uses the item's own price when the
-system declares one. Changes return identifiers, versions and, for a trade, `quantity` and
+The other changes are GM-only. Without `price`, `addEntries` uses the price that the
+item states, as the system declares it or in a field with a usual name such as `price` or `cost`. Changes return identifiers, versions and, for a trade, `quantity` and
 `total`, never the stock itself.
 
-`goods` requires trade rules and returns `{id, actorId, money, step, items}`. Each item has
+Without `actorId`, `goods` returns to the GM what can be added to that stock: `{id, items}`, each with
+`{name, from, type, price, source}`, only equipment. With it, `goods` requires trade rules and returns `{id, actorId, money, step, items}`. Each item has
 `{id, name, type, quantity, lot, price}`: `quantity` counts whole lots of `lot` pieces, and
 `price` is what the merchant's share is taken from, or `null` when it cannot be sold. In a
 trade, `price` is always the price of one as the member saw it: a different current price

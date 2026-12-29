@@ -66,7 +66,10 @@ def check(gm, player, data, output):
         page.locator("[data-merchants-open]").click()
     gm.locator(".trade-merchant").click()
     seen = player.locator(".trade-window")
-    row = lambda name: seen.locator(".trade-entry", has_text=name)
+    # What is for sale and what the character can sell stand side by side.
+    buying, selling = seen.locator("[data-side=buy]"), seen.locator("[data-side=sell]")
+    row = lambda name: buying.locator(".trade-entry", has_text=name)
+    own = lambda name: selling.locator(".trade-entry", has_text=name)
     purse, note = seen.locator(".trade-who__money"), seen.locator(".trade-note")
     if BY_HAND:
         before = sheet()
@@ -74,7 +77,6 @@ def check(gm, player, data, output):
         row("Long sword").get_by_role("button", name="Buy").click()
         expect(note).to_have_text("Bought 1 × Long sword for 15 gp.")
         expect(seen.locator(".trade-shop__money")).to_have_text("115 gp")
-        seen.get_by_role("button", name="Sell", exact=True).first.click()
         form = seen.locator(".trade-sale")
         form.locator("[data-field=name]").fill("long sword")
         expect(form.locator("[data-field=price]")).to_have_value("15")
@@ -89,7 +91,7 @@ def check(gm, player, data, output):
         form.get_by_role("button", name="Sell").click()
         expect(note).to_have_text("Sold 2 × Royal crown for 30 gp.")
         expect(seen.locator(".trade-shop__money")).to_have_text("85 gp")
-        expect(gm.locator(".trade-entry", has_text="Royal crown").locator("[data-field=quantity]")).to_have_value("2")
+        expect(gm.locator("[data-side=buy] .trade-entry", has_text="Royal crown").locator("[data-field=quantity]")).to_have_value("2")
         expect(gm.locator("#chat-log .chat-trade").last).to_contain_text("Aria of the Long Road")
         assert sheet() == before
         assert not errors, errors
@@ -98,7 +100,9 @@ def check(gm, player, data, output):
 
     expect(purse).to_have_text("60 gp")
     expect(seen.get_by_label("Character").locator("option")).to_have_text(["Aria of the Long Road"])
-    expect(seen.locator(".trade-entry")).to_have_count(3)
+    expect(buying.locator(".trade-entry")).to_have_count(3)
+    left, right = buying.bounding_box(), selling.bounding_box()
+    assert left["x"] + left["width"] <= right["x"] and abs(left["y"] - right["y"]) < 1, (left, right)
     expect(row("Plate armor").get_by_role("button", name="Buy")).to_be_disabled()
     row("Long sword").get_by_label("Quantity").fill("2")
     expect(row("Long sword").locator(".trade-entry__price")).to_have_text("30 gp")
@@ -107,7 +111,7 @@ def check(gm, player, data, output):
     expect(note).to_have_text("Bought 2 × Long sword for 30 gp.")
     expect(purse).to_have_text("30 gp")
     expect(row("Long sword")).to_contain_text("Sold out")
-    expect(gm.locator(".trade-entry", has_text="Long sword").locator("[data-field=quantity]")).to_have_value("0")
+    expect(gm.locator("[data-side=buy] .trade-entry", has_text="Long sword").locator("[data-field=quantity]")).to_have_value("0")
     expect(gm.locator(".trade-window [data-field=money]")).to_have_value("130")
     # A double click is one purchase.
     row("Arrows").get_by_role("button", name="Buy").dblclick()
@@ -117,20 +121,19 @@ def check(gm, player, data, output):
     assert (owned["Long sword"], owned["Arrows"], sheet()["purse"]) == (2, 20, {"gp": 29}), sheet()
     print("Player: bought, paid and received", flush=True)
 
-    seen.get_by_role("button", name="Sell", exact=True).first.click()
-    expect(seen.locator(".trade-entry")).to_have_count(5)
-    expect(row("Royal crown").get_by_role("button", name="Sell")).to_be_disabled()
-    expect(row("Royal crown").locator(".trade-entry__price")).to_have_class("trade-entry__price is-short")
-    expect(row("Old map")).to_contain_text("No price")
-    row("Ruby").get_by_label("Quantity").fill("3")
-    expect(row("Ruby").locator(".trade-entry__price")).to_have_text("37.5 gp")
+    expect(selling.locator(".trade-entry")).to_have_count(5)
+    expect(own("Royal crown").get_by_role("button", name="Sell")).to_be_disabled()
+    expect(own("Royal crown").locator(".trade-entry__price")).to_have_class("trade-entry__price is-short")
+    expect(own("Old map")).to_contain_text("No price")
+    own("Ruby").get_by_label("Quantity").fill("3")
+    expect(own("Ruby").locator(".trade-entry__price")).to_have_text("37.5 gp")
     player.screenshot(path=str(output / "trade-sell.png"))
-    row("Ruby").get_by_role("button", name="Sell").click()
+    own("Ruby").get_by_role("button", name="Sell").click()
     expect(note).to_have_text("Sold 3 × Ruby for 37.5 gp.")
-    expect(row("Ruby")).to_have_count(0)
+    expect(own("Ruby")).to_have_count(0)
     expect(purse).to_have_text("66.5 gp")
     assert sheet()["purse"] == {"gp": 66, "sp": 5}, sheet()["purse"]
-    expect(gm.locator(".trade-entry", has_text="Ruby").locator("[data-field=quantity]")).to_have_value("3")
+    expect(gm.locator("[data-side=buy] .trade-entry", has_text="Ruby").locator("[data-field=quantity]")).to_have_value("3")
     assert stock()["money"] == 13_100 - 3_750
     for page in (gm, player):
         expect(page.locator("#chat-log .chat-trade")).to_have_count(3)
@@ -142,8 +145,7 @@ def check(gm, player, data, output):
     print("Player: sold, was paid and the item is on display", flush=True)
 
     # The GM changes the price while the player looks at it: the row follows, and an old price is refused.
-    seen.get_by_role("button", name="Buy", exact=True).first.click()
-    field = gm.locator(".trade-entry", has_text="Ruby").locator("[data-field=price]")
+    field = gm.locator("[data-side=buy] .trade-entry", has_text="Ruby").locator("[data-field=price]")
     field.fill("30")
     field.press("Enter")
     expect(row("Ruby").locator(".trade-entry__price")).to_have_text("30 gp")

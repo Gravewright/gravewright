@@ -7,13 +7,22 @@ export function arrange(list, rows) {
   rows.forEach((row, index) => { if (list.children[index] !== row) list.insertBefore(row, list.children[index] || null); });
 }
 
+/** One of the two columns of a shop, with its heading. */
+export function column(node, name, label, ...controls) {
+  const element = node('section', 'trade-side'), header = node('header', 'trade-side__header'), list = node('div', 'trade-entries');
+  element.dataset.side = name; element.setAttribute('aria-label', label);
+  header.append(node('h3', '', label), ...controls); element.append(header, list);
+  return { element, list };
+}
+
 /**
- * The player's side of a shop: what to buy, what to sell and which character trades.
+ * What a character buys from a shop and sells to it, in two columns side by side. The GM edits
+ * what is for sale, so for the GM this is only the column of what the merchant buys.
  *
  * When the system package says how its sheets keep money and items, the server lists what the
  * character can sell and changes the sheet. Otherwise items are sold by name.
  */
-export function createTrader({ api, t, node, button, icon, input, authored, labelled, money, typeName, save, report, announce, signal, collator, sheets }) {
+export function createTrader({ api, t, node, button, icon, input, authored, labelled, money, typeName, save, report, announce, signal, collator, sheets, gm = false }) {
   let shop = null, reading = 0;
   const characters = createCharacters({ api, t, node, authored, signal, report, sheets,
     changed: () => { if (shop?.element.isConnected) { shop.repaint(); void read(); } } });
@@ -40,7 +49,7 @@ export function createTrader({ api, t, node, button, icon, input, authored, labe
     const row = node('article', 'trade-entry'), info = node('div', 'trade-entry__info'), count = input('number', { min: 1, step: 1, value: 1, 'aria-label': t('Quantity') });
     const name = authored(button('', () => row._itemId && window.gravewrightItems?.open(row._itemId), { className: 'trade-entry__name' }));
     const detail = node('small'), left = node('span', 'trade-entry__quantity'), total = node('span', 'trade-entry__price');
-    const act = node('button', 'trade-button', t(kind === 'buy' ? 'Buy' : 'Sell')); act.type = 'button';
+    const act = node('button', 'trade-button', t(kind === 'buy' || gm ? 'Buy' : 'Sell')); act.type = 'button';
     count.dataset.field = 'count'; row.dataset[kind === 'buy' ? 'entryId' : 'goodsId'] = id;
     info.append(name, detail); row.append(info, left, total, count, act);
     count.addEventListener('input', () => row._show());
@@ -59,16 +68,13 @@ export function createTrader({ api, t, node, button, icon, input, authored, labe
   }
 
   function build(id, current, search) {
-    const element = node('div', 'trade-trader'), tabs = node('div', 'trade-tabs'), who = node('div', 'trade-who'), list = node('div', 'trade-entries');
+    const who = node('div', 'trade-who'), buying = column(node, 'buy', t('Buy')), selling = column(node, 'sell', t(gm ? 'Purchase' : 'Sell'));
+    const element = gm ? selling.element : node('div', 'trade-trader');
     const purse = node('span', 'trade-who__money'), form = saleForm();
-    const self = { id, element, goods: null, mode: 'buy', buying: new Map(), selling: new Map() };
-    tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', t('Merchants'));
-    for (const [mode, label] of [['buy', 'Buy'], ['sell', 'Sell']]) {
-      const tab = button(t(label), () => { self.mode = mode; report(); announce(); self.repaint(); }, { className: 'trade-tab' });
-      tab.dataset.mode = mode; tabs.append(tab);
-    }
+    const self = { id, element, goods: null, buying: new Map(), selling: new Map() };
     const select = characters.control(() => { self.goods = null; self.repaint(); void read(); });
-    who.append(select, purse); element.append(tabs, who, form, list);
+    who.append(select, purse); selling.list.before(...(gm ? [who, form] : [form]));
+    if (!gm) { const sides = node('div', 'trade-sides'); sides.append(buying.element, selling.element); element.append(who, sides); }
 
     const ready = () => !sheets() || Boolean(self.goods && actor());
     function buyRow(entryId) {
@@ -99,7 +105,7 @@ export function createTrader({ api, t, node, button, icon, input, authored, labe
         const stock = current(), item = self.goods?.items.find(value => value.id === goodsId), count = toCount(row._count.value, item?.quantity);
         if (!item || !count) return undefined;
         return trade(row, 'sell', { id, itemId: goodsId, quantity: count, price: item.price, ...payer() },
-          result => t('Sold {0} × {1} for {2}.', { 0: result.quantity, 1: item.name, 2: money(result.total, stock) }));
+          result => t(gm ? 'Bought {0} × {1} for {2}.' : 'Sold {0} × {1} for {2}.', { 0: result.quantity, 1: item.name, 2: money(result.total, stock) }));
       };
       row._show = () => {
         const stock = current(), item = self.goods?.items.find(value => value.id === goodsId);
@@ -118,7 +124,7 @@ export function createTrader({ api, t, node, button, icon, input, authored, labe
     function saleForm() {
       const box = node('form', 'trade-sale'), name = authored(input('text', { maxlength: 120, 'data-field': 'name' })), names = node('datalist');
       const price = input('number', { min: 0, step: .01, 'data-field': 'price' }), count = input('number', { min: 1, step: 1, value: 1, 'data-field': 'count' });
-      const total = node('span', 'trade-entry__price'), act = node('button', 'trade-button', t('Sell')); act.type = 'submit';
+      const total = node('span', 'trade-entry__price'), act = node('button', 'trade-button', t(gm ? 'Buy' : 'Sell')); act.type = 'submit';
       names.id = `trade-names-${id}`; name.setAttribute('list', names.id);
       const row = { _count: count };
       box.append(labelled(t('Item'), name), labelled(t('Price'), price), labelled(t('Quantity'), count), total, act, names);
@@ -141,7 +147,7 @@ export function createTrader({ api, t, node, button, icon, input, authored, labe
         const stock = current(), sold = name.value.trim();
         await trade(row, 'sell', { id, name: sold, quantity: toCount(count.value), price: toAmount(price.value), ...payer() }, result => {
           name.value = price.value = '';
-          return t('Sold {0} × {1} for {2}.', { 0: result.quantity, 1: sold, 2: money(result.total, stock) });
+          return t(gm ? 'Bought {0} × {1} for {2}.' : 'Sold {0} × {1} for {2}.', { 0: result.quantity, 1: sold, 2: money(result.total, stock) });
         });
       });
       box._show = () => {
@@ -157,25 +163,22 @@ export function createTrader({ api, t, node, button, icon, input, authored, labe
       return values.filter(value => normalized(`${value.name} ${typeName(value.type)}`).includes(words)).sort((a, b) => order.compare(a.name, b.name))
         .map(value => { if (!map.has(value.id)) map.set(value.id, make(value.id)); const row = map.get(value.id); row._show(); return row; });
     }
+    function fill(part, map, source, make, empty) {
+      const wanted = rows(map, source, make);
+      arrange(part.list, wanted);
+      if (!wanted.length) part.list.append(node('p', 'trade-empty', t(empty || (source.length ? 'No results found.' : 'No items.'))));
+    }
     self.repaint = () => {
-      const stock = current(), people = available();
+      const stock = current(), people = available(), byName = !sheets(), goods = self.goods?.items || [];
       if (!stock) return;
-      if (!stock.rate) self.mode = 'buy';
-      const selling = self.mode === 'sell', byName = selling && !sheets();
-      for (const tab of tabs.children) { tab.setAttribute('aria-pressed', String(tab.dataset.mode === self.mode)); tab.hidden = tab.dataset.mode === 'sell' && !stock.rate; }
       select._show();
       who.hidden = !people.length; purse.hidden = !self.goods;
       if (self.goods) purse.replaceChildren(icon('money'), document.createTextNode(money(self.goods.money, stock)));
-      form.hidden = !byName; list.hidden = byName;
-      if (byName) { search.hidden = true; form._show(); return; }
-      const source = selling ? self.goods?.items || [] : stock.entries;
-      const wanted = selling ? rows(self.selling, source, sellRow) : rows(self.buying, source, buyRow);
-      arrange(list, wanted);
-      if (!wanted.length) {
-        const waiting = selling && people.length && !self.goods;
-        list.append(node('p', 'trade-empty', t(selling && !people.length ? 'No characters.' : waiting ? 'Loading…' : source.length ? 'No results found.' : 'No items.')));
-      }
-      search.hidden = !source.length;
+      if (!gm) { fill(buying, self.buying, stock.entries, buyRow); search.hidden = !stock.entries.length && !goods.length; }
+      form.hidden = !byName || !stock.rate; selling.list.hidden = byName && Boolean(stock.rate);
+      if (!form.hidden) form._show();
+      if (!selling.list.hidden) fill(selling, self.selling, stock.rate ? goods : [], sellRow,
+        !stock.rate ? 'This merchant does not buy items.' : !people.length ? 'No characters.' : !self.goods ? 'Loading…' : '');
     };
     self.paint = () => { self.repaint(); void read(); };
     shop = self;

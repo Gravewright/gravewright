@@ -4,9 +4,9 @@ import { registerEscapeClose } from '/static/gravewright_web/escape.js';
 import { restoreWindow } from '/static/gravewright_table/window-controls.js';
 import { confirmRemoval, openFormModal } from '/static/gravewright_table/form-modal.js';
 import { pickImage } from './image-picker.js';
-import { arrange, createTrader } from './trader.js';
+import { arrange, column, createTrader } from './trader.js';
 import { createLooter, splitButton } from './looter.js';
-import { ACTOR_TYPE, DROP_TYPES, STOCK_TYPE, droppedActor, droppedSource, formatAmount, fromAmount, itemSources, normalized, search, toAmount, toQuantity } from './model.js';
+import { ACTOR_TYPE, DROP_TYPES, STOCK_TYPE, droppedActor, droppedSource, formatAmount, fromAmount, normalized, search, toAmount, toQuantity } from './model.js';
 
 /**
  * The window of one kind of stock: the GM's editor for it and what a player does with it.
@@ -85,7 +85,13 @@ export function stockWindow({ kinds, opener, key: windowKey, glyph: symbol, text
     const entry = stocks.find(row => row.id === id)?.entries.find(row => row.id === entryId);
     return entry && { id, entryId, version: entry.version, ...fields };
   });
-  const add = (id, source) => save('addEntries', () => ({ id, sources: [source] }));
+  async function add(id, source, fields = {}) {
+    const added = await save('addEntries', () => ({ id, sources: [source], ...fields }));
+    if (!added) return;
+    // An item without a price of its own would be given away unnoticed.
+    const entry = stocks.find(row => row.id === id)?.entries.find(row => row.id === added.entryIds[0]);
+    if (!chest && entry && !entry.price && !('price' in fields)) report(Error('This item has no price.'));
+  }
 
   /**
    * A field saves when it is left or on Enter. It keeps what was typed until that change is
@@ -154,7 +160,7 @@ export function stockWindow({ kinds, opener, key: windowKey, glyph: symbol, text
     return bar;
   }
 
-  const visitor = gm ? null : (chest ? createLooter : createTrader)({ api, t, node, button, icon, input, authored, labelled, money, typeName, save, report, announce, signal,
+  const visitor = gm && chest ? null : (chest ? createLooter : createTrader)({ gm, api, t, node, button, icon, input, authored, labelled, money, typeName, save, report, announce, signal,
     collator: () => new Intl.Collator(translator.locale || 'en', { sensitivity: 'base', numeric: true }), sheets: () => sheets });
 
   /** The view is built once per stock; updates change values and rows in place. */
@@ -194,11 +200,12 @@ export function stockWindow({ kinds, opener, key: windowKey, glyph: symbol, text
     }
     const bar = node('div', 'trade-toolbar');
     bar.append(button(t(text.title), () => { shown = null; adding = false; report(); render(); }, { glyph: 'back', className: 'trade-icon' }));
-    shop.query = input('search', { placeholder: t('Search items'), 'aria-label': t('Search items') }); shop.query.oninput = () => gm ? paintShop() : shop.visitor.repaint();
+    shop.query = input('search', { placeholder: t('Search items'), 'aria-label': t('Search items') }); shop.query.oninput = () => { if (gm) paintShop(false); else shop.visitor.repaint(); };
     bar.append(shop.query);
     if (gm) {
+      adding ||= !stock.entries.length;
       shop.add = button(t('Add items'), () => { adding = !adding; paintShop(); if (adding) shop.picker.querySelector('input').focus(); }, { lead: 'add' });
-      bar.append(shop.add);
+      if (chest) bar.append(shop.add);
       if (placeable(stock)) bar.append(button(t('Place on map'), () => {
         const request = { id, placed: false };
         window.dispatchEvent(new CustomEvent('gravewright:place-stock', { detail: request }));
@@ -212,13 +219,20 @@ export function stockWindow({ kinds, opener, key: windowKey, glyph: symbol, text
       }, { glyph: 'delete', className: 'trade-icon' }));
       shop.picker = buildPicker(id);
     }
-    shop.list = node('div', 'trade-entries');
+    const sale = gm && !chest ? column(node, 'buy', t('Sale'), shop.add) : null;
+    shop.list = sale?.list || node('div', 'trade-entries');
     if (gm) {
       shop.columns = node('div', 'trade-columns');
       shop.columns.classList.toggle('trade-columns--chest', chest);
       shop.columns.append(...['Item', ...(chest ? [] : ['Price']), 'Quantity'].map(label => node('span', '', t(label))));
     }
-    if (!gm) shop.visitor = visitor.build(id, () => stocks.find(row => row.id === id), shop.query);
+    if (visitor) shop.visitor = visitor.build(id, () => stocks.find(row => row.id === id), shop.query);
+    if (sale) {
+      const sides = node('div', 'trade-sides');
+      shop.list.before(shop.picker, shop.columns); sides.append(sale.element, shop.visitor.element);
+      parts.view.replaceChildren(bar, top, sides); parts.shop = shop;
+      return;
+    }
     parts.view.replaceChildren(bar, top, ...(gm ? [shop.picker, shop.columns, shop.list] : [shop.visitor.element]));
     parts.shop = shop;
   }
@@ -251,13 +265,16 @@ export function stockWindow({ kinds, opener, key: windowKey, glyph: symbol, text
   function buildPicker(id) {
     const picker = node('section', 'trade-picker'), query = input('search', { placeholder: t('Search items and compendiums'), 'aria-label': t('Search items and compendiums') });
     const results = node('div', 'trade-picker__results');
-    picker.setAttribute('aria-label', t('Add items')); picker.hidden = true; picker.append(query, results);
+    picker.setAttribute('aria-label', t('Add items')); picker.hidden = true; picker.append(query, results, buildWritten(id));
     picker._paint = () => {
+      // A system without items or compendiums has nothing to search.
+      query.hidden = results.hidden = Boolean(sources && !sources.length);
       const found = search(sources || [], query.value);
       results.replaceChildren(...found.map(row => {
         const line = node('div', 'trade-picker__row'), text = node('span');
         text.append(authored(node('strong', '', row.name)), authored(node('small', '', row.from)));
-        line.append(text, button(t('Add {0}', { 0: row.name }), () => add(id, row.source), { glyph: 'add', className: 'trade-icon' }));
+        const worth = node('span', 'trade-entry__price', chest || row.price === null ? '' : money(row.price, current()));
+        line.append(text, worth, button(t('Add {0}', { 0: row.name }), () => add(id, row.source), { glyph: 'add', className: 'trade-icon' }));
         return line;
       }));
       if (!found.length) results.append(node('p', 'trade-empty', t(sources ? 'No results found.' : 'Loading…')));
@@ -265,11 +282,36 @@ export function stockWindow({ kinds, opener, key: windowKey, glyph: symbol, text
     query.oninput = picker._paint;
     return picker;
   }
+  /** An item written here: its name, its type when the system has them, and its price. */
+  function buildWritten(id) {
+    const form = node('form', 'trade-written'), kinds = types.filter(type => type.sold);
+    const name = authored(input('text', { maxlength: 120, required: '', 'data-field': 'name' }));
+    const type = kinds.length ? node('select') : null, price = chest ? null : input('number', { min: 0, step: .01, required: '', 'data-field': 'price' });
+    for (const row of kinds) { const option = node('option', '', typeName(row.id)); option.value = row.id; type.append(option); }
+    // Plain equipment is the safest guess, whatever comes first in the system.
+    const plain = kinds.find(row => /equip|gear|item|object/i.test(`${row.id} ${row.label}`));
+    for (const option of type?.options || []) option.defaultSelected = option.value === plain?.id;
+    const submit = node('button', 'trade-button', t('Add')); submit.type = 'submit'; submit.prepend(icon('add'));
+    form.setAttribute('aria-label', t('Create item'));
+    form.append(labelled(t('Item name'), name), ...(type ? [labelled(t('Type'), type)] : []), ...(price ? [labelled(t('Price'), price)] : []), submit);
+    form.classList.toggle('trade-written--typed', Boolean(type)); form.classList.toggle('trade-written--priced', Boolean(price));
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      const value = price ? toAmount(price.value) : 0;
+      if (!name.value.trim() || value === null || submit.disabled) return;
+      submit.disabled = true;
+      try {
+        await add(id, { name: name.value.trim(), ...(type ? { type: type.value } : {}) }, price ? { price: value } : {});
+        form.reset(); name.focus();
+      } catch (error) { report(error); } finally { submit.disabled = false; }
+    });
+    return form;
+  }
   async function readSources() {
     if (sourcesRead) return sourcesRead;
-    sourcesRead = Promise.all([api.items.state({}, { signal }), api.compendiums.state({}, { signal })]).then(([items, compendiums]) => {
+    sourcesRead = api.trade.goods({ id: shown }, { signal }).then(({ items }) => {
       const order = new Intl.Collator(translator.locale || 'en', { sensitivity: 'base', numeric: true });
-      sources = itemSources(items, compendiums, t('Items')).sort((a, b) => order.compare(a.name, b.name));
+      sources = items.map(row => ({ ...row, from: row.from || t('Items') })).sort((a, b) => order.compare(a.name, b.name));
       parts?.shop?.picker?._paint();
     }).catch(report).finally(() => { sourcesRead = undefined; });
     return sourcesRead;
@@ -301,7 +343,7 @@ export function stockWindow({ kinds, opener, key: windowKey, glyph: symbol, text
     };
     return row;
   }
-  function paintShop() {
+  function paintShop(fresh = true) {
     const stock = current(), shop = parts.shop;
     if (shop._face !== face(stock)) { shop._face = face(stock); shop.portrait.replaceChildren(...portrait(stock).childNodes); }
     for (const control of shop.fields) control._show();
@@ -328,6 +370,7 @@ export function stockWindow({ kinds, opener, key: windowKey, glyph: symbol, text
     });
     arrange(shop.list, wanted);
     if (!wanted.length) shop.list.append(node('p', 'trade-empty', t(query ? 'No results found.' : 'No items.')));
+    if (fresh) shop.visitor?.paint(); else shop.visitor?.repaint();
   }
   function render() {
     if (!panel) return;
@@ -351,7 +394,7 @@ export function stockWindow({ kinds, opener, key: windowKey, glyph: symbol, text
     if (signal.aborted) return;
     if (id) { if (shown !== id) adding = false; shown = id; }
     if (panel) { restoreWindow(panel); panel.focus(); render(); return; }
-    panel = node('section', 'gw-window trade-window'); panel.dataset.movable = ''; panel.dataset.windowKey = windowKey; panel.tabIndex = -1;
+    panel = node('section', `gw-window trade-window${chest ? '' : ' trade-window--shop'}`); panel.dataset.movable = ''; panel.dataset.windowKey = windowKey; panel.tabIndex = -1;
     panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-labelledby', `${windowKey}-title`);
     const header = node('header', 'gw-window__titlebar'), title = node('strong'), controls = node('div', 'gw-window__controls');
     header.dataset.moveHandle = ''; title.id = `${windowKey}-title`; title.append(icon(symbol), t(text.title));

@@ -113,7 +113,7 @@ def check(gm, player, data, output):
     editor.get_by_role("button", name="New chest").click()
     gm.locator(".table-form-modal [name=name]").fill("Sack")
     gm.locator(".table-form-modal [type=submit]").click()
-    expect(editor.get_by_label("Name")).to_have_value("Sack")
+    expect(editor.get_by_label("Name", exact=True)).to_have_value("Sack")
     gm.keyboard.press("Escape")
     pin.click(button="right")
     options = gm.locator(".table-form-modal")

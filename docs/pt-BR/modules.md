@@ -420,7 +420,7 @@ principal de moeda do sistema: aqui `gp` é essa unidade, e `value: 100` é uma.
 | `coins` | Obrigatório. Os campos numéricos que guardam dinheiro, nos dados do ator, e quanto vale uma moeda de cada. `fraction: true` permite que o campo guarde parte de uma moeda |
 | `items` | Obrigatório. As listas de itens possuídos, nos dados do ator. O item vai para a primeira lista que aceita o seu tipo; uma lista sem `types` aceita todos |
 | `entry` | Obrigatório. O formato de um item possuído. `$id`, `$source`, `$name`, `$type`, `$data` e `$quantity` são preenchidos; outros valores ficam como escritos. Os itens só podem ser vendidos se `$id`, `$name` e `$type` existirem |
-| `price` | Onde os dados do próprio item têm o preço: um número, que vale `value` cada (100 se omitido), ou um texto como `15 gp`, com o valor de cada unidade em `units` |
+| `price` | Onde os dados do próprio item têm o preço: um número, que vale `value` cada (100 se omitido), ou um texto como `15 gp`, com o valor de cada unidade em `units`. A unidade é comparada primeiro como escrita, então `PP` e `pp` podem diferir. Sem `price`, o host procura um campo de nome usual |
 | `lot` | Onde os dados do próprio item dizem quantas unidades o preço compra. Se faltar, é uma |
 | `actorTypes` | Os tipos de ator que podem negociar; todos, se omitido |
 | `currency` | O que os novos mercadores mostram depois dos valores, até 12 caracteres |

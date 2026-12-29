@@ -76,7 +76,7 @@ def check(gm, player, data, output):
     shop.get_by_role("button", name="New merchant").click()
     gm.locator(".table-form-modal [name=name]").fill("Mira the Fence")
     gm.locator(".table-form-modal [type=submit]").click()
-    expect(shop.get_by_label("Name")).to_have_value("Mira the Fence")
+    expect(shop.get_by_label("Name", exact=True)).to_have_value("Mira the Fence")
 
     shop.get_by_role("button", name="Change image").click()
     gm.locator(".trade-images__image").click()
@@ -91,7 +91,7 @@ def check(gm, player, data, output):
     until(lambda s: (s["money"], s["currency"], s["rate"]) == (10000, "gp", 40) and "Asks" in s["description"])
     print("GM: merchant with image, money, currency and rate", flush=True)
 
-    shop.get_by_role("button", name="Add items").click()
+    # A merchant with nothing to sell opens ready to be stocked.
     shop.get_by_label("Search items and compendiums").fill("rope")
     shop.get_by_role("button", name="Add Silk rope").click()
     expect(shop.locator(".trade-entry", has_text="Silk rope")).to_be_visible()
@@ -103,7 +103,7 @@ def check(gm, player, data, output):
     # The item directory stays usable beside the shop, and its items can be dropped on it.
     gm.locator("[data-native-directory-toggle=items]").dispatch_event("click")
     for name in ("Long sword", "Healing potion"):
-        gm.locator(f"#items-panel [data-item-id='{data[name]}']").drag_to(shop.locator(".trade-entries"))
+        gm.locator(f"#items-panel [data-item-id='{data[name]}']").drag_to(shop.locator("[data-side=buy] .trade-entries"))
         expect(shop.locator(".trade-entry", has_text=name)).to_be_visible()
     gm.locator("#items-panel [data-close]").click()
     row = lambda name: shop.locator(".trade-entry", has_text=name)
@@ -131,7 +131,7 @@ def check(gm, player, data, output):
     expect(seen.locator(".trade-shop__money")).to_have_text("100 gp")
     expect(seen.locator(".trade-entry")).to_have_count(3)
     expect(seen.locator(".trade-entry", has_text="Silk rope").locator(".trade-entry__price")).to_have_text("0.5 gp")
-    assert seen.locator("[data-field=price]:visible, [data-field=quantity]").count() == 0
+    assert seen.locator("[data-side=buy]").locator("[data-field=price]:visible, [data-field=quantity]").count() == 0
     player.wait_for_function("document.querySelector('.trade-shop__portrait img')?.naturalWidth>0")
     player.screenshot(path=str(output / "merchant-player.png"))
     row("Healing potion").locator("[data-field=quantity]").fill("0")
@@ -147,15 +147,15 @@ def check(gm, player, data, output):
     print("Player: only what is on display, updated live", flush=True)
 
     # A change made elsewhere does not take away what the GM is typing.
-    shop.get_by_label("Name").fill("Mira the")
+    shop.get_by_label("Name", exact=True).fill("Mira the")
     gm.evaluate("""async id=>{const s=await import('/static/gravewright_modules/frontend-api.js');const api=s.gravewright.forTable(document.querySelector('#table-workspace').dataset.tableId);
         const item=await api.items.get(id);await api.items.update({id,version:item.version,name:'Longest sword'})}""", data["Long sword"])
     expect(row("Longest sword")).to_be_visible()
     expect(seen.locator(".trade-entry", has_text="Longest sword")).to_be_visible()
-    expect(shop.get_by_label("Name")).to_have_value("Mira the")
-    shop.get_by_label("Name").press("Control+a")
-    shop.get_by_label("Name").type("Mira")
-    shop.get_by_label("Name").press("Enter")
+    expect(shop.get_by_label("Name", exact=True)).to_have_value("Mira the")
+    shop.get_by_label("Name", exact=True).press("Control+a")
+    shop.get_by_label("Name", exact=True).type("Mira")
+    shop.get_by_label("Name", exact=True).press("Enter")
     expect(seen.get_by_role("heading", name="Mira", exact=True)).to_be_visible()
 
     gm.set_viewport_size({"width": 420, "height": 800})

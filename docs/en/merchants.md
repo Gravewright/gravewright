@@ -23,10 +23,13 @@ A campaign can have up to 200 merchants, with up to 300 items each.
 
 ## Stock it
 
-**Add items** searches the campaign's items and its compendiums. You can also drag
-an item from **Items** or **Compendiums** onto the window. For each one, set:
+**Add items**, already open in an empty merchant, searches the equipment of the campaign
+and of its compendiums, with the price of each. Classes, spells and creature attacks are
+left out. You can also drag an item from **Items** or **Compendiums** onto the window, or
+write one there with its name and price, in any system. For each one, set:
 
-- **Price**. It starts with the item's own price when the system declares one, or at 0.
+- **Price**. It starts with the item's own price, such as `15 gp` or `1.500 PO`, or at 0 when
+  the item states none. It follows a campaign item until you write another.
 - **Quantity**. An empty field means it never runs out.
 - **The eye**, which hides the item from players.
 
@@ -53,8 +56,10 @@ merchant without a place is reached from anywhere.
 
 ## Buy and sell
 
-A player opens the merchant and uses **Buy** or **Sell**. With more than one character,
-they choose which one trades. Each trade happens at once, without the GM's approval, and is
+A player opens the merchant and sees two columns: **Buy**, with what is for sale, and
+**Sell**, with what their character can sell. With more than one character, they choose
+which one trades. The GM sees **Sale**, to stock and price the items, and **Purchase**, to
+buy the items of the chosen character. In a narrow window, one column follows the other. Each trade happens at once, without the GM's approval, and is
 recorded in the chat with the character, item, quantity and total.
 
 - **Buying** takes the quantity from the merchant and adds the price to its money. The last

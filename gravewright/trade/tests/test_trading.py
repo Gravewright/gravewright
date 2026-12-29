@@ -50,8 +50,8 @@ class SheetRuleTests(SimpleTestCase):
 
     def test_prices_are_read_from_numbers_and_text(self):
         for value, wanted in (('15 gp', 1500), ('1,500 GP', 150_000), ('2.5 sp', 25), ('0,5 gp', 50), ('$200', 20_000), (3, 300),
-                              ('12', 1200), ('5 cp.', 5), (0, 0), ('', None), ('Varies', None), ('10 gp per day', None),
-                              ('3 shells', None), (-1, None), (True, None), (None, None), ('1e9999999', None), ([], None)):
+                              ('12', 1200), ('5 cp.', 5), (0, 0), ('', None), ('Varies', None), ('10 gp per day', 1000),
+                              ('3 shells', 300), (-1, None), (True, None), (None, None), ('1e9999999', None), ([], None)):
             with self.subTest(value=value):
                 self.assertEqual(sheets.price(RULES, {'cost': value}), wanted)
         self.assertEqual(sheets.price({'price': {'path': 'a.cost', 'value': 1}}, {'a': {'cost': 25}}), 25)

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const source = readFileSync(new URL('../../gravewright/trade/static/gravewright_trade/model.js', import.meta.url), 'utf8');
-const { ACTOR_TYPE, STOCK_TYPE, droppedActor, droppedSource, droppedStock, formatAmount, fromAmount, itemSources, offer, search, toAmount, toCount, toQuantity, traders } =
+const { ACTOR_TYPE, STOCK_TYPE, droppedActor, droppedSource, droppedStock, formatAmount, fromAmount, offer, search, toAmount, toCount, toQuantity, traders } =
   await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
 
 test('amounts are whole hundredths in both directions', () => {
@@ -43,10 +43,8 @@ test('an empty quantity is unlimited and an invalid one is refused', () => {
   for (const text of ['-1', '1.5', '1000001', 'x']) assert.equal(toQuantity(text), undefined, text);
 });
 
-test('campaign items and compendium items can be sold, other documents cannot', () => {
-  const rows = itemSources({ items: [{ id: 'a', name: 'Poção' }] }, { packs: [{ id: 'p', name: 'Gear', entries: [
-    { id: 'r', name: 'Rope', kind: 'item' }, { id: 'n', name: 'Thug', kind: 'actor' }] }] }, 'Items');
-  assert.deepEqual(rows.map(row => row.source), [{ itemId: 'a' }, { packId: 'p', id: 'r' }]);
+test('the search looks in the name and in where the item comes from', () => {
+  const rows = [{ name: 'Poção', from: 'Items' }, { name: 'Rope', from: 'Gear' }];
   assert.deepEqual(search(rows, 'pocao').map(row => row.name), ['Poção']);
   assert.deepEqual(search(rows, 'gear rope').map(row => row.name), ['Rope']);
   assert.equal(search(rows, '', 1).length, 1);

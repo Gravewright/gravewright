@@ -15,7 +15,7 @@ from gravewright.maps.objects import boolean
 from gravewright.maps.services import MapError, title
 from gravewright.table.domain import document, identifier, version
 
-from . import pins, sheets
+from . import pins, sheets, wares
 from .models import LOOTED, Stock, StockEntry
 
 MAX_STOCKS = 200
@@ -127,11 +127,15 @@ def state(who, scene_id=None):
         return {'stocks': [], 'types': [], 'sheets': None, 'isGM': who.role == 'gm'}
     rule = sheets.rules(who.campaign)
     entries = list(_entries(who, [row for row in rows if who.role == 'gm' or row.open]))
+    found = types(who.campaign.system, campaign_id=who.campaign_id)
+    if who.role == 'gm':
+        sold = wares.sold_types(rule, found)
+        found = [{**kind, 'sold': sold is None or kind['id'] in sold} for kind in found]
     readable, by_stock = _readable(who, entries), defaultdict(list)
     for entry in entries:
         by_stock[entry.stock_id].append(entry)
     return {'stocks': [project(row, who, by_stock[row.pk], readable, rule) for row in rows],
-            'types': types(who.campaign.system, campaign_id=who.campaign_id),
+            'types': found,
             # Without this the system keeps its own sheets and members settle them by hand.
             'sheets': {'actorTypes': rule.get('actorTypes')} if rule else None, 'isGM': who.role == 'gm'}
 
@@ -204,16 +208,16 @@ def _link(row, payload, who):
     row.actor = sheet
 
 
-def _documents(who, sources):
-    """Resolve campaign items and compendium entries, in the order they were given."""
+def _documents(who, sources, rule):
+    """Resolve campaign items, compendium entries and written ones, in the order they were given."""
     from gravewright.compendiums import services as compendiums
     from gravewright.compendiums.catalog import KINDS, available
-    from gravewright.items.services import get as item
+    from gravewright.items.services import get as item, types
     if not isinstance(sources, list) or not 1 <= len(sources) <= MAX_BATCH:
         raise MapError(_INVALID)
     packs = defaultdict(list)
     for source in sources:
-        if not isinstance(source, dict) or set(source) not in ({'itemId'}, {'packId', 'id'}):
+        if not isinstance(source, dict) or set(source) not in ({'itemId'}, {'packId', 'id'}, {'name'}, {'name', 'type'}):
             raise MapError(_INVALID)
         if 'packId' in source:
             if not isinstance(source['packId'], str) or not isinstance(source['id'], str):
@@ -235,6 +239,8 @@ def _documents(who, sources):
         if 'itemId' in source:
             row = item(source['itemId'], who)
             result.append({'item': row, 'name': row.name, 'type': row.type, 'data': row.data})
+        elif 'name' in source:
+            result.append({'item': None, 'name': title(source['name']), **_written(who, source.get('type', ''))})
         else:
             entry = found.get((source['packId'], source['id']))
             if entry is None:
@@ -242,7 +248,20 @@ def _documents(who, sources):
             result.append({'item': None, 'name': title(entry.get('name')), 'type': title(entry.get('type'), 80),
                            'data': {key: value for key, value in document(entry.get('data', {})).items()
                                     if key != 'importFolder'}})
+    sold = wares.sold_types(rule, types(who.campaign.system, campaign_id=who.campaign_id))
+    if sold is not None and any(source['type'] not in sold for source in result):
+        raise MapError('This item does not fit this sheet.')
     return result
+
+
+def _written(who, kind):
+    """An item that exists only here. It needs a type only when the system has them."""
+    from gravewright.items.services import types
+    known = {row['id'] for row in types(who.campaign.system, campaign_id=who.campaign_id)}
+    if (kind or known) and kind not in known:
+        raise MapError(_INVALID)
+    policy = variant_policy(who.campaign) if known else None
+    return {'type': kind, 'data': policy.prepare({}, None, create=True) if policy else {}}
 
 
 def _entry(stock, value):
@@ -430,8 +449,15 @@ def _sell(who, payload):
 
 
 def goods(who, stock_id, actor_id):
-    """The money of a character the member controls and what this merchant would pay for its items."""
+    """The money of a character the member controls and what this merchant would pay for its items.
+
+    Without a character, what the GM can put in this stock.
+    """
     from gravewright.actors.services import get as actor
+    if actor_id is None:
+        _gm(who)
+        stock, rule = get(stock_id, who), sheets.rules(who.campaign)
+        return {'id': str(stock.pk), 'items': wares.listing(who, rule)}
     stock, rule = _shop(stock_id, who), sheets.rules(who.campaign)
     if rule is None:
         raise MapError('This system does not trade with its sheets.', 'unavailable')
@@ -610,11 +636,11 @@ def command(who, action, payload):
         row.delete()
         return result
     if action == 'entry-add':
-        found = _documents(who, payload.get('sources'))
+        rule = sheets.rules(who.campaign)
+        found = _documents(who, payload.get('sources'), rule)
         if row.entries.count() + len(found) > MAX_ENTRIES:
             raise MapError(f'There is room for at most {MAX_ENTRIES} items.')
-        rule = sheets.rules(who.campaign)
-        prices = [amount(payload['price']) if 'price' in payload else rule and sheets.price(rule, source['data']) or 0
+        prices = [amount(payload['price']) if 'price' in payload else wares.price(rule, source['data']) or 0
                   for source in found]
         values = {'quantity': _stored(row, payload.get('quantity', None if row.kind == 'merchant' else 1)),
                   'hidden': boolean(payload.get('hidden', False))}

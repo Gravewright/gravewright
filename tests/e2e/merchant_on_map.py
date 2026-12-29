@@ -93,7 +93,7 @@ def check(gm, player, data, output):
     expect(store.locator(".trade-note")).to_contain_text("Bought 1 × Silk rope")
     # The figure follows the map.
     before = seen.bounding_box()
-    player.mouse.move(1100, 700)
+    player.mouse.move(1250, 700)
     player.mouse.wheel(0, -400)
     player.wait_for_timeout(500)
     assert seen.bounding_box()["width"] > before["width"] * 1.05, (before, seen.bounding_box())
@@ -101,7 +101,7 @@ def check(gm, player, data, output):
 
     # The GM's own double click opens the same window, and the keyboard does too.
     pin.dblclick()
-    expect(shop.get_by_label("Name")).to_have_value("Mira the Fence")
+    expect(shop.get_by_label("Name", exact=True)).to_have_value("Mira the Fence")
     gm.keyboard.press("Escape")
     pin.focus()
     gm.keyboard.press("Enter")

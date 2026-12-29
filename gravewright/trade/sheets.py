@@ -17,10 +17,9 @@ from uuid import uuid4
 from gravewright.campaigns.catalog import get_ruleset
 from gravewright.maps.services import MapError
 
-UNIT = 100
-LARGEST = 10 ** 14
-# "15", "1,500 gp", "2.5 sp", "$200": one number and at most one word after it.
-_PRICE = re.compile(r'[^\w.,-]*(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:[.,]\d+)?)\s*([^\W\d_]*)\.?\s*')
+from .wares import LARGEST, UNIT, price  # noqa: F401 - the price is part of the same rules
+from .wares import read as _read
+
 _UNFIT = 'This item does not fit this sheet.'
 
 
@@ -31,12 +30,6 @@ def rules(campaign):
 
 def trades(rule, actor):
     return not rule.get('actorTypes') or actor.type in rule['actorTypes']
-
-
-def _read(data, path):
-    for key in path.split('.'):
-        data = data.get(key) if isinstance(data, dict) else None
-    return data
 
 
 def _write(data, path, value):
@@ -70,29 +63,6 @@ def _plain(number, previous=None):
     """The number as the sheet keeps it: whole when it is, text when the field was text."""
     value = int(number) if number.denominator == 1 else round(float(number), 4)
     return str(value) if isinstance(previous, str) and previous else value
-
-
-def price(rule, data):
-    """An item's price in hundredths, or None when its document does not say it."""
-    source = rule.get('price')
-    if not source:
-        return None
-    value, worth = _read(data, source['path']), source.get('value', UNIT)
-    if isinstance(value, str):
-        found = _PRICE.fullmatch(value)
-        if not found:
-            return None
-        text, unit = found.groups()
-        if unit:
-            worth = {key.casefold(): number for key, number in source.get('units', {}).items()}.get(unit.casefold())
-        value = text.replace(',', '') if re.fullmatch(r'\d{1,3}(,\d{3})+(\.\d+)?', text) else text.replace(',', '.')
-    elif value is None:
-        return None
-    number = _number(value)
-    if number is None or number < 0 or worth is None:
-        return None
-    amount = math.floor(number * worth)
-    return amount if amount <= LARGEST else None
 
 
 def lot(rule, data):

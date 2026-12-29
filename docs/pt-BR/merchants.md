@@ -23,10 +23,13 @@ Uma campanha pode ter até 200 mercadores, com até 300 itens cada.
 
 ## Abastecer
 
-**Adicionar itens** procura nos itens da campanha e nos compêndios. Você também pode
-arrastar um item de **Itens** ou **Compêndios** para a janela. Em cada um, defina:
+**Adicionar itens**, já aberto em um mercador vazio, procura nos equipamentos da campanha
+e dos compêndios, com o preço de cada um. Classes, magias e ataques de criaturas ficam de
+fora. Você também pode arrastar um item de **Itens** ou **Compêndios** para a janela, ou
+escrever um ali mesmo, com nome e preço, em qualquer sistema. Em cada um, defina:
 
-- **Preço**. Começa com o preço do próprio item quando o sistema o declara, ou em 0.
+- **Preço**. Começa com o preço do próprio item, como `15 gp` ou `1.500 PO`, ou em 0 quando
+  ele não tem. Acompanha o item da campanha até você escrever outro.
 - **Quantidade**. O campo vazio significa que nunca acaba.
 - **O olho**, que esconde o item dos jogadores.
 
@@ -53,8 +56,11 @@ sem lugar é alcançado de qualquer ponto.
 
 ## Comprar e vender
 
-O jogador abre o mercador e usa **Comprar** ou **Vender**. Quem tem mais de um personagem
-escolhe qual deles negocia. Cada troca acontece na hora, sem aprovação do mestre, e fica
+O jogador abre o mercador e vê duas colunas: **Comprar**, com o que está à venda, e
+**Vender**, com o que o seu personagem pode vender. Quem tem mais de um personagem escolhe
+qual deles negocia. O mestre vê **Venda**, para abastecer e definir os preços, e **Compra**,
+para comprar os itens do personagem escolhido. Em uma janela estreita, uma coluna fica
+abaixo da outra. Cada troca acontece na hora, sem aprovação do mestre, e fica
 registrada no chat com personagem, item, quantidade e total.
 
 - **Comprar** tira a quantidade do mercador e soma o preço ao dinheiro dele. O último item

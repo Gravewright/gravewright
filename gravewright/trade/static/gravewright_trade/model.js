@@ -40,15 +40,6 @@ export function toQuantity(text) {
 
 export const normalized = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-/** Items a GM can put in a stock: the campaign's own first, then compendium entries. */
-export function itemSources(items, compendiums, itemsLabel) {
-  return [
-    ...(items?.items || []).map(item => ({ key: item.id, name: item.name, from: itemsLabel, source: { itemId: item.id } })),
-    ...(compendiums?.packs || []).flatMap(pack => pack.entries.filter(entry => entry.kind === 'item')
-      .map(entry => ({ key: `${pack.id}:${entry.id}`, name: entry.name, from: pack.name, source: { packId: pack.id, id: entry.id } }))),
-  ];
-}
-
 export function search(rows, query, limit = 60) {
   const words = normalized(query).split(/\s+/).filter(Boolean), found = [];
   for (const row of rows) {

@@ -300,7 +300,7 @@ eles somente como `{id, kind, name, image, open}`.
 | `create` | `name` e qualquer um de `kind`, `description`, `assetId`, `money`, `currency`, `open`; `kind` é `merchant` ou `chest`; `rate` para um mercador, `shown` e `actorId` para um baú |
 | `update` | `id`, `version` e os campos a alterar |
 | `delete` | `id`, `version` |
-| `addEntries` | `id`, `sources` (1 a 100 de `{itemId}` ou `{packId, id}`) e, opcionais, `price`, `quantity`, `hidden` |
+| `addEntries` | `id`, `sources` (1 a 100 de `{itemId}`, `{packId, id}` ou `{name, type?}` para um item escrito ali) e, opcionais, `price`, `quantity`, `hidden` |
 | `updateEntry` | `id`, `entryId`, a `version` da entrada e qualquer um de `price`, `quantity`, `hidden` |
 | `removeEntry` | `id`, `entryId`, `version` |
 | `buy` | `id`, `entryId`, `quantity`, `price` e `actorId` |
@@ -313,11 +313,12 @@ eles somente como `{id, kind, name, image, open}`.
 `buy`, `sell`, `take` e `takeMoney` valem para todo membro que pode editar o personagem e alcança o
 estoque aberto, e `split` para todo membro que o alcança. `actorId` é opcional em `take` e `takeMoney`
 sem regras de comércio. `split` retorna `conflict` quando as partes agora são outras. As
-outras alterações são exclusivas do mestre. Sem `price`, `addEntries` usa o preço do próprio
-item quando o sistema o declara. As alterações retornam identificadores, versões e, em uma
+outras alterações são exclusivas do mestre. Sem `price`, `addEntries` usa o preço que o
+item informa, como o sistema declara ou em um campo de nome usual, como `price` ou `cost`. As alterações retornam identificadores, versões e, em uma
 troca, `quantity` e `total`, nunca o estoque.
 
-`goods` exige regras de comércio e retorna `{id, actorId, money, step, items}`. Cada item tem
+Sem `actorId`, `goods` retorna ao mestre o que pode entrar naquele estoque: `{id, items}`, cada um com
+`{name, from, type, price, source}`, só equipamentos. Com ele, `goods` exige regras de comércio e retorna `{id, actorId, money, step, items}`. Cada item tem
 `{id, name, type, quantity, lot, price}`: `quantity` conta lotes completos de `lot` unidades,
 e `price` é o valor sobre o qual o mercador paga a sua parte, ou `null` quando não pode ser
 vendido. Em uma troca, `price` é sempre o preço de um, como o membro o viu: se o preço atual
