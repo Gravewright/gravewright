@@ -342,7 +342,7 @@ def movement_restricted(scene, who):
     return lighting.get("mode") == "dynamic" and lighting.get("restrict_gm_movement") is True
 
 
-def movement(t, who, raw, start=None, limit=512, walls=None):
+def movement(t, who, raw, start=None, limit=512, walls=None, preflight=None):
     """Validate control, revision, bounds and path collisions without saving a move."""
     if not control(t, who) or t.locked:
         raise maps.MapError("Token is locked or not controlled.", "forbidden")
@@ -360,6 +360,9 @@ def movement(t, who, raw, start=None, limit=512, walls=None):
         else:
             raise maps.MapError("Invalid movement path.")
     points.append(end)
+    if preflight is not None:
+        points = preflight(points)
+        end = points[-1]
     restricted = movement_restricted(t.scene, who)
     cached_walls = (
         list(t.scene.elements.filter(kind="walls"))
@@ -397,6 +400,7 @@ def command(campaign, user, action, raw, request_id):
     return {
         "tokens": visible,
         "createdIds": [value for value in result.get("createdIds", []) if value in visible_ids],
+        **({"stopped": True} if result.get("stopped") else {}),
         **teleport_metadata(visible, result.get("teleports")),
     }
 
@@ -423,6 +427,8 @@ def _write_command(campaign, user, action, raw, request_id):
         return previous.result
     created = []
     presence_changes = []
+    movement_regions = None
+    stopped = False
 
     def presence(token, before, after, path=()):
         presence_changes.append({"token": token, "id": str(token.pk), "before": before,
@@ -461,12 +467,21 @@ def _write_command(campaign, user, action, raw, request_id):
         if t.scene_id != scene.pk:
             raise maps.MapError("Token is not in this scene.")
         before=(t.grid_x,t.grid_y,t.elevation)
-        t.grid_x, t.grid_y = movement(t, who, raw)
+        from gravewright.maps.regions import presence_rows
+        from gravewright.maps.movement import truncate
+        movement_regions = presence_rows(scene)
+        accepted = []
+        def preflight(points):
+            nonlocal stopped
+            accepted.extend(truncate(scene, who, t, points, movement_regions))
+            stopped = accepted != points
+            return accepted
+        t.grid_x, t.grid_y = movement(t, who, raw, preflight=preflight)
         t.version += 1
         t.save()
         from gravewright.maps.zones import movement_events
         movement_events(scene,t,before)
-        presence(t, before, (t.grid_x, t.grid_y, t.elevation), raw.get("path", []))
+        presence(t, before, (t.grid_x, t.grid_y, t.elevation), accepted[1:-1])
     else:
         ids = raw.get("tokenIds")
         if (
@@ -502,6 +517,8 @@ def _write_command(campaign, user, action, raw, request_id):
             before = (t.grid_x, t.grid_y, t.elevation)
             if action == "remove":
                 presence(t, before, None)
+                from gravewright.modules.events import token_event
+                token_event(t, request_id, "tokens.removed", who=who)
                 t.delete()
                 continue
             if action == "duplicate":
@@ -592,7 +609,7 @@ def _write_command(campaign, user, action, raw, request_id):
     from gravewright.maps.regions import token_events
     from gravewright.maps.blueprint_delays import automation_request
     with automation_request(request_id) as world:
-        token_events(scene, who, presence_changes)
+        token_events(scene, who, presence_changes, rows=movement_regions)
     if action == "hidden" or action == "configure" and "disposition" in raw.get("values", {}):
         # Filter metadata is configuration, so establish presence without events.
         from gravewright.maps.regions import rebaseline
@@ -611,10 +628,21 @@ def _write_command(campaign, user, action, raw, request_id):
             moved = moved.filter(hidden=False)
         teleports = [{"id": str(pk), "version": version}
                      for pk, version in moved.values_list("pk", "version")]
-    receipt_result = {"createdIds": created, **({"teleports": teleports} if teleports else {})}
+    receipt_result = {"createdIds": created, **({"teleports": teleports} if teleports else {}),
+                      **({"stopped": True} if stopped else {})}
     Receipt.objects.create(
         campaign_id=campaign, user_id=user, request_id=request_id, result=receipt_result
     )
+    from gravewright.modules.events import token_event
+    for change in presence_changes:
+        if change["after"] is not None:
+            relocated = change["id"] in world.teleported
+            if relocated:
+                change["token"].refresh_from_db()
+            path = ([] if relocated or change["before"] is None else
+                    [list(change["before"][:2]), *[list(_place(p)) for p in change["path"]], list(change["after"][:2])])
+            token_event(change["token"], request_id,
+                        "tokens.created" if change["before"] is None else "tokens.moved", path, who=who, teleported=relocated)
     from gravewright.realtime.dispatch import changed
     touched = [change["id"] for change in presence_changes] + created + [str(pk) for pk in world.teleported]
     if action not in ("place", "move", "duplicate"):  # Copying leaves the original as it was.
@@ -641,12 +669,16 @@ def preview(campaign, user, map_id, positions, previous):
     result = []
     available = {t.pk: t for t in scene.tokens.filter(pk__in=requested).select_related("actor")}
     walls = list(scene.elements.filter(kind="walls")) if movement_restricted(scene, who) else []
+    from gravewright.maps.regions import presence_rows
+    from gravewright.maps.movement import truncate
+    gates = presence_rows(scene)
     for token_id, p in zip(requested, positions):
         t = available.get(token_id)
         if t is None or (t.hidden and who.role != "gm") or not variant_visible(t, who):
             raise maps.MapError("Token not available.")
         t.scene = scene
-        x, y = movement(t, who, p, previous.get(str(t.pk)), 16, walls)
+        x, y = movement(t, who, p, previous.get(str(t.pk)), 16, walls,
+                        preflight=lambda points: truncate(scene, who, t, points, gates))
         result.append({"id": str(t.pk), "gridX": x, "gridY": y, "version": t.version})
     return result
 

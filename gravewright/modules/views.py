@@ -457,7 +457,8 @@ def asset(request, module_id, version, digest, asset):
     name = str(safe_path(asset))
     # Collections require table-scoped read grants. The generic asset URL has
     # no table identity, so documents are served only through the catalog API.
-    protected = row.manifest.get('content', {}).get('compendiums', [])
+    # So are private files, which only a table that runs the module reads.
+    protected = [*row.manifest.get('content', {}).get('compendiums', []), *(file['path'] for file in row.manifest.get('privateFiles', []))]
     if name.casefold() in {path.casefold() for path in protected}:
         raise ModuleFailure("not_found")
     engine = host()

@@ -11,7 +11,7 @@ English is the primary documentation. Each guide has a corresponding Portuguese 
 | [Linux application](en/linux-runner.md) | AppImage preparation, platform requirements, settings and diagnostics |
 | [macOS application](en/macos-runner.md) | Intel/Apple Silicon application, preparation, settings and diagnostics |
 | [Getting started](en/getting-started.md) | Native application setup, graphical settings and first login |
-| [Upgrade and recovery](en/upgrading.md) | Upgrading to 0.5.2, required migrations, dependency updates and recovery from a backup |
+| [Upgrade and recovery](en/upgrading.md) | Upgrading to 0.6.0, required migrations, dependency updates and recovery from a backup |
 | [User guide](en/user-guide.md) | Campaigns, scenes, sheets, journals and table workflows |
 | [Journals and references](en/journals.md) | Insert links to campaign resources in rich text, open native tools and preserve private targets during edits and campaign copies |
 | [GM MCP endpoint](en/mcp.md) | Configure the GM assistant, edit maps and Smart Objects, publish scenes and generate assets with optional ComfyUI |
@@ -32,6 +32,7 @@ English is the primary documentation. Each guide has a corresponding Portuguese 
 | [Code map](en/code-map.md) | What each domain does and where to make changes |
 | [Development](en/development.md) | Contributor workflow, source conventions and contracts |
 | [Module API](en/module-api.md) | `setup(api)`: areas of the table, drawing on the map, windows, live data, database and limits |
+| [Module API evolution proposal](en/module-api-proposal.md) | SDK 1.0 implementation status, RPG system coverage and proposed execution, effects, scene levels and data lifecycle contracts |
 | [Data methods](en/api.md) | Second part of the module API: reading and changing the data of the table |
 | [Packages](en/modules.md) | Manifest, systems, compendiums, images, languages, trust, installation and publication |
 | [Updating an old package](en/module-upgrade.md) | For packages published for VTT 0.5.2 or earlier |
@@ -45,6 +46,6 @@ Project policies: [contributing](../CONTRIBUTING.md), [security](../SECURITY.md)
 
 For the dice implementation, see the existing [grammar architecture](../gravewright/dice/grammar/ARCHITECTURE.md) and [notation reference](../gravewright/dice/grammar/notation/GRAMMAR.md). Machine-readable module contracts live in [contracts/](../gravewright/modules/contracts/).
 
-Current project version: [Gravewright 0.5.2 — Alpha](releases/0.5.2.md). Character sheets open over HTTP on the local network or a VPN. The [0.5.1 notes](releases/0.5.1.md) cover merchants and chests in any system; the [0.5.0 notes](releases/0.5.0.md) cover hexagonal maps, maps inside maps, exploration and travel. See [upgrade and recovery](en/upgrading.md) before updating.
+Current project version: [Gravewright 0.6.0 — Alpha](releases/0.6.0.md). Character sheets open over HTTP on the local network or a VPN. The [0.5.1 notes](releases/0.5.1.md) cover merchants and chests in any system; the [0.5.0 notes](releases/0.5.0.md) cover hexagonal maps, maps inside maps, exploration and travel. See [upgrade and recovery](en/upgrading.md) before updating.
 
 Historical notes remain unchanged: [0.4.4](releases/0.4.4.md) covers wall training without a sample quota; [0.4.3](releases/0.4.3.md) covers wall training and refinement, explored terrain, token camera following and diagonal movement; [0.4.0](releases/0.4.0.md) covers the graphical launcher, assistant and settings migration; [0.3.9](releases/0.3.9.md) covers compendium modules, journal compendiums and independent scene-layer updates; [0.3.8](releases/0.3.8.md) covers batch initiative, the personal dock and shared measurements; [0.3.7](releases/0.3.7.md) covers realtime performance and bounded projection reads; [0.3.2](releases/0.3.2.md) covers campaign preparation, journal history/trash, clocks, clues, mind maps and PDF mapping; [0.3.1](releases/0.3.1.md) covers forms, object models and scene synchronization; [0.3.0](releases/0.3.0.md) covers the original Map Builder and Universal VTT support; [0.2.3](releases/0.2.3.md) retains the earlier release history. Historical numbering and migration statements describe those releases, not the current version.

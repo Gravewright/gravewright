@@ -17,7 +17,7 @@ test('new event ports name verbs while native state remains a separate property'
         const element = { id: 'source', kind, state, blueprint: defaultBlueprint(kind) }, before = structuredClone(element);
         const instance = elementInstanceNode(element, kind);
         assert.deepEqual(instance.outputs.map(port => port.event), blueprintVerbEventsFor(kind));
-        assert.deepEqual(instance.outputs.map(port => port.code), kind === 'region' ? ['onAreaEnter', 'onAreaExited', 'onDestroy']
+        assert.deepEqual(instance.outputs.map(port => port.code), kind === 'region' ? ['onAreaEnter', 'onAreaExited', 'onDestroy', 'beforeAreaEnter']
             : kind === 'door' ? ['onInteract', 'onDestroy'] : ['onInteract', 'onAreaEnter', 'onAreaExited', 'onDestroy']);
         assert.equal(instance.state, state);
         assert.deepEqual(element, before);

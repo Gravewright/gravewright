@@ -35,17 +35,17 @@ REGION_STATES = ("empty", "occupied")
 KIND_STATES = {"door": DOOR_STATES, "lever": LEVER_STATES, "torch": LEVER_STATES, "region": REGION_STATES}
 KIND_EVENTS = {kind: DOOR_EVENTS for kind in KIND_STATES}
 KIND_EVENTS["lever"] = KIND_EVENTS["torch"] = ("interact", "presence:enter", "presence:exit", "destroy")
-KIND_EVENTS["region"] = ("presence:enter", "presence:exit", "destroy")
+KIND_EVENTS["region"] = ("presence:enter", "presence:exit", "movement:beforeEnter", "destroy")
 VERB_EVENTS = DOOR_EVENTS
 WRITABLE_STATES = DOOR_STATES + LEVER_STATES
 ALL_STATES = WRITABLE_STATES + REGION_STATES
-NODE_TYPES = ("event", "light", "shaderControl", "sound", "state", "interact", "condition", "sequence", "sprite", "property", "compare",
+NODE_TYPES = ("event", "stopMovement", "light", "shaderControl", "sound", "state", "interact", "condition", "sequence", "sprite", "property", "compare",
               "reference", "reveal", "barrier", "soundControl", "flame", "all", "any",
               "getVariable", "setVariable", "compareValue", "emitEvent", "delay", "timer", "switch", "random",
               "elementGroup", "lightReference", "soundReference", "eventContext", "move", "rotate", "setInteraction", "setRegion",
               "setVisibility", "setAppearance", "showMessage", "showHandout", "requestRoll", "setQuestStatus", "clockControl", "clueControl", "openMindMap", "mindMapNode", "cameraFocus", "teleport", *CONTROL_TYPES)
 # Node types introduced with version 2; version 1 documents keep their original vocabulary.
-VERSION_2_NODE_TYPES = ("shaderControl", "interact", "sequence", "sprite", "property", "compare", "reference", "reveal", "barrier", "soundControl", "flame", "all", "any", "getVariable", "setVariable", "compareValue", "emitEvent", "delay", "timer", "switch", "random", "elementGroup", "lightReference", "soundReference", "eventContext", "move", "rotate", "setInteraction", "setRegion", "setVisibility", "setAppearance", "showMessage", "showHandout", "requestRoll", "setQuestStatus", "clockControl", "clueControl", "openMindMap", "mindMapNode", "cameraFocus", "teleport", *CONTROL_TYPES)
+VERSION_2_NODE_TYPES = ("stopMovement", "shaderControl", "interact", "sequence", "sprite", "property", "compare", "reference", "reveal", "barrier", "soundControl", "flame", "all", "any", "getVariable", "setVariable", "compareValue", "emitEvent", "delay", "timer", "switch", "random", "elementGroup", "lightReference", "soundReference", "eventContext", "move", "rotate", "setInteraction", "setRegion", "setVisibility", "setAppearance", "showMessage", "showHandout", "requestRoll", "setQuestStatus", "clockControl", "clueControl", "openMindMap", "mindMapNode", "cameraFocus", "teleport", *CONTROL_TYPES)
 BARRIER_CHANNELS = ("movement", "vision", "light", "sound")
 SOUND_CONTROLS = ("stop", "volume")
 PURE_NODE_TYPES = ("property", "compare", "reference", "all", "any", "getVariable", "compareValue", "elementGroup", "lightReference", "soundReference", "eventContext")
@@ -81,6 +81,7 @@ MAX_BLUEPRINT_NODES = 128
 MAX_LAYOUT_COORDINATE = 5000
 _NODE_IDENTIFIER = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}\Z")
 _NODE_FIELDS = {
+    "stopMovement": set(),
     "shaderControl": {"targetId", "property", "value"},
     "event": {"event"},
     "light": {"targetId", "enabled"},
@@ -257,6 +258,12 @@ def _clean_node(raw, event, *, version, assets, lights, tracks, appearance_asset
     if not isinstance(raw, dict) or raw.get("type") not in NODE_TYPES:
         raise MapError("Invalid blueprint node type.")
     kind = raw["type"]
+    if event == "movement:beforeEnter":
+        if kind not in {"event", "stopMovement", "condition", "sequence", "property", "compare",
+                        "all", "any", "compareValue", "eventContext"}:
+            raise MapError("Invalid blueprint node type.")
+    elif kind == "stopMovement":
+        raise MapError("Invalid blueprint event.")
     if version == 1 and kind in VERSION_2_NODE_TYPES:
         raise MapError("Invalid blueprint node type.")
     fields = {"id", "type", "x", "y"} | _NODE_FIELDS[kind]
@@ -785,7 +792,7 @@ def evaluate_graph(blueprint, event, current_state, previous_state=None, doors=N
         node = nodes[identifier]
         result["trace"].append(node["id"])
         kind = node["type"]
-        if kind in ("light", "shaderControl", "sound", "state", "interact", "sprite", "reveal", "barrier", "soundControl", "flame", "setVariable", "emitEvent", "timer", "move", "rotate", "setInteraction", "setRegion", "setVisibility", "setAppearance", "showMessage", "showHandout", "requestRoll", "setQuestStatus", "clockControl", "clueControl", "openMindMap", "mindMapNode", "cameraFocus", "teleport"):
+        if kind in ("stopMovement", "light", "shaderControl", "sound", "state", "interact", "sprite", "reveal", "barrier", "soundControl", "flame", "setVariable", "emitEvent", "timer", "move", "rotate", "setInteraction", "setRegion", "setVisibility", "setAppearance", "showMessage", "showHandout", "requestRoll", "setQuestStatus", "clockControl", "clueControl", "openMindMap", "mindMapNode", "cameraFocus", "teleport"):
             action = deepcopy(node)
             source = sources.get((identifier, "target"))
             if source:

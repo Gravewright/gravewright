@@ -2,10 +2,10 @@
 
 [Documentação](../README.pt-BR.md) · [English](../en/upgrading.md)
 
-Este guia cobre a **Gravewright 0.5.2 — Alpha**. Usuários instalam e atualizam
+Este guia cobre a **Gravewright 0.6.0 — Alpha**. Usuários instalam e atualizam
 pelo aplicativo nativo e pelos pacotes completos de Windows, Linux ou macOS.
-O `Gravewright-0.5.2-django.zip` é payload interno de atualizações compatíveis,
-não um instalador público. Veja as [notas da release](../releases/0.5.2.md).
+O `Gravewright-0.6.0-django.zip` é payload interno de atualizações compatíveis,
+não um instalador público. Veja as [notas da release](../releases/0.6.0.md).
 
 ## Antes de atualizar
 
@@ -93,7 +93,7 @@ de versões. Siga a atualização manual com o ZIP substituto e seu próprio
 checksum. Não faça downgrade de um banco apenas sobrepondo código antigo;
 recuperação exige código, banco e mídias correspondentes.
 
-## Atualização da 0.5.2 para a próxima versão
+## Atualização da 0.5.2 para a 0.6.0
 
 - O código dos módulos e sistemas publicados até a 0.5.2 não roda: atualize cada pacote assim que a versão nova dele sair.
   Os dados, compêndios e traduções deles continuam valendo. Quem publica pacotes lê

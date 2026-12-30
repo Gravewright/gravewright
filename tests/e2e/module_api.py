@@ -9,12 +9,14 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import traceback
 from io import BytesIO
 
 import map_builder as harness
+from journals import sample_pdf
 from PIL import Image, ImageStat
 
 SETUP = r'''
@@ -35,6 +37,7 @@ from gravewright.maps.models import Broadcast, Scene, SceneState, Tile
 from gravewright.modules.models import ModuleSet
 from gravewright.modules.packages import host
 from gravewright.tokens.models import Token
+from gravewright.tokens.services import geometry
 
 ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>'
 LOOK = """@charset "utf-8"; /* } */
@@ -47,7 +50,9 @@ PACKAGES = {
     'fixture.areas': ('Area fixture', 'export default { name: "Area fixture", setup(api) { window.fx = api; window.fxStarts = (window.fxStarts || 0) + 1; window.fxStops ??= 0; api.onStop(() => { window.fxStops = (window.fxStops || 0) + 1; }); } };', {'database': {'version': 1, 'collections': {
         'zones': {'read': 'everyone', 'fields': {'label': {'type': 'string', 'required': True}, 'radius': {'type': 'number', 'min': 1}, 'token': {'type': 'token'}}},
         'secrets': {'fields': {'text': {'type': 'string', 'required': True}}, 'indexes': [{'fields': ['text'], 'unique': True}]},
-        'diaries': {'read': 'owner', 'fields': {'text': {'type': 'string', 'required': True}}}}}}),
+        'diaries': {'read': 'owner', 'fields': {'text': {'type': 'string', 'required': True}}}}},
+        'content': {'compendiums': ['lore.json']}, 'privateFiles': [{'path': 'art/mark.svg'},
+            {'path': 'books/secret.pdf', 'pack': {'compendium': 'lore.json', 'id': 'chapters'}}]}),
     'fixture.broken': ('Broken fixture', 'export default { setup(api) { api.sheet.addButton("Never", () => {}); throw Error("Intentional setup failure"); } };', {}),
     'fixture.previous': ('Previous fixture', 'export default { start() { window.previousStarted = true; }, register() {}, stop() {} };', {}),
     'fixture.system': ('Synthetic system', """export default { setup(api) {
@@ -67,12 +72,20 @@ for identifier, (name, code, extra) in PACKAGES.items():
     manifest = {'id': identifier, 'version': '1.0.0', 'name': name, 'description': 'Disposable browser fixture',
                 'author': 'Gravewright tests', 'license': 'MIT', 'entry': 'main.js',
                 'sdk': {'requires': '>=1.0.0 <2.0.0', 'tested': '1.0.0'}, **extra}
+    if identifier == 'fixture.areas':
+        manifest['workflows'] = {'action': {'version': 1, 'coordinator': 'gm', 'input': {'type': 'object'},
+            'steps': {'choice': {'kind': 'ask', 'schema': {'type': 'boolean'}}, 'roll': {'kind': 'roll'}, 'apply': {'kind': 'commit'}}}}
     archive = BytesIO()
     with ZipFile(archive, 'w') as package:
         package.writestr('manifest.json', json.dumps(manifest))
         package.writestr('main.js', code)
         package.writestr('mark.svg', ICON)
         package.writestr('css/look.css', LOOK)
+        if 'privateFiles' in extra:
+            package.writestr('lore.json', json.dumps({'name': 'Lore', 'packs': [{'id': 'chapters', 'label': 'Chapters', 'type': 'journal_pack',
+                'entries': [{'id': 'prologue', 'name': 'Prologue', 'content': 'The road ends at a gate.'}]}]}))
+            package.writestr('art/mark.svg', ICON)
+            for name in ('books/open.pdf', 'books/secret.pdf'): package.writestr(name, os.environ['MODULE_API_PDF'].encode())
     host().install_local(archive.getvalue(), expected_type='system' if 'system' in extra else 'module')
 campaign.system = 'fixture.system'; campaign.save(update_fields=['system'])
 modules = ModuleSet.objects.get(campaign=campaign)
@@ -90,7 +103,7 @@ scene = Broadcast.objects.get(campaign=campaign).scene
 hero = Actor.objects.create(campaign=campaign, name='Hero', type='hero', permissions={str(player.pk): 'owner'}, data={'health': 5, 'token': {'size': 1, 'display': {'name': True}}})
 monster = Actor.objects.create(campaign=campaign, name='Lurking monster', type='monster', data={'token': {'size': 1, 'display': {'name': True}}})
 item = Item.objects.create(campaign=campaign, name='Rope', type='gear', system_id='fixture.system', data={'length': 10}, permissions={str(player.pk): 'owner'})
-result.update(scene=str(scene.pk), hero=str(hero.pk), monster=str(monster.pk), item=str(item.pk), player=str(player.pk), second=str(other.pk),
+result.update(scene=str(scene.pk), cell=geometry(scene)[0], hero=str(hero.pk), monster=str(monster.pk), item=str(item.pk), player=str(player.pk), second=str(other.pk),
     heroToken=str(Token.objects.create(scene=scene, actor=hero, grid_x=2, grid_y=2).pk),
     monsterToken=str(Token.objects.create(scene=scene, actor=monster, grid_x=4, grid_y=2, hidden=True).pk))
 # A hexagonal scene whose fog leaves only a square around the hero open.
@@ -107,7 +120,7 @@ print('FIXTURE=' + json.dumps(result))
 
 def prepare(campaign):
     done = subprocess.run([sys.executable, '-B', '-X', 'utf8', 'manage.py', 'shell', '-c', SETUP], cwd=harness.ROOT,
-                          env={**os.environ, 'MODULE_API_CAMPAIGN': campaign}, capture_output=True, text=True)
+                          env={**os.environ, 'MODULE_API_CAMPAIGN': campaign, 'MODULE_API_PDF': sample_pdf().decode()}, capture_output=True, text=True)
     if done.returncode:
         raise RuntimeError(done.stderr)
     return json.loads(next(line for line in done.stdout.splitlines() if line.startswith('FIXTURE=')).removeprefix('FIXTURE='))
@@ -502,7 +515,9 @@ def check_browser(base, seed, output, executable, db_snapshot):
                 # Windows and modals leave the map while a module works on it, and come back.
                 gm.evaluate('''()=>{window.under=fx.screen.window({title:'Under',render(root){root.append(document.createElement('p'));}});under.open();
                   window.over=fx.screen.modal({title:'Over',render(root){root.append(document.createElement('input'));}});
+                  window.first=document.activeElement.localName;
                   window.point=undefined;fx.screen.aside(()=>fx.map.pick('point')).then(value=>{point=value;});}''')
+                assert gm.evaluate('first') == 'input'
                 expect(gm.locator('.gw-map-pick')).to_be_visible()
                 for name in ('Under', 'Over'): expect(gm.locator('.gw-module-window').filter(has_text=name)).not_to_be_visible()
                 box = gm.locator('.gw-map-pick').bounding_box()
@@ -716,6 +731,148 @@ def check_browser(base, seed, output, executable, db_snapshot):
                 gm.screenshot(path=str(output / 'database.png'))
                 cases.append('Records keep to their readers, page in order, refuse a stale change and feed the map')
 
+            def execution():
+                gm.evaluate('''()=>{window.executor=fx.workflows.register('action',async context=>{
+                  const choice=await context.ask('choice',{recipient:context.input.player,prompt:{label:'Synthetic choice'}});
+                  const roll=await context.roll('roll','1d1');
+                  await context.commit('apply',{commands:[{key:'record',operation:'database.insert',payload:{collection:'zones',data:{label:'Workflow result',radius:1}}}]});
+                  return {choice,rolled:!!roll};
+                });}''')
+                flow = player.evaluate('''player=>fx.workflows.start({provider:'fixture.areas',name:'action',input:{player}})''', data['player'])
+                assert not flow['approved']
+                for page in (gm, player):
+                    page.evaluate('''id=>{window.flowState=null;window.flowWatch=fx.workflows.subscribe(id,state=>{flowState=state;});}''', flow['id'])
+                gm.evaluate('flow=>fx.workflows.accept(flow.id,{expectedVersion:flow.version})', flow)
+                player.wait_for_function('''flowState?.steps.some(step=>step.id==='choice')''')
+                player.evaluate('id=>fx.workflows.respond(id,{stepId:"choice",expectedVersion:1,value:true})', flow['id'])
+                gm.wait_for_function('flowState?.state==="completed"')
+                assert gm.evaluate('async id=>(await fx.workflows.get(id)).result', flow['id']) == {'choice': True, 'rolled': True}
+                assert gm.evaluate('()=>fx.database.collection("zones").count({label:"Workflow result"})') == 1
+                assert second.evaluate('''async id=>{try{await fx.workflows.get(id);return null;}catch(error){return error.code;}}''', flow['id']) == 'not_found'
+                assert streamer.evaluate('''async()=>{try{await fx.workflows.start({provider:'fixture.areas',name:'action',input:{}});return null;}catch(error){return error.code;}}''') == 'permission_denied'
+                gm.evaluate('()=>executor.remove()')
+                for page in (gm, player):
+                    page.evaluate('()=>flowWatch.remove()')
+                player.evaluate('''()=>{window.committed=[];window.eventsReady=fx.events.subscribe({types:['tokens.moved'],sceneId:fx.map.scene.id},page=>committed.push(...page.events));}''')
+                player.evaluate('()=>eventsReady.ready')
+                gm.evaluate('''async id=>{const row=(await fx.tokens.list()).find(token=>token.id===id);
+                  await fx.tokens.move({id,mapId:fx.map.scene.id,gridX:row.gridX+1,gridY:row.gridY,expectedVersion:row.version});}''', data['heroToken'])
+                player.wait_for_function('committed.length===1')
+                assert player.evaluate('committed[0].resource.id') == data['heroToken']
+                player.evaluate('()=>eventsReady.remove()')
+                cases.append('Browser workflows obtain player responses and apply once; durable events follow native movement')
+
+            def automation():
+                assert 'movement:beforeEnter' in gm.evaluate('async()=>(await fx.blueprints.capabilities()).events.region')
+                stopped = gm.evaluate('''async ({tokenId,cell})=>{
+                  const {defaultBlueprint,eventGraph,connectNodes}=await import('/static/gravewright_maps/builder/blueprint-model.js');
+                  const blueprint=defaultBlueprint('region'),graph=blueprint.graphs['movement:beforeEnter']=eventGraph('movement:beforeEnter');
+                  graph.nodes.push({id:'stop',type:'stopMovement',x:400,y:160});connectNodes(graph,'event','next','stop');
+                  window.gateBlueprint=blueprint;
+                  const row=await fx.tokens.get(tokenId);window.beforeGate=row;
+                  const gate=await fx.objects.update({area:'zones',action:'create',data:{region:{name:'Synthetic gate'},blueprint,
+                    geometry:{shape:'rect',x:(row.gridX+1.5)*cell,y:row.gridY*cell,width:cell,height:cell}}});
+                  const result=await fx.tokens.move({id:row.id,gridX:row.gridX+3,gridY:row.gridY,expectedVersion:row.version});
+                  const after=await fx.tokens.get(tokenId);
+                  await fx.objects.update({area:'zones',action:'update',data:{id:gate.id,expected_version:gate.version,patch:{enabled:false}}});
+                  return [result.stopped,after.gridX-row.gridX];
+                }''', {'tokenId': data['heroToken'], 'cell': data['cell']})
+                assert stopped[0] is True and .999 < stopped[1] < 1, stopped
+                for locale in ('en', 'pt-BR', 'es'):
+                    messages = {} if locale == 'en' else json.loads((harness.ROOT / f'tests/fixtures/locales/{locale}.json').read_text())
+                    gm.evaluate('''async locale=>{
+                      window.originalLocale??=window.gravewrightLocale;window.gravewrightLocale=locale;
+                      const {createTranslator}=await import('/static/gravewright_modules/i18n.js');
+                      const {openBlueprintEditor}=await import('/static/gravewright_maps/builder/blueprint-editor.js');
+                      openBlueprintEditor({element:{id:crypto.randomUUID(),name:'Synthetic gate',kind:'region',state:'empty',blueprint:gateBlueprint},
+                        initialEvent:'movement:beforeEnter',autosave:false,t:createTranslator().t,onSave:async value=>{window.savedGate=value;}});
+                    }''', {'id': locale, 'messages': messages})
+                    modal = gm.locator('[data-smart-object-modal]')
+                    expect(modal.locator('[data-blueprint-event="movement:beforeEnter"]')).to_contain_text(messages.get('Before area enter', 'Before area enter'))
+                    expect(modal.locator('[data-blueprint-node="stop"]')).to_contain_text(messages.get('Stop movement', 'Stop movement'))
+                    modal.locator('[data-blueprint-event="presence:enter"]').click()
+                    modal.locator('[data-blueprint-event="movement:beforeEnter"]').click()
+                    expect(modal.locator('[data-blueprint-node="stop"]')).to_be_visible()
+                    gm.screenshot(path=str(output / f'gate-{locale}.png'))
+                    modal.locator('[data-blueprint-close]').click()
+                gm.evaluate('()=>{window.gravewrightLocale=window.originalLocale;}')
+                payload = {'mapId': data['scene'], 'destinationSceneId': data['hexes'], 'gridX': 5, 'gridY': 5,
+                           'formation': 'preserve', 'followUsers': [data['player']]}
+                moved = gm.evaluate('''async ({payload,id})=>{const token=await fx.tokens.get(id);window.transferPayload={...payload,tokens:[{id,expectedVersion:token.version}]};
+                  window.transferId=crypto.randomUUID();return fx.tokens.transfer(transferPayload,{requestId:transferId});}''', {'payload': payload, 'id': data['heroToken']})
+                player.wait_for_function('id=>fx.map.scene?.id===id', arg=data['hexes'])
+                assert gm.evaluate('()=>fx.tokens.transfer(transferPayload,{requestId:transferId})') == moved
+                assert second.evaluate('fx.map.scene.id') == data['scene']
+                gm.evaluate('''async ({source,target,id,player})=>{const token=await fx.tokens.get(id,{mapId:source});
+                  await fx.tokens.transfer({mapId:source,destinationSceneId:target,tokens:[{id,expectedVersion:token.version}],
+                    gridX:beforeGate.gridX,gridY:beforeGate.gridY,formation:'preserve',followUsers:[player]});}''',
+                  {'source': data['hexes'], 'target': data['scene'], 'id': data['heroToken'], 'player': data['player']})
+                player.wait_for_function('id=>fx.map.scene?.id===id', arg=data['scene'])
+                cases.append('Movement gates stop native moves and edit in three languages; atomic scene transfer replays and restores the player destination')
+
+            def pdf():
+                # Private files follow their pack, whatever they are; one reader opens every PDF.
+                refused = lambda page, work: page.evaluate(f"async()=>{{try{{await {work};return null;}}catch(error){{return error.code;}}}}")
+                secret = "fx.assets.private.url('books/secret.pdf')"
+                assert gm.evaluate('()=>fx.assets.private.list()') == ['art/mark.svg', 'books/secret.pdf']
+                for role in ('player', 'streamer'):
+                    assert pages[role].evaluate('()=>fx.assets.private.list()') == ['art/mark.svg'], role
+                    assert pages[role].evaluate("async()=>{const image=new Image();image.src=fx.assets.private.url('art/mark.svg');await image.decode();return image.naturalWidth>0;}"), role
+                    assert refused(pages[role], "fx.assets.private.bytes('books/secret.pdf')") == 'not_found', role
+                    assert refused(pages[role], "fx.assets.bytes('art/mark.svg')") == 'not_found', role
+                    assert refused(pages[role], f"fx.pdf.read({secret})") == 'not_found', role
+                    assert refused(pages[role], f"fx.pdf.open({{title:'Secret',source:{secret}}}).ready") == 'not_found', role
+                    expect(pages[role].locator('.gw-module-window [role=alert]')).to_have_text('Could not open the PDF.')
+                    pages[role].locator('.gw-module-window header [data-close]').click()
+                assert refused(gm, "fx.pdf.read('main.js')") == 'invalid_data'
+                assert refused(gm, "fx.pdf.read(new Blob(['no']))") == 'invalid_data'
+                read = player.evaluate('''async()=>{const pdf=await fx.pdf.read('books/open.pdf'),canvas=await pdf.draw(1,{width:200});
+                  const found=[pdf.pages,await pdf.text(1),canvas.style.width];pdf.close();
+                  try{await pdf.text(1);}catch(error){found.push(error.code);}return found;}''')
+                assert read == [2, 'Chronicle', '200px', 'cancelled'], read
+                player.evaluate("()=>{window.turned=[];window.book=fx.pdf.open({title:'Open book',source:'books/open.pdf',page:2,download:true,onPage:page=>turned.push(page),onClose:()=>turned.push('closed')});}")
+                window = player.locator('.gw-module-window'); expect(window.locator('canvas')).to_be_visible()
+                assert player.evaluate('async()=>{await book.ready;return [book.page,book.pages];}') == [2, 2]
+                expect(window.locator('[data-pdf=next]')).to_be_disabled()
+                window.get_by_role('spinbutton', name='Page', exact=True).fill('1'); window.get_by_role('spinbutton', name='Page', exact=True).press('Enter')
+                expect(window.locator('[data-pdf-count]')).to_have_text('1 / 2')
+                window.get_by_role('searchbox', name='Search PDF').fill('archive'); window.get_by_role('button', name='Search PDF').click()
+                expect(window.locator('[data-pdf=match]')).to_have_text('1/1'); expect(window.locator('[data-pdf-count]')).to_have_text('2 / 2')
+                wide = player.evaluate("()=>{const area=document.querySelector('.gw-module-window .journal-pdf__canvas');return [area.clientWidth-area.querySelector('canvas').offsetWidth,area.scrollWidth-area.clientWidth];}")
+                assert abs(wide[0]) <= 1 and wide[1] <= 1, wide
+                with player.expect_download() as saved: window.get_by_role('link', name='Download').click()
+                assert saved.value.suggested_filename == 'open.pdf'
+                player.screenshot(path=str(output / 'pdf.png'))
+                window.locator('header [data-close]').click(); expect(window).to_have_count(0)
+                assert player.evaluate('turned') == [1, 2, 'closed'], player.evaluate('turned')
+                # In an element of the module, which a phone fits too.
+                gm.evaluate('''()=>{window.book=fx.screen.window({title:'Shelf',width:700,render(root){root.style.height='500px';window.shelf=fx.pdf.show(root,fx.assets.private.url('books/secret.pdf'));}}).open();}''')
+                expect(gm.locator('.gw-module-window canvas')).to_be_visible(); gm.set_viewport_size({'width': 390, 'height': 800})
+                gm.wait_for_function("()=>{const area=document.querySelector('.gw-module-window .journal-pdf__canvas');return area.querySelector('canvas').offsetWidth<=area.clientWidth+1;}")
+                gm.screenshot(path=str(output / 'pdf-small.png')); gm.set_viewport_size({'width': 1440, 'height': 1000})
+                gm.evaluate('()=>{shelf.remove();book.close();}'); expect(gm.locator('.journal-pdf')).to_have_count(0)
+                # A button in the compendium panel is where a book is opened.
+                gm.evaluate("()=>{fx.compendiums.addButton('Open book',()=>fx.pdf.open({title:'Open book',source:'books/open.pdf'}));fx.compendiums.open();}")
+                gm.locator('#compendiums-panel').get_by_role('button', name='Open book').click()
+                expect(gm.locator('.gw-module-window canvas')).to_be_visible(); gm.screenshot(path=str(output / 'pdf-compendium.png'))
+                gm.locator('.gw-module-window header [data-close]').click(); gm.locator('#compendiums-panel [data-close]').click()
+                # The journals of the table use the same reader, with the pages at their own size.
+                gm.get_by_role('button', name='Journals', exact=True).click(); gm.get_by_role('button', name='Create journal', exact=True).first.click()
+                dialog = gm.get_by_role('dialog', name='Create journal', exact=True)
+                dialog.locator('input').fill('Handouts'); dialog.get_by_role('button', name='Create journal', exact=True).click()
+                journal = gm.locator('.journal-window'); journal.get_by_role('button', name='New PDF page', exact=True).click()
+                journal.locator('.diary-workspace__upload input').set_input_files({'name': 'handout.pdf', 'mimeType': 'application/pdf', 'buffer': sample_pdf()})
+                expect(journal.locator('.journal-pdf canvas')).to_be_visible(); assert journal.locator('.journal-pdf canvas').evaluate('canvas=>canvas.style.width') == '300px'
+                journal.get_by_role('button', name='Next PDF page', exact=True).click(); expect(journal.locator('[data-pdf-count]')).to_have_text('2 / 2')
+                expect(journal.locator('[data-pdf-download]')).to_be_hidden(); gm.screenshot(path=str(output / 'pdf-journal.png'))
+                journal.get_by_role('button', name='Zoom in', exact=True).click(); expect(journal.locator('.journal-pdf canvas')).to_have_css('width', '375px')
+                expect(journal.locator('.journal-window__save')).to_have_text('Saved')
+                stored = gm.request.get(f'{base}/api/containers/{campaign}/journals').text()
+                asset = '/game/journal/asset/' + re.search(r'"assetId": ?"([^"]+)"', stored)[1]
+                assert gm.evaluate('async source=>{const pdf=await fx.pdf.read(source),pages=pdf.pages;pdf.close();return pages;}', asset) == 2
+                journal.locator('header [aria-label^=Close]').click(); expect(journal).to_have_count(0); gm.locator('#journals-panel [data-journal-directory=close]').click()
+                cases.append('Private files follow their pack; PDFs open in a window, in an element and by code')
+
             def owner_page():
                 # The installation's owner sees what modules keep and deletes it after the usual question.
                 page = browser.new_context(viewport={'width': 1200, 'height': 900})
@@ -814,7 +971,7 @@ def check_browser(base, seed, output, executable, db_snapshot):
 
             failures = {}
             only = os.environ.get('MODULE_API_SECTIONS', '').split()
-            for section in (start, toolbar, chat, sheets, live, styles, screen, map_, renderer, database, owner_page, panels, layouts, reconnect, deactivate):
+            for section in (start, toolbar, chat, sheets, live, styles, screen, map_, renderer, database, execution, automation, pdf, owner_page, panels, layouts, reconnect, deactivate):
                 if only and section.__name__ not in only: continue
                 try:
                     section()

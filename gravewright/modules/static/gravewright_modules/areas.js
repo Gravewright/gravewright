@@ -81,6 +81,8 @@ export class Areas {
     };
     const unlink = module.life.link(remove);
     contribution.remove = remove;
+    // A roll already on the screen is not new to whoever asks for rolls later.
+    if (kind === 'roll') return contribution;
     for (const instance of only ? [only] : area.instances) {
       this.mount(contribution, instance);
       if (kind === 'replace') this.settle(instance);

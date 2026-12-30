@@ -672,6 +672,9 @@ def _import_validated_campaign(payload, blobs, user, title="", *, target=None, m
         with transaction.atomic():
             if target:
                 campaign = Campaign.objects.select_for_update().get(pk=target.pk)
+                if not merge:
+                    from gravewright.modules.execution import invalidate_campaign
+                    invalidate_campaign(campaign)
                 # Remove only native content, preserving members, codes and backup history.
                 for label in ([] if merge else reversed(list(ALLOWED | SNAPSHOT_MODELS))):
                     if label in preparation_archives.LABELS and 'preparation' not in payload:

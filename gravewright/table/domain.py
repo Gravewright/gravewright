@@ -111,6 +111,9 @@ def _write_command(campaign_id, user_id, name, action, data, request_id, prepare
               if name == 'compendiums' and action == 'import'
               else module(name).command(who, action, data)) or {}
     receipt_model.objects.create(campaign_id=campaign_id,user_id=user_id,request_id=rid,result=result)
+    if name == 'combat':
+        from gravewright.modules.events import native_event
+        native_event(who, name, action, data, rid)
     from gravewright.realtime.dispatch import changed
     changed(campaign_id,user_id,name,action,rid,result)
     return result

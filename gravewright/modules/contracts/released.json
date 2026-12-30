@@ -1,5 +1,5 @@
 {
-  "version": "0.5.1",
+  "version": "0.5.2",
   "sdk": "1.4.0",
   "api": [
     "accounts.home",

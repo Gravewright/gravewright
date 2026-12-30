@@ -77,7 +77,8 @@ export const FRONTEND_CONTRACT = {
       "addCondition": "condition-add",
       "removeCondition": "condition-remove",
       "setDeathMarker": "death-marker-set",
-      "clearDeathMarker": "death-marker-clear"
+      "clearDeathMarker": "death-marker-clear",
+      "transfer": "transfer"
     },
     "maps": {
       "update": "update",
@@ -213,7 +214,8 @@ export const FRONTEND_CONTRACT = {
       "deleteTemplate": "deleteTemplate",
       "test": "test",
       "testDraft": "testDraft",
-      "control": "control"
+      "control": "control",
+      "capabilities": "capabilities"
     },
     "library": {
       "createFolder": "folder-create",
@@ -551,7 +553,13 @@ export const FRONTEND_CONTRACT = {
         "onChange"
       ],
       "compendiums": [
-        "onChange"
+        "onOpen",
+        "onClose",
+        "onChange",
+        "open",
+        "addButton",
+        "addSection",
+        "root"
       ],
       "trade": [
         "onChange"
@@ -580,6 +588,7 @@ export const FRONTEND_CONTRACT = {
         "data",
         "canEdit",
         "save",
+        "size",
         "addTab",
         "beforeClose"
       ],
@@ -620,14 +629,30 @@ export const FRONTEND_CONTRACT = {
       "databaseIndexes": 4,
       "databasePage": 50,
       "databasePageMax": 100,
-      "databaseWritesPerSecond": 10
+      "databaseWritesPerSecond": 10,
+      "pdfDocuments": 8,
+      "operationCommands": 32,
+      "operationBytes": 1048576,
+      "workflowSteps": 64,
+      "workflowTypes": 32,
+      "workflowRecords": 10000,
+      "eventRetentionSeconds": 604800,
+      "eventRecords": 10000,
+      "eventPage": 100,
+      "operationRecords": 10000,
+      "operationStoredBytes": 67108864,
+      "workflowStoredBytes": 1048576,
+      "workflowTotalBytes": 67108864,
+      "eventCursors": 128,
+      "workflowControls": 256
     },
     "screen": [
       "window",
       "modal",
       "stage",
       "form",
-      "confirm"
+      "confirm",
+      "aside"
     ],
     "live": [
       "value",
@@ -664,11 +689,43 @@ export const FRONTEND_CONTRACT = {
         "url",
         "text",
         "json",
-        "bytes"
+        "bytes",
+        "private"
       ],
       "styles": [
         "load"
       ]
+    },
+    "pdf": [
+      "open",
+      "show",
+      "read"
+    ],
+    "events": [
+      "read",
+      "subscribe"
+    ],
+    "operations": [
+      "commit",
+      "get",
+      "revert"
+    ],
+    "workflows": [
+      "register",
+      "start",
+      "get",
+      "list",
+      "subscribe",
+      "accept",
+      "respond",
+      "cancel"
+    ],
+    "features": {
+      "events.committed.v1": true,
+      "workflows.v1": true,
+      "operations.atomic.v1": true,
+      "blueprints.movementGate.v1": true,
+      "tokens.transfer.v1": true
     }
   }
 };

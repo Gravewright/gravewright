@@ -115,8 +115,9 @@ export function createScreen({ module, role, t, sources, report }) {
         else {
           stopEscape = registerEscapeClose(element, () => handle.close());
           document.body.append(element);
-          (body.querySelector('input,select,textarea,button,a[href],[tabindex="0"]') ?? element).focus({ preventScroll: true });
         }
+        // Work starts in the content, not in the controls of the title bar.
+        (body.querySelector('input,select,textarea,button,a[href],[tabindex="0"]') ?? element).focus({ preventScroll: true });
         return handle;
       },
       close: force => modal && element ? element.close(force === true) : leave(force, closed),

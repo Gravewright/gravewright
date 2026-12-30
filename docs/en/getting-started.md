@@ -2,17 +2,17 @@
 
 [Documentation](../README.md) · [Português](../pt-BR/getting-started.md)
 
-For local play, download the complete **0.5.2 platform ZIP** from the
-[release page](https://github.com/Gravewright/gravewright/releases/tag/v0.5.2)
+For local play, download the complete **0.6.0 platform ZIP** from the
+[release page](https://github.com/Gravewright/gravewright/releases/tag/v0.6.0)
 and verify its matching `.sha256` file. Extract it into a writable folder,
 keep the project files together, then open the [graphical launcher](launcher.md):
 
 | Platform | Package | Open |
 | --- | --- | --- |
-| Windows x64 | `Gravewright-0.5.2-windows-x64.zip` | `Gravewright.exe` |
-| Linux x86_64 | `Gravewright-0.5.2-linux-x86_64.zip` | `Gravewright.AppImage` |
-| macOS Apple Silicon | `Gravewright-0.5.2-macos-arm64.zip` | `Gravewright.app` |
-| macOS Intel | `Gravewright-0.5.2-macos-x86_64.zip` | `Gravewright.app` |
+| Windows x64 | `Gravewright-0.6.0-windows-x64.zip` | `Gravewright.exe` |
+| Linux x86_64 | `Gravewright-0.6.0-linux-x86_64.zip` | `Gravewright.AppImage` |
+| macOS Apple Silicon | `Gravewright-0.6.0-macos-arm64.zip` | `Gravewright.app` |
+| macOS Intel | `Gravewright-0.6.0-macos-x86_64.zip` | `Gravewright.app` |
 
 Click **Prepare and start**. Missing tools and dependencies are downloaded,
 then the VTT opens at `http://127.0.0.1:3000` by default. Future launches reuse
@@ -30,7 +30,7 @@ are not notarized. See [Linux](linux-runner.md), [macOS](macos-runner.md) or
 because the old updater depends on the removed installers.
 
 For an existing installation, follow [upgrading](upgrading.md) before replacing
-files. The [0.5.2 release notes](../releases/0.5.2.md) list what
+files. The [0.6.0 release notes](../releases/0.6.0.md) list what
 changes; the [0.5.1 notes](../releases/0.5.1.md) cover merchants
 and chests; the [0.5.0 notes](../releases/0.5.0.md) cover hexagonal maps, exploration and
 travel; the [0.4.6 notes](../releases/0.4.6.md) cover what players receive,

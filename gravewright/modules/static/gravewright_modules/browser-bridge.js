@@ -62,29 +62,52 @@ export class ModuleBridge {
       return QUESTIONS.has(body.action) ? this.ask(id, 'database', body, signal) : this.post(id, 'database', body, signal);
     });
   }
+  execution(id, life) {
+    return (surface, action, payload, options = {}) => life.wait(signal => {
+      encodeJson(payload);
+      const body = { action, payload };
+      if (['get', 'list', 'read'].includes(action)) return this.ask(id, surface, body, signal);
+      return this.post(id, surface, { ...body, requestId: options.requestId ?? crypto.randomUUID() }, signal);
+    }, options.signal);
+  }
   card(id, life, payload) {
     return life.wait(signal => { encodeJson(payload); return this.post(id, 'card', { payload, requestId: crypto.randomUUID() }, signal); });
   }
 
+  /** The package's files. The private ones have an address of the table, which decides who reads each. */
   assets(descriptor, life) {
-    const base = new URL(descriptor.baseUrl, location.origin);
-    const url = path => {
-      life.check();
-      if (typeof path !== 'string' || path.split('/').some(part => !part || part === '.' || part === '..') || /[\\%?#:\x00]/.test(path))
-        throw new ModuleError('invalid_data', 'Invalid package path.');
-      return new URL(path, base).href;
+    const from = base => {
+      const url = path => {
+        life.check();
+        if (typeof path !== 'string' || path.split('/').some(part => !part || part === '.' || part === '..') || /[\\%?#:\x00]/.test(path))
+          throw new ModuleError('invalid_data', 'Invalid package path.');
+        return new URL(path, base).href;
+      };
+      const bytes = path => life.wait(async signal => {
+        const response = await fetch(url(path), { signal, credentials: 'same-origin' });
+        if (!response.ok) throw new ModuleError(response.status === 404 ? 'not_found' : 'unavailable', `${path} is not in the package.`);
+        return response.arrayBuffer();
+      });
+      const text = async path => new TextDecoder().decode(await bytes(path));
+      const json = async path => {
+        try { return JSON.parse(await text(path)); }
+        catch (error) { throw error instanceof SyntaxError ? new ModuleError('invalid_data', `${path} is not JSON.`) : error; }
+      };
+      return { url, text, json, bytes };
     };
-    const bytes = path => life.wait(async signal => {
-      const response = await fetch(url(path), { signal, credentials: 'same-origin' });
-      if (!response.ok) throw new ModuleError(response.status === 404 ? 'not_found' : 'unavailable', `${path} is not in the package.`);
-      return response.arrayBuffer();
+    const address = this.path(descriptor.id, 'private');
+    const list = () => life.wait(async signal => {
+      try { return (await this.http.get(address, { signal, cache: 'no-store' })).value; }
+      catch (error) { throw signal.aborted ? new ModuleError('cancelled') : normalized(error); }
     });
-    const text = async path => new TextDecoder().decode(await bytes(path));
-    const json = async path => {
-      try { return JSON.parse(await text(path)); }
-      catch (error) { throw error instanceof SyntaxError ? new ModuleError('invalid_data', `${path} is not JSON.`) : error; }
-    };
-    return Object.freeze({ url, text, json, bytes });
+    return Object.freeze({ ...from(new URL(descriptor.baseUrl, location.origin)),
+      private: Object.freeze({ ...from(new URL(`${address}/`, location.origin)), list }) });
+  }
+  /** One file of this site, telling how much of it arrived. */
+  async file(url, signal, progress) {
+    try {
+      return (await this.http.download(url, { signal, cache: 'no-cache', onProgress: progress && (({ loaded, total }) => progress(total ? loaded / total : undefined)) })).blob;
+    } catch (error) { throw signal?.aborted ? new ModuleError('cancelled') : normalized(error); }
   }
 
   storage(id, life) {

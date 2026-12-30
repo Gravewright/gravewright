@@ -11,7 +11,7 @@ Inglês é o idioma principal da documentação. Cada guia tem uma versão corre
 | [Aplicativo Linux](pt-BR/linux-runner.md) | Preparo pelo AppImage, requisitos, configurações e diagnósticos |
 | [Aplicativo macOS](pt-BR/macos-runner.md) | Aplicativo Intel/Apple Silicon, preparo, configurações e diagnósticos |
 | [Primeiros passos](pt-BR/getting-started.md) | Preparo do aplicativo nativo, configurações pela interface e primeiro acesso |
-| [Atualização e recuperação](pt-BR/upgrading.md) | Atualização para a 0.5.2, migrações necessárias, atualização de dependências e recuperação por backup |
+| [Atualização e recuperação](pt-BR/upgrading.md) | Atualização para a 0.6.0, migrações necessárias, atualização de dependências e recuperação por backup |
 | [Guia de uso](pt-BR/user-guide.md) | Campanhas, cenas, fichas, diários e fluxos da mesa |
 | [Diários e referências](pt-BR/journals.md) | Inserir vínculos no texto, abrir ferramentas nativas e preservar destinos privados ao editar ou copiar campanhas |
 | [Endpoint MCP do mestre](pt-BR/mcp.md) | Configurar o assistente do mestre, editar mapas e Objetos Inteligentes, publicar cenas e gerar assets com ComfyUI opcional |
@@ -32,6 +32,7 @@ Inglês é o idioma principal da documentação. Cada guia tem uma versão corre
 | [Mapa do código](pt-BR/code-map.md) | Responsabilidade de cada domínio e onde alterar |
 | [Desenvolvimento](pt-BR/development.md) | Fluxo de contribuição, convenções e contratos |
 | [API de módulos](pt-BR/module-api.md) | `setup(api)`: áreas da mesa, desenho no mapa, janelas, dados ao vivo, banco de dados e limites |
+| [Proposta de evolução da API](pt-BR/module-api-proposal.md) | Estado da SDK 1.0, cobertura de sistemas de RPG e contratos propostos para execução, efeitos, andares e ciclo de vida dos dados |
 | [Métodos de dados](pt-BR/api.md) | Segunda parte da API de módulos: ler e mudar os dados da mesa |
 | [Pacotes](pt-BR/modules.md) | Manifesto, sistemas, compêndios, imagens, idiomas, confiança, instalação e publicação |
 | [Atualizar um pacote antigo](pt-BR/module-upgrade.md) | Para pacotes publicados para o VTT 0.5.2 ou anterior |
@@ -47,6 +48,6 @@ Para a implementação de dados, consulte os documentos existentes de [arquitetu
 
 Os contratos de módulos processáveis por máquina ficam em [contracts/](../gravewright/modules/contracts/).
 
-Versão atual do projeto: [Gravewright 0.5.2 — Alpha](releases/0.5.2.md). As fichas abrem por HTTP na rede local ou em uma VPN. As [notas da 0.5.1](releases/0.5.1.md) cobrem mercadores e baús em qualquer sistema; as [notas da 0.5.0](releases/0.5.0.md) cobrem mapas hexagonais, mapas dentro de mapas, exploração e viagem. Veja [atualização e recuperação](pt-BR/upgrading.md) antes de atualizar.
+Versão atual do projeto: [Gravewright 0.6.0 — Alpha](releases/0.6.0.md). Módulos usam `setup(api)`, com dados ao vivo, registros persistentes e um leitor de PDF compartilhado. As [notas da 0.5.1](releases/0.5.1.md) cobrem mercadores e baús em qualquer sistema; as [notas da 0.5.0](releases/0.5.0.md) cobrem mapas hexagonais, mapas dentro de mapas, exploração e viagem. Veja [atualização e recuperação](pt-BR/upgrading.md) antes de atualizar.
 
 As notas históricas permanecem: [0.4.4](releases/0.4.4.md) cobre o treino de paredes sem cota de amostras; [0.4.3](releases/0.4.3.md) cobre treino e refino de paredes, terreno explorado, câmera que acompanha tokens e movimento diagonal; [0.4.0](releases/0.4.0.md) cobre o launcher gráfico, assistente e migração das configurações; [0.3.9](releases/0.3.9.md) cobre módulos de compêndio, compêndios de diários e atualizações independentes das camadas da cena; [0.3.8](releases/0.3.8.md) cobre iniciativa em lote, dock pessoal e medições compartilhadas; [0.3.7](releases/0.3.7.md) cobre desempenho em tempo real e leituras limitadas de projeções; [0.3.2](releases/0.3.2.md) cobre preparação de campanha, histórico/lixeira de diários, relógios, pistas, mapas mentais e mapeamento PDF; [0.3.1](releases/0.3.1.md) cobre formulários, modelos de objetos e sincronização de cenas; [0.3.0](releases/0.3.0.md) cobre o Map Builder original e o suporte a Universal VTT; [0.2.3](releases/0.2.3.md) preserva o histórico anterior. A numeração e as informações de migração históricas descrevem aquelas releases, não a versão atual.

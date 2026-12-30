@@ -90,6 +90,23 @@ class ReleaseChangesTests(SimpleTestCase):
             with self.subTest(args=args, values=values), self.assertRaises(ValueError):
                 check(*args, **values)
 
+    def test_removed_preferences_surface_uses_its_registry_in_the_wire_list(self):
+        baseline = {'sdk': '1.4.0', 'api': ['preferences', 'ui.register']}
+        contract = {'version': '1.0.0', 'replaces': '1.4.0'}
+        release = self.parse(sdk='1.0.0', api={'removed': ['ui.register']})
+        release_changes.check_sdk(release, contract, baseline)
+        release['api']['removed'] = []
+        with self.assertRaisesRegex(ValueError, 'ui.register'):
+            release_changes.check_sdk(release, contract, baseline)
+
+    def test_pdf_commands_are_checked_against_the_released_api(self):
+        contract = {'version': '1.1.0', 'modules': {'pdf': ['open', 'read', 'show']}}
+        self.assertEqual(release_changes.api_names(contract), {'pdf.open', 'pdf.read', 'pdf.show'})
+        baseline = {'sdk': '1.1.0', 'api': ['pdf.open', 'pdf.read', 'pdf.show', 'pdf.old']}
+        release = self.parse(sdk='1.1.0')
+        with self.assertRaisesRegex(ValueError, 'pdf.old'):
+            release_changes.check_sdk(release, contract, baseline)
+
 
 @override_settings(GRAVEWRIGHT_RELEASES_REPOSITORY=REPOSITORY)
 class PendingChangesTests(TestCase):

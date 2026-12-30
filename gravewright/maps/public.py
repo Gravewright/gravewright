@@ -112,6 +112,14 @@ def _builder(campaign_id, user_id, method, payload, request_id, target):
 
 def _blueprints(campaign_id, user_id, method, payload, request_id, target):
     args = campaign_id, user_id
+    if method == "capabilities":
+        _fields(payload)
+        from .blueprints import KIND_EVENTS, KIND_STATES, NODE_TYPES, MAX_GRAPH_NODES, MAX_GRAPH_EDGES, MAX_BLUEPRINT_NODES
+        return {"version": 2, "events": KIND_EVENTS, "states": KIND_STATES, "nodeTypes": NODE_TYPES,
+                "limits": {"graphNodes": MAX_GRAPH_NODES, "graphEdges": MAX_GRAPH_EDGES,
+                           "blueprintNodes": MAX_BLUEPRINT_NODES},
+                "movement": {"event": "movement:beforeEnter", "action": "stopMovement", "geometry": "rect",
+                             "point": "tokenCenter", "order": "segment-intersection-id"}}
     if method == "templates":
         _fields(payload)
         return map_blueprints.template_catalog(*args)

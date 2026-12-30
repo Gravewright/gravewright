@@ -59,26 +59,30 @@ The existing dice grammar documents are maintained next to their implementation.
 
 ## Release identifiers
 
-The current project version is **0.5.2**. The application manifests and release use these identifiers, following the formats required by each tool:
+The current project version is **0.6.0**. The application manifests and release use these identifiers, following the formats required by each tool:
 
 | Location | Identifier |
 | --- | --- |
-| Full public release name | `Gravewright 0.5.2 — Alpha` |
-| Application and private runtime version | `0.5.2` |
-| Python project and `uv.lock` | `0.5.2` |
-| Frontend package, package lock and update API | `0.5.2` |
-| Release tag | `v0.5.2` |
-| Internal managed-update payload | `Gravewright-0.5.2-django.zip` |
+| Full public release name | `Gravewright 0.6.0 — Alpha` |
+| Application and private runtime version | `0.6.0` |
+| Python project and `uv.lock` | `0.6.0` |
+| Frontend package, package lock and update API | `0.6.0` |
+| Release tag | `v0.6.0` |
+| Internal managed-update payload | `Gravewright-0.6.0-django.zip` |
 
 [`pyproject.toml`](../../pyproject.toml) is the source of the installed version. [`gravewright/version.py`](../../gravewright/version.py) derives its public identifier and label; keep the frontend package metadata aligned when changing it. API/SDK contract versions and third-party module versions have independent lifecycles.
 
-Version `0.5.2` follows the `stable` update-discovery convention for numeric version identifiers; the project remains in Alpha. Administration displays the full release name without a channel selector. Existing host channel preferences and API compatibility are preserved. Version `0.5.2` is greater than `0.3.10`, but lower than the earlier incorrectly numbered `3.0.1`. Installations reporting `3.0.1` need a manual installation or migration after a coordinated backup of code, configuration, database and media; verify schema compatibility on a disposable copy first. Do not run older code against a newer database to force a version downgrade. Preserve the historical release notes as history. See the [0.5.2 release notes](../releases/0.5.2.md) and [upgrade guide](upgrading.md) for changes and required migrations.
+Version `0.6.0` follows the `stable` update-discovery convention for numeric version identifiers; the project remains in Alpha. Administration displays the full release name without a channel selector. Existing host channel preferences are preserved; module API compatibility changes in this release. Version `0.6.0` is greater than `0.3.10`, but lower than the earlier incorrectly numbered `3.0.1`. Installations reporting `3.0.1` need a manual installation or migration after a coordinated backup of code, configuration, database and media; verify schema compatibility on a disposable copy first. Do not run older code against a newer database to force a version downgrade. Preserve the historical release notes as history. See the [0.6.0 release notes](../releases/0.6.0.md) and [upgrade guide](upgrading.md) for changes and required migrations.
 
 The SDK has one number: `version` in `gravewright/modules/contracts/frontend.json`.
+The current SDK is **1.0**, represented as `1.0.0` in contracts, manifests and release
+metadata. The execution foundations in this checkout belong to that baseline;
+their consolidation does not introduce a separate SDK release. Proposed features
+remain unavailable until implemented and reflected in the public contract.
 The browser API reports it as `api.version` and package installation compares each
 manifest's `sdk.requires` with it. When an API that modules use is removed or
 stops working as documented, the major number changes (`1.x` to `2.0.0`), and
-packages that declare `<2.0.0` stop. An addition raises the minor number. `replaces` names the
+packages that declare `<2.0.0` stop. An addition to a published SDK raises the minor number. `replaces` names the
 last number of an API that was written again and restarted its numbering, as 1.0.0 did with
 1.4.0; the release then lists the break without a new major number. Regenerate the frontend registry after changing its source
 contract, then review the generated diff:
@@ -115,7 +119,7 @@ a new major SDK number. Prepare both files with:
 # Right after publishing a release, record its module API.
 uv run --locked python scripts/release_changes.py baseline 0.5.2
 # Fill `texts` from two Translator packages.
-uv run --locked python scripts/release_changes.py texts 0.5.3 translator-old.zip translator-new.zip
+uv run --locked python scripts/release_changes.py texts 0.6.0 translator-old.zip translator-new.zip
 ```
 
 ## Build a release archive

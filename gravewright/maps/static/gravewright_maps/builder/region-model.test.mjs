@@ -146,13 +146,13 @@ test('pressure plate produces first-token open and last-token close graphs with 
     assert.deepEqual(simulateGraph(region.blueprint, 'presence:enter', 'occupied', 'occupied', {}, { eventContext: { count: 2 } }).actions, []);
     assert.deepEqual(simulateGraph(region.blueprint, 'presence:exit', 'occupied', 'occupied', {}, { eventContext: { count: 1 } }).actions, []);
     assert.deepEqual(elementInstanceNode(regionInstance(region), 'region').outputs.map(port => port.id),
-        ['presence:enter', 'presence:exit', 'destroy']);
+        ['presence:enter', 'presence:exit', 'destroy', 'movement:beforeEnter']);
     assert.equal('state' in region, false);
 });
 
 test('presence events are per-token events independent of occupancy and cannot author a region state or image', () => {
     const blueprint = defaultBlueprint('region');
-    assert.deepEqual(blueprintEventsFor('region'), ['presence:enter', 'presence:exit', 'destroy']);
+    assert.deepEqual(blueprintEventsFor('region'), ['presence:enter', 'presence:exit', 'destroy', 'movement:beforeEnter']);
     for (const event of blueprintEventsFor('region')) {
         blueprint.graphs[event] = eventGraph(event);
         assert.deepEqual(simulateGraph(blueprint, event, 'occupied', 'occupied').trace, ['event']);

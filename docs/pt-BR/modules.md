@@ -11,6 +11,7 @@ pacote com código Python ou Django é recusado.
 | Módulo | `entry`, o JavaScript que recebe a API |
 | [Sistema](#sistemas) | `system`, com os tipos de ficha e as regras declaradas, e normalmente `entry` |
 | [Compêndios](#compêndios) | `content`, com atores, itens, magias ou diários prontos |
+| [Arquivos privados](#arquivos-privados) | `privateFiles`, que só quem participa de uma mesa com o módulo ligado recebe |
 | [Imagens do Map Builder](#imagens-para-o-map-builder) | `mapBuilder`, com texturas e objetos |
 | [Idiomas](#idiomas) | `locales`, com a interface traduzida |
 
@@ -95,6 +96,12 @@ A API de módulos tem um número só, o `version` de
 O código de um pacote publicado para o VTT 0.5.2 ou anterior precisa ser reescrito;
 [Atualizar um pacote antigo](module-upgrade.md) traz o que muda. Os dados, compêndios, imagens e traduções dele continuam
 valendo.
+
+A SDK **1.0** é serializada como `1.0.0`. Sua implementação atual inclui eventos
+persistentes, workflows e operações atômicas; veja a [API de módulos](module-api.md#execução-persistente).
+Uma faixa como `>=1.0.0 <1.1.0` aceita esta versão da SDK. Os autores ainda precisam
+testar os métodos e limites usados pelos pacotes. O host não reescreve manifestos
+instalados, e uma indicação de versão não disponibiliza capacidades propostas.
 
 ## Confiança e limites da instalação
 
@@ -517,6 +524,25 @@ nunca ficam no cache do conteúdo. Importações legadas de atores sem tipo usam
 o padrão declarado pelo sistema, como a criação de atores, sem um tipo fixo
 definido pela base.
 
+## Arquivos privados
+
+Os arquivos de um pacote têm um endereço que qualquer conta da instalação consegue abrir. Até 256
+deles, de qualquer tipo aceito, podem ser listados em `privateFiles`:
+
+```json
+"content": {"compendiums": ["compendiums/lore.json"]},
+"privateFiles": [
+  {"path": "art/castle.webp"},
+  {"path": "books/bestiary.pdf", "pack": {"compendium": "compendiums/lore.json", "id": "creatures"}}
+]
+```
+
+Só quem participa de uma mesa com o módulo ligado recebe um arquivo desses, por
+[`api.assets.private`](module-api.md#arquivos-privados). Com `pack`, que indica um dos compêndios
+declarados e um dos pacotes dele, o arquivo segue esse pacote, incluindo a permissão dada pelo
+mestre e a edição da mesa. A entrada, o manifesto e os compêndios não podem ser listados. A
+instalação falha quando um arquivo listado falta.
+
 ## Imagens para o Map Builder
 
 Módulos de imagens são pacotes comuns com manifesto, catálogos JSON e imagens
@@ -735,6 +761,7 @@ tabelas que ele criou no banco e os arquivos em `extensions/django` não são ap
 | [`frontend.py`](../../gravewright/modules/frontend.py) | Chamadas de dados de um módulo, conferidas e encaminhadas ao domínio |
 | [`live.py`](../../gravewright/modules/live.py), [`cards.py`](../../gravewright/modules/cards.py) | Dados ao vivo e o público deles; cartões do chat |
 | [`database.py`](../../gravewright/modules/database.py) | Coleções declaradas: formato, leitores, consultas e limites |
+| [`private_files.py`](../../gravewright/modules/private_files.py) | Arquivos privados de um pacote e quem lê cada um |
 | [`module-runtime.js`](../../gravewright/modules/static/gravewright_modules/module-runtime.js) | Importação, `setup(api)`, situação e fim de cada módulo |
 | [`module-api.js`](../../gravewright/modules/static/gravewright_modules/module-api.js) | A `api` que um módulo recebe |
 | [`areas.js`](../../gravewright/modules/static/gravewright_modules/areas.js) | Botões, menus, seções, abas e substituições em cada parte da mesa |

@@ -5,9 +5,12 @@
 Esta página serve só para quem publicou um pacote para o VTT 0.5.2 ou anterior. O código dele não roda mais e precisa ser
 reescrito com a [API de módulos](module-api.md). O manifesto, as traduções, os compêndios e as imagens continuam valendo.
 
-Se a faixa do pacote aceita 1.0.0, ele ainda instala, e **Configurações → Extensões** diz *Written for the previous module
-API.* Na versão nova, declare `"requires": ">=1.0.0 <1.1.0"`. O VTT 0.4.6 ao 0.5.2 recusa essa faixa; o 0.4.5 e os
-anteriores a aceitariam sem conseguir rodar o código.
+A SDK atual é **1.0**, serializada como `1.0.0`. Uma entrada antiga que passa pela faixa declarada da SDK ainda
+é identificada como *Written for the previous module API* em **Configurações → Extensões**.
+Após portar e testar com esta SDK, use uma faixa testada como
+`"requires": ">=1.0.0 <1.1.0"`, com `"tested": "1.0.0"`. Essa faixa aceita a SDK
+atual; ela não torna entradas antigas compatíveis. O host não altera manifestos
+de pacotes automaticamente.
 
 | Antes | Agora |
 | --- | --- |
@@ -22,7 +25,8 @@ anteriores a aceitariam sem conseguir rodar o código.
 | `register('token.conditions', ...)` | `api.tokens.addSection` |
 | `register('dice.result', ...)` | `api.dice.replace`, `api.dice.addSection` |
 | `register('chat.log' ou 'combat.tracker', ...)` | `api.chat`, `api.combat` |
-| `register('preferences', ...)`, `customize` | `api.settings.addSection` |
+| `register('preferences', ...)`, `customize` | `api.settings.addSection`, ou um botão na área de que ele trata |
+| Um leitor de PDF próprio do pacote | `api.pdf`, com `privateFiles` para os arquivos que nem todos podem ler |
 | `api.events.on('actors.changed', fn)` | `api.actors.onChange(fn)` |
 | `api.maps.travel`, `updateTravel` | `api.travel.read`, `update` |
 | `api.maps.layers`, `updateObjects` | `api.objects.list`, `update` |

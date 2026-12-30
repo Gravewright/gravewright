@@ -126,3 +126,98 @@ class ModuleRecord(models.Model):
     version = models.PositiveIntegerField(default=1)
     created_at = models.BigIntegerField()
     updated_at = models.BigIntegerField()
+
+
+class Operation(models.Model):
+    """A bounded native batch, its retry identity and guarded inverse commands."""
+    campaign = models.ForeignKey("gravewright_campaigns.Campaign", on_delete=models.CASCADE)
+    module_id = models.CharField(max_length=120)
+    request_id = models.UUIDField()
+    user_id = models.UUIDField()
+    payload = models.JSONField()
+    result = models.JSONField()
+    inverse = models.JSONField(default=list)
+    guards = models.JSONField(default=list)
+    stored_bytes = models.PositiveIntegerField(default=0)
+    reverted_by = models.UUIDField(null=True)
+    invalidated = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(
+            fields=["campaign", "module_id", "request_id"], name="module_operation_request")]
+
+
+class Workflow(models.Model):
+    """Durable browser work. A lease authorizes coordination, never domain writes."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    campaign = models.ForeignKey("gravewright_campaigns.Campaign", on_delete=models.CASCADE)
+    module_id = models.CharField(max_length=120)
+    caller_module = models.CharField(max_length=120)
+    request_id = models.UUIDField()
+    name = models.CharField(max_length=80)
+    declaration = models.JSONField()
+    owner_id = models.UUIDField()
+    input = models.JSONField()
+    state = models.CharField(max_length=16, default="pending")
+    approved = models.BooleanField(default=False)
+    version = models.PositiveIntegerField(default=1)
+    checkpoint = models.JSONField(default=dict)
+    controls = models.JSONField(default=dict)
+    result = models.JSONField(null=True)
+    stored_bytes = models.PositiveIntegerField(default=0)
+    coordinator_id = models.UUIDField(null=True)
+    lease = models.UUIDField(null=True)
+    generation = models.PositiveIntegerField(default=0)
+    lease_until = models.DateTimeField(null=True)
+    deadline = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(
+            fields=["campaign", "caller_module", "request_id"], name="module_workflow_request")]
+        indexes = [models.Index(fields=["campaign", "module_id", "state"], name="module_workflow_pending")]
+
+
+class WorkflowStep(models.Model):
+    """One immutable step identity, including private choices and native receipts."""
+    workflow = models.ForeignKey(Workflow, on_delete=models.CASCADE, related_name="steps")
+    name = models.CharField(max_length=80)
+    kind = models.CharField(max_length=16)
+    payload = models.JSONField()
+    result = models.JSONField(null=True)
+    recipient_id = models.UUIDField(null=True)
+    version = models.PositiveIntegerField(default=1)
+    completed = models.BooleanField(default=False)
+    deadline = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["workflow", "name"], name="module_workflow_step")]
+
+
+class CommittedEvent(models.Model):
+    """An internal ordered journal; its sequence is never exposed to a package."""
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    campaign = models.ForeignKey("gravewright_campaigns.Campaign", on_delete=models.CASCADE)
+    type = models.CharField(max_length=80)
+    operation_id = models.UUIDField()
+    resource = models.JSONField()
+    data = models.JSONField()
+    audience = models.JSONField(default=list)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["campaign", "id"], name="module_event_order")]
+
+
+class EventCursor(models.Model):
+    """Opaque, audience-bound continuation. No signed plaintext sequence leaks."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    campaign = models.ForeignKey("gravewright_campaigns.Campaign", on_delete=models.CASCADE)
+    module_id = models.CharField(max_length=120)
+    user_id = models.UUIDField()
+    query = models.JSONField()
+    role = models.CharField(max_length=16)
+    position = models.PositiveBigIntegerField(default=0)
+    expires_at = models.DateTimeField()

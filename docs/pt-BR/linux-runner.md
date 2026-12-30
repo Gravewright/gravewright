@@ -13,8 +13,8 @@ encerrar, verificar e reparar o Gravewright. Não é necessário abrir um termin
   Uma instalação preparada reutiliza downloads verificados; dependências novas
   ainda precisam de conexão.
 
-Baixe o pacote **Linux x86_64** (`Gravewright-0.5.2-linux-x86_64.zip`) e seu checksum SHA-256 na
-[release 0.5.2](https://github.com/Gravewright/gravewright/releases/tag/v0.5.2).
+Baixe o pacote **Linux x86_64** (`Gravewright-0.6.0-linux-x86_64.zip`) e seu checksum SHA-256 na
+[release 0.6.0](https://github.com/Gravewright/gravewright/releases/tag/v0.6.0).
 Extraia a pasta completa com o gerenciador de arquivos. Mantenha o aplicativo
 junto de `manage.py`, `pyproject.toml` e dos demais arquivos incluídos.
 Python e Node são preparados automaticamente dentro da instalação.

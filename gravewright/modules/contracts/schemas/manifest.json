@@ -135,13 +135,22 @@
       "type": "object",
       "description": "Read-only declarative compendiums. A system package supplies documents of its own types; a module without system supplies them for requiresSystem, or only journal packs when it declares no requirement.",
       "properties": {
-        "variant": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$" },
+        "variant": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+        },
         "compendiums": {
           "type": "array",
           "minItems": 1,
           "maxItems": 16,
           "uniqueItems": true,
-          "items": { "type": "string", "minLength": 1, "maxLength": 240 }
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          }
         },
         "requiresSystem": {
           "type": "object",
@@ -159,12 +168,57 @@
               "maxLength": 120
             }
           },
-          "required": ["id"],
+          "required": [
+            "id"
+          ],
           "additionalProperties": false
         }
       },
-      "required": ["compendiums"],
+      "required": [
+        "compendiums"
+      ],
       "additionalProperties": false
+    },
+    "privateFiles": {
+      "type": "array",
+      "description": "Files of the package that only members of a table with the module on may read, through api.assets.private.",
+      "minItems": 1,
+      "maxItems": 256,
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "pack": {
+            "type": "object",
+            "description": "The compendium pack whose readers may read this file.",
+            "properties": {
+              "compendium": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 240
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              }
+            },
+            "required": [
+              "compendium",
+              "id"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      }
     },
     "database": {
       "type": "object",
@@ -298,10 +352,16 @@
           "minItems": 1,
           "maxItems": 16,
           "uniqueItems": true,
-          "items": { "type": "string", "minLength": 1, "maxLength": 240 }
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          }
         }
       },
-      "required": ["packs"],
+      "required": [
+        "packs"
+      ],
       "additionalProperties": false
     },
     "system": {
@@ -310,7 +370,7 @@
       "properties": {
         "variants": {
           "type": "object",
-          "description": "Table-wide document and catalog selection, stored in this system’s shared table storage. Untagged documents remain neutral.",
+          "description": "Table-wide document and catalog selection, stored in this system\u2019s shared table storage. Untagged documents remain neutral.",
           "properties": {
             "storageKey": {
               "type": "string",
@@ -374,24 +434,74 @@
           "type": "object",
           "description": "Declarative initiative. @paths read finite numeric values from the actor or independent token sheet.",
           "properties": {
-            "formula": { "type": "string", "minLength": 1, "maxLength": 120 },
-            "manualInput": { "enum": ["number", "text"] },
-            "showRoll": { "type": "boolean", "description": "Whether the native tracker shows initiative roll controls. Defaults to true." },
-            "requiresProvider": { "type": "boolean", "description": "Refuse combat actions unless the host registers rules for this system. Only systems that come with the host have them." }
+            "formula": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "manualInput": {
+              "enum": [
+                "number",
+                "text"
+              ]
+            },
+            "showRoll": {
+              "type": "boolean",
+              "description": "Whether the native tracker shows initiative roll controls. Defaults to true."
+            },
+            "requiresProvider": {
+              "type": "boolean",
+              "description": "Refuse combat actions unless the host registers rules for this system. Only systems that come with the host have them."
+            }
           },
-          "required": ["formula"],
+          "required": [
+            "formula"
+          ],
           "additionalProperties": false
         },
         "travel": {
           "type": "object",
           "description": "What travel over a map starts from. Costs are movement for each cell, by kind of terrain: open ground takes 1 and 0 cannot be crossed.",
           "properties": {
-            "pace": { "type": "number", "minimum": 0.1, "maximum": 1000, "description": "Movement in one travel turn." },
-            "turns": { "type": "integer", "minimum": 1, "maximum": 24, "description": "Travel turns in a day." },
+            "pace": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 1000,
+              "description": "Movement in one travel turn."
+            },
+            "turns": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 24,
+              "description": "Travel turns in a day."
+            },
             "costs": {
               "type": "object",
-              "propertyNames": { "enum": ["water", "beach", "plains", "woods", "desert", "swamp", "hills", "mountains", "snow"] },
-              "additionalProperties": { "anyOf": [{ "const": 0 }, { "type": "number", "minimum": 0.1, "maximum": 100 }] }
+              "propertyNames": {
+                "enum": [
+                  "water",
+                  "beach",
+                  "plains",
+                  "woods",
+                  "desert",
+                  "swamp",
+                  "hills",
+                  "mountains",
+                  "snow"
+                ]
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "const": 0
+                  },
+                  {
+                    "type": "number",
+                    "minimum": 0.1,
+                    "maximum": 100
+                  }
+                ]
+              }
             }
           },
           "additionalProperties": false
@@ -400,41 +510,121 @@
           "type": "object",
           "description": "Where a sheet keeps money and items, so buying and selling change it. Worth is in hundredths of the main unit of currency. Paths are dotted keys.",
           "properties": {
-            "currency": { "type": "string", "minLength": 1, "maxLength": 12, "description": "Shown after the amounts of new merchants." },
-            "actorTypes": { "type": "array", "minItems": 1, "maxItems": 64, "uniqueItems": true, "items": { "type": "string", "maxLength": 80 }, "description": "Actor types that can trade; all when omitted." },
+            "currency": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 12,
+              "description": "Shown after the amounts of new merchants."
+            },
+            "actorTypes": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 64,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "maxLength": 80
+              },
+              "description": "Actor types that can trade; all when omitted."
+            },
             "coins": {
-              "type": "array", "minItems": 1, "maxItems": 16,
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
               "items": {
                 "type": "object",
                 "properties": {
-                  "path": { "type": "string", "maxLength": 240, "pattern": "^[A-Za-z0-9_-]+([.][A-Za-z0-9_-]+){0,7}$", "description": "In the sheet's data." },
-                  "value": { "type": "integer", "minimum": 1, "maximum": 1000000000 },
-                  "fraction": { "type": "boolean", "description": "Whether the field can hold a part of this coin." }
+                  "path": {
+                    "type": "string",
+                    "maxLength": 240,
+                    "pattern": "^[A-Za-z0-9_-]+([.][A-Za-z0-9_-]+){0,7}$",
+                    "description": "In the sheet's data."
+                  },
+                  "value": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000000000
+                  },
+                  "fraction": {
+                    "type": "boolean",
+                    "description": "Whether the field can hold a part of this coin."
+                  }
                 },
-                "required": ["path", "value"],
+                "required": [
+                  "path",
+                  "value"
+                ],
                 "additionalProperties": false
               }
             },
             "price": {
               "type": "object",
               "properties": {
-                "path": { "type": "string", "maxLength": 240, "pattern": "^[A-Za-z0-9_-]+([.][A-Za-z0-9_-]+){0,7}$", "description": "In the item's data: a number, or text such as 15 gp." },
-                "value": { "type": "integer", "minimum": 1, "maximum": 1000000000, "description": "Worth of one when no unit is written; 100 when omitted." },
-                "units": { "type": "object", "maxProperties": 32, "propertyNames": { "type": "string", "minLength": 1, "maxLength": 40 }, "additionalProperties": { "type": "integer", "minimum": 1, "maximum": 1000000000 } }
+                "path": {
+                  "type": "string",
+                  "maxLength": 240,
+                  "pattern": "^[A-Za-z0-9_-]+([.][A-Za-z0-9_-]+){0,7}$",
+                  "description": "In the item's data: a number, or text such as 15 gp."
+                },
+                "value": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1000000000,
+                  "description": "Worth of one when no unit is written; 100 when omitted."
+                },
+                "units": {
+                  "type": "object",
+                  "maxProperties": 32,
+                  "propertyNames": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "additionalProperties": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000000000
+                  }
+                }
               },
-              "required": ["path"],
+              "required": [
+                "path"
+              ],
               "additionalProperties": false
             },
-            "lot": { "type": "string", "maxLength": 240, "pattern": "^[A-Za-z0-9_-]+([.][A-Za-z0-9_-]+){0,7}$", "description": "In the item's data: how many pieces its price buys." },
+            "lot": {
+              "type": "string",
+              "maxLength": 240,
+              "pattern": "^[A-Za-z0-9_-]+([.][A-Za-z0-9_-]+){0,7}$",
+              "description": "In the item's data: how many pieces its price buys."
+            },
             "items": {
-              "type": "array", "minItems": 1, "maxItems": 64,
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 64,
               "items": {
                 "type": "object",
                 "properties": {
-                  "path": { "type": "string", "maxLength": 240, "pattern": "^[A-Za-z0-9_-]+([.][A-Za-z0-9_-]+){0,7}$", "description": "A list in the sheet's data." },
-                  "types": { "type": "array", "minItems": 1, "maxItems": 64, "uniqueItems": true, "items": { "type": "string", "maxLength": 80 } }
+                  "path": {
+                    "type": "string",
+                    "maxLength": 240,
+                    "pattern": "^[A-Za-z0-9_-]+([.][A-Za-z0-9_-]+){0,7}$",
+                    "description": "A list in the sheet's data."
+                  },
+                  "types": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 64,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "maxLength": 80
+                    }
+                  }
                 },
-                "required": ["path"],
+                "required": [
+                  "path"
+                ],
                 "additionalProperties": false
               }
             },
@@ -444,7 +634,11 @@
               "description": "An owned item. $id, $source, $name, $type, $data and $quantity are filled in; other values are kept."
             }
           },
-          "required": ["coins", "items", "entry"],
+          "required": [
+            "coins",
+            "items",
+            "entry"
+          ],
           "additionalProperties": false
         },
         "actorTypes": {
@@ -469,6 +663,75 @@
         "actorTypes"
       ],
       "additionalProperties": false
+    },
+    "workflows": {
+      "type": "object",
+      "maxProperties": 32,
+      "propertyNames": {
+        "pattern": "^[a-zA-Z][a-zA-Z0-9_.-]{0,79}$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "version",
+          "coordinator",
+          "input",
+          "steps"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "coordinator": {
+            "enum": [
+              "owner",
+              "gm"
+            ]
+          },
+          "timeout": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 86400
+          },
+          "input": {
+            "type": [
+              "object",
+              "boolean"
+            ]
+          },
+          "steps": {
+            "type": "object",
+            "minProperties": 1,
+            "maxProperties": 64,
+            "additionalProperties": {
+              "type": "object",
+              "required": [
+                "kind"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "checkpoint",
+                    "ask",
+                    "roll",
+                    "commit"
+                  ]
+                },
+                "schema": {
+                  "type": [
+                    "object",
+                    "boolean"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "required": [
@@ -483,29 +746,93 @@
   "additionalProperties": false,
   "allOf": [
     {
-      "if": { "required": ["mapBuilder"] },
+      "if": {
+        "required": [
+          "mapBuilder"
+        ]
+      },
       "then": {
         "not": {
           "anyOf": [
-            { "required": ["system"] },
-            { "required": ["content"] },
-            { "required": ["locales"] }
+            {
+              "required": [
+                "system"
+              ]
+            },
+            {
+              "required": [
+                "content"
+              ]
+            },
+            {
+              "required": [
+                "locales"
+              ]
+            }
           ]
         }
       }
     },
     {
-      "if": { "required": ["system"] },
-      "then": { "properties": { "content": { "not": { "required": ["requiresSystem"] } } } }
-    },
-    {
-      "if": { "required": ["locales"] },
-      "then": { "not": { "required": ["content"] } }
+      "if": {
+        "required": [
+          "system"
+        ]
+      },
+      "then": {
+        "properties": {
+          "content": {
+            "not": {
+              "required": [
+                "requiresSystem"
+              ]
+            }
+          }
+        }
+      }
     },
     {
       "if": {
-        "anyOf": [{ "required": ["content"] }, { "required": ["mapBuilder"] }],
-        "not": { "required": ["system"] }
+        "required": [
+          "locales"
+        ]
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "content"
+              ]
+            },
+            {
+              "required": [
+                "privateFiles"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "required": [
+              "content"
+            ]
+          },
+          {
+            "required": [
+              "mapBuilder"
+            ]
+          }
+        ],
+        "not": {
+          "required": [
+            "system"
+          ]
+        }
       },
       "else": {
         "required": [

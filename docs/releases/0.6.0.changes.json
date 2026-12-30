@@ -1,0 +1,120 @@
+{
+  "format": 1,
+  "version": "0.6.0",
+  "sdk": "1.0.0",
+  "changes": [
+    {
+      "id": "module-api-setup",
+      "area": "modules",
+      "severity": "breaks",
+      "text": {
+        "en": "Modules and systems now use setup(api). Packages written for the previous API stop until updated; their saved data remains. Django modules are no longer loaded.",
+        "pt-BR": "Módulos e sistemas agora usam setup(api). Pacotes da API anterior param até serem atualizados; seus dados salvos permanecem. Módulos Django deixam de ser carregados.",
+        "es": "Los módulos y sistemas ahora usan setup(api). Los paquetes de la API anterior dejan de ejecutarse hasta actualizarse; sus datos guardados permanecen. Ya no se cargan módulos Django."
+      }
+    },
+    {
+      "id": "module-pdf-private-files",
+      "area": "modules",
+      "severity": "changes",
+      "text": {
+        "en": "Modules share the journal PDF reader and can declare private files protected by table membership and compendium permissions.",
+        "pt-BR": "Módulos compartilham o leitor de PDF dos diários e podem declarar arquivos privados protegidos pela participação na mesa e pelas permissões dos compêndios.",
+        "es": "Los módulos comparten el lector de PDF de los diarios y pueden declarar archivos privados protegidos por la pertenencia a la mesa y los permisos de los compendios."
+      }
+    },
+    {
+      "id": "module-sheets-windows",
+      "area": "game",
+      "severity": "changes",
+      "text": {
+        "en": "Module sheets keep their controls, recover after failures and refresh on reconnection. Windows can wait for saving before closing.",
+        "pt-BR": "Fichas de módulos mantêm os controles, recuperam-se de falhas e atualizam após reconexão. Janelas podem esperar a gravação antes de fechar.",
+        "es": "Las fichas de los módulos conservan sus controles, se recuperan de errores y se actualizan al reconectar. Las ventanas pueden esperar a que termine el guardado antes de cerrarse."
+      }
+    }
+  ],
+  "api": {
+    "removed": [
+      "actor.directory",
+      "actor.sheet",
+      "chat.log",
+      "combat.tracker",
+      "dice.result",
+      "item.directory",
+      "item.sheet",
+      "journal.sheet",
+      "maps.activate",
+      "maps.createFolder",
+      "maps.delete",
+      "maps.deleteFolder",
+      "maps.exportUniversalVtt",
+      "maps.importUniversalVtt",
+      "maps.layers",
+      "maps.move",
+      "maps.navigate",
+      "maps.travel",
+      "maps.update",
+      "maps.updateFolder",
+      "maps.updateObjects",
+      "maps.updateTravel",
+      "maps.upload",
+      "modules.acknowledge",
+      "modules.activation",
+      "scene.controls",
+      "scene.directory",
+      "scene.overlay",
+      "scene.travel",
+      "table.interface",
+      "token.conditions",
+      "token.sheet",
+      "ui.openModal",
+      "ui.register"
+    ],
+    "changed": []
+  },
+  "texts": [
+    "A player of the live audience is not at this table.",
+    "Choose a point on the map",
+    "Choose a token",
+    "Content drawn by",
+    "Could not read the table modules.",
+    "Could not start.",
+    "Delete module data",
+    "Dice results",
+    "Django modules are not accepted.",
+    "Members, invitations, chat and user permissions are excluded. The source stays intact.",
+    "Message actions",
+    "Module",
+    "Module data",
+    "Module data deleted",
+    "Modules:",
+    "No module keeps records.",
+    "No scene is open.",
+    "Not accepted",
+    "Only the GM writes live data.",
+    "Only the GM writes records.",
+    "Packages are separate. Install the required modules before opening imported sheets.",
+    "Records",
+    "Requires module API {range}.",
+    "Somebody else changed this sheet. It was read again.",
+    "The filter is too long.",
+    "The live data changed meanwhile.",
+    "The live item no longer exists.",
+    "The module could not finish this.",
+    "The module took too long to start.",
+    "The owner of the record is not at this table.",
+    "The package has an invalid address.",
+    "The record changed meanwhile.",
+    "The record no longer exists.",
+    "The scene of the live audience does not exist.",
+    "The token of the live audience does not exist.",
+    "The {count} records of {table} are deleted.",
+    "This file is not a PDF that can be read.",
+    "This module's data is full at this table.",
+    "This module's live data is full at this table.",
+    "This sheet is read only.",
+    "Written for the previous module API.",
+    "{name} (not installed)"
+  ]
+}

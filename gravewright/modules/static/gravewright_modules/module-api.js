@@ -6,7 +6,9 @@ import { areaCommands } from './areas.js';
 import { Quota, readHandler } from './commands.js';
 import { iconElement, iconUrl, showNotice } from './elements.js';
 import { createDatabase } from './database.js';
+import { createExecution } from './execution.js';
 import { createLive } from './live.js';
+import { createPdf } from './pdf.js';
 import { createScreen } from './screen.js';
 import { createStyles } from './styles.js';
 import { checkPoint } from './map-area.js';
@@ -207,8 +209,11 @@ export function createModuleApi({ descriptor, life, bridge, areas, map, renderer
   module.api = api;
   api.screen = createScreen({ module, role: member.role, t: host.t, sources, report: own });
 
+  api.pdf = createPdf({ module, url: assets.url, download: (...given) => bridge.file(...given), screen: api.screen, report: own });
+
   api.renderer = renderer.forModule(id, life, own);
   api.database = createDatabase({ send: bridge.database(id, life), life });
+  Object.assign(api, createExecution({ send: bridge.execution(id, life), life, report: own }));
 
   Object.assign(api, {
     version: FRONTEND_CONTRACT.version, id, me: Object.freeze({ ...member }), t: translator.t, i18n: translator,

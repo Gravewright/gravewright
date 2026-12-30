@@ -7,13 +7,14 @@ import { defaultBlueprint, eventGraph, blueprintStatesFor, blueprintAllStates, b
     blueprintContract, connectNodes, validateBlueprint, simulateGraph, blueprintAppearance, upgradeBlueprint, elementInstanceNode,
     variableTypes, variableScopes, variableOperators, typedDefault, isBlueprintSignalEvent, controlNodeTypes, timerActions,
     executionOutputs, switchCaseIds, randomBranchIds, groupMemberTypes, eventContextProperties, eventContextTypes,
-    acceptsDataType, questStatuses, clockControls, clueControls, mindMapControls } from './blueprint-model.js';
+    acceptsDataType, movementGateTypes, questStatuses, clockControls, clueControls, mindMapControls } from './blueprint-model.js';
 
 // Saved node coordinates start at ORIGIN so cards can be placed around the event.
 const ORIGIN = { x: 320, y: 160 }, PLANE = 5400, MAX_POSITION = 4700, PAD = 1200;
 const MIN_ZOOM = .35, MAX_ZOOM = 1.5, ZOOM_STEP = .15, HISTORY_LIMIT = 100;
 const SVG = 'http://www.w3.org/2000/svg';
 const catalog = [
+    { type: 'stopMovement', group: 'Actions', description: 'Stop movement', aliases: 'stopMovement' },
     {type:'shaderControl',group:'Actions',description:'Change a shader parameter when this behavior runs.',missing:'Add a shader to this map first.',aliases:'shaderControl shader effect color intensity opacity speed'},
     { type: 'state', group: 'Actions', description: 'Change a door, lever or torch mechanism to one of its native states.' },
     { type: 'interact', group: 'Actions', description: 'Run the target object\'s On interaction behavior, including its connected image, light and sound actions.' },
@@ -116,6 +117,7 @@ export function openBlueprintEditor({ element, elements, door, doors = [], asset
         off: stateKind === 'torch' ? 'Normal' : 'Deactivated', on: stateKind === 'torch' ? 'Turned' : 'Activated', empty: 'Empty', occupied: 'Occupied' }[value] || value);
     const kindName = value => t(emptyObject ? 'Empty Object' : { door: 'Door', lever: 'Lever', torch: 'Torch', region: 'Region' }[value]);
     const triggerName = value => t({ 'verb-interact': 'On interaction',
+        'verb-movement:beforeEnter': 'Before area enter',
         'verb-destroy': 'On destroy', 'presence-enter': 'On area enter', 'presence-exit': 'On area exit' }[value] || value);
     const typeName = value => t({ shaderControl:'Control shader', event: 'Event', light: 'Set light', sound: 'Play sound', state: 'Change state', interact: 'Interact with object', condition: 'Check state',
         sprite: 'Change sprite', sequence: 'Sequence', property: 'Get property', compare: 'Compare state',
@@ -123,7 +125,7 @@ export function openBlueprintEditor({ element, elements, door, doors = [], asset
         all: 'All conditions', any: 'Any condition', getVariable: 'Get variable', setVariable: 'Set variable',
         compareValue: 'Compare value', emitEvent: 'Emit event', counter: 'Counter', once: 'Once', cooldown: 'Cooldown', delay: 'Delay', timer: 'Timer',
         switch: 'Switch', random: 'Random', elementGroup: 'Element group', lightReference: 'Light reference', soundReference: 'Sound reference',
-        eventContext: 'Event context', move: 'Move object', rotate: 'Rotate object', setInteraction: 'Set interaction', setRegion: 'Set region',
+        eventContext: 'Event context', stopMovement: 'Stop movement', move: 'Move object', rotate: 'Rotate object', setInteraction: 'Set interaction', setRegion: 'Set region',
         showMessage: 'Show message', showHandout: 'Open journal', requestRoll: 'Request dice roll', setQuestStatus: 'Set quest status', cameraFocus: 'Focus camera', teleport: 'Teleport token',
         setVisibility: 'Set visibility', setAppearance: 'Set appearance' }[value]);
     const timerActionName = value => t({ start: 'Start timer', stop: 'Stop timer', restart: 'Restart timer' }[value]);
@@ -156,7 +158,9 @@ export function openBlueprintEditor({ element, elements, door, doors = [], asset
     };
     const appearanceName = value => t({ inherit: 'Native appearance', hidden: 'Hidden image', asset: 'Use image' }[value]);
     const portLabel = port => /^\d+$/.test(port.label) ? port.label : t(port.label);
-    const available = type => type === 'setAppearance' ? materials.length > 0
+    const available = type => event() === 'movement:beforeEnter' ? movementGateTypes.includes(type)
+        : type === 'stopMovement' ? false
+        : type === 'setAppearance' ? materials.length > 0
         : type === 'clockControl' ? clocks.length > 0
         : type === 'clueControl' ? clues.length > 0
         : type === 'openMindMap' ? mindmaps.length > 0
@@ -177,7 +181,7 @@ export function openBlueprintEditor({ element, elements, door, doors = [], asset
     };
     function chooseEvent(key) {
         if (key !== event()) selection.clear();
-        if (blueprintVerbEventsFor(kind).includes(key) && !key.includes(':')) { trigger = `verb-${key}`; return; }
+        if (blueprintVerbEventsFor(kind).includes(key) && !key.startsWith('presence:')) { trigger = `verb-${key}`; return; }
         const [phase, value] = key.split(':');
         if (phase === 'presence') trigger = `presence-${value}`;
         else if (phase === 'signal') { trigger = 'signal'; signalName = value; }
@@ -425,6 +429,7 @@ export function openBlueprintEditor({ element, elements, door, doors = [], asset
             'data-blueprint-event-help': '' }, t('Events only start the sequence. Use logic nodes for comparisons and actions to change the element.')));
         const verbs = node('div', { class: 'smart-object__verb-events' });
         const descriptions = {
+            'movement:beforeEnter': 'Before area enter',
             interact: 'Starts when someone interacts.',
             'presence:enter': 'Starts when a token enters the area.',
             'presence:exit': 'Starts when a token leaves the area.',

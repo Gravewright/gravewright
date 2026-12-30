@@ -86,7 +86,8 @@ Module tests cover multipart card-image uploads from a module,
 its activation, native permissions and cancelled operations. The Django
 `gravewright.modules.test_card_assets` suite also verifies image validation,
 asset reuse, table isolation and failed-upload cleanup. `test_live` and `test_cards` cover who
-receives live data and cards, their limits, pictures, conflicts and expiry; `test_database` covers the
+receives live data and cards, their limits, pictures, conflicts and expiry; `test_private_files` covers the
+private files of a package and who reads each one; `test_database` covers the
 collections: format, readers, queries, pages, conflicts and limits. `gravewright.administration.test_module_archives`
 covers their export, import, copies and snapshots.
 

@@ -46,13 +46,12 @@ class HttpClient {
     const response = await exchange(backendPath(path), { method: 'GET', credentials: 'same-origin',
       cache: options.cache ?? 'no-store', signal: combined });
     if (!response.ok) throw failure(response.status, await response.text());
-    const blob = await response.blob();
+    const blob = options.onProgress ? await received(response, options.onProgress) : await response.blob();
     combined?.throwIfAborted();
     const disposition = response.headers.get('content-disposition') || '';
     let name = disposition.match(/filename="([^"\r\n]*)"/)?.[1] || 'download.bin';
     const encoded = disposition.match(/filename\*=utf-8''([^;]+)/i)?.[1];
     if (encoded) { try { name = decodeURIComponent(encoded); } catch { /* Keep the fallback filename. */ } }
-    options.onProgress?.({ loaded: blob.size, total: blob.size });
     return { blob, name, contentType: blob.type, size: blob.size };
   }
   /** Every state change carries the CSRF token; the server refuses the ones that do not. */
@@ -98,6 +97,19 @@ class HttpClient {
     if (reply.status === 204 || reply.text === "") return void 0;
     return JSON.parse(reply.text);
   }
+}
+/** The body of a response, telling how much of it arrived. */
+async function received(response, onProgress) {
+  const type = response.headers.get('content-type') || '', total = Number(response.headers.get('content-length')) || 0, parts = [];
+  let loaded = 0;
+  if (response.body) for (const reader = response.body.getReader(); ;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value); loaded += value.length;
+    if (total) onProgress({ loaded, total });
+  }
+  onProgress({ loaded, total: loaded });
+  return new Blob(parts, { type });
 }
 function failure(status, body) {
   try {

@@ -112,6 +112,24 @@ class ModuleArchiveTests(TestCase):
         self.assertEqual(list(ModuleValue.objects.filter(campaign=self.campaign).order_by("key").values_list("key", "value")),
                          [(self.value.key, self.value.value), ("mine", 1)])
 
+    def test_snapshot_invalidates_old_execution_but_keeps_its_retry_identity(self):
+        from django.utils import timezone
+        from datetime import timedelta
+        from gravewright.modules.models import Operation, Workflow, EventCursor
+        raw = export_campaign(self.campaign, snapshot=True)
+        receipt = Operation.objects.create(campaign=self.campaign, module_id="example.ledger", request_id=uuid.uuid4(),
+            user_id=self.user.pk, payload={"commands": []}, result={})
+        workflow = Workflow.objects.create(campaign=self.campaign, module_id="example.ledger", caller_module="example.ledger",
+            request_id=uuid.uuid4(), owner_id=self.user.pk, name="action", declaration={}, input={}, state="running",
+            lease=uuid.uuid4(), deadline=timezone.now() + timedelta(hours=1))
+        cursor = EventCursor.objects.create(campaign=self.campaign, module_id="example.ledger", user_id=self.user.pk,
+            query={}, role="gm", position=0, expires_at=timezone.now() + timedelta(days=1))
+        import_campaign(raw, self.user, target=self.campaign)
+        receipt.refresh_from_db(); workflow.refresh_from_db()
+        self.assertTrue(receipt.invalidated)
+        self.assertEqual((workflow.state, workflow.lease), ("failed", None))
+        self.assertFalse(EventCursor.objects.filter(pk=cursor.pk).exists())
+
     def test_a_snapshot_without_module_data_clears_it_and_an_older_one_leaves_it(self):
         empty = Campaign.objects.create(owner=self.user, name="Empty table")
         raw = export_campaign(empty, snapshot=True)

@@ -30,7 +30,7 @@ uma cópia dele sem fazer requisição nem conceder permissão.
 | Área | Métodos |
 | --- | --- |
 | `actors` | `create`, `update`, `delete`, `setPermissions`, `saveSheet`, `createFolder`, `updateFolder`, `deleteFolder`, `deleteAsset` |
-| `tokens` | `place`, `move`, `remove`, `duplicate`, `setHidden`, `setVision`, `configure`, `addCondition`, `removeCondition`, `setDeathMarker`, `clearDeathMarker`; veja [Marcadores de morte](#marcadores-de-morte) |
+| `tokens` | `place`, `move`, `transfer`, `remove`, `duplicate`, `setHidden`, `setVision`, `configure`, `addCondition`, `removeCondition`, `setDeathMarker`, `clearDeathMarker`; veja [Marcadores de morte](#marcadores-de-morte) |
 | `scenes` | `update`, `move`, `delete`, `activate`, `navigate`, `createFolder`, `updateFolder`, `deleteFolder`, `exportUniversalVtt` |
 | `objects` | `list`, `update`: paredes, luzes, imagens e o restante das camadas da cena |
 | `travel` | `read`, `update` |
@@ -45,7 +45,7 @@ uma cópia dele sem fazer requisição nem conceder permissão.
 | `audio` | `updateTrack`, `deleteTrack`, `createPlaylist`, `updatePlaylist`, `deletePlaylist`, `createSpatialSound`, `updateSpatialSound`, `deleteSpatialSound`, `play`, `pause`, `stop`, `seek`, `setVolume`, `startScore`, `pauseScore`, `resumeScore`, `stopScore`, `nextScore`, `previousScore` |
 | `compendiums` | `create`, `configure`, `read`, `delete`, `add`, `remove`, `import`, `setPermissions` |
 | `mapBuilder` | `read`, `save`, `generate`, `update`, `sync`, `adopt`, `assetPacks`, `importAssetPack` |
-| `blueprints` | `save`, `templates`, `readTemplate`, `saveTemplate`, `deleteTemplate`, `test`, `testDraft`, `control` |
+| `blueprints` | `capabilities`, `save`, `templates`, `readTemplate`, `saveTemplate`, `deleteTemplate`, `test`, `testDraft`, `control` |
 | `library` | `createFolder`, `updateFolder`, `deleteFolder`, `move`, `delete` |
 | `ownership` | `read`, `update`; `state`/`read` exigem `{kind, id}` |
 | `system` | `call(operation, data, options)`; veja [Operações do sistema](#operações-do-sistema) |
@@ -226,6 +226,50 @@ api.tokens.onChange(({ tokens }) => {
 ```
 
 [example.wound-death](../examples/example.wound-death/main.js) é um módulo completo com uma regra própria. É somente código-fonte: nada o instala nem ativa.
+
+## Paradas de movimento e transferência entre cenas
+
+A SDK 1.0 inclui `blueprints.capabilities({})`, com eventos, tipos de nós e
+limites nativos para o mestre da campanha. `movement:beforeEnter` é um evento de
+região. Seu grafo aceita `event`, `stopMovement`, `condition`, `sequence`, `property`,
+`compare`, `all`, `any`, `compareValue` e `eventContext`; não altera recursos nem espera.
+Um `stopMovement` conectado para o centro do token imediatamente antes da primeira
+borda de região retangular. A ordem segue segmentos, distância da interseção e IDs
+estáveis de região. Alturas, filtros, regiões desativadas e automação pausada são respeitados.
+
+A prévia do arraste e `tokens.move` confirmado usam a mesma parada. Somente o prefixo
+aceito passa pela colisão, gravação, presença e exploração. Uma parede antes da parada
+continua bloqueando. A confirmação interrompida inclui `stopped: true`. Tangência não
+entra na região; um token já dentro pode sair. Regiões usam pixels da cena e trajetos
+usam coordenadas nativas da grade, quadrada ou hexagonal. Esse evento é distinto dos
+eventos comuns de presença posteriores ao movimento.
+
+```javascript
+await api.tokens.transfer({
+  mapId: sourceSceneId,
+  destinationSceneId,
+  tokens: [{ id: tokenId, expectedVersion }],
+  gridX: 2, gridY: 3,
+  formation: 'preserve',
+  followUsers: [playerUserId],
+}, { requestId });
+```
+
+Somente o mestre transfere de 1 a 100 tokens controlados e desbloqueados. Todos devem
+estar na origem e nas revisões indicadas. O primeiro ancora o destino; os deslocamentos
+da formação são preservados em coordenadas da grade. UUIDs, vínculos/snapshots de ator,
+condições, propriedade e elevação permanecem. Limites, paredes e células ocupadas são
+validados para o grupo inteiro. Qualquer falha desfaz tokens e navegação. Encontro ativo
+em qualquer cena, ou token selecionado ainda no rastreador de origem, recusa a transferência
+sem apagar iniciativa. Remova esses participantes explicitamente antes.
+
+`followUsers` contém IDs de jogadores da campanha; `[]` não move observadores. Seus
+destinos autorizados são persistidos na mesma transação. Uma cena privada não recebe
+jogadores. Presença de saída/entrada executa na transação; alterações conflitantes na
+saída abortam em vez de serem sobrescritas. Repetir o mesmo `requestId` e payload retorna
+`{sourceSceneId, destinationSceneId, transferredIds, versions}` sem mover novamente;
+payload diferente conflita. O campo explícito de destino permite atravessar cenas nesta
+operação; não relaxa o escopo normal de `sceneId`/`mapId`.
 
 ## Map Builder, automações, biblioteca e permissões
 

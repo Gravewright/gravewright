@@ -252,20 +252,20 @@ def remove_actor_tokens(actors, who):
         token_events(scene, who, changes)
 
 
-def token_events(scene, who, changes):
+def token_events(scene, who, changes, *, rows=None):
     if not changes:
         return
     marker = _suppressed.set(set()) if _suppressed.get() is None else None
     try:
         from .blueprint_runtime import event_resources
         with event_resources(scene):
-            _token_events(scene, who, changes)
+            _token_events(scene, who, changes, rows=rows)
     finally:
         if marker is not None:
             _suppressed.reset(marker)
 
 
-def _token_events(scene, who, changes):
+def _token_events(scene, who, changes, *, rows=None):
     """Apply one validated command's membership, graphs and effects atomically.
 
     Regions are evaluated in creation order, then each accepted path in order.
@@ -274,7 +274,7 @@ def _token_events(scene, who, changes):
     """
     from .blueprint_runtime import automation_paused, operate
     from .blueprint_world import token_relocated
-    rows = presence_rows(scene)
+    rows = presence_rows(scene) if rows is None else rows
     if len(rows) > MAX_REGIONS:
         raise MapError("The scene has too many presence regions.")
     if not rows:

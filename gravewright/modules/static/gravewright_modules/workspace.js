@@ -66,7 +66,8 @@ function mountModules(table) {
   }
 
   const PANELS = [['#chat-panel', '', 'chat', 'chat'], ['#combat-panel', '.game-directory', 'combat', 'combat'], ['#maps-panel', '.game-directory', 'scenes', 'scenes'],
-    ['#actors-panel', '.game-directory', 'actors', 'actors'], ['#items-panel', '.game-directory', 'items', 'items'], ['[data-table-preferences]', '', 'settings', 'settings']];
+    ['#actors-panel', '.game-directory', 'actors', 'actors'], ['#items-panel', '.game-directory', 'items', 'items'], ['#compendiums-panel', '.game-directory', 'compendiums', 'compendiums'],
+    ['[data-table-preferences]', '', 'settings', 'settings']];
   const shown = element => {
     if (element.ownerDocument !== document) return element.isConnected;
     for (let node = element; node && node !== document.body; node = node.parentElement) if (node.hidden || node.style.display === 'none') return false;
@@ -90,8 +91,8 @@ function mountModules(table) {
     if (area === 'map') throw new ModuleError('invalid_data', 'api.map.open takes a scene id.');
     if (area === 'settings') { mergePatch({ _house: true, _houseSection: 'preferences' }); return; }
     if (area === 'chat') { if (!getPath('_chatOpen')) window.gravewrightRealtime.toggleChat(); return; }
-    const panel = document.querySelector({ combat: '#combat-panel', scenes: '#maps-panel', actors: '#actors-panel', items: '#items-panel', journals: '#journals-panel' }[area]);
-    if (panel && !shown(panel)) table.querySelector(`[data-dock-entry="panel:${area}"]`)?.click();
+    const panel = document.querySelector({ combat: '#combat-panel', scenes: '#maps-panel', actors: '#actors-panel', items: '#items-panel', journals: '#journals-panel', compendiums: '#compendiums-panel' }[area]);
+    if (panel && !shown(panel)) table.querySelector(`[data-dock-entry="panel:${area === 'compendiums' ? 'content' : area}"]`)?.click();
   }
 
   // Instances: what is open now, by its element.

@@ -37,6 +37,9 @@ class Campaign(models.Model):
     image_url = models.URLField(max_length=2048, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(auto_now=True)
+    # A journal is needed only while recoverable module cursors can still resume.
+    # Native moves already load Campaign, so inactive campaigns pay no extra query.
+    module_events_until = models.DateTimeField(null=True, editable=False)
 
     objects = CampaignQuerySet.as_manager()
 

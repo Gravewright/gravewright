@@ -64,6 +64,10 @@ article > .gw-area--bar, [data-roll-result] > .gw-area--bar { padding: var(--spa
 .gw-module-window > header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border); }
 .gw-module-window > header strong { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gw-module-window__body { min-height: 0; padding: var(--space-3); overflow: auto; }
+.gw-module-window__body--pdf { padding: 0; }
+.gw-module-window__body--pdf > .journal-pdf { height: calc(100dvh - 144px); }
+/* The window already shows the title. */
+.gw-module-window__body--pdf .journal-pdf__toolbar > strong { visibility: hidden; font-size: 0; }
 .gw-module-window.gw-frame--minimized > .gw-module-window__body { display: none; }
 .gw-module-form { display: grid; gap: var(--space-3); min-width: 0; }
 .gw-module-form [role=alert] { margin: var(--space-0); color: var(--danger-text); }

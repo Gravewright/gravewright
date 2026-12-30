@@ -5,11 +5,11 @@
 Um módulo é um pacote cuja entrada exporta uma função, `setup(api)`. Tudo o que ele pode fazer em
 uma mesa está nessa `api`, separado pela parte da mesa a que se refere: `api.sheet`, `api.chat`,
 `api.map` e assim por diante. Esta é a única API do Gravewright para módulos, e a versão dela é
-**1.0.0**. O código roda no navegador, em JavaScript; módulos em Python ou Django não são aceitos.
+**1.1.0**. O código roda no navegador, em JavaScript; módulos em Python ou Django não são aceitos.
 
 | Página | O que traz |
 | --- | --- |
-| Esta | Telas, botões, menus, desenho no mapa, dados ao vivo, banco de dados e limites |
+| Esta | Telas, botões, menus, desenho no mapa, dados ao vivo, banco de dados, PDF e limites |
 | [Métodos de dados](api.md) | Ler e mudar atores, tokens, cenas, diários, combate e o restante da mesa |
 | [Pacotes](modules.md) | O manifesto, sistemas, compêndios, imagens, idiomas, instalação e publicação |
 
@@ -85,9 +85,10 @@ quem está usando o módulo.
 | `api.tokens` | Tokens: menu de contexto e, para botões e seções, a janela **Condições** | `{token, tokens}` |
 | `api.scenes`, `api.actors`, `api.items` | Os painéis de cenas, atores e itens | `{}` |
 | `api.journals` | Diários abertos | `{journal}` |
+| `api.compendiums` | O painel de compêndios | `{}` |
 | `api.travel` | A janela **Viagem** | `{}` |
 | `api.settings` | As preferências da mesa | — |
-| `api.objects`, `api.cards`, `api.audio`, `api.compendiums`, `api.trade`, `api.clocks`, `api.clues`, `api.mindmaps`, `api.mapBuilder`, `api.blueprints`, `api.library`, `api.system`, `api.ownership` | Só dados | — |
+| `api.objects`, `api.cards`, `api.audio`, `api.trade`, `api.clocks`, `api.clues`, `api.mindmaps`, `api.mapBuilder`, `api.blueprints`, `api.library`, `api.system`, `api.ownership` | Só dados | — |
 
 Os comandos gerais e onde cada um existe:
 
@@ -98,11 +99,12 @@ Os comandos gerais e onde cada um existe:
 | `chat` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `dice` | | | | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `combat`, `scenes`, `actors`, `items`, `journals` | ✓ | ✓ | ✓ | ✓ | | ✓ | ✓ | ✓ |
+| `compendiums` | ✓ | ✓ | ✓ | ✓ | | ✓ | | ✓ |
 | `map` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | | ✓ |
 | `tokens` | | ✓ | | ✓ | ✓ | ✓ | | |
 | `travel` | ✓ | ✓ | | ✓ | | ✓ | | ✓ |
 | `settings` | ✓ | | ✓ | | | ✓ | | ✓ |
-| `objects`, `cards`, `audio`, `compendiums`, `trade`, `clocks`, `clues`, `mindmaps` | | ✓ | | | | | | |
+| `objects`, `cards`, `audio`, `trade`, `clocks`, `clues`, `mindmaps` | | ✓ | | | | | | |
 
 `onOpen(fn)` roda para o que já está aberto e para o que abrir depois. O `onChange(fn)` de uma área
 com dados roda uma vez com o estado atual e de novo a cada mudança; ele acompanha a cena que a
@@ -358,6 +360,7 @@ As cores e medidas da mesa são variáveis, como `--surface`, `--text`, `--text-
 | `api.screen.stage({...})` | Uma cena só sobre o mapa ou a mesa, abaixo |
 | `api.screen.aside(run)` | Tira as fichas, janelas e modais abertos de cima do mapa enquanto `run` trabalha, e responde o que ele responder |
 
+
 `render(body, window)` desenha e pode devolver uma limpeza.
 
 Enquanto `canClose()` responde `false`, a janela continua aberta ao ×, ao Escape e a `close()`. Ele
@@ -523,6 +526,129 @@ Os registros continuam quando o módulo é desligado, atualizado ou removido. O 
 com `api.storage.table`. Em uma campanha importada ou copiada, os registros têm ids novos, as referências apontam para os
 documentos novos e os registros ficam sem dono.
 
+## Execução persistente
+
+A SDK 1.0 inclui `api.events`, `api.workflows` e `api.operations`. Elas usam
+permissões nativas e estado persistido; os handlers do pacote continuam no navegador
+de um participante autorizado. Recursos e limites estão em `api.capabilities().modules`.
+
+### Eventos confirmados
+
+`api.events.read({types, sceneId?, cursor?, limit?})` retorna
+`{events, cursor, hasMore, baseline?}`. Abrir sem cursor captura a base autorizada e sua
+continuação juntas. Com filtro de cena, a base inclui tokens, portas e combate
+dos tipos selecionados; uma inscrição da campanha inteira começa com base vazia
+e acompanha eventos futuros autorizados. Os tipos são `tokens.moved`, `tokens.created`, `tokens.removed`,
+`doors.changed` e `combat.changed`. Eventos têm `id`, `type`, `schemaVersion`,
+`operationId`, `occurredAt`, `resource`, `revision` e `data`. Coordenadas de movimento
+usam a grade dos tokens; o trajeto aceito inclui início e fim. Um teleporte nativo
+informa a posição final e `teleported: true`, sem representar o salto como caminhada; apenas mestres e controladores autorizados recebem o trajeto
+armazenado. Fatos de portas e combate também filtram recursos ocultos.
+
+`subscribe(filter, async page => {})` percorre essas mesmas páginas em ordem e retorna
+`{ready, cursor, remove()}`. O consumidor deve terminar antes que seu cursor avance;
+deduplique IDs ao repetir a leitura. A consulta periódica recupera fatos persistidos
+após reconexão, inclusive várias transições entre leituras. Esses eventos não cancelam
+um commit.
+
+O diário começa quando uma base é aberta. A retenção tem limites de sete dias e
+10.000 eventos por campanha; cada membro/módulo mantém até 128 continuações opacas.
+Cursor expirado, removido por limite ou de outro escopo retorna `stale_context`;
+abra uma nova base explicitamente. Inscrições não pulam histórico perdido em silêncio.
+Permissões são verificadas a cada leitura. Um evento invisível não muda o cursor
+retornado nem `hasMore` para aquele leitor.
+
+### Operações atômicas
+
+`api.operations.commit({commands}, {requestId?, signal?})` é exclusivo do mestre nesta
+entrega. Cada comando tem `key` única, `operation` e `payload` nativo. A lista permitida
+é `actors.saveSheet`, `tokens.configure`, `tokens.addCondition`, `tokens.removeCondition`,
+`database.insert` e `database.update`. Payloads do banco incluem `collection`.
+Comandos de token recebem um único `tokenIds` e `expectedVersion`; configuração aceita
+apenas `rotation` e `appearance`. Fichas e registros conservam suas revisões nativas.
+
+Até 32 comandos e 1 MiB são confirmados juntos, incluindo recibos nativos. Qualquer
+falha desfaz o lote. O resultado contém `id`, `results` por chave, `reversible` e
+`revertedBy`. `get(requestId)` resolve uma resposta perdida. Repetir o mesmo pedido
+com conteúdo diferente falha com `conflict`; os namespaces dos módulos são separados.
+
+`revert(id, {requestId?, signal?})` cria uma nova operação apenas se todos os recursos
+conservarem as revisões registradas. Gravação de ficha, configuração de token suportada
+e atualização de registro têm inversos; inserções e condições tornam o lote não reversível
+nesta entrega. Reversões não sobrescrevem mudanças posteriores silenciosamente.
+Rolagens, uploads e ações de rede não são comandos de lote.
+
+Recibos têm limites de 10.000 registros e 64 MiB por módulo/campanha. Atingir uma cota
+retorna `limit` e desfaz a nova operação; não descarta o histórico existente.
+
+### Workflows
+
+Declare `workflows` no manifesto do pacote. Cada tipo nomeado declara `version`,
+`coordinator` (`owner` ou `gm`), schema JSON de `input`, `steps` e `timeout` opcional
+(segundos, padrão 3600, máximo 86400). São permitidos até 32 tipos com 64 etapas nomeadas
+cada. A etapa declara `kind` (`checkpoint`, `ask`, `roll`, `commit`) e `schema` opcional
+para resposta/dados. Schemas aceitam restrições limitadas de objetos, arrays e escalares,
+sem referências ou expressões regulares. Entradas, respostas e checkpoints têm até 64 KiB.
+
+| Método | Resultado ou efeito |
+| --- | --- |
+| `start({provider, name, input}, options)` | Persiste um pedido, com identidade de repetição do chamador |
+| `get(id)`, `list({name?})` | Estado autorizado ou até 100 execuções pendentes |
+| `subscribe(id, handler)` | Atualizações de estado; retorna `ready` e `remove()` |
+| `accept(id, {expectedVersion}, options)` | Mestre aprova pedido de jogador que exige sua coordenação |
+| `respond(id, {stepId, expectedVersion, value}, options)` | Participante designado responde a uma etapa declarada |
+| `cancel(id, {expectedVersion}, options)` | Dono ou mestre cancela o trabalho pendente |
+| `register(name, async context => result)` | Registra o executor desta página; retorna `remove()` |
+
+Um pedido de jogador que exige mestre aguarda `accept`. Registrar um executor não o
+aprova. Apenas uma página detém a concessão renovável de 30 segundos. Uma nova geração
+impede escritas da página anterior, inclusive de outro mestre. Desligar o módulo aborta
+seu trabalho no navegador; checkpoints permanecem, e outro executor autorizado pode retomar.
+
+O contexto expõe `id`, `input`, `checkpointValue`, `steps`, `signal`,
+`checkpoint(stepId, data)`, `ask(stepId, {recipient, prompt, timeout?})`,
+`roll(stepId, expression, payload?)` e `commit(stepId, batch)`. O handler reentra a partir
+do estado salvo; repetir uma etapa concluída com os mesmos dados recupera seu resultado.
+A rolagem nativa e o recibo da etapa são confirmados juntos, por isso trocar o coordenador
+não rola novamente. Perguntas e respostas chegam ao participante e aos coordenadores;
+checkpoints e resultados privados não são publicados automaticamente aos demais jogadores.
+Expiração é falha, nunca aprovação. Uma declaração incompatível não retoma execução antiga.
+
+Operações de controle conservam até 256 identidades de repetição por execução. Reutilize
+o mesmo ID e payload após perder a confirmação de aprovação, resposta, cancelamento
+ou conclusão. Um cursor de evento expirado encerra a inscrição e exige nova base explícita.
+
+Cada execução armazena até 1 MiB; o limite por módulo/campanha é de 10.000 execuções
+e 64 MiB. O estado existente é preservado quando uma escrita excede o limite. Backups
+completos do banco conservam execuções e recibos; copiar uma campanha não repete trabalho pendente.
+Restaurar um snapshot de conteúdo invalida recibos e cursores antigos e encerra como
+falha os workflows pendentes. IDs de recibo continuam reservados: a repetição falha
+com `stale_context` em vez de reaplicar a operação aos documentos restaurados.
+
+## PDF
+
+`api.pdf` abre PDFs com o leitor que a mesa usa nos diários: páginas, zoom e pesquisa.
+
+```javascript
+const pages = api.pdf.open({ title: api.t('Atlas'), source: 'atlas.pdf', page: 12 });
+
+const atlas = await api.pdf.read('atlas.pdf');
+root.append(await atlas.draw(1, { width: 600 }));
+atlas.close();
+```
+
+| Comando | O que faz |
+| --- | --- |
+| `open({title, source, page, width, download, onPage, onClose})` | Uma janela com o leitor. Responde o mesmo que `api.screen.window`, e `{page, pages, ready, goTo(page)}` |
+| `show(root, source)` ou `show(root, {source, title, page, download, onPage})` | O leitor dentro de um elemento do módulo, que define a altura. Responde `{page, pages, ready, goTo(page), remove()}` |
+| `read(source)` | O documento, para um módulo que desenha o próprio leitor: `pages`, `text(page)`, `draw(page, {width})`, que responde um canvas, e `close()` |
+
+`source` é um caminho no pacote, um endereço deste site, como o PDF de um diário ou um
+[arquivo privado](#arquivos-privados), ou os bytes em `Blob` ou `ArrayBuffer`. `ready` termina
+quando a primeira página está na tela e falha com `not_found`, `permission_denied` ou
+`invalid_data`; o próprio leitor mostra o erro. `download: true` acrescenta um botão que salva o
+arquivo.
+
 ## O restante
 
 | | |
@@ -530,11 +656,27 @@ documentos novos e os registros ficam sem dono.
 | `api.id`, `api.version`, `api.me` | O módulo, a versão da API e `{id, role}` com `gm`, `player` ou `streamer` |
 | `api.t(text, params)`, `api.i18n` | As [traduções](#traduções) do módulo |
 | `api.assets.url`, `text`, `json`, `bytes` | Arquivos do pacote, por caminho relativo |
+| `api.assets.private` | Os [arquivos privados](#arquivos-privados) do pacote |
 | `api.styles.load(path)` | Um arquivo CSS do pacote, para o [`.style()`](#estilos) |
 | `api.table` | `present`, `presentation`, `search`, `lobby`, `updateLobby` |
 | `api.capabilities()` | Uma cópia do contrato. Não concede nada |
 | `api.onReady(fn)` | Roda uma vez, com a mesa aberta e a janela de entrada já fechada; na hora, se já estiver |
 | `api.onStop(fn)`, `api.signal` | O fim do módulo |
+
+### Arquivos privados
+
+Os arquivos listados em `privateFiles` no [manifesto](modules.md#arquivos-privados) só chegam a quem
+pode lê-los nesta mesa. `api.assets.private` tem os mesmos `url`, `text`, `json` e `bytes`, e
+`list()`, que responde os caminhos que a pessoa pode ler agora. O endereço vale onde a página aceita
+um:
+
+```javascript
+const mine = await api.assets.private.list();
+if (mine.includes('art/castle.webp')) image.src = api.assets.private.url('art/castle.webp');
+```
+
+Um arquivo que a pessoa não pode ler falha com `not_found`. Quando ele segue um compêndio,
+`api.compendiums.onChange` avisa a hora de consultar `list()` de novo.
 
 ### Traduções
 
@@ -571,5 +713,7 @@ espaço de trabalho; 50 campos por formulário.
 | Coleções | 16, com 4 índices cada |
 | Registros | 10.000 por coleção, 32 KB cada, 16 MB ao todo |
 | Escritas | 10 por segundo |
+
+Um módulo mantém até 8 PDFs abertos.
 
 Acima disso, o comando falha com `limit` ou `invalid_data`.

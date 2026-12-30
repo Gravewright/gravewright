@@ -430,6 +430,8 @@ class ModulePackages:
                 validate_manifest(manifest)
                 from .database import validate_manifest as validate_database
                 validate_database(manifest)
+                from .workflows import validate_manifest as validate_workflows
+                validate_workflows(manifest)
             except (ValueError, KeyError, TypeError):
                 raise ModuleFailure("invalid_data") from None
             locale_catalogs = {}
@@ -482,6 +484,14 @@ class ModulePackages:
                         validate_collection(value, provider, actor_types, item_types)
                     except ValueError as error:
                         raise ModuleFailure('invalid_data', f'{relative}: {error}') from None
+            if "privateFiles" in manifest:
+                from .private_files import validate_manifest as validate_private_files
+                try:
+                    validate_private_files(manifest, package.read)
+                except KeyError:
+                    raise ModuleFailure("invalid_data", "A private file is missing") from None
+                except ValueError as error:
+                    raise ModuleFailure("invalid_data", str(error)) from None
             if "mapBuilder" in manifest:
                 from gravewright.maps.builder_asset_packs import validate_archive
                 validate_archive(package, manifest)

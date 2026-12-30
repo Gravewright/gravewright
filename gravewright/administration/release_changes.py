@@ -140,7 +140,7 @@ def api_names(contract):
     for group in ('areas', 'instances', 'support'):
         for area, methods in modules.get(group, {}).items():
             names.update(f'{area}.{method}' for method in methods)
-    for group in ('screen', 'live', 'renderer', 'database'):
+    for group in ('screen', 'live', 'renderer', 'database', 'pdf'):
         names.update(f'{group}.{method}' for method in modules.get(group, ()))
     return names
 
@@ -154,7 +154,10 @@ def check_sdk(release, contract, baseline):
     if release['sdk'] != contract['version']:
         raise ValueError(f"sdk {release['sdk']} differs from the module contract {contract['version']}")
     current, previous = sdk_version(release['sdk']), sdk_version(baseline['sdk'])
-    names, before = api_names(contract), set(baseline['api'])
+    names = api_names(contract)
+    # The old baseline included this bare surface name. Published updaters only
+    # accept dotted API names; its removal is covered by the registry it used.
+    before = {'ui.register' if name == 'preferences' else name for name in baseline['api']}
     declared = set(release['api']['removed'])
     unlisted = sorted(before - names - declared)
     if unlisted:

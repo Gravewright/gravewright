@@ -179,3 +179,13 @@ test('a streamer only sees what is for everyone', () => {
   assert.equal(reaches('everyone', 'streamer'), false);
   assert.equal(reaches('player', 'gm'), false);
 });
+
+test('a roll already in the chat is not new to a module that starts later', async () => {
+  const areas = new Areas(), heard = [], message = id => instance('message', { rolled: true, describe: () => ({ id }) });
+  areas.start();
+  areas.attach(message('before'));
+  areas.add(module('late'), 'message', 'roll', { run: ({ id }) => { heard.push(id); } });
+  areas.attach(message('after'));
+  await settled();
+  assert.deepEqual(heard, ['after']);
+});

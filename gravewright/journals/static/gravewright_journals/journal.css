@@ -108,7 +108,10 @@ select.journal-input { padding-inline-end: var(--space-7); }
 .journal-pdf__toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); padding: var(--space-2); border-bottom: var(--size-1) solid var(--border); }
 .journal-pdf__toolbar strong { flex: 1; }
 .journal-pdf__toolbar form { display: flex; width: var(--size-233); }
-.journal-pdf__canvas { flex: 1; min-height: 0; overflow: auto; }
+.journal-pdf__page { width: 64px; }
+.journal-pdf [data-pdf-download] { color: inherit; text-decoration: none; }
+.journal-pdf [data-pdf-download][hidden] { display: none; }
+.journal-pdf__canvas { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; }
 .journal-pdf__canvas canvas { display: block; margin-inline: auto; }
 
 .journal-window--minimized.gw-movable-resizable { top: var(--size-89); bottom: auto !important; height: auto !important; min-height: 0 !important; resize: none; }

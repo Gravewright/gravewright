@@ -17,7 +17,7 @@ export function blueprintVerbEventsFor(kind = 'door') {
     blueprintStatesFor(kind);
     if (kind === 'door') return ['interact', 'destroy'];
     const presence = ['presence:enter', 'presence:exit', 'destroy'];
-    return kind === 'region' ? presence : ['interact', ...presence];
+    return kind === 'region' ? [...presence, 'movement:beforeEnter'] : ['interact', ...presence];
 }
 export function blueprintEventsFor(kind = 'door', blueprint = null) {
     return [...blueprintVerbEventsFor(kind),
@@ -31,6 +31,7 @@ export function blueprintEventMetadata(event, kind = 'door') {
         destroy: { label: 'On destroy', code: 'onDestroy' },
         'presence:enter': { label: 'On area enter', code: 'onAreaEnter' },
         'presence:exit': { label: 'On area exit', code: 'onAreaExited' },
+        'movement:beforeEnter': { label: 'Before area enter', code: 'beforeAreaEnter' },
     };
     if (Object.hasOwn(definitions, event)) return { event, ...definitions[event] };
     if (isBlueprintSignalEvent(event)) return { event, label: 'On signal', code: 'onSignal', name: event.slice(7) };
@@ -168,7 +169,8 @@ const verbOutputs = blueprintVerbEventsFor().map(eventOutput);
 const objectOutputs = blueprintVerbEventsFor('lever').map(eventOutput);
 const regionOutputs = blueprintVerbEventsFor('region').map(eventOutput);
 // Node types added with version 2; version 1 documents keep their original vocabulary.
-const versionTwoTypes = ['shaderControl','sequence', 'sprite', 'property', 'compare', 'all', 'any', 'reference', 'reveal', 'barrier', 'soundControl', 'flame',
+export const movementGateTypes = Object.freeze(['event', 'stopMovement', 'condition', 'sequence', 'property', 'compare', 'all', 'any', 'compareValue', 'eventContext']);
+const versionTwoTypes = ['stopMovement', 'shaderControl','sequence', 'sprite', 'property', 'compare', 'all', 'any', 'reference', 'reveal', 'barrier', 'soundControl', 'flame',
     'getVariable', 'setVariable', 'compareValue', 'emitEvent', ...controlNodeTypes, 'delay', 'timer', 'switch', 'random',
     'elementGroup', 'lightReference', 'soundReference', 'eventContext', 'move', 'rotate', 'setInteraction', 'setRegion',
     'showMessage', 'showHandout', 'requestRoll', 'setQuestStatus', 'cameraFocus', 'teleport', 'setVisibility', 'setAppearance', 'interact', 'clockControl', 'clueControl', 'openMindMap', 'mindMapNode'];
@@ -251,6 +253,7 @@ export const blueprintContract = freeze({
         openMindMap: { category: 'action', label: 'Open mind map', inputs: [executionInput], outputs: [executionNext] },
         mindMapNode: { category: 'action', label: 'Control mind-map topic', inputs: [executionInput], outputs: [executionNext] },
         cameraFocus: { category: 'action', label: 'Focus camera', inputs: [executionInput], outputs: [executionNext] },
+        stopMovement: { category: 'action', label: 'Stop movement', inputs: [executionInput], outputs: [executionNext] },
         teleport: { category: 'action', label: 'Teleport token', inputs: [executionInput], outputs: [executionNext] },
         setVisibility: { category: 'action', label: 'Set visibility', inputs: [executionInput, elementTargets], outputs: [executionNext] },
         setAppearance: { category: 'action', label: 'Set appearance', inputs: [executionInput, elementTargets], outputs: [executionNext] },
@@ -299,7 +302,7 @@ export function upgradeBlueprint(blueprint) {
     return result;
 }
 export function eventGraph(event) {
-    if (!['interact', 'destroy', 'presence:enter', 'presence:exit'].includes(event) && !isBlueprintSignalEvent(event)) throw new Error('Invalid blueprint event.');
+    if (!['interact', 'destroy', 'presence:enter', 'presence:exit', 'movement:beforeEnter'].includes(event) && !isBlueprintSignalEvent(event)) throw new Error('Invalid blueprint event.');
     return { nodes: [{ id: 'event', type: 'event', event, x: 40, y: 60 }], edges: [] };
 }
 /** Execution ports include the stable case/branch identifiers of configured choices. */
@@ -368,7 +371,7 @@ const nodeFields = {
     move: ['dx', 'dy'], rotate: ['degrees'], setInteraction: ['enabled'], setRegion: ['enabled'],
     showMessage: ['text', 'audience'], showHandout: ['journalId', 'audience'], cameraFocus: ['focusX', 'focusY', 'audience'],
     requestRoll: ['expression', 'label', 'visibility', 'audience'], setQuestStatus: ['journalId', 'status'],
-    teleport: ['destinationId'], setVisibility: ['visible'], setAppearance: ['assetId'],
+    stopMovement: [], teleport: ['destinationId'], setVisibility: ['visible'], setAppearance: ['assetId'],
 };
 function exactFields(value, fields) {
     return value && typeof value === 'object' && !Array.isArray(value)
@@ -393,6 +396,7 @@ function validateGraph(graph, event, version) {
         if (!node || !Object.hasOwn(nodeFields, node.type) || version === 1 && versionTwoTypes.includes(node.type) || !exactFields(node, fieldsOf(node))
             || typeof node.id !== 'string' || !nodeIdPattern.test(node.id) || seen.has(node.id)
             || !Number.isFinite(node.x) || !Number.isFinite(node.y) || Math.min(node.x, node.y) < 0 || Math.max(node.x, node.y) > 5000) throw new Error('Invalid blueprint node.');
+        if (event === 'movement:beforeEnter' ? !movementGateTypes.includes(node.type) : node.type === 'stopMovement') throw new Error('Invalid blueprint node.');
         seen.add(node.id);
         if(node.type==='shaderControl'){
             if(!validUuid(node.targetId))throw Error('Choose a shader from this map.');
@@ -603,7 +607,7 @@ export function simulateGraph(blueprint, event, currentState, previousState = cu
             return;
         }
         if (['light', 'shaderControl', 'sound', 'state', 'interact', 'sprite', 'reveal', 'barrier', 'soundControl', 'flame', 'setVariable', 'emitEvent', 'timer',
-            'move', 'rotate', 'setInteraction', 'setRegion', 'showMessage', 'showHandout', 'requestRoll', 'setQuestStatus', 'cameraFocus', 'teleport', 'setVisibility', 'setAppearance', 'clockControl', 'clueControl', 'openMindMap', 'mindMapNode'].includes(node.type)) {
+            'stopMovement', 'move', 'rotate', 'setInteraction', 'setRegion', 'showMessage', 'showHandout', 'requestRoll', 'setQuestStatus', 'cameraFocus', 'teleport', 'setVisibility', 'setAppearance', 'clockControl', 'clueControl', 'openMindMap', 'mindMapNode'].includes(node.type)) {
             const action = structuredClone(node), aim = source(node.id, 'target');
             if (aim) action.target = structuredClone(value(aim));
             const input = node.type === 'setVariable' && source(node.id, 'value');

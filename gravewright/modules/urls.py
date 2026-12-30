@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import cards, database, domain_files, frontend, live, views
+from . import cards, database, domain_files, events, frontend, live, operations, private_files, views, workflows
 
 urlpatterns = [
     path("api/tables/<uuid:table_id>/api", frontend.call),
@@ -28,4 +28,9 @@ urlpatterns = [
     path("api/tables/<uuid:table_id>/modules/<str:module_id>/storage", views.storage),
     path("api/tables/<uuid:table_id>/modules/<str:module_id>/live", live.call),
     path("api/tables/<uuid:table_id>/modules/<str:module_id>/database", database.call),
+    path("api/tables/<uuid:table_id>/modules/<str:module_id>/events", events.call),
+    path("api/tables/<uuid:table_id>/modules/<str:module_id>/operations", operations.call),
+    path("api/tables/<uuid:table_id>/modules/<str:module_id>/workflows", workflows.call),
+    path("api/tables/<uuid:table_id>/modules/<str:module_id>/private", private_files.call),
+    path("api/tables/<uuid:table_id>/modules/<str:module_id>/private/<path:name>", private_files.call),
 ]

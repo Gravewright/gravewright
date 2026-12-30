@@ -87,7 +87,7 @@ inicialização, duração de ativação, permissões nativas e operações canc
 A suíte Django `gravewright.modules.test_card_assets` também verifica validação
 de imagens, reutilização de recursos, isolamento de mesas e limpeza após falha.
 `test_live` e `test_cards` cobrem quem recebe os dados ao vivo e os cartões, seus
-limites, imagens, conflitos e duração; `test_database` cobre as coleções: formato,
+limites, imagens, conflitos e duração; `test_private_files` cobre os arquivos privados de um pacote e quem lê cada um; `test_database` cobre as coleções: formato,
 leitores, consultas, páginas, conflitos e limites. `gravewright.administration.test_module_archives`
 cobre exportação, importação, cópias e snapshots delas.
 

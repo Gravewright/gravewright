@@ -31,7 +31,7 @@ a copy of it, without a request and without granting anything.
 | Area | Methods |
 | --- | --- |
 | `actors` | `create`, `update`, `delete`, `setPermissions`, `saveSheet`, `createFolder`, `updateFolder`, `deleteFolder`, `deleteAsset` |
-| `tokens` | `place`, `move`, `remove`, `duplicate`, `setHidden`, `setVision`, `configure`, `addCondition`, `removeCondition`, `setDeathMarker`, `clearDeathMarker`; see [Death markers](#death-markers) |
+| `tokens` | `place`, `move`, `transfer`, `remove`, `duplicate`, `setHidden`, `setVision`, `configure`, `addCondition`, `removeCondition`, `setDeathMarker`, `clearDeathMarker`; see [Death markers](#death-markers) |
 | `scenes` | `update`, `move`, `delete`, `activate`, `navigate`, `createFolder`, `updateFolder`, `deleteFolder`, `exportUniversalVtt` |
 | `objects` | `list`, `update`: walls, lights, images and the rest of the scene layers |
 | `travel` | `read`, `update` |
@@ -46,7 +46,7 @@ a copy of it, without a request and without granting anything.
 | `audio` | `updateTrack`, `deleteTrack`, `createPlaylist`, `updatePlaylist`, `deletePlaylist`, `createSpatialSound`, `updateSpatialSound`, `deleteSpatialSound`, `play`, `pause`, `stop`, `seek`, `setVolume`, `startScore`, `pauseScore`, `resumeScore`, `stopScore`, `nextScore`, `previousScore` |
 | `compendiums` | `create`, `configure`, `read`, `delete`, `add`, `remove`, `import`, `setPermissions` |
 | `mapBuilder` | `read`, `save`, `generate`, `update`, `sync`, `adopt`, `assetPacks`, `importAssetPack` |
-| `blueprints` | `save`, `templates`, `readTemplate`, `saveTemplate`, `deleteTemplate`, `test`, `testDraft`, `control` |
+| `blueprints` | `capabilities`, `save`, `templates`, `readTemplate`, `saveTemplate`, `deleteTemplate`, `test`, `testDraft`, `control` |
 | `library` | `createFolder`, `updateFolder`, `deleteFolder`, `move`, `delete` |
 | `ownership` | `read`, `update`; `state`/`read` require `{kind, id}` |
 | `system` | `call(operation, data, options)`; see [System operations](#system-operations) |
@@ -224,6 +224,50 @@ api.tokens.onChange(({ tokens }) => {
 ```
 
 [example.wound-death](../examples/example.wound-death/main.js) is a complete module with its own rule. It is source only: nothing installs or activates it.
+
+## Movement gates and scene transfer
+
+SDK 1.0 includes `blueprints.capabilities({})`, returning native event/node types and
+limits for the campaign GM. `movement:beforeEnter` is a region event. Its graph
+accepts `event`, `stopMovement`, `condition`, `sequence`, `property`, `compare`,
+`all`, `any`, `compareValue` and `eventContext`; it cannot mutate resources or wait.
+A connected `stopMovement` stops the token centre just outside the first rectangular
+region boundary. Segments, intersection distances and stable region IDs determine
+order. Heights, filters, disabled regions and paused automation are respected.
+
+Both drag preview and committed `tokens.move` use the gate. Only the accepted
+prefix is collision-checked, saved, passed to presence graphs and explored. A
+wall before the stop still blocks movement. A stopped acknowledgement includes
+`stopped: true`. Tangency does not enter; a token already inside can leave. Gates
+use scene pixels for regions and native grid coordinates for token paths, on square
+and hexagonal grids. This event is distinct from ordinary post-move presence events.
+
+```javascript
+await api.tokens.transfer({
+  mapId: sourceSceneId,
+  destinationSceneId,
+  tokens: [{ id: tokenId, expectedVersion }],
+  gridX: 2, gridY: 3,
+  formation: 'preserve',
+  followUsers: [playerUserId],
+}, { requestId });
+```
+
+Only the GM can transfer 1–100 controlled, unlocked tokens. All must be in the
+source scene with the supplied versions. The first token anchors the destination;
+formation offsets are preserved in grid coordinates. UUIDs, actor links/snapshots,
+conditions, ownership and elevation stay intact. Bounds, walls and occupied cells
+are checked for the entire group. Any failure rolls back tokens and navigation.
+Active encounters in either scene, or a selected token still in a source roster,
+refuse transfer without erasing initiative. Remove participants explicitly first.
+
+`followUsers` contains campaign player IDs; `[]` moves no viewers. Their authorized
+destinations persist in the same transaction. A private scene cannot receive players.
+Departure/arrival presence runs within the transaction; conflicting departure
+mutations abort instead of being overwritten. Retrying the same `requestId` and
+payload returns `{sourceSceneId, destinationSceneId, transferredIds, versions}` without
+moving again; different payloads conflict. The explicit destination field permits
+this operation to cross scenes; it does not relax ordinary `sceneId`/`mapId` scoping.
 
 ## Map Builder, automations, library and permissions
 

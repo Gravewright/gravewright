@@ -26,7 +26,7 @@ from .test_levers import data, execution, node
 def catalog_fields(identifier):
     """Independent valid examples make newly added catalog nodes require coverage."""
     return {
-        "event": {"event": "signal:Probe"}, "light": {"targetId": identifier, "enabled": True},
+        "event": {"event": "signal:Probe"}, "stopMovement": {}, "light": {"targetId": identifier, "enabled": True},
         "shaderControl": {"targetId":identifier,"property":"opacity","value":.5},
         "sound": {"trackId": identifier, "volume": .5}, "state": {"targetState": "on"},
         "interact": {}, "condition": {"state": "off"}, "sequence": {},
@@ -84,6 +84,11 @@ class UniversalNodeDefinitionTests(SimpleTestCase):
                         "nodes": [event] + ([] if node_type == "event" else [node("draft", node_type, **fields)]),
                         "edges": []}}
                     before = deepcopy(value)
+                    if node_type == "stopMovement":
+                        with self.assertRaises(services.MapError):
+                            clean_blueprint(value)
+                        self.assertEqual(value, before)
+                        continue
                     cleaned = clean_blueprint(value)
                     self.assertEqual(cleaned["graphs"]["signal:Probe"]["nodes"][-1]["type"], node_type)
                     self.assertEqual(evaluate_graph(cleaned, "signal:Probe", next(iter(value["states"])))

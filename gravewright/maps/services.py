@@ -374,6 +374,9 @@ def _command(campaign_id, user_id, action, payload, rid):
             result=patch_receipt if shared_patch else result
         )
         from gravewright.realtime.dispatch import changed
+        if action == 'objects' and payload.get('area') == 'walls' and payload.get('action') == 'door':
+            from gravewright.modules.events import native_event
+            native_event(who, 'maps', action, payload, rid)
         changed(campaign_id,user_id,'maps',action,rid,result)
     return result
 

@@ -11,6 +11,7 @@ with Python or Django code is refused.
 | Module | `entry`, the JavaScript that receives the API |
 | [System](#systems) | `system`, with the sheet types and declared rules, and usually `entry` |
 | [Compendiums](#compendiums) | `content`, with ready actors, items, spells or journals |
+| [Private files](#private-files) | `privateFiles`, which only members of a table with the module on receive |
 | [Map Builder images](#images-for-the-map-builder) | `mapBuilder`, with textures and objects |
 | [Languages](#languages) | `locales`, with the translated interface |
 
@@ -95,6 +96,12 @@ The module API has one number, the `version` of
 The code of a package published for VTT 0.5.2 or earlier has to be written again;
 [Updating an old package](module-upgrade.md) lists what changes. Its data, compendiums, images and translations stay
 valid.
+
+SDK **1.0** is serialized as `1.0.0`. Its current implementation includes durable
+events, workflows and atomic operations; see the [module API](module-api.md#durable-execution).
+A range such as `>=1.0.0 <1.1.0` accepts this SDK version. Authors still need to test
+the methods and limits their packages use. The host does not rewrite installed
+manifests, and proposed capabilities are not made available by a version label.
 
 ## Trust and installation boundaries
 
@@ -506,6 +513,25 @@ and revocation are checked on each request and are never cached with content.
 Legacy actor imports without a type use the system's declared actor default,
 the same contract as actor creation, instead of a built-in actor type.
 
+## Private files
+
+The files of a package have an address that any account of the installation can open. Up to 256 of
+them, of any accepted type, may be listed in `privateFiles` instead:
+
+```json
+"content": {"compendiums": ["compendiums/lore.json"]},
+"privateFiles": [
+  {"path": "art/castle.webp"},
+  {"path": "books/bestiary.pdf", "pack": {"compendium": "compendiums/lore.json", "id": "creatures"}}
+]
+```
+
+Only members of a table with the module on receive such a file, through
+[`api.assets.private`](module-api.md#private-files). With `pack`, which names one of the declared
+compendiums and one of its packs, it follows that pack, including the permission the GM gives and
+the edition of the table. The entry, the manifest and the compendiums cannot be listed. The
+installation fails when a listed file is missing.
+
 ## Images for the Map Builder
 
 Image modules are ordinary browser packages containing a manifest, one or more
@@ -723,6 +749,7 @@ created in the database and the files in `extensions/django` are not deleted.
 | [`frontend.py`](../../gravewright/modules/frontend.py) | Data calls of a module, checked and sent to the domain |
 | [`live.py`](../../gravewright/modules/live.py), [`cards.py`](../../gravewright/modules/cards.py) | Live data and its audience; chat cards |
 | [`database.py`](../../gravewright/modules/database.py) | Declared collections: format, readers, queries and limits |
+| [`private_files.py`](../../gravewright/modules/private_files.py) | Private files of a package and who reads each one |
 | [`module-runtime.js`](../../gravewright/modules/static/gravewright_modules/module-runtime.js) | Import, `setup(api)`, status and end of each module |
 | [`module-api.js`](../../gravewright/modules/static/gravewright_modules/module-api.js) | The `api` a module receives |
 | [`areas.js`](../../gravewright/modules/static/gravewright_modules/areas.js) | Buttons, menus, sections, tabs and replacements in each part of the table |

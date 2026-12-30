@@ -4,6 +4,20 @@ import { defaultBlueprint, eventGraph, connectNodes, validateBlueprint, simulate
     blueprintContract, doorInstanceNode, elementInstanceNode, blueprintStatesFor, blueprintAllStates, upgradeBlueprint,
     dataInputs, dataOutputs, blueprintEventsFor, isBlueprintSignalEvent, typedDefault, validateVariableSnapshot } from './blueprint-model.js';
 
+test('movement gates survive editing and simulate only pure conditions plus stopping', () => {
+    const blueprint = defaultBlueprint('region'), graph = blueprint.graphs['movement:beforeEnter'] = eventGraph('movement:beforeEnter');
+    graph.nodes.push({id: 'check', type: 'condition', state: 'empty', x: 200, y: 100},
+        {id: 'stop', type: 'stopMovement', x: 400, y: 100});
+    connectNodes(graph, 'event', 'next', 'check'); connectNodes(graph, 'check', 'true', 'stop');
+    const before = structuredClone(blueprint);
+    validateBlueprint(blueprint);
+    assert.deepEqual(simulateGraph(blueprint, 'movement:beforeEnter', 'empty').actions.map(row => row.type), ['stopMovement']);
+    assert.deepEqual(simulateGraph(blueprint, 'movement:beforeEnter', 'occupied').actions, []);
+    assert.deepEqual(blueprint, before);
+    graph.nodes[2] = {id: 'stop', type: 'setRegion', enabled: false, x: 400, y: 100};
+    assert.throws(() => validateBlueprint(blueprint), /Invalid blueprint node/);
+});
+
 test('Empty Object events run ordinary logic and state actions without acquiring artwork', () => {
     const element = { id: 'empty', empty: true, assetId: null, lever: { state: 'off' } }, blueprint = defaultBlueprint('lever');
     const graph = blueprint.graphs.interact = eventGraph('interact');
@@ -135,7 +149,7 @@ test('door instance ports expose verbs and native state without adding object da
         ['shaderControl','door', 'lever', 'torch', 'region', 'event', 'light', 'sound', 'state', 'interact', 'flame', 'sprite', 'condition', 'sequence', 'property', 'compare', 'all', 'any', 'reference', 'reveal', 'barrier', 'soundControl', 'clockControl', 'clueControl',
             'getVariable', 'setVariable', 'compareValue', 'emitEvent', 'counter', 'once', 'cooldown', 'delay', 'timer', 'switch', 'random',
             'elementGroup', 'lightReference', 'soundReference', 'eventContext', 'move', 'rotate', 'setInteraction', 'setRegion',
-            'showMessage', 'showHandout', 'requestRoll', 'setQuestStatus', 'openMindMap', 'mindMapNode', 'cameraFocus', 'teleport', 'setVisibility', 'setAppearance']);
+            'showMessage', 'showHandout', 'requestRoll', 'setQuestStatus', 'openMindMap', 'mindMapNode', 'cameraFocus', 'stopMovement', 'teleport', 'setVisibility', 'setAppearance']);
     assert.throws(() => { blueprintContract.nodes.door.outputs[0].color = 'red'; }, TypeError);
     assert.throws(() => doorInstanceNode({ id: 'another', state: 'fake' }), /Invalid/);
 });

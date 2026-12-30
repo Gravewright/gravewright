@@ -158,7 +158,7 @@ var ModuleObject = class {
   }
 };
 var Overlay = class {
-  world = new Container();
+  world = new Container({ isRenderGroup: true });
   #veils = new Container();
   #copies = /* @__PURE__ */ new Map();
   #application;
@@ -293,7 +293,7 @@ var ModuleGraphics = class {
     }
     let group = this.#groups.get(position);
     if (!group) {
-      group = new Container();
+      group = new Container({ isRenderGroup: true });
       group.zIndex = ORDER[position];
       group.sortableChildren = true;
       this.#board.world.addChild(group);

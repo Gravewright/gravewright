@@ -93,6 +93,9 @@ def invoke(campaign_id, user_id, domain, method, payload, request_id=None, scene
                 return ownership.command(campaign_id, user_id, p.get('kind'), p.get('id'),
                                          p, UUID(str(request_id)))
             raise ModuleFailure('unavailable')
+        if domain == 'tokens' and method == 'transfer':
+            from gravewright.tokens.transfer import transfer
+            return transfer(campaign_id, user_id, p, request_id)
         if domain == 'tokens' and method in ('deathMarkers', 'setDeathMarker', 'clearDeathMarker'):
             allowed = {'tokenIds', 'sceneId', 'mapId'} | ({'options'} if method == 'setDeathMarker' else set())
             if set(p) - allowed:
