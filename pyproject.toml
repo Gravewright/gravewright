@@ -1,6 +1,6 @@
 [project]
 name = "gravewright-vtt"
-# Public release: 0.5.2, Alpha development stage (release tag: v0.5.2).
+# Public release: 0.6.0, Alpha development stage (release tag: v0.6.0).
 version = "0.6.0"
 classifiers = ["Development Status :: 3 - Alpha"]
 requires-python = ">=3.14"
