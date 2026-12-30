@@ -116,6 +116,19 @@ legacy base-floor content. Run Django tests with the isolated settings above.
 
 ## Browser scenarios
 
+The SDK composition scenarios run with
+`MODULE_API_SECTIONS='start native_events subgraphs automation levels'` in
+`tests/e2e/module_api.py`. They exercise committed configuration events and hidden
+resources, template invocation and pinned materialization, native trigger retry
+behavior, translated event controls, and actual WebGL pixels for spatial effects
+through an opening and after closure. Keep a fresh, short output directory.
+Focused server coverage includes `gravewright.modules.test_native_events`,
+`gravewright.modules.test_spatial_presentations`,
+`gravewright.maps.tests.test_blueprint_native_events` and
+`gravewright.maps.tests.test_blueprint_subgraphs`; colocated blueprint tests and
+`tests/modules/synchronized-presentations.test.mjs` cover composition and playback
+lifetime. These fixtures contain no third-party RPG rules or musical material.
+
 `tests/e2e/action_logging.py` uses disposable campaign data and the production
 server-log configuration to check the Diagnostics checkbox, default-off behavior,
 live enable/disable on one open WebSocket, a private `99d100` roll summarized

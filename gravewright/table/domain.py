@@ -107,9 +107,13 @@ def _write_command(campaign_id, user_id, name, action, data, request_id, prepare
         if name == 'mindmaps':
             return module(name).replay_result(who, previous.result)
         return previous.result
-    result = (module(name).command(who, action, data, prepared=prepared)
-              if name == 'compendiums' and action == 'import'
-              else module(name).command(who, action, data)) or {}
+    from gravewright.modules import document_events
+    with document_events.operation(rid):
+        captured = document_events.before(who, name, action, data)
+        result = (module(name).command(who, action, data, prepared=prepared)
+                  if name == 'compendiums' and action == 'import'
+                  else module(name).command(who, action, data)) or {}
+        document_events.after(who, name, action, data, result, rid, captured)
     receipt_model.objects.create(campaign_id=campaign_id,user_id=user_id,request_id=rid,result=result)
     if name == 'combat':
         from gravewright.modules.events import native_event

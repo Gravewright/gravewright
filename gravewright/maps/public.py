@@ -115,9 +115,14 @@ def _blueprints(campaign_id, user_id, method, payload, request_id, target):
     if method == "capabilities":
         _fields(payload)
         from .blueprints import KIND_EVENTS, KIND_STATES, NODE_TYPES, MAX_GRAPH_NODES, MAX_GRAPH_EDGES, MAX_BLUEPRINT_NODES
-        return {"version": 2, "events": KIND_EVENTS, "states": KIND_STATES, "nodeTypes": NODE_TYPES,
+        from .blueprint_subgraphs import MAX_CALLS, MAX_DEPTH, MAX_PORTS, MAX_BYTES, VALUE_TYPES
+        return {"version": 2, "events": KIND_EVENTS, "states": KIND_STATES, "nodeTypes": (*NODE_TYPES, "invoke"),
                 "limits": {"graphNodes": MAX_GRAPH_NODES, "graphEdges": MAX_GRAPH_EDGES,
                            "blueprintNodes": MAX_BLUEPRINT_NODES},
+                "subgraphs": {"templateVersion": 2, "nodeType": "invoke", "materialized": True,
+                              "pinning": "authored-snapshot", "ports": ("execution", "data"), "valueTypes": VALUE_TYPES,
+                              "limits": {"calls": MAX_CALLS, "depth": MAX_DEPTH, "ports": MAX_PORTS, "bytes": MAX_BYTES},
+                              "budgetIncludesCalls": True},
                 "movement": {"event": "movement:beforeEnter", "action": "stopMovement", "geometry": "rect",
                              "point": "tokenCenter", "order": "segment-intersection-id"}}
     if method == "templates":

@@ -14,6 +14,7 @@ from gravewright.accounts.models import User
 from gravewright.campaigns.models import Campaign, Membership, StreamerLink
 from gravewright.maps.models import Broadcast, Receipt as SharedReceipt, Scene
 from gravewright.journals.services import JournalError
+from gravewright.realtime.models import NotificationOutbox
 from gravewright.table import clocks as service
 from gravewright.table.models import ClockReceipt, DocumentAccess, ProgressClock
 
@@ -253,7 +254,13 @@ class ProgressClockTests(TestCase):
                 self.assertFalse(send.called)
                 self.assertEqual(changes, [])
             self.assertEqual(send.call_count, 1)
-            self.assertEqual({key: value for key, value in send.call_args.args[1].items() if key != 'revision'}, {'type': 'room.changes', 'resource': 'clocks', 'action': 'create', 'refresh': ['resources:clocks']})
+            intent = NotificationOutbox.objects.get(campaign=self.campaign)
+            expected = {'type': 'room.changes', 'resource': 'clocks', 'action': 'create',
+                        'refresh': ['resources:clocks'], 'revision': 1}
+            self.assertEqual((intent.pk.version, intent.kind, intent.payload), (4, 'changes', expected))
+            self.assertIsNotNone(intent.delivered_at)
+            send.assert_called_once_with(self.campaign.pk, {**expected, 'delivery_id': str(intent.pk)})
+            self.assertNotIn('GM_ONLY_SECRET', str(intent.payload))
             self.assertNotIn('GM_ONLY_SECRET', str(send.call_args))
             self.assertEqual(len(changes), 1)
             self.assertEqual(changes[0][0], 'clocks')
@@ -264,6 +271,7 @@ class ProgressClockTests(TestCase):
             self.assertEqual(created, replay)
             self.assertFalse(send.called)
             self.assertEqual(len(changes), 1)
+            self.assertEqual(list(NotificationOutbox.objects.values_list('pk', flat=True)), [intent.pk])
         self.assertEqual(ProgressClock.objects.count(), 1)
         self.assertEqual(ClockReceipt.objects.count(), 1)
         self.assertFalse(SharedReceipt.objects.exists())

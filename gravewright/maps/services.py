@@ -390,9 +390,16 @@ def _command(campaign_id, user_id, action, payload, rid):
                     raise MapError('The request identifier belongs to another operation.', 'conflict')
                 return rows.replay(patch_scene, who)
             return receipt.result
+        from gravewright.modules import document_events
         from .blueprint_delays import automation_request
-        with automation_request(rid):
-            result = apply(who, action, payload)
+        with document_events.operation(rid):
+            captured = document_events.before(who, 'maps', action, payload)
+            with automation_request(rid):
+                result = apply(who, action, payload)
+                if action == 'activate':
+                    from .blueprint_native_events import dispatch as native_trigger
+                    native_trigger(scene(payload.get('mapId'), who), who, 'scene:activate')
+            document_events.after(who, 'maps', action, payload, result, rid, captured)
         Receipt.objects.create(
             campaign_id=campaign_id, user_id=user_id, request_id=rid,
             result=patch_receipt if shared_patch else {'surfaceOperation': surface_digest, 'value': result} if surface_command else result

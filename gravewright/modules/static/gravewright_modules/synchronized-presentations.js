@@ -1,5 +1,6 @@
 import { ModuleError } from './lifetime.js';
 import { createPresentationSound } from './presentation-audio.js';
+import { projectPresentationLayer } from './renderer.js';
 
 const clone = value => structuredClone(value);
 const ignoreStale = error => ['stale_context', 'cancelled'].includes(error?.code);
@@ -36,11 +37,12 @@ export function presentationPosition(row, now, restart = 0) {
 }
 
 class Playback {
-  constructor(owner, row) {
+  constructor(owner, row, continuing) {
     this.owner = owner; this.row = row; this.closed = false; this.sources = []; this.objects = []; this.sounds = [];
+    this.content = JSON.stringify([row.definition.objects, row.definition.sounds]);
     const late = owner.clock.now() > row.startsAt + 250;
-    this.skipped = late && row.lateJoin === 'skip';
-    this.restart = late && row.lateJoin === 'restart' ? owner.clock.now() - row.startsAt : 0;
+    this.skipped = continuing?.skipped ?? (late && row.lateJoin === 'skip');
+    this.restart = continuing?.restart ?? (late && row.lateJoin === 'restart' ? owner.clock.now() - row.startsAt : 0);
     this.prepare().catch(error => { if (!this.closed) { owner.report(error); this.fail(); } });
   }
   async prepare() {
@@ -49,6 +51,7 @@ class Playback {
     const pending = [], tracks = [];
     try {
       this.layer = owner.renderer.addLayer({ id: `p-${row.id}`, position: 'aboveTokens', visible: false });
+      if (row.projection) owner.project(this.layer, row.projection.mask);
       for (const item of row.definition.objects ?? []) {
         let object;
         const options = { ...item.options, visible: false };
@@ -95,6 +98,7 @@ class Playback {
   }
   fail() { this.failed = true; this.dispose(); }
   update(row) {
+    if (row.projection?.key !== this.row.projection?.key && this.layer) this.owner.project(this.layer, row.projection?.mask ?? null);
     if (this.row.revision !== row.revision) this.restart = 0;
     this.row = row;
   }
@@ -149,8 +153,9 @@ export function createPresentations({ store, send, renderer, module, life, scene
   clock = new PresentationClock(), sound = createPresentationSound, uuid = () => crypto.randomUUID(),
   schedule = (work, delay) => globalThis.setTimeout(work, delay), cancel = id => globalThis.clearTimeout(id),
   calm = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true,
+  project = projectPresentationLayer,
 } = {}) {
-  const owner = { store, send, renderer, module, life, scene, report, clock, sound, uuid, schedule, cancel, calm };
+  const owner = { store, send, renderer, module, life, scene, report, clock, sound, uuid, schedule, cancel, calm, project };
   const playbacks = new Map(), controllers = new Map();
   let ended = false, timer, refreshTimer, syncing, clockSync, started = false, calibrated = false, sampledAt = 0, observed = 0;
   const rows = () => [...(store.presentations?.values() ?? [])].filter(row => row.module === module);
@@ -175,7 +180,10 @@ export function createPresentations({ store, send, renderer, module, life, scene
       if (controller) { controller.row = row; controller.unavailable = false; if (['cancelled', 'finished'].includes(row.state)) controller.done(row.state); }
       if (!matches(row) || ['cancelled', 'finished'].includes(row.state)) { playbacks.get(row.id)?.dispose(); continue; }
       const existing = playbacks.get(row.id);
-      if (existing?.closed && existing.waitingForDecision && row.prepared) playbacks.set(row.id, new Playback(owner, row));
+      const changed = existing && existing.row !== row && (existing.row.definition.levelId !== row.definition.levelId ||
+        existing.row.definition.sceneId !== row.definition.sceneId || existing.content !== JSON.stringify([row.definition.objects, row.definition.sounds]));
+      if (changed) { existing.dispose(); playbacks.set(row.id, new Playback(owner, row, existing)); }
+      else if (existing?.closed && existing.waitingForDecision && row.prepared) playbacks.set(row.id, new Playback(owner, row));
       else if (existing) existing.update(row);
       else playbacks.set(row.id, new Playback(owner, row));
     }

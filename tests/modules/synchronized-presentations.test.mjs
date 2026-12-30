@@ -4,7 +4,7 @@ import { createPresentations, PresentationClock, presentationPosition } from '..
 import { createPresentationSound, presentationAudio, onPresentationAudio } from '../../gravewright/modules/static/gravewright_modules/presentation-audio.js';
 import { LiveStore } from '../../gravewright/modules/static/gravewright_modules/live.js';
 import { Lifetime, ModuleError } from '../../gravewright/modules/static/gravewright_modules/lifetime.js';
-import { MapRenderer } from '../../gravewright/modules/static/gravewright_modules/renderer.js';
+import { MapRenderer, projectPresentationLayer } from '../../gravewright/modules/static/gravewright_modules/renderer.js';
 
 const flush = async () => { for (let count = 0; count < 30; count++) await Promise.resolve(); };
 function timer() {
@@ -61,9 +61,51 @@ function fixture({ lateJoin = 'seek', onUnready = 'start', initial, waitMedia, r
     return { ready: Promise.resolve(), status: {}, update(value) { Object.assign(state, value); }, remove() { state.removed = true; } };
   };
   const nativeRenderer = realRenderer ? new MapRenderer({ map: { followers: new Set() } }) : null;
-  const api = createPresentations({ store, send: async data => transport(data, await send(data)), renderer: nativeRenderer?.forModule('m', life, error => errors.push(error)) ?? renderer, module: 'm', life, scene: () => context, report: error => errors.push(error), clock, sound, ...time });
+  const api = createPresentations({ store, send: async data => transport(data, await send(data)), renderer: nativeRenderer?.forModule('m', life, error => errors.push(error)) ?? renderer, module: 'm', life, scene: () => context, report: error => errors.push(error), clock, sound,
+    ...(realRenderer ? {} : { project: (layer, mask) => { layer.coverage = structuredClone(mask); } }), ...time });
   return { ...time, life, store, api, clock, sent, rows, context, layers, samples, soundStates, errors, emit, nativeRenderer };
 }
+
+test('spatial mask refresh keeps one timeline and sound; revocation disposes old resources before reopening', async () => {
+  const mask = { bounds: { x: 10, y: 20, width: 40, height: 40 }, columns: 2, rows: 2, bits: '8A==' };
+  const initial = { id: 'spatial', module: 'm', revision: 1, state: 'playing', startsAt: 2500, position: 0,
+    prepareUntil: 2500, lateJoin: 'seek', onUnready: 'start', prepared: true, canAcknowledge: false,
+    definition: { ...definition, sounds: [{ src: '/game/audio/one', gain: .2, channel: 'sfx' }] },
+    projection: { key: 'one', visible: true, mask } };
+  const f = fixture({ initial }); await flush(); f.advance(1200); await flush();
+  assert.equal(f.layers.length, 1); assert.equal(f.soundStates.length, 1);
+  f.rows.set(initial.id, { ...initial, projection: { key: 'two', visible: true, mask: { ...mask, bits: 'wA==' } } });
+  f.emit(); await flush();
+  assert.equal(f.layers.length, 1, 'coverage changes do not duplicate graphics');
+  assert.equal(f.layers[0].coverage.bits, 'wA==');
+  assert.equal(f.soundStates.length, 1, 'coverage changes do not duplicate sound');
+  f.rows.set(initial.id, { ...initial, definition: { ...initial.definition, objects: [], sounds: [] }, projection: { key: 'closed', visible: false, mask: null } });
+  f.emit(); await flush();
+  assert.equal(f.layers[0].removed, true); assert.equal(f.soundStates[0].removed, true);
+  f.rows.set(initial.id, initial); f.emit(); await flush();
+  assert.equal(f.soundStates.filter(sound => !sound.removed).length, 1);
+  assert.deepEqual(f.layers.at(-1).coverage, mask);
+  const previous = f.layers.at(-1);
+  f.context.levelId = 'upper';
+  f.rows.set(initial.id, { ...initial, definition: { ...initial.definition, levelId: 'upper' }, projection: { key: 'upper', visible: true, mask } });
+  f.emit(); await flush();
+  assert.equal(previous.removed, true, 'changing floors rebuilds a layer bound to the previous board context');
+  assert.equal(f.soundStates.filter(sound => !sound.removed).length, 1);
+  await f.life.close();
+  assert.ok(f.layers.every(layer => layer.removed)); assert.ok(f.soundStates.every(sound => sound.removed));
+});
+
+test('authoritative coverage is world-space, bounded and persists until a renderer is attached', async () => {
+  const f = fixture({ realRenderer: true });
+  const handle = await f.api.play(definition); await flush();
+  const layer = [...f.nativeRenderer.layers][0];
+  projectPresentationLayer(layer.handle, { bounds: { x: 10, y: 20, width: 40, height: 40 }, columns: 2, rows: 2, bits: 'kA==' });
+  assert.deepEqual(layer.projection, [{ x: 10, y: 20, width: 20, height: 20 }, { x: 30, y: 40, width: 20, height: 20 }]);
+  assert.throws(() => projectPresentationLayer(layer.handle, { bounds: {}, columns: 1, rows: 1, bits: '/w==' }), error => error.code === 'invalid_data');
+  projectPresentationLayer(layer.handle, null);
+  assert.deepEqual(layer.projection, [], 'revocation is an empty mask, never an unmasked layer');
+  await handle.cancel(); await f.life.close();
+});
 
 test('clock negotiation accounts for server processing and selects the lowest uncertainty sample', async () => {
   let local = 1000;

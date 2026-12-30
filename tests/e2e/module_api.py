@@ -775,6 +775,70 @@ def check_browser(base, seed, output, executable, db_snapshot):
                 player.evaluate('()=>eventsReady.remove()')
                 cases.append('Browser workflows obtain player responses and apply once; durable events follow native movement')
 
+            def native_events():
+                for page in pages.values():
+                    page.evaluate('''async()=>{window.nativeFacts=[];
+                      window.nativeWatch=fx.events.subscribe({types:['tokens.changed'],sceneId:fx.map.scene.id},
+                        page=>nativeFacts.push(...page.events));await nativeWatch.ready;}''')
+                result = gm.evaluate('''async id=>{const token=await fx.tokens.get(id),requestId=crypto.randomUUID();
+                  const payload={tokenIds:[id],expectedVersion:token.version,values:{rotation:37}};
+                  await fx.tokens.configure(payload,{requestId});await fx.tokens.configure(payload,{requestId});
+                  return {requestId,id};}''', data['heroToken'])
+                for role, page in pages.items():
+                    page.wait_for_function('nativeFacts.length===1')
+                    fact = page.evaluate('nativeFacts[0]')
+                    assert fact['resource']['id'] == result['id'], (role, fact)
+                    assert fact['operationId'] == result['requestId'], (role, fact)
+                    assert 'rotation' not in fact['data'] and 'sheet' not in fact['data'], fact
+                gm.evaluate('''async id=>{const token=await fx.tokens.get(id);
+                  await fx.tokens.configure({tokenIds:[id],expectedVersion:token.version,values:{rotation:53}});
+                }''', data['monsterToken'])
+                gm.wait_for_function('nativeFacts.length===2')
+                for page in (player, second, streamer):
+                    page.wait_for_timeout(300)
+                    assert page.evaluate('nativeFacts.length') == 1
+                for page in pages.values():
+                    page.evaluate('nativeWatch.remove()')
+                cases.append('Native configuration facts replay once per operation and do not disclose hidden token changes')
+
+            def subgraphs():
+                fixture=gm.evaluate('''async()=>{
+                  const {defaultBlueprint}=await import('/static/gravewright_maps/builder/blueprint-model.js');
+                  const templateId=crypto.randomUUID(),definition={version:2,bindings:[],subgraph:{
+                    graph:{nodes:[{id:'message',type:'showMessage',x:0,y:0,text:'Default message',audience:{scope:'players'}}],edges:[]},
+                    parameters:[{id:'messageText',label:'Message',type:'text',default:'Default message',path:['nodes',0,'text']}],
+                    inputs:[{id:'input',kind:'execution',targets:[{node:'message',input:'input'}]}],
+                    outputs:[{id:'next',kind:'execution',sources:[{node:'message',output:'next'}]}]}};
+                  const saved=await fx.blueprints.saveTemplate({templateId,expectedVersion:0,name:'Synthetic subgraph',description:'',definition});
+                  const blueprint=defaultBlueprint('region');blueprint.graphs['token:configure']={nodes:[
+                    {id:'start',type:'event',x:0,y:0,event:'token:configure'},
+                    {id:'call',type:'invoke',x:100,y:0,templateId,templateVersion:saved.template.version,
+                      definition:saved.template.definition,bindings:{},parameters:{messageText:'Expanded native event'}}],
+                    edges:[{from:'start',output:'next',to:'call',input:'input',kind:'execution'}]};
+                  const zone=await fx.objects.update({area:'zones',action:'create',data:{region:{name:'Synthetic subgraph'},
+                    blueprint,geometry:{shape:'rect',x:20,y:20,width:20,height:20}}});
+                  definition.subgraph.graph.nodes[0].text='Changed library message';
+                  definition.subgraph.parameters[0].default='Changed library message';
+                  await fx.blueprints.saveTemplate({templateId,expectedVersion:saved.template.version,name:'Synthetic subgraph',description:'',definition});
+                  const row=(await fx.blueprints.state()).elements.find(entry=>entry.id===zone.id);
+                  return {id:zone.id,blueprint:row.blueprint,templateId};}''')
+                assert fixture['blueprint']['instances'][0]['templateVersion'] == 1
+                graph=fixture['blueprint']['graphs']['token:configure']
+                assert all(node['type']!='invoke' for node in graph['nodes'])
+                assert any(node.get('text')=='Expanded native event' for node in graph['nodes'])
+                gm.evaluate('''async id=>{const row=await fx.tokens.get(id),requestId=crypto.randomUUID();
+                  const payload={tokenIds:[id],expectedVersion:row.version,values:{rotation:61}};
+                  await fx.tokens.configure(payload,{requestId});await fx.tokens.configure(payload,{requestId});}''',data['heroToken'])
+                expect(player.locator('.automation-presentation__messages > p')).to_have_text(['Expanded native event'])
+                player.screenshot(path=str(output/'subgraph-native-event.png'))
+                gm.evaluate('''async id=>{const {defaultBlueprint}=await import('/static/gravewright_maps/builder/blueprint-model.js');
+                  const row=(await fx.blueprints.state()).elements.find(entry=>entry.id===id);
+                  await fx.blueprints.save({elementId:id,expectedVersion:row.version,expectedProjectVersion:null,blueprint:defaultBlueprint('region')});}''',fixture['id'])
+                for page in pages.values():
+                    modal=page.locator('.automation-presentation')
+                    if modal.count(): modal.locator('header button').last.click()
+                cases.append('Parameterized subgraphs compile to native nodes, preserve pinned instances and run once from native configuration')
+
             def automation():
                 assert 'movement:beforeEnter' in gm.evaluate('async()=>(await fx.blueprints.capabilities()).events.region')
                 stopped = gm.evaluate('''async ({tokenId,cell})=>{
@@ -782,7 +846,10 @@ def check_browser(base, seed, output, executable, db_snapshot):
                   const blueprint=defaultBlueprint('region'),graph=blueprint.graphs['movement:beforeEnter']=eventGraph('movement:beforeEnter');
                   graph.nodes.push({id:'stop',type:'stopMovement',x:400,y:160});connectNodes(graph,'event','next','stop');
                   window.gateBlueprint=blueprint;
-                  const row=await fx.tokens.get(tokenId);window.beforeGate=row;
+                  let row=await fx.tokens.get(tokenId);
+                  // Other scenarios may leave the token near the map edge.
+                  await fx.tokens.move({id:row.id,gridX:1,gridY:1,expectedVersion:row.version});
+                  row=await fx.tokens.get(tokenId);window.beforeGate=row;
                   const gate=await fx.objects.update({area:'zones',action:'create',data:{region:{name:'Synthetic gate'},blueprint,
                     geometry:{shape:'rect',x:(row.gridX+1.5)*cell,y:row.gridY*cell,width:cell,height:cell}}});
                   const result=await fx.tokens.move({id:row.id,gridX:row.gridX+3,gridY:row.gridY,expectedVersion:row.version});
@@ -802,6 +869,8 @@ def check_browser(base, seed, output, executable, db_snapshot):
                     }''', {'id': locale, 'messages': messages})
                     modal = gm.locator('[data-smart-object-modal]')
                     expect(modal.locator('[data-blueprint-event="movement:beforeEnter"]')).to_contain_text(messages.get('Before area enter', 'Before area enter'))
+                    expect(modal.locator('[data-blueprint-event="scene:activate"]')).to_contain_text(messages.get('On scene activation', 'On scene activation'))
+                    expect(modal.locator('[data-blueprint-event="token:configure"]')).to_contain_text(messages.get('On token configuration', 'On token configuration'))
                     expect(modal.locator('[data-blueprint-node="stop"]')).to_contain_text(messages.get('Stop movement', 'Stop movement'))
                     modal.locator('[data-blueprint-event="presence:enter"]').click()
                     modal.locator('[data-blueprint-event="movement:beforeEnter"]').click()
@@ -1145,7 +1214,31 @@ def check_browser(base, seed, output, executable, db_snapshot):
                   box=document.querySelector('.game-board__surface').getBoundingClientRect();return {x:box.x+point.x,y:box.y+point.y};}''',data['heroToken'])
                 hero_pixels=Image.open(BytesIO(player.screenshot(clip={'x':hero_at['x']-20,'y':hero_at['y']-20,'width':40,'height':40}))).convert('RGB')
                 assert any(r>g*1.15 and g>b*1.15 for r,g,b in hero_pixels.getdata()),'Opening raster covered the selected-floor token'
+                spatial_id=gm.evaluate('''async secret=>{
+                  window.spatialShow=await fx.live.play({sceneId:fx.map.scene.id,duration:60000,
+                    spatial:{planes:[{levelId:null,elevation:0},{levelId:secret,elevation:7}],
+                      bounds:{x:180,y:180,width:60,height:60}},
+                    objects:[{id:'column',kind:'rect',options:{x:210,y:210,width:60,height:60,fill:'#FF00FF'}}]},
+                    {audience:'everyone',preparationMs:100,onUnready:'start'});
+                  return spatialShow.id;}''',secret['id'])
+                player.bring_to_front()
+                player.wait_for_function('id=>fx.live.presentations().some(row=>row.id===id&&row.projection?.visible&&row.state==="playing")',arg=spatial_id)
+                assert secret['id'] not in player.evaluate('id=>JSON.stringify(fx.live.presentations().find(row=>row.id===id))',spatial_id)
+                point=player.evaluate('''()=>{const at=fx.map.toScreen({x:210,y:210}),box=document.querySelector('.game-board__surface').getBoundingClientRect();
+                  return {x:box.x+at.x,y:box.y+at.y};}''')
+                def spatial_color():
+                    image=Image.open(BytesIO(player.screenshot(clip={'x':point['x']-2,'y':point['y']-2,'width':4,'height':4}))).convert('RGB')
+                    return ImageStat.Stat(image).mean
+                player.wait_for_timeout(350)
+                color=spatial_color(); assert color[0]>150 and color[1]<90 and color[2]>150,color
+                player.screenshot(path=str(output/'levels-spatial-open.png'))
                 closed=gm.evaluate("surface=>fx.objects.update({area:'surfaces',action:'update',data:{id:surface.id,expectedVersion:surface.version,openings:[]}})",surface['surface'])
+                player.wait_for_function('id=>!fx.live.presentations().some(row=>row.id===id&&row.projection?.visible)',arg=spatial_id)
+                player.wait_for_timeout(200)
+                color=spatial_color(); assert not(color[0]>150 and color[1]<90 and color[2]>150),color
+                player.screenshot(path=str(output/'levels-spatial-closed.png'))
+                gm.evaluate('spatialShow.cancel()')
+                cases.append('Shared spatial effects cross authorized openings, omit private floor identities and disappear when the opening closes')
                 player.wait_for_function('async id=>!(await fx.tokens.list()).some(row=>row.id===id)',arg=data['monsterToken'])
                 closed_raster=player.evaluate('async()=>(await fx.objects.list()).crossLevelRaster')
                 response=player.request.get(base+closed_raster['url']); assert response.ok,response.status
@@ -1199,7 +1292,7 @@ def check_browser(base, seed, output, executable, db_snapshot):
 
             failures = {}
             only = os.environ.get('MODULE_API_SECTIONS', '').split()
-            for section in (start, toolbar, chat, sheets, live, styles, screen, map_, renderer, database, execution, automation, pdf, owner_page, panels, layouts, reconnect, renderer_effects, renderer_media, synchronized_presentations, levels, deactivate):
+            for section in (start, toolbar, chat, sheets, live, styles, screen, map_, renderer, database, execution, native_events, subgraphs, automation, pdf, owner_page, panels, layouts, reconnect, renderer_effects, renderer_media, synchronized_presentations, levels, deactivate):
                 if only and section.__name__ not in only: continue
                 try:
                     section()

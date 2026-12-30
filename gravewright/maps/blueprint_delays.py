@@ -62,6 +62,7 @@ def semantic_hash(blueprint):
     """Fingerprint normalized behavior; canvas positions and retired events do not apply."""
     from .blueprints import clean_blueprint
     value = clean_blueprint(blueprint)
+    value.pop("instances", None)  # Informational template pins are not behavior.
     for graph in value.get("graphs", {}).values():
         for node in graph.get("nodes", []):
             node.pop("x", None)

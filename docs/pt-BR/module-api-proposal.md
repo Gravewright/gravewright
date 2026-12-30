@@ -16,10 +16,10 @@ completa; não indicam que todos os recursos propostos já estejam disponíveis.
 
 | Entrega | Implementado | Ainda pendente |
 | --- | --- | --- |
-| A — Execução | Eventos confirmados, workflows com concessão, lotes atômicos, precondições de leitura, publicação autorizada de resultados e outbox durável | Adaptadores/eventos adicionais, ciclo de vida dos dados dos pacotes e casos de aceitação de sistemas; veja as seções 14–15 |
-| B — Automações | `blueprints.capabilities`, condições puras de `movement:beforeEnter` com `stopMovement`, `tokens.transfer` e destinos persistidos dos jogadores | Invocação de subgrafos parametrizados, eventos nativos adicionais e nós de transferência nos blueprints |
+| A — Execução | Eventos confirmados, workflows com concessão, lotes atômicos, precondições de leitura, publicação autorizada de resultados e outbox durável | Adaptadores atômicos adicionais, ciclo de vida dos dados dos pacotes e casos de aceitação de sistemas; veja as seções 14–15 |
+| B — Automações | `blueprints.capabilities`, paradas de movimento, subgrafos parametrizados, gatilhos `scene:activate`/`token:configure`, `tokens.transfer` e destinos persistidos dos jogadores | Nós de transferência nos blueprints |
 | C — Efeitos | Imagens/vídeos/atlas gerenciados, timelines, máscaras personalizadas, filtros nativos limitados e apresentações audiovisuais sincronizadas | `stretchTo` e máscaras derivadas de referências continuam propostos; alinhamento exato de amostras de áudio e shaders arbitrários estão fora do escopo |
-| D/E — Andares | Andares persistidos, superfícies/tetos/aberturas, visão amostrada de tokens entre andares e recortes do mapa base pelo servidor | Arte/efeitos colocados entre andares, exploração combinada permanente e gráficos atravessando vários andares |
+| D/E — Andares | Andares persistidos, superfícies/tetos/aberturas, visão amostrada de tokens entre andares, recortes do mapa base pelo servidor e efeitos em planos de andares autorizados | Arte colocada entre andares, exploração combinada permanente e gráficos com Z contínuo |
 
 A [API atual](module-api.md#execução-persistente) e os [métodos de dados](api.md#paradas-de-movimento-e-transferência-entre-cenas)
 descrevem assinaturas, limites e permissões entregues. Lotes atômicos e transferências
@@ -44,10 +44,10 @@ Esses projetos orientam cenários de aceitação. Não constituem promessa de co
 
 | Já existe | Falta para o resultado pretendido |
 | --- | --- |
-| `onChange`, ressincronização, diário de eventos confirmados e outbox nativo durável | Tipos adicionais de eventos nativos |
+| `onChange`, ressincronização, catálogo explícito de eventos confirmados e outbox nativo durável | Outros domínios exigem adaptadores próprios de eventos autorizados |
 | Recibos, revisões, lotes atômicos de fichas/tokens/registros e precondições de leitura | Adaptadores explícitos para outros domínios transacionais |
 | Fichas, chat, dados, combate, storage, workflows duráveis e resultados autorizados | Políticas prévias de autorização da mesa e ciclo de vida das versões de execução |
-| Blueprints de regiões, paradas de movimento, consulta de capacidades e transferências entre cenas | Eventos adicionais, nós de transferência e subgrafos parametrizados |
+| Blueprints de regiões, paradas de movimento, consulta de capacidades, subgrafos fixados e gatilhos nativos de cena/configuração | Nós de transferência nos blueprints |
 | Renderer de formas, textos, mídia gerenciada, timelines, máscaras e filtros limitados | Novos tipos de filtros nativos somente quando justificados |
 | `api.live` com audiência, apresentações com início pelo servidor, preparação e política de entrada tardia | Alinhamento exato de amostras de áudio está fora do escopo |
 | Elevação/volumes de tokens, paredes verticais e superfícies/aberturas horizontais | Outras primitivas geométricas exigem contratos explícitos |
@@ -142,7 +142,7 @@ Limites iniciais implementados: 32 comandos e 1 MiB por lote, com limites de cad
 | Nó `movementControl` | `stopBefore`, `stopInside` ou `cancelRemaining`, com posição de parada determinada pelo motor |
 | `api.tokens.transfer(payload, options)` | Transfere tokens entre níveis ou cenas numa operação nativa |
 | `api.blueprints.capabilities()` | Informa eventos, tipos de nós, portas, limites e recursos disponíveis |
-| Extensão de `saveTemplate` e novo nó de invocação | Subgrafos parametrizados, versionados e compostos de primitivas permitidas |
+| Definição v2 de `saveTemplate` e nós `invoke` | Implementado: parâmetros/portas tipados e snapshots fixados, compilados em primitivas permitidas ao salvar |
 
 O movimento processa o trajeto autoritativo em ordem, calcula a primeira interseção e aplica apenas o prefixo aceito. Regiões simultâneas têm ordem determinística, desempate estável e orçamento de execução. Colisão, controle do token, altura e grade são revalidados. Uma interrupção não é um movimento completo seguido de retorno; áreas além da parada não são exploradas nem disparadas.
 
@@ -193,6 +193,7 @@ Modelos e serviços nativos validam a geometria por trás da fachada JavaScript.
 | Área `surfaces` em `api.objects.list/update` | Pisos, tetos, aberturas e canais de bloqueio |
 | `api.map.setLevel(id)` e `api.map.level` | Nível observado nesta página, sem conceder visão adicional |
 | `api.visibility.query(request)` | Consulta autorizada de visibilidade, distância e obstrução geométrica |
+| `api.live.play({spatial: {planes, bounds}, ...})` | Efeitos compartilhados implementados em até quatro planos autorizados, recortados pela visibilidade do servidor |
 | Extensão de `api.tokens.configure` | Altura/volume e ponto de observação genéricos, quando não derivados pelo pacote |
 | `api.scenes.levels.exploration.read/reset` | Fachada específica proposta; a exploração existente por andar continua nativa |
 
@@ -277,7 +278,10 @@ registra requisitos de contratos ausentes sem afirmar sua implementação ou con
 
 A base atual inclui JSON próprio nas fichas, faces individuais em `roll.result`,
 permissões nativas de documentos e workflows recuperáveis. O histórico de eventos
-cobre atualmente apenas tokens, portas e combate. Handlers executam em um navegador
+cobre tokens, portas, combate, revisões de fichas/itens/diários/cenas e publicações
+autorizadas de workflows. Bases de documentos são explicitamente parciais e
+limitadas; a [referência atual](module-api.md#eventos-confirmados) define o catálogo.
+Handlers executam em um navegador
 autorizado; a coordenação pelo mestre de um pedido de jogador exige aceite explícito.
 Há até 64 etapas declaradas por tipo de workflow e prazo máximo de execução de
 24 horas. Uma investigação de campanha deve ser dado persistente com workflows

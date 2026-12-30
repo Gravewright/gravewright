@@ -19,6 +19,8 @@ from gravewright.compendiums import services as compendiums
 from gravewright.compendiums.models import Entry, Pack
 from gravewright.maps.models import Receipt
 from gravewright.maps.services import MapError
+from gravewright.realtime import outbox
+from gravewright.realtime.models import NotificationOutbox
 from gravewright.table import domain
 
 
@@ -52,11 +54,46 @@ class CompendiumTransactionBoundaryTests(TransactionTestCase):
         self.assertEqual(immediate(queries), [])
 
     def test_compendium_write_still_begins_immediate(self):
-        with CaptureQueriesContext(connection) as queries:
+        phases = []
+        original = outbox.envelope
+
+        def project(row):
+            phases.append(('project', connection.in_atomic_block, len(queries)))
+            return original(row)
+
+        def send(*args):
+            phases.append(('send', connection.in_atomic_block, len(queries)))
+
+        with CaptureQueriesContext(connection) as queries, \
+                patch.object(outbox, 'envelope', side_effect=project), \
+                patch('gravewright.realtime.dispatch.send', side_effect=send):
             domain.command(self.campaign.pk, self.gm.pk, 'compendiums', 'configure',
                            {'packId': str(self.pack.pk), 'version': self.pack.version, 'name': 'Renamed'},
                            str(uuid.uuid4()))
-        self.assertEqual(len(immediate(queries)), 1)
+        sql = [query['sql'] for query in queries]
+        begins = [index for index, statement in enumerate(sql) if 'BEGIN IMMEDIATE' in statement]
+        commits = [index for index, statement in enumerate(sql) if statement == 'COMMIT']
+        self.assertEqual(len(immediate(queries)), 2)
+        self.assertEqual(len(commits), 2)
+        self.assertLess(begins[0], commits[0])
+        self.assertLess(commits[0], begins[1])
+        self.assertLess(begins[1], commits[1])
+
+        # The one domain transaction persists the mutation, receipt and intent.
+        mutation = sql[begins[0] + 1:commits[0]]
+        for prefix, model in (('UPDATE', Pack), ('INSERT INTO', Receipt), ('INSERT INTO', NotificationOutbox)):
+            self.assertTrue(any(statement.startswith(f'{prefix} "{model._meta.db_table}"') for statement in mutation))
+
+        # The second transaction leases only the committed intent. Projection
+        # and transport must happen after both write reservations have ended.
+        lease = sql[begins[1] + 1:commits[1]]
+        self.assertEqual([statement.split()[0] for statement in lease], ['SELECT', 'UPDATE'])
+        self.assertTrue(all(NotificationOutbox._meta.db_table in statement for statement in lease))
+        self.assertEqual([(name, atomic) for name, atomic, _ in phases], [('project', False), ('send', False)])
+        self.assertTrue(all(index > commits[1] for _, _, index in phases))
+        intent = NotificationOutbox.objects.get(campaign=self.campaign)
+        self.assertEqual(intent.attempts, 1)
+        self.assertIsNotNone(intent.delivered_at)
 
     def test_compendium_read_completes_while_writer_holds_lock(self):
         holding, release, done = threading.Event(), threading.Event(), {}

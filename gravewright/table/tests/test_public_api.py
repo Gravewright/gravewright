@@ -7,6 +7,7 @@ from gravewright.table.tests import test_modules
 from gravewright.actors.models import Actor
 from gravewright.maps.models import Receipt
 from gravewright.chat.models import Message
+from gravewright.realtime.models import NotificationOutbox
 from api import actors, tokens, maps, journals, resources, chat, dice, events, Context
 from api.errors import JournalError, MapError, AuthError
 
@@ -34,11 +35,15 @@ class PublicApiTests(TestCase):
                 result=actors.command(self.campaign.pk,self.gm.pk,'actor.create',{'name':'Extension actor'},request)
                 self.assertFalse(send.called)
                 self.assertEqual(changes,[])
-            self.assertEqual([{key: value for key, value in c.args[1].items() if key != 'revision'} for c in send.call_args_list], [
-                {'type': 'room.changes', 'resource': 'actors', 'action': 'actor.create',
-                 'refresh': ['maps.layers', 'tokens', 'actors', 'resources:audio', 'resources:combat'],
-                 'about': {'actors': [result['id']]}},
-            ])
+            intent = NotificationOutbox.objects.get(campaign=self.campaign)
+            expected = {'type': 'room.changes', 'resource': 'actors', 'action': 'actor.create',
+                        'refresh': ['maps.layers', 'tokens', 'actors', 'resources:audio', 'resources:combat'],
+                        'about': {'actors': [result['id']]}, 'revision': 1}
+            self.assertEqual((intent.pk.version, intent.kind, intent.payload), (4, 'changes', expected))
+            self.assertIsNotNone(intent.delivered_at)
+            send.assert_called_once_with(self.campaign.pk, {**expected, 'delivery_id': str(intent.pk)})
+            self.assertNotIn('Extension actor', str(intent.payload))
+            self.assertNotIn('Extension actor', str(send.call_args))
             self.assertEqual(changes[0][1].request_id,request)
             send.reset_mock()
             with self.captureOnCommitCallbacks(execute=True):
@@ -46,6 +51,7 @@ class PublicApiTests(TestCase):
             self.assertEqual(repeated,result)
             self.assertFalse(send.called)
             self.assertEqual(len(changes),1)
+            self.assertEqual(list(NotificationOutbox.objects.values_list('pk', flat=True)), [intent.pk])
 
     def test_outer_rollback_has_no_delivery_or_hook(self):
         with patch('gravewright.realtime.dispatch.send') as send:

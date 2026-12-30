@@ -118,6 +118,13 @@ def snapshot(who, kind, row, section=None):
 
 
 def store(who, kind, row, grants, key=None):
+    from gravewright.modules import document_events
+    event_target = {'items': ('items', 'permissions', {'id': str(row.pk)}),
+                    'journals': ('journals', 'access', {'journal_id': str(row.pk)}),
+                    'pages': ('journals', 'access', {'journal_id': str(row.pk)}),
+                    'scenes': ('maps', 'update', {'mapId': str(row.pk)})}.get(kind)
+    operation_id = document_events.current_operation()
+    captured = document_events.before(who, *event_target) if operation_id and event_target else None
     if kind in {'actors', 'items'}:
         row.permissions = grants
     else:
@@ -137,6 +144,8 @@ def store(who, kind, row, grants, key=None):
     if not getattr(row, 'native', False):
         row.save()
     who._ownership_cache = {}
+    if captured is not None:
+        document_events.after(who, *event_target, {}, operation_id, captured)
 
 
 def _authorized(campaign_id, user_id, kind, resource_id):
@@ -171,6 +180,13 @@ def command(campaign_id, user_id, kind, resource_id, payload, request_id):
     previous = Receipt.objects.filter(campaign_id=campaign_id, user_id=user_id, request_id=rid).first()
     if previous:
         return previous.result
+    from gravewright.modules.document_events import operation
+    with operation(rid):
+        return _write_permissions(who, kind, resource_id, payload, rid)
+
+
+def _write_permissions(who, kind, resource_id, payload, rid):
+    campaign_id, user_id = who.campaign_id, who.user_id
     kind, row, section = resolve(who, kind, resource_id)
     current = snapshot(who, kind, row, section)
     try:

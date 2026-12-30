@@ -212,7 +212,9 @@ export async function openTemplateLibrary({ campaignId, blueprint, ownerId, cata
             item.setAttribute('aria-pressed', String(selected?.id === row.id)); list.append(item);
         }
     }
-    async function refresh() { rows = (await request(base)).templates; renderList(); }
+    // This picker applies whole-element templates. SDK subgraph definitions are
+    // composed through typed invoke nodes, then edited as materialized graphs.
+    async function refresh() { rows = (await request(base)).templates.filter(row => row.kind !== 'subgraph'); renderList(); }
     async function load(id) {
         if (busy) return;
         const sequence = ++requestSequence;

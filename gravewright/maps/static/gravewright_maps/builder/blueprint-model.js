@@ -15,9 +15,10 @@ export function blueprintStatesFor(kind = 'door') {
 /** New event entry points only start execution; state decisions belong to nodes. */
 export function blueprintVerbEventsFor(kind = 'door') {
     blueprintStatesFor(kind);
-    if (kind === 'door') return ['interact', 'destroy'];
+    const native = ['scene:activate', 'token:configure'];
+    if (kind === 'door') return ['interact', 'destroy', ...native];
     const presence = ['presence:enter', 'presence:exit', 'destroy'];
-    return kind === 'region' ? [...presence, 'movement:beforeEnter'] : ['interact', ...presence];
+    return kind === 'region' ? [...presence, 'movement:beforeEnter', ...native] : ['interact', ...presence, ...native];
 }
 export function blueprintEventsFor(kind = 'door', blueprint = null) {
     return [...blueprintVerbEventsFor(kind),
@@ -32,6 +33,8 @@ export function blueprintEventMetadata(event, kind = 'door') {
         'presence:enter': { label: 'On area enter', code: 'onAreaEnter' },
         'presence:exit': { label: 'On area exit', code: 'onAreaExited' },
         'movement:beforeEnter': { label: 'Before area enter', code: 'beforeAreaEnter' },
+        'scene:activate': { label: 'On scene activation', code: 'onSceneActivate' },
+        'token:configure': { label: 'On token configuration', code: 'onTokenConfigure' },
     };
     if (Object.hasOwn(definitions, event)) return { event, ...definitions[event] };
     if (isBlueprintSignalEvent(event)) return { event, label: 'On signal', code: 'onSignal', name: event.slice(7) };
@@ -302,7 +305,7 @@ export function upgradeBlueprint(blueprint) {
     return result;
 }
 export function eventGraph(event) {
-    if (!['interact', 'destroy', 'presence:enter', 'presence:exit', 'movement:beforeEnter'].includes(event) && !isBlueprintSignalEvent(event)) throw new Error('Invalid blueprint event.');
+    if (!['interact', 'destroy', 'presence:enter', 'presence:exit', 'movement:beforeEnter', 'scene:activate', 'token:configure'].includes(event) && !isBlueprintSignalEvent(event)) throw new Error('Invalid blueprint event.');
     return { nodes: [{ id: 'event', type: 'event', event, x: 40, y: 60 }], edges: [] };
 }
 /** Execution ports include the stable case/branch identifiers of configured choices. */
@@ -376,6 +379,19 @@ const nodeFields = {
 function exactFields(value, fields) {
     return value && typeof value === 'object' && !Array.isArray(value)
         && Object.keys(value).length === fields.length && fields.every(key => Object.hasOwn(value, key));
+}
+/** Materialized calls retain informational pins, never hidden executable code. */
+function validateBlueprintInstances(rows) {
+    if (!Array.isArray(rows) || rows.length > 32) throw new Error('Invalid blueprint subgraph.');
+    const seen = new Set();
+    for (const row of rows) {
+        if (!exactFields(row, ['event', 'id', 'templateId', 'templateVersion', 'nodeIds'])
+            || typeof row.event !== 'string' || typeof row.id !== 'string' || !nodeIdPattern.test(row.id)
+            || !validUuid(row.templateId) || !Number.isInteger(row.templateVersion) || row.templateVersion < 1 || row.templateVersion > 2147483647
+            || !Array.isArray(row.nodeIds) || row.nodeIds.length > 32 || row.nodeIds.some(id => typeof id !== 'string' || !nodeIdPattern.test(id))
+            || new Set(row.nodeIds).size !== row.nodeIds.length || seen.has(`${row.event}:${row.id}`)) throw new Error('Invalid blueprint subgraph.');
+        seen.add(`${row.event}:${row.id}`);
+    }
 }
 // Optional fields: an image sprite names its asset; an authorized Change state
 // carries ``players: true``, which lets a player-started chain lock or unlock.
@@ -476,7 +492,12 @@ export function validateBlueprintImageTargets(blueprint, element) {
 export function validateBlueprint(blueprint, { assets = [], materials = assets, lights = [], shaders = [], sounds = [], clocks, clues, mindmaps, element } = {}) {
     supportedBlueprint(blueprint);
     const states = blueprintStatesFor(blueprint.kind);
-    if (!exactFields(blueprint, ['version', 'kind', 'states', 'graphs']) || !exactFields(blueprint.states, states)) throw new Error('Invalid blueprint state.');
+    const documentFields = ['version', 'kind', 'states', 'graphs'];
+    if (Object.hasOwn(blueprint, 'instances')) {
+        documentFields.push('instances');
+        validateBlueprintInstances(blueprint.instances);
+    }
+    if (!exactFields(blueprint, documentFields) || !exactFields(blueprint.states, states)) throw new Error('Invalid blueprint state.');
     const ids = rows => new Set(rows.map(row => row.id));
     const assetIds = ids(assets), materialIds = ids(materials), lightIds = ids(lights), soundIds = ids(sounds);
     for (const state of states) {

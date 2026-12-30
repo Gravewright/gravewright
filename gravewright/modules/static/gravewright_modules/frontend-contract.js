@@ -688,7 +688,18 @@ export const FRONTEND_CONTRACT = {
       "presentationPreparationMs": 10000,
       "operationsPreconditions": 64,
       "workflowPublicationRecipients": 32,
-      "workflowPublicationReferences": 32
+      "workflowPublicationReferences": 32,
+      "eventsBaselineDocuments": 100,
+      "eventsBaselineScan": 256,
+      "eventsDocumentProjections": 2048,
+      "blueprintSubgraphCalls": 32,
+      "blueprintSubgraphDepth": 8,
+      "blueprintSubgraphPorts": 16,
+      "blueprintSubgraphBytes": 262144,
+      "presentationPlanes": 4,
+      "presentationObservers": 4,
+      "presentationMaskSide": 32,
+      "presentationGeometryChecks": 500000
     },
     "screen": [
       "window",
@@ -785,10 +796,27 @@ export const FRONTEND_CONTRACT = {
       "operations.preconditions.v1": true,
       "workflows.publications.v1": true,
       "live.presentations.v1": true,
-      "notifications.durable.v1": true
+      "notifications.durable.v1": true,
+      "events.documents.v1": true,
+      "blueprints.subgraphs.v1": true,
+      "blueprints.nativeEvents.v1": true,
+      "live.spatialPresentations.v1": true
     },
     "visibility": [
       "query"
+    ],
+    "eventTypes": [
+      "combat.changed",
+      "doors.changed",
+      "items.changed",
+      "journals.changed",
+      "scenes.changed",
+      "sheets.changed",
+      "tokens.changed",
+      "tokens.created",
+      "tokens.moved",
+      "tokens.removed",
+      "workflows.published"
     ]
   }
 };

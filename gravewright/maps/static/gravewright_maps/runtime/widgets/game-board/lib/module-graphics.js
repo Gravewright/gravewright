@@ -228,6 +228,7 @@ var ModuleObject = class {
 };
 var Overlay = class {
   world = new Container({ isRenderGroup: true });
+  projected = new Container({ isRenderGroup: true });
   #veils = new Container();
   #copies = /* @__PURE__ */ new Map();
   #application;
@@ -238,6 +239,7 @@ var Overlay = class {
     this.element.setAttribute("aria-hidden", "true");
     host.prepend(this.element);
     this.world.sortableChildren = true;
+    this.projected.sortableChildren = true;
     void createPixiApplication({
       resizeTo: this.element,
       backgroundAlpha: 0,
@@ -251,7 +253,7 @@ var Overlay = class {
         return;
       }
       this.#application = application;
-      application.stage.addChild(this.world, this.#veils);
+      application.stage.addChild(this.world, this.#veils, this.projected);
       this.element.append(application.canvas);
       application.canvas.addEventListener("webglcontextrestored", () => {
         forgetText(application.stage);
@@ -274,6 +276,8 @@ var Overlay = class {
   sync(view, covers) {
     this.world.position.set(view.x, view.y);
     this.world.scale.set(view.scale);
+    this.projected.position.copyFrom(this.world.position);
+    this.projected.scale.copyFrom(this.world.scale);
     this.#veils.position.copyFrom(this.world.position);
     this.#veils.scale.copyFrom(this.world.scale);
     const kept = /* @__PURE__ */ new Set();
@@ -318,6 +322,7 @@ var Overlay = class {
       this.#release(this.#application);
     else {
       this.world.destroy({ children: true });
+      this.projected.destroy({ children: true });
       this.#veils.destroy({ children: true });
     }
     this.element.remove();
@@ -375,7 +380,8 @@ var ModuleGraphics = class {
   }
   /** `failed(error)` hears that the layer could not be drawn and is off; `missing(url)`, that an image did not load. */
   addLayer({ position, order = 0, failed, missing }) {
-    const container = new Container(), group = this.#group(position), layer = {
+    let group = this.#group(position), coverage;
+    const container = new Container(), layer = {
       position,
       container,
       objects: /* @__PURE__ */ new Set(),
@@ -405,6 +411,21 @@ var ModuleGraphics = class {
       }
     };
     return {
+      // Only authoritative presentation coverage reaches this host method.
+      // The outer mask clips authored filters, masks and animated positions.
+      project: (rectangles) => {
+        if (position !== "aboveTokens") throw new Error("A projected presentation needs an overlay layer.");
+        group = this.#overlay.projected;
+        if (container.parent !== group) group.addChild(container);
+        container.mask = null;
+        coverage?.destroy();
+        coverage = new Graphics();
+        for (const rect of rectangles) coverage.rect(rect.x, rect.y, rect.width, rect.height);
+        coverage.fill("white");
+        container.addChild(coverage);
+        container.mask = coverage;
+        this.changed(layer);
+      },
       add: (kind) => {
         const object = new ModuleObject(this, layer, kind);
         layer.objects.add(object);

@@ -53,7 +53,7 @@ export class Sheet {
     const title = this.element.querySelector?.(':scope > header strong, :scope > form > header strong');
     if (!name || before === name || title?.textContent !== before) return;
     title.textContent = name;
-    if (this.element.getAttribute('aria-label') === before) this.element.setAttribute('aria-label', name);
+    this.element.setAttribute('aria-label', name);
   }
   /** The size this window opens with; the one the person gave it wins. */
   size(options) {

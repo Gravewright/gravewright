@@ -230,6 +230,7 @@ class ModuleObject {
 /** The canvas over the tokens. */
 class Overlay {
     world = new Container({ isRenderGroup: true });
+    projected = new Container({ isRenderGroup: true });
     #veils = new Container();
     #copies = new Map();
     #application;
@@ -241,6 +242,7 @@ class Overlay {
         // First among its siblings: doors and the tools of the table stay over it.
         host.prepend(this.element);
         this.world.sortableChildren = true;
+        this.projected.sortableChildren = true;
         void createPixiApplication({ resizeTo: this.element, backgroundAlpha: 0, antialias: true, autoDensity: true, autoStart: false,
             resolution: Math.min(devicePixelRatio, 2) }).then((application) => {
             if (this.#closed) {
@@ -248,7 +250,7 @@ class Overlay {
                 return;
             }
             this.#application = application;
-            application.stage.addChild(this.world, this.#veils);
+            application.stage.addChild(this.world, this.#veils, this.projected);
             this.element.append(application.canvas);
             application.canvas.addEventListener("webglcontextrestored", () => {
                 forgetText(application.stage);
@@ -265,6 +267,8 @@ class Overlay {
     sync(view, covers) {
         this.world.position.set(view.x, view.y);
         this.world.scale.set(view.scale);
+        this.projected.position.copyFrom(this.world.position);
+        this.projected.scale.copyFrom(this.world.scale);
         this.#veils.position.copyFrom(this.world.position);
         this.#veils.scale.copyFrom(this.world.scale);
         const kept = new Set();
@@ -308,6 +312,7 @@ class Overlay {
             this.#release(this.#application);
         else {
             this.world.destroy({ children: true });
+            this.projected.destroy({ children: true });
             this.#veils.destroy({ children: true });
         }
         this.element.remove();
@@ -351,7 +356,8 @@ export class ModuleGraphics {
     }
     /** `failed(error)` hears that the layer could not be drawn and is off; `missing(url)`, that an image did not load. */
     addLayer({ position, order = 0, failed, missing }) {
-        const container = new Container(), group = this.#group(position), layer = { position, container, objects: new Set(), failed, missing,
+        let group = this.#group(position), coverage;
+        const container = new Container(), layer = { position, container, objects: new Set(), failed, missing,
             attach: () => { group.addChild(container); }, detach: () => { container.removeFromParent(); } };
         container.zIndex = order;
         layer.attach();
@@ -370,6 +376,21 @@ export class ModuleGraphics {
             }
         };
         return {
+            // Only authoritative presentation coverage reaches this host method.
+            // The outer mask clips authored filters, masks and animated positions.
+            project: rectangles => {
+                if (position !== 'aboveTokens') throw new Error('A projected presentation needs an overlay layer.');
+                group = this.#overlay.projected;
+                if (container.parent !== group) group.addChild(container);
+                container.mask = null;
+                coverage?.destroy();
+                coverage = new Graphics();
+                for (const rect of rectangles) coverage.rect(rect.x, rect.y, rect.width, rect.height);
+                coverage.fill('white');
+                container.addChild(coverage);
+                container.mask = coverage;
+                this.changed(layer);
+            },
             add: (kind) => {
                 const object = new ModuleObject(this, layer, kind);
                 layer.objects.add(object);

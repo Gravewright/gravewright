@@ -443,10 +443,21 @@ def _write_command(campaign, user, action, raw, request_id):
         from gravewright.table.variant_replays import validate
         validate(who, 'tokens', raw, previous.result)
         return previous.result
+    from gravewright.modules import document_events
+    with document_events.operation(request_id):
+        return _apply_write(who, scene, action, raw, request_id)
+
+
+def _apply_write(who, scene, action, raw, request_id):
+    """The campaign transaction also owns the bounded native event capture."""
+    from gravewright.modules import document_events
+    campaign, user = who.campaign_id, who.user_id
+    captured = document_events.before(who, 'tokens', action, raw)
     created = []
     presence_changes = []
     movement_regions = None
     stopped = False
+    configured = []
 
     def presence(token, before, after, path=()):
         presence_changes.append({"token": token, "id": str(token.pk), "before": before,
@@ -535,6 +546,9 @@ def _write_command(campaign, user, action, raw, request_id):
             maps.manage(who)
         for t in selected:
             before = (t.grid_x, t.grid_y, t.elevation)
+            previous_configuration = {field: deepcopy(getattr(t, field)) for field in (
+                'hidden', 'vision_enabled', 'vision_range', 'rotation', 'elevation', 'body_height',
+                'observer_height', 'locked', 'disposition', 'appearance', 'conditions')}
             if action == "remove":
                 presence(t, before, None)
                 from gravewright.modules.events import token_event
@@ -629,6 +643,9 @@ def _write_command(campaign, user, action, raw, request_id):
                 raise maps.MapError("Unknown token command.")
             t.version += 1
             t.save()
+            if action in document_events.TOKEN_ACTIONS and any(
+                    getattr(t, key) != value for key, value in previous_configuration.items()):
+                configured.append(t)
             if action == "duplicate":
                 presence(t, None, (t.grid_x, t.grid_y, t.elevation))
             elif action == "configure" and before[2] != t.elevation:
@@ -637,6 +654,9 @@ def _write_command(campaign, user, action, raw, request_id):
     from gravewright.maps.blueprint_delays import automation_request
     with automation_request(request_id) as world:
         token_events(scene, who, presence_changes, rows=movement_regions)
+        if configured:
+            from gravewright.maps.blueprint_native_events import dispatch as native_trigger
+            native_trigger(scene, who, 'token:configure', tokens=configured)
     if action == "hidden" or action == "configure" and "disposition" in raw.get("values", {}):
         # Filter metadata is configuration, so establish presence without events.
         from gravewright.maps.regions import rebaseline
@@ -657,6 +677,7 @@ def _write_command(campaign, user, action, raw, request_id):
                      for pk, version in moved.values_list("pk", "version")]
     receipt_result = {"createdIds": created, **({"teleports": teleports} if teleports else {}),
                       **({"stopped": True} if stopped else {})}
+    document_events.after(who, 'tokens', action, raw, receipt_result, request_id, captured)
     Receipt.objects.create(
         campaign_id=campaign, user_id=user, request_id=request_id, result=receipt_result
     )

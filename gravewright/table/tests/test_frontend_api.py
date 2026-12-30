@@ -36,10 +36,21 @@ class FrontendApiTests(TestCase):
         for domain in CONTRACT['domains']:
             with self.subTest(domain=domain):
                 payload = {'sceneId': str(self.scene.pk)}
+                method = 'state'
                 if domain == 'ownership':
                     payload.update(kind='actors', id=str(self.actor.pk))
-                result = self.call(domain, 'state', payload)
+                elif domain == 'visibility':
+                    # Visibility answers a pairwise query, not a domain snapshot.
+                    method = 'query'
+                    payload.update(observerId=str(self.token.pk), targetId=str(self.token.pk))
+                result = self.call(domain, method, payload)
                 self.assertEqual(result.status_code, 200, result.content)
+                if domain == 'visibility':
+                    value = result.json()['value']
+                    self.assertEqual(value['observerId'], str(self.token.pk))
+                    self.assertEqual(value['targetId'], str(self.token.pk))
+                    self.assertEqual(value['algorithm'], 'volume-samples-v1')
+                    self.assertIsInstance(value['visible'], bool)
         root = Path(__file__).resolve().parents[2] / 'modules'
         generated = (root / 'static/gravewright_modules/frontend-contract.js').read_text(encoding='utf-8')
         self.assertEqual(generated.split('export const FRONTEND_CONTRACT = ', 1)[1], json.dumps(CONTRACT, indent=2) + ';\n')
@@ -84,7 +95,9 @@ class FrontendApiTests(TestCase):
 
     def test_rejects_unknown_methods_bad_ids_and_stale_writes(self):
         self.client.force_login(self.gm)
-        for domain, method, payload in [('actors','__dict__',{}), ('__import__','state',{}), ('actors','update',{'id':'bad','version':1})]:
+        for domain, method, payload in [('actors','__dict__',{}), ('__import__','state',{}), ('actors','update',{'id':'bad','version':1}),
+                                       ('visibility','state',{'sceneId':str(self.scene.pk)}),
+                                       ('visibility','query',{'sceneId':str(self.scene.pk)})]:
             response = self.call(domain, method, payload)
             self.assertIn(response.status_code, (400, 503), response.content)
         response = self.call('actors', 'update', {'id':str(self.actor.pk), 'version':999, 'name':'Stale'})

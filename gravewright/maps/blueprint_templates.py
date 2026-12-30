@@ -68,6 +68,14 @@ def resource_slots(blueprint):
             kind = node.get("type")
             if not isinstance(kind, str):
                 raise services.MapError("Invalid blueprint template.")
+            if kind == "invoke":
+                definition, values = node.get("definition"), node.get("bindings")
+                if not isinstance(definition, dict) or not isinstance(definition.get("bindings"), list) or not isinstance(values, dict):
+                    raise services.MapError("Invalid blueprint template.")
+                for binding in definition["bindings"]:
+                    if not isinstance(binding, dict) or binding.get("type") not in BINDING_TYPES or not isinstance(binding.get("id"), str) or binding["id"] not in values:
+                        raise services.MapError("Invalid blueprint template.")
+                    yield values, binding["id"], binding["type"]
             slot = {"reference": ("targetId", "element"), "lightReference": ("targetId", "light"),
                     "soundReference": ("trackId", "sound"), "light": ("targetId", "light"),"shaderControl":("targetId","shader"),
                     "sound": ("trackId", "sound"), "soundControl": ("trackId", "sound"),
@@ -123,6 +131,8 @@ def parameter_options(blueprint):
                 paths += [["cases", position, "value"] for position in range(len(node["cases"]))]
             if kind == "random" and isinstance(node.get("weights"), list):
                 paths += [["weights", position] for position in range(len(node["weights"]))]
+            if kind == "invoke" and isinstance(node.get("parameters"), dict):
+                paths += [["parameters", key] for key in node["parameters"]]
             for tail in paths:
                 value = node
                 for part in tail:
@@ -148,6 +158,9 @@ def _scalar(kind, value):
 
 def clean_definition(raw):
     """Validate ID-free library data, including default parameter combinations."""
+    if isinstance(raw, dict) and raw.get("version") == 2:
+        from .blueprint_subgraphs import clean_definition as clean_subgraph
+        return clean_subgraph(raw)
     _fields(raw, ("version", "blueprint", "bindings", "parameters"))
     try:
         size = len(json.dumps(raw, allow_nan=False, ensure_ascii=False).encode("utf-8"))
@@ -212,6 +225,13 @@ def clean_definition(raw):
             raise services.MapError("Invalid blueprint template Self binding.")
         bindings[key] = deepcopy(row)
     original, used = deepcopy(raw["blueprint"]), set()
+    # Whole-element library snapshots store materialized graphs. Invocation
+    # definitions and delegated parameters use the explicit version-two format.
+    if (isinstance(original, dict) and isinstance(original.get("graphs"), dict)
+            and any(node.get("type") == "invoke" for graph in original["graphs"].values()
+                    if isinstance(graph, dict) and isinstance(graph.get("nodes"), list)
+                    for node in graph["nodes"] if isinstance(node, dict))):
+        raise services.MapError("Invalid blueprint template.")
     for parent, field, kind in resource_slots(original):
         marker = parent.get(field) if isinstance(parent, dict) else parent[field]
         _fields(marker, ("binding",))
@@ -251,6 +271,9 @@ def clean_definition(raw):
 
 def resolve_definition(raw, bindings, parameters=None, *, owner_id):
     """Create a detached draft. Project persistence checks the resolved ownership."""
+    if isinstance(raw, dict) and raw.get("version") == 2:
+        from .blueprint_subgraphs import resolve_definition as resolve_subgraph
+        return resolve_subgraph(raw, bindings, parameters)
     definition = clean_definition(raw)
     if not isinstance(bindings, dict) or parameters is not None and not isinstance(parameters, dict):
         raise services.MapError("Invalid blueprint template values.")
@@ -281,7 +304,7 @@ def resolve_definition(raw, bindings, parameters=None, *, owner_id):
 
 def summary(row):
     return {"id": str(row.pk), "name": row.name, "description": row.description,
-            "kind": row.definition["blueprint"]["kind"], "version": row.version,
+            "kind": "subgraph" if row.definition.get("version") == 2 else row.definition["blueprint"]["kind"], "version": row.version,
             "updatedAt": int(row.updated_at.timestamp() * 1000)}
 
 

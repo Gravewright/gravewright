@@ -347,5 +347,14 @@
   "Presentation audio could not be decoded.": "Não foi possível decodificar o áudio da apresentação.",
   "Presentation audio was disposed.": "O áudio da apresentação foi encerrado.",
   "The presentation preparation deadline passed.": "O prazo de preparação da apresentação terminou.",
-  "This participant already acknowledged preparation.": "Este participante já confirmou a preparação."
+  "This participant already acknowledged preparation.": "Este participante já confirmou a preparação.",
+  "A projected presentation needs an overlay layer.": "Uma apresentação projetada exige uma camada de sobreposição.",
+  "Blueprint subgraph expansion limit reached.": "Limite de expansão de subgrafos de blueprint atingido.",
+  "Blueprint subgraphs cannot contain a cycle.": "Subgrafos de blueprint não podem conter ciclos.",
+  "Invalid blueprint subgraph.": "Subgrafo de blueprint inválido.",
+  "Invalid presentation coverage.": "Cobertura da apresentação inválida.",
+  "On scene activation": "Ao ativar a cena",
+  "On token configuration": "Ao configurar o token",
+  "The presentation layer is unavailable.": "A camada da apresentação não está disponível.",
+  "The presentation projection is unavailable.": "A projeção da apresentação não está disponível."
 }

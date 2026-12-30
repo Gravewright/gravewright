@@ -62,16 +62,34 @@ def _line(draw, a, b, width, height):
         draw.line([(a[0] + dx * low, a[1] + dy * low), (a[0] + dx * high, a[1] + dy * high)], fill=1, width=3)
 
 
-def _edges(engine, origin, width, height):
+def _edges(engine, origin, width, height, *, bounds=None, elevation=0):
     image = Image.new("1", (width, height))
     draw = ImageDraw.Draw(image)
     sx, sy, eye = origin
+    left, top, span_x, span_y = bounds or (0, 0, engine.scene.width, engine.scene.height)
+    low, high = sorted((eye, elevation))
+    def pixel(point):
+        return ((point[0] - left) * width / span_x, (point[1] - top) * height / span_y)
     def project(point, z):
-        amount = eye / (eye - min(max(z, 0), eye - 1e-7))
-        return ((sx + (point[0] - sx) * amount) * width / engine.scene.width,
-                (sy + (point[1] - sy) * amount) * height / engine.scene.height)
+        near = eye - 1e-7 if eye > elevation else eye + 1e-7
+        z = min(max(z, low), high)
+        z = min(z, near) if eye > elevation else max(z, near)
+        amount = (elevation - eye) / (z - eye)
+        return pixel((sx + (point[0] - sx) * amount, sy + (point[1] - sy) * amount))
     def prism(points, bottom, top, closed=True):
-        if top < 0 or bottom > eye:
+        if top < low or bottom > high:
+            return
+        if abs(eye - elevation) < 1e-8:
+            # In the observer plane, shadow boundaries run from each edge vertex
+            # away from the eye. Bound their rasterization, never the sight ray.
+            reach = math.hypot(span_x, span_y) + math.hypot(sx - left, sy - top) + 1
+            for point in points:
+                length = math.hypot(point[0] - sx, point[1] - sy)
+                if length:
+                    far = (point[0] + (point[0] - sx) * reach / length, point[1] + (point[1] - sy) * reach / length)
+                    _line(draw, pixel(point), pixel(far), width, height)
+            for a, b in zip(points, points[1:] + (points[:1] if closed else [])):
+                _line(draw, pixel(a), pixel(b), width, height)
             return
         lower, upper = [project(point, bottom) for point in points], [project(point, top) for point in points]
         for polygon in (lower, upper):
@@ -92,7 +110,7 @@ def _edges(engine, origin, width, height):
         interval = engine.interval(row.level_id)
         bottom = interval[0] if value.get("vertical_bottom") is None else value["vertical_bottom"]
         top = interval[1] if value.get("vertical_top") is None else value["vertical_top"]
-        prism([(value["x1"], value["y1"]), (value["x2"], value["y2"])], max(bottom, 0), min(top, eye), False)
+        prism([(value["x1"], value["y1"]), (value["x2"], value["y2"])], max(bottom, low), min(top, high), False)
     return numpy.asarray(image)
 
 

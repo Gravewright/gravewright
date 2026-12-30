@@ -17,6 +17,7 @@ from gravewright.maps.models import Broadcast, Scene
 from gravewright.maps.services import MapError
 from gravewright.modules.frontend import invoke
 from gravewright.modules.packages import ModuleFailure
+from gravewright.realtime.models import NotificationOutbox
 from gravewright.table import mindmaps as service
 from gravewright.table.models import MindMap, MindMapReceipt, ProgressClock
 
@@ -231,9 +232,18 @@ class MindMapTests(TestCase):
                 send.assert_not_called()
             send.assert_called_once()
             self.assertEqual(send.call_args.args[0], self.campaign.pk)
-            self.assertEqual({key: value for key, value in send.call_args.args[1].items() if key != 'revision'}, {'type': 'room.changes', 'resource': 'mindmaps', 'action': 'create', 'refresh': ['resources:mindmaps']})
-            self.command('create', payload, rid=rid)
+            intent = NotificationOutbox.objects.get(campaign=self.campaign)
+            expected = {'type': 'room.changes', 'resource': 'mindmaps', 'action': 'create',
+                        'refresh': ['resources:mindmaps'], 'revision': 1}
+            self.assertEqual((intent.pk.version, intent.kind, intent.payload), (4, 'changes', expected))
+            self.assertIsNotNone(intent.delivered_at)
+            send.assert_called_once_with(self.campaign.pk, {**expected, 'delivery_id': str(intent.pk)})
+            self.assertNotIn(payload['name'], str(intent.payload))
+            self.assertNotIn(payload['name'], str(send.call_args))
+            with self.captureOnCommitCallbacks(execute=True):
+                self.assertEqual(self.command('create', payload, rid=rid), first)
             self.assertEqual(send.call_count, 1)
+            self.assertEqual(list(NotificationOutbox.objects.values_list('pk', flat=True)), [intent.pk])
         self.assertEqual(first['version'], 1)
         self.assertEqual(MindMap.objects.count(), 1)
 

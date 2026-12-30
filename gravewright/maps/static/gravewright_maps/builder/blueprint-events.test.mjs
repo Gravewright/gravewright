@@ -17,8 +17,8 @@ test('new event ports name verbs while native state remains a separate property'
         const element = { id: 'source', kind, state, blueprint: defaultBlueprint(kind) }, before = structuredClone(element);
         const instance = elementInstanceNode(element, kind);
         assert.deepEqual(instance.outputs.map(port => port.event), blueprintVerbEventsFor(kind));
-        assert.deepEqual(instance.outputs.map(port => port.code), kind === 'region' ? ['onAreaEnter', 'onAreaExited', 'onDestroy', 'beforeAreaEnter']
-            : kind === 'door' ? ['onInteract', 'onDestroy'] : ['onInteract', 'onAreaEnter', 'onAreaExited', 'onDestroy']);
+        assert.deepEqual(instance.outputs.map(port => port.code), [...(kind === 'region' ? ['onAreaEnter', 'onAreaExited', 'onDestroy', 'beforeAreaEnter']
+            : kind === 'door' ? ['onInteract', 'onDestroy'] : ['onInteract', 'onAreaEnter', 'onAreaExited', 'onDestroy']), 'onSceneActivate', 'onTokenConfigure']);
         assert.equal(instance.state, state);
         assert.deepEqual(element, before);
         instance.outputs[0].code = 'edited';
@@ -153,7 +153,7 @@ test('event roots carry no state checks, configurable filters or branch outputs'
         wire(graph, 'event', 'next', 'move');
     }
     const element = { id: 'lever', lever: { state: 'off' }, blueprint }, before = structuredClone(element);
-    assert.deepEqual(elementInstanceNode(element).outputs.map(port => port.event), ['interact', 'presence:enter', 'presence:exit', 'destroy']);
+    assert.deepEqual(elementInstanceNode(element).outputs.map(port => port.event), ['interact', 'presence:enter', 'presence:exit', 'destroy', 'scene:activate', 'token:configure']);
     assert.deepEqual(element, before);
     assert.equal(validateBlueprint(blueprint), blueprint);
 });
@@ -260,7 +260,7 @@ test('ordinary and Empty Objects expose area entry points independently of off/o
         const blueprint = defaultBlueprint(kind), element = { id: 'object', kind, [kind]: { state: 'off' }, blueprint,
             ...(empty ? { empty: true, assetId: null } : { assetId: 'native-image' }) };
         assert.deepEqual(elementInstanceNode(element, kind).outputs.map(port => port.event),
-            ['interact', 'presence:enter', 'presence:exit', 'destroy']);
+            ['interact', 'presence:enter', 'presence:exit', 'destroy', 'scene:activate', 'token:configure']);
         for (const event of ['presence:enter', 'presence:exit']) {
             blueprint.graphs[event] = eventGraph(event);
             assert.equal(validateBlueprint(blueprint, { element }), blueprint);

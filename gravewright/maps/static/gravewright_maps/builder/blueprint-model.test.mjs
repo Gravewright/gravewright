@@ -131,6 +131,8 @@ test('door instance ports expose verbs and native state without adding object da
     assert.deepEqual(instance.outputs.map(({ id, event, color, kind }) => ({ id, event, color, kind })), [
         { id: 'interact', event: 'interact', color: 'green', kind: 'execution' },
         { id: 'destroy', event: 'destroy', color: 'red', kind: 'execution' },
+        { id: 'scene:activate', event: 'scene:activate', color: undefined, kind: 'execution' },
+        { id: 'token:configure', event: 'token:configure', color: undefined, kind: 'execution' },
     ]);
     assert.equal(instance.id, 'object:door_north');
     assert.equal(instance.sourceId, door.id);
@@ -394,6 +396,8 @@ test('lever instance reads the real decoration and inherited artwork stays visib
         { id: 'presence:enter', event: 'presence:enter', label: 'On area enter', code: 'onAreaEnter', color: 'green', kind: 'execution' },
         { id: 'presence:exit', event: 'presence:exit', label: 'On area exit', code: 'onAreaExited', color: 'red', kind: 'execution' },
         { id: 'destroy', event: 'destroy', label: 'On destroy', code: 'onDestroy', color: 'red', kind: 'execution' },
+        { id: 'scene:activate', event: 'scene:activate', label: 'On scene activation', code: 'onSceneActivate', color: undefined, kind: 'execution' },
+        { id: 'token:configure', event: 'token:configure', label: 'On token configuration', code: 'onTokenConfigure', color: undefined, kind: 'execution' },
     ] });
     instance.outputs[0].label = 'Edited';
     assert.deepEqual(lever, before);

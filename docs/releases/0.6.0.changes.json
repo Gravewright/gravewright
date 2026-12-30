@@ -54,6 +54,16 @@
       }
     },
     {
+      "id": "sdk-composable-automation-spatial-effects",
+      "area": "modules",
+      "severity": "changes",
+      "text": {
+        "en": "SDK 1.0 adds parameterized blueprint subgraphs with pinned definitions, shared effects projected across authorized floors and additional committed native events.",
+        "pt-BR": "A SDK 1.0 adiciona subgrafos parametrizados de blueprints com definições fixadas, efeitos compartilhados projetados entre andares autorizados e novos eventos nativos confirmados.",
+        "es": "La SDK 1.0 añade subgrafos parametrizados de blueprints con definiciones fijadas, efectos compartidos proyectados entre pisos autorizados y nuevos eventos nativos confirmados."
+      }
+    },
+    {
       "id": "sdk-effects-visibility-transactions",
       "area": "modules",
       "severity": "changes",
@@ -169,6 +179,15 @@
     "Upper elevation",
     "Video playback is unavailable.",
     "Written for the previous module API.",
-    "{name} (not installed)"
+    "{name} (not installed)",
+    "Invalid blueprint subgraph.",
+    "Blueprint subgraph expansion limit reached.",
+    "Blueprint subgraphs cannot contain a cycle.",
+    "On scene activation",
+    "On token configuration",
+    "The presentation layer is unavailable.",
+    "Invalid presentation coverage.",
+    "The presentation projection is unavailable.",
+    "A projected presentation needs an overlay layer."
   ]
 }

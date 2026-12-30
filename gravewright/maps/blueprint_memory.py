@@ -43,7 +43,7 @@ def clean_memory(raw):
         if removed_event(event):
             continue
         if (not isinstance(event, str) or not (
-                event in ("interact", "destroy", "presence:enter", "presence:exit") or signal_event(event))
+                event in ("interact", "destroy", "presence:enter", "presence:exit", "scene:activate", "token:configure") or signal_event(event))
                 or not isinstance(rows, dict)):
             raise MapError("Invalid blueprint control memory.")
         cleaned = {}

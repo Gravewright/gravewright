@@ -16,10 +16,10 @@ complete proposal; they are not an assertion that every proposed feature is avai
 
 | Delivery | Implemented | Still pending |
 | --- | --- | --- |
-| A — Execution | Committed events, leased workflows, atomic batches, read preconditions, authorized result publication and a durable notification outbox | Additional atomic adapters/events, package-data lifecycle and system acceptance cases; see sections 14–15 |
-| B — Automations | `blueprints.capabilities`, pure `movement:beforeEnter` gates with `stopMovement`, `tokens.transfer` and persistent player destinations | Parametric subgraph invocation, additional native events and transfer nodes inside blueprints |
+| A — Execution | Committed events, leased workflows, atomic batches, read preconditions, authorized result publication and a durable notification outbox | Additional atomic adapters, package-data lifecycle and system acceptance cases; see sections 14–15 |
+| B — Automations | `blueprints.capabilities`, movement gates, parameterized subgraphs, `scene:activate`/`token:configure` triggers, `tokens.transfer` and persistent player destinations | Transfer nodes inside blueprints |
 | C — Effects | Managed images/video/atlas sprites, timelines, custom masks, bounded native filters and synchronized audiovisual presentations | `stretchTo` and reference-derived masks remain proposed; sample-exact audio alignment and arbitrary shaders are outside scope |
-| D/E — Levels | Persisted levels, surfaces/ceilings/openings, sampled cross-level token sight and server-clipped base-map views | Cross-level placed artwork/effects, permanent combined exploration and arbitrary spanning graphics |
+| D/E — Levels | Persisted levels, surfaces/ceilings/openings, sampled cross-level token sight, server-clipped base-map views and effects spanning authorized floor planes | Cross-level placed artwork, permanent combined exploration and continuous-Z graphics |
 
 The [current API](module-api.md#durable-execution) and [data methods](api.md#movement-gates-and-scene-transfer)
 document the delivered signatures, limits and permissions. Atomic batches and scene
@@ -44,10 +44,10 @@ These projects guide acceptance scenarios. They are not a promise to copy their 
 
 | Already available | Missing for the intended outcome |
 | --- | --- |
-| `onChange`, resynchronization, committed-event journal and durable native outbox | Additional native event types |
+| `onChange`, resynchronization, explicit committed-event catalog and durable native outbox | Additional domains require their own authorized event adapters |
 | Receipts, revisions, atomic sheet/token/record batches and read-only preconditions | Explicit adapters for further transactional domains |
 | Sheets, chat, dice, combat, storage, durable workflows and authorized results | Prior table authorization policies and execution-version lifecycle |
-| Region blueprints, movement gates, capability discovery and scene transfers | Additional events, transfer nodes and parameterized subgraphs |
+| Region blueprints, movement gates, capability discovery, pinned subgraphs and native scene/configuration triggers | Transfer nodes inside blueprints |
 | Renderer with shapes, text, managed media, timelines, masks and bounded filters | New native filter types only when justified |
 | `api.live` audiences and presentations with server start, preparation and late-join policy | Sample-exact audio alignment is outside scope |
 | Token elevation/volumes, vertical walls and horizontal surfaces/openings | Further geometric primitives require explicit contracts |
@@ -142,7 +142,7 @@ Implemented initial limits: 32 commands and 1 MiB per batch, retaining each doma
 | `movementControl` node | `stopBefore`, `stopInside` or `cancelRemaining`, with the stopping position determined by the engine |
 | `api.tokens.transfer(payload, options)` | Transfers tokens between levels or scenes in a native operation |
 | `api.blueprints.capabilities()` | Reports available events, node types, ports, limits and features |
-| Extension of `saveTemplate` and a new invocation node | Parameterized, versioned subgraphs composed of permitted primitives |
+| `saveTemplate` definition v2 and `invoke` nodes | Implemented: typed parameters/ports and pinned snapshots, compiled to permitted primitives on save |
 
 Movement processes the authoritative path in order, calculates the first intersection and applies only the accepted prefix. Simultaneous regions have deterministic ordering, stable tie-breaking and an execution budget. Collision, token control, height and grid constraints are revalidated. An interruption is not a complete movement followed by a return; areas beyond the stop are neither explored nor triggered.
 
@@ -193,6 +193,7 @@ Native models and services validate the geometry behind the JavaScript facade. E
 | `surfaces` area in `api.objects.list/update` | Floors, ceilings, openings and blocking channels |
 | `api.map.setLevel(id)` and `api.map.level` | The level viewed on this page, without granting additional sight |
 | `api.visibility.query(request)` | Authorized query for visibility, distance and geometric obstruction |
+| `api.live.play({spatial: {planes, bounds}, ...})` | Implemented shared effects across up to four authorized planes, clipped by server visibility |
 | Extension of `api.tokens.configure` | Generic height/volume and observation point, when not derived by the package |
 | `api.scenes.levels.exploration.read/reset` | Proposed dedicated facade; existing per-level exploration remains native |
 
@@ -277,7 +278,10 @@ contract requirements without claiming their implementation or freezing signatur
 
 The current foundation includes arbitrary system sheet JSON, individual dice facts
 in `roll.result`, native document permissions and recoverable workflows. The event
-journal currently covers only tokens, doors and combat. Workflow handlers run in an
+journal includes tokens, doors, combat, sheet/item/journal/scene revisions and
+authorized workflow publications. Document baselines are explicitly partial and
+bounded; the [current reference](module-api.md#committed-events) defines the catalog.
+Workflow handlers run in an
 authorized browser; GM coordination of a player's request requires explicit acceptance.
 There are at most 64 declared steps per workflow type, with a maximum execution
 timeout of 24 hours. A campaign investigation should therefore be persistent data

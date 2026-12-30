@@ -272,6 +272,80 @@ saída abortam em vez de serem sobrescritas. Repetir o mesmo `requestId` e paylo
 payload diferente conflita. O campo explícito de destino permite atravessar cenas nesta
 operação; não relaxa o escopo normal de `sceneId`/`mapId`.
 
+## Subgrafos parametrizados de blueprints
+
+`blueprints.subgraphs.v1` acrescenta definições de template na versão 2 e o nó de
+autoria `invoke`. O blueprint continua na versão 2. `saveTemplate` e `readTemplate`
+mantêm as assinaturas; `version` do template salvo é sua revisão otimista, distinta
+de `definition.version`.
+
+```javascript
+const definition = {
+  version: 2, bindings: [],
+  subgraph: {
+    graph: {nodes: [{id: 'message', type: 'showMessage', x: 0, y: 0,
+      text: 'The gate responds.', audience: {scope: 'players'}}], edges: []},
+    parameters: [{id: 'text', label: 'Message', type: 'text',
+      default: 'The gate responds.', path: ['nodes', 0, 'text']}],
+    inputs: [{id: 'input', kind: 'execution', targets: [{node: 'message', input: 'input'}]}],
+    outputs: [{id: 'next', kind: 'execution', sources: [{node: 'message', output: 'next'}]}]
+  }
+};
+const {template} = await api.blueprints.saveTemplate({
+  templateId: crypto.randomUUID(), expectedVersion: 0,
+  name: 'Gate message', description: '', definition
+});
+const invocation = {
+  id: 'call', type: 'invoke', x: 200, y: 100,
+  templateId: template.id, templateVersion: template.version,
+  definition: template.definition, bindings: {}, parameters: {text: 'The gate opens.'}
+};
+// Add invocation to an event graph and connect execution to its input port.
+```
+
+Cada entrada aponta para destinos internos; cada saída aponta para fontes internas.
+Uma porta tem `kind: 'execution' | 'data'`; portas de dados também exigem um `type`
+nativo compatível. Parâmetros são `boolean`, `number` ou `text` e apontam para posições
+escalares permitidas, sem mudar a topologia. Vínculos de recursos nativos continuam
+sendo substituições explícitas de UUIDs tipados.
+`api.blueprints.capabilities().subgraphs` informa formatos, tipos de dados e limites.
+
+Conexões de execução indicam a porta de destino em `input` quando ela difere de
+`'input'`. Saídas de dados têm exatamente uma fonte; entradas e saídas de execução
+podem ter vários destinos/fontes. Vínculos da versão 2 não declaram `self`: os nós
+nativos mantêm o destino Self implícito. Um parâmetro externo pode delegar
+explicitamente ao parâmetro de uma chamada aninhada pelo caminho
+`['nodes', index, 'parameters', parameterId]`.
+
+O servidor valida o snapshot recebido e expande as chamadas antes de persistir.
+Grafos salvos contêm nós nativos comuns e uma lista informativa `instances` com
+evento, ID da invocação, ID/revisão do template e IDs dos nós materializados. A
+identidade do template registra a origem; não concede autorização nem consulta a
+biblioteca durante a execução. Atualizar ou remover o template não altera instâncias
+existentes. Para usar outra revisão, leia-a explicitamente e salve uma nova invocação
+com a revisão atual do objeto. O editor nativo edita o grafo expandido; não existe
+fonte executável oculta que possa sobrescrever essas edições.
+
+Templates de elementos inteiros na versão 1 continuam compatíveis. Subgrafos da
+versão 2 são criados pela SDK e não aparecem no seletor nativo de templates de
+elementos inteiros. Nomes autorais de variáveis e sinais mantêm o escopo nativo;
+somente os IDs de nós e suas memórias de controle/continuação são isolados por chamada.
+
+Limites: 32 invocações por blueprint, profundidade 8, 16 portas por direção e 256 KiB
+por definição. A expansão respeita os limites nativos de 32 nós/64 conexões por grafo
+e 128 nós por blueprint, contando chamadas e primitivas expandidas.
+Recursão, inclusive chamada indireta ao mesmo template/revisão,
+é recusada. Cada invocação tem IDs nativos independentes para contadores, execução
+única e continuações adiadas. Paradas de movimento continuam aceitando somente as
+primitivas puras já permitidas após a expansão.
+
+`blueprints.nativeEvents.v1` acrescenta `scene:activate` e `token:configure` ao
+catálogo de capacidades. Eles iniciam grafos nativos na transação e no recibo do
+comando de origem; falhas desfazem o comando e repetições não executam os grafos de
+novo. Configuração de token fornece o contexto existente de token/ator. O despacho
+nativo permite até 32 invocações iniciais de elemento/contexto por comando e mantém os limites
+normais de grafos. Esses gatilhos são distintos dos fatos confirmados de `api.events`.
+
 ## Map Builder, automações, biblioteca e permissões
 
 | Operação | Payload |

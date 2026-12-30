@@ -19,6 +19,7 @@ from django.views.decorators.http import require_http_methods
 from gravewright.accounts.views import read_json
 from gravewright.campaigns.models import Campaign, Membership
 from gravewright.campaigns.views import authenticated
+from gravewright.campaigns.read_scope import scope
 from . import execution
 from .models import ModuleSet, Package, Presentation, PresentationReceipt
 from .packages import CONTRACT, ModuleFailure, explained, safe_path
@@ -170,7 +171,7 @@ def definition(who, module_id, value):
     from gravewright.audio.models import Track
     from gravewright.maps.models import Scene, SceneLevel
     execution.bounded(value, MAX_BYTES)
-    execution.fields(value, {"sceneId", "levelId", "duration", "objects", "sounds"}, {"sceneId", "duration"})
+    execution.fields(value, {"sceneId", "levelId", "duration", "objects", "sounds", "spatial"}, {"sceneId", "duration"})
     scene_id = execution.identifier(value["sceneId"])
     scene = Scene.objects.filter(pk=scene_id, campaign_id=who.campaign_id).first()
     if scene is None: raise ModuleFailure("not_found")
@@ -189,6 +190,10 @@ def definition(who, module_id, value):
     counts = {"tracks": 0, "media": 0, "videos": 0, "filters": 0}
     result.update(sceneId=str(scene.pk), levelId=str(execution.identifier(level_id)) if level_id else None,
                   objects=deepcopy(objects), sounds=deepcopy(sounds))
+    if "spatial" in value:
+        if "levelId" in value or not objects: raise ModuleFailure("invalid_data")
+        from .spatial_presentations import validate
+        result["spatial"] = validate(value["spatial"], scene)
     for obj in result["objects"]:
         execution.fields(obj, {"id", "kind", "options", "source", "keyframes", "at", "until", "mask", "filters"}, {"id", "kind", "options"})
         name = execution.name(obj["id"])
@@ -261,6 +266,9 @@ def receives(row, who, *, playback=True):
     scene = destination(who)
     if scene is None or str(scene.pk) != row.definition["sceneId"] or scene.visibility != "players": return False
     bind(scene, who)
+    if "spatial" in row.definition:
+        from .spatial_presentations import candidate
+        return candidate(row.definition, who, scene)
     return (str(scene._level_id) if scene._level_id else None) == row.definition.get("levelId")
 
 
@@ -284,6 +292,14 @@ def project(row, who, now=None):
               "prepared": all(row.ready.get(user) is True for user in row.expected),
               "canAcknowledge": who.role != "streamer" and str(who.user_id) in row.expected and str(who.user_id) not in row.ready}
     result["definition"].pop("prepareUntil", None)
+    if "spatial" in row.definition:
+        from .spatial_presentations import project as spatial_project
+        projected = spatial_project(row.definition, who)
+        result["projection"] = projected["projection"]
+        result["definition"]["levelId"] = projected["levelId"]
+        result["definition"].pop("spatial", None)
+        if not projected["projection"]["visible"]:
+            result["definition"].update(objects=[], sounds=[])
     if who.role == "gm":
         from .live import public_audience
         result.update(audience=public_audience(row.audience), preparation={"expected": len(row.expected),
@@ -293,7 +309,8 @@ def project(row, who, now=None):
 
 
 def state(who):
-    return [project(row, who) for row in active(who.campaign_id) if receives(row, who)]
+    with scope():
+        return [project(row, who) for row in active(who.campaign_id) if receives(row, who)]
 
 
 def follows_board(campaign_id):
@@ -309,9 +326,11 @@ def follows_board(campaign_id):
 
 
 def delivers_track(track, who):
-    return any(receives(row, who) and effective(row)[0] not in ("cancelled", "finished") and
-               any(sound["trackId"] == str(track.pk) for sound in row.definition.get("sounds", []))
-               for row in active(who.campaign_id))
+    with scope():
+        return any(receives(row, who) and effective(row)[0] not in ("cancelled", "finished") and
+                   any(sound["trackId"] == str(track.pk) for sound in row.definition.get("sounds", [])) and
+                   ("spatial" not in row.definition or project(row, who)["projection"]["visible"])
+                   for row in active(who.campaign_id))
 
 
 def command(who, module_id, data):

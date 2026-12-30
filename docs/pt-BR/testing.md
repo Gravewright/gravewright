@@ -119,6 +119,20 @@ base. Execute testes Django com as configurações isoladas descritas acima.
 
 ## Cenários no navegador
 
+Os cenários de composição da SDK usam
+`MODULE_API_SECTIONS='start native_events subgraphs automation levels'` em
+`tests/e2e/module_api.py`. Exercitam eventos confirmados de configuração e recursos
+ocultos, invocação e materialização fixada de templates, repetição de gatilhos
+nativos, controles de eventos traduzidos e pixels WebGL de efeitos espaciais por
+uma abertura e após seu fechamento. Use uma pasta de saída nova e curta.
+A cobertura focada do servidor inclui `gravewright.modules.test_native_events`,
+`gravewright.modules.test_spatial_presentations`,
+`gravewright.maps.tests.test_blueprint_native_events` e
+`gravewright.maps.tests.test_blueprint_subgraphs`; testes junto aos blueprints e
+`tests/modules/synchronized-presentations.test.mjs` cobrem composição e ciclo de
+vida da reprodução. Essas fixtures não contêm regras de RPG de terceiros nem
+material musical.
+
 `tests/e2e/action_logging.py` usa dados descartáveis de campanha e a configuração
 de log do servidor de produção para verificar a opção de Diagnóstico, o padrão
 desligado, ativação/desativação na mesma conexão WebSocket, uma rolagem privada de

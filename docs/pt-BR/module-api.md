@@ -625,6 +625,48 @@ aproximada, sujeita à latência, decodificação, aba oculta e política de aut
 do navegador; não promete alinhamento exato de amostras de áudio. O snapshot de
 `presentations()` informa o estado autorizado e a posição calculada na leitura.
 
+### Efeitos atravessando planos de andares
+
+O recurso `live.spatialPresentations.v1` estende `api.live.play` com
+`definition.spatial`. Todos os planos compartilham objetos, coordenadas XY,
+timeline e reprodução de som:
+
+```javascript
+const column = await api.live.play({
+  sceneId: api.map.scene.id, duration: 4000,
+  spatial: {
+    planes: [{levelId: null, elevation: 0}, {levelId: upperFloorId, elevation: 3}],
+    bounds: {x: 180, y: 180, width: 60, height: 60}
+  },
+  objects: [{id: 'column', kind: 'rect',
+    options: {x: 210, y: 210, width: 60, height: 60, fill: '#66AAFF'}}]
+}, {audience: 'everyone'});
+```
+
+Use de um a quatro planos de andares autorizados e distintos. Elevações usam as
+unidades físicas da cena; limites e coordenadas dos objetos usam pixels da cena.
+O servidor projeta somente a área visível a partir do andar selecionado pelo
+destinatário, considerando superfícies, aberturas, paredes, alcance do observador e
+névoa de origem/destino. Andares privados são excluídos antes da projeção. Jogadores
+recebem o andar selecionado e sua máscara de visibilidade, sem a lista autoral de
+planos nem identidades de andares privados. Um participante sem observador
+autorizado não recebe o efeito espacial; o streamer não usa o observador de outro
+jogador.
+
+A cobertura usa uma grade conservadora de até 32 por 32 células e até quatro
+observadores autorizados, com o orçamento existente de geometria. Aberturas
+pequenas podem ser omitidas; não é visibilidade exata por pixel. Mudanças relevantes
+de geometria, névoa, andar e observador invalidam o cache da projeção, sem
+recalcular a visibilidade a cada quadro da animação.
+
+`presentations()` expõe `projection.visible` para apresentações espaciais. Fechar
+uma abertura ou perder visibilidade remove gráficos e som locais. A máscara do
+servidor também recorta animação, máscaras e filtros autorais aos limites
+autorizados. Uma apresentação cria uma única reprodução, mesmo onde planos
+visíveis se sobrepõem. O som acompanha a elegibilidade visual; esse contrato não
+calcula propagação entre andares. São projeções compartilhadas em planos
+explícitos, sem trajetória Z contínua nem câmera 3D.
+
 ## Banco de dados
 
 Registros que um módulo guarda em cada mesa: facções, áreas, anotações. As coleções e os campos são
@@ -706,9 +748,16 @@ de um participante autorizado. Recursos e limites estão em `api.capabilities().
 `api.events.read({types, sceneId?, cursor?, limit?})` retorna
 `{events, cursor, hasMore, baseline?}`. Abrir sem cursor captura a base autorizada e sua
 continuação juntas. Com filtro de cena, a base inclui tokens, portas e combate
-dos tipos selecionados; uma inscrição da campanha inteira começa com base vazia
-e acompanha eventos futuros autorizados. Os tipos são `tokens.moved`, `tokens.created`, `tokens.removed`,
-`doors.changed` e `combat.changed`. Eventos têm `id`, `type`, `schemaVersion`,
+dos tipos selecionados. Tipos de documentos acrescentam `baseline.documents`
+(até 100 revisões de no máximo 256 candidatos) e `baseline.documentsPartial: true`.
+Complete o estado atual pelas APIs dos recursos e combine as revisões enquanto
+consome o cursor capturado; essa lista limitada não enumera necessariamente todos
+os documentos. Inscrições de workflows da campanha inteira também incluem
+publicações autorizadas. O catálogo está em
+`api.capabilities().modules.eventTypes`: `tokens.moved`, `tokens.created`,
+`tokens.removed`, `tokens.changed`, `doors.changed`, `combat.changed`, `sheets.changed`,
+`items.changed`, `journals.changed`, `scenes.changed` e `workflows.published`.
+Eventos têm `id`, `type`, `schemaVersion`,
 `operationId`, `occurredAt`, `resource`, `revision` e `data`. Coordenadas de movimento
 usam a grade dos tokens; o trajeto aceito inclui início e fim. Um teleporte nativo
 informa a posição final e `teleported: true`, sem representar o salto como caminhada; apenas mestres e controladores autorizados recebem o trajeto
@@ -726,6 +775,37 @@ Cursor expirado, removido por limite ou de outro escopo retorna `stale_context`;
 abra uma nova base explicitamente. Inscrições não pulam histórico perdido em silêncio.
 Permissões são verificadas a cada leitura. Um evento invisível não muda o cursor
 retornado nem `hasMore` para aquele leitor.
+
+O recurso `events.documents.v1` acrescenta fatos de documentos e configuração de
+tokens. Eles contêm identidade e revisões do recurso, sem copiar fichas, conteúdo
+de diários, dados de itens ou valores de configuração. Consulte a API normal do
+recurso para obter sua projeção autorizada atual. Repetir o comando original não
+publica outro fato; uma operação revertida por falha não publica nenhum. Gatilhos
+nativos de blueprints têm um catálogo separado desses fatos confirmados; consulte
+`api.blueprints.capabilities()` antes de compor um grafo.
+
+| Fato | Recurso |
+| --- | --- |
+| `sheets.changed` | Ficha de ator ou ficha independente de token |
+| `items.changed` | Documento nativo de item |
+| `journals.changed` | Documento nativo de diário |
+| `scenes.changed` | Documento de cena |
+| `tokens.changed` | Configuração ou condições de token |
+
+Um evento registra uma transição confirmada; não concede acesso nem substitui a
+API normal do recurso por uma cópia de seu estado. Receber acesso depois não
+revela transições privadas anteriores; perder acesso também retira esses fatos
+das leituras seguintes. Use `onChange` para projeções atuais e eventos confirmados
+quando as operações distintas entre leituras importarem.
+
+Fatos de documentos usam `data: {change, version, sheetVersion?}`; `change` é
+`created`, `updated`, `removed` ou `activated`. A base de metadados é parcial
+independentemente da quantidade de recursos privados. A captura de um comando
+permite no máximo 2.048 projeções de destinatários entre os estados anterior e
+posterior; exceder o orçamento recusa o comando e desfaz suas alterações. O
+catálogo cobre os comandos nativos declarados de documentos, gravações de fichas
+(inclusive comércio nativo), configuração/condições de tokens e alterações diretas
+de permissões. Importações em lote e cascatas de pastas não geram fatos por documento.
 
 ### Operações atômicas
 

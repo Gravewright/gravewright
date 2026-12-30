@@ -13,6 +13,7 @@ from api.errors import JournalError, MapError
 from gravewright.accounts.models import User
 from gravewright.campaigns.models import Campaign, Membership, StreamerLink
 from gravewright.maps.models import Broadcast, Receipt as SharedReceipt, Scene
+from gravewright.realtime.models import NotificationOutbox
 from gravewright.table import clues as service
 from gravewright.table.models import ClueReceipt, ClockReceipt, DocumentAccess, ProgressClue, ProgressClock
 
@@ -214,7 +215,13 @@ class ProgressClueTests(TestCase):
                 created = self.command('create', {'name': 'PRIVATE_CLUE', 'gmNotes': 'PRIVATE_NOTES'}, request_id=request_id)
                 self.assertFalse(send.called or changes)
             self.assertEqual(send.call_count, 1)
-            self.assertEqual({key: value for key, value in send.call_args.args[1].items() if key != 'revision'}, {'type': 'room.changes', 'resource': 'clues', 'action': 'create', 'refresh': ['resources:clues']})
+            intent = NotificationOutbox.objects.get(campaign=self.campaign)
+            expected = {'type': 'room.changes', 'resource': 'clues', 'action': 'create',
+                        'refresh': ['resources:clues'], 'revision': 1}
+            self.assertEqual((intent.pk.version, intent.kind, intent.payload), (4, 'changes', expected))
+            self.assertIsNotNone(intent.delivered_at)
+            send.assert_called_once_with(self.campaign.pk, {**expected, 'delivery_id': str(intent.pk)})
+            self.assertNotIn('PRIVATE', str(intent.payload))
             self.assertNotIn('PRIVATE', str(send.call_args))
             self.assertEqual((len(changes), changes[0][0], changes[0][1].request_id), (1, 'clues', request_id))
             send.reset_mock()
@@ -222,6 +229,7 @@ class ProgressClueTests(TestCase):
                 self.assertEqual(self.command('create', {'name': 'PRIVATE_CLUE', 'gmNotes': 'PRIVATE_NOTES'},
                                               request_id=request_id), created)
             send.assert_not_called()
+            self.assertEqual(list(NotificationOutbox.objects.values_list('pk', flat=True)), [intent.pk])
         self.assertEqual((ProgressClue.objects.count(), ClueReceipt.objects.count()), (1, 1))
         self.assertFalse(SharedReceipt.objects.exists() or ClockReceipt.objects.exists())
 

@@ -620,6 +620,47 @@ approximate and subject to latency, decoding, hidden tabs and browser autoplay
 policy; sample-exact audio alignment is not promised. `presentations()` snapshots
 provide authorized state and position calculated at the time of the read.
 
+### Effects spanning floor planes
+
+Feature `live.spatialPresentations.v1` extends `api.live.play` with
+`definition.spatial`. All planes share the same objects, XY coordinates, timeline
+and sound playback:
+
+```javascript
+const column = await api.live.play({
+  sceneId: api.map.scene.id, duration: 4000,
+  spatial: {
+    planes: [{levelId: null, elevation: 0}, {levelId: upperFloorId, elevation: 3}],
+    bounds: {x: 180, y: 180, width: 60, height: 60}
+  },
+  objects: [{id: 'column', kind: 'rect',
+    options: {x: 210, y: 210, width: 60, height: 60, fill: '#66AAFF'}}]
+}, {audience: 'everyone'});
+```
+
+Use one to four distinct authorized floor planes. Elevations use the scene's
+physical units; bounds and object coordinates use scene pixels. The server
+projects only the area visible from the recipient's selected floor, applying
+surfaces, openings, walls, observer range and source/destination fog. Private floors
+are excluded before projection. Players receive the selected floor and its
+visibility mask, without the authored plane list or private floor identities.
+A participant without an authorized observer receives no spatial effect; a
+streamer does not borrow a player's observer.
+
+Coverage uses a conservative grid of at most 32 by 32 cells and up to four
+authorized observers, with the existing geometry budget. Small openings may be
+omitted; this is not exact per-pixel visibility. Cached projections are invalidated
+by relevant geometry, fog, floor and observer changes, without recalculating
+visibility on each animation frame.
+
+`presentations()` exposes `projection.visible` for a spatial presentation. Closing
+an opening or losing visibility clears local graphics and sound. The server mask
+also clips authored animation, masks and filters to the authorized bounds. One
+presentation creates one playback, even where visible planes overlap. Sound
+follows visual eligibility; this contract does not calculate propagation between
+floors. These are shared projections onto explicit planes, without a continuous
+Z trajectory or a 3D camera.
+
 ## Database
 
 Records a module keeps at each table: factions, areas, notes. The collections and their fields are
@@ -701,9 +742,16 @@ Feature names and limits are in `api.capabilities().modules`.
 `api.events.read({types, sceneId?, cursor?, limit?})` returns
 `{events, cursor, hasMore, baseline?}`. Opening without a cursor captures the authorized
 baseline and its continuation together. A scene filter includes token, door and
-combat state for the selected types; a campaign-wide subscription starts with an
-empty baseline and follows authorized future events. Types are `tokens.moved`, `tokens.created`,
-`tokens.removed`, `doors.changed` and `combat.changed`. Events have `id`, `type`,
+combat state for the selected types. Document types add `baseline.documents`
+(up to 100 revision entries from at most 256 candidates) and
+`baseline.documentsPartial: true`. Complete the current state through the resource
+APIs and merge revisions while consuming the captured cursor; this bounded list
+does not claim to enumerate every document. Campaign-wide workflow subscriptions
+also include authorized publications. The type catalog is exposed at
+`api.capabilities().modules.eventTypes`: `tokens.moved`, `tokens.created`,
+`tokens.removed`, `tokens.changed`, `doors.changed`, `combat.changed`, `sheets.changed`,
+`items.changed`, `journals.changed`, `scenes.changed` and `workflows.published`.
+Events have `id`, `type`,
 `schemaVersion`, `operationId`, `occurredAt`, `resource`, `revision` and `data`.
 Movement coordinates use token grid coordinates; the accepted path includes its
 start and end. A native teleport reports its final position and `teleported: true`
@@ -721,6 +769,37 @@ handles. An expired, evicted or differently scoped cursor returns `stale_context
 open a new baseline explicitly. Subscriptions never silently skip missing history.
 Permissions are checked again on every read. An invisible event changes neither the
 returned cursor nor `hasMore` for that reader.
+
+Feature `events.documents.v1` adds document and token-configuration facts. These
+carry resource identity and revision metadata; they do not copy sheets, journal
+contents, item data or configuration values. Read the resource through its normal
+API to obtain its current authorized projection. A retry of the original command
+does not publish another fact, and a rolled-back operation publishes none. Native
+blueprint triggers have a separate catalog from these committed facts; consult
+`api.blueprints.capabilities()` before composing a graph.
+
+| Fact | Resource |
+| --- | --- |
+| `sheets.changed` | Actor sheet or independent token sheet |
+| `items.changed` | Native item document |
+| `journals.changed` | Native journal document |
+| `scenes.changed` | Scene document |
+| `tokens.changed` | Token configuration or conditions |
+
+An event records a confirmed transition, not a grant of access or a snapshot that
+can replace the resource's normal API. Granting access later does not disclose
+earlier private transitions; losing access also removes those facts from subsequent
+reads. Use `onChange` for current projections and committed events when the distinct
+operations between reads matter.
+
+Document facts use `data: {change, version, sheetVersion?}`; `change` is `created`,
+`updated`, `removed` or `activated`. The metadata baseline is deliberately partial
+regardless of how many private resources exist. Capturing a command permits at
+most 2,048 recipient projections across its before/after states; exceeding the
+budget rejects the command and rolls back its changes. The catalog covers the
+declared native document commands, sheet saves (including native trade), token
+configuration/conditions and direct permission changes. Bulk imports and folder
+cascades do not synthesize per-document facts.
 
 ### Atomic operations
 

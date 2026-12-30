@@ -270,6 +270,80 @@ payload returns `{sourceSceneId, destinationSceneId, transferredIds, versions}` 
 moving again; different payloads conflict. The explicit destination field permits
 this operation to cross scenes; it does not relax ordinary `sceneId`/`mapId` scoping.
 
+## Parameterized blueprint subgraphs
+
+`blueprints.subgraphs.v1` adds template definition version 2 and the `invoke`
+authoring node. The blueprint itself remains version 2. `saveTemplate` and
+`readTemplate` retain their signatures; the saved template's `version` is its
+optimistic revision, distinct from `definition.version`.
+
+```javascript
+const definition = {
+  version: 2, bindings: [],
+  subgraph: {
+    graph: {nodes: [{id: 'message', type: 'showMessage', x: 0, y: 0,
+      text: 'The gate responds.', audience: {scope: 'players'}}], edges: []},
+    parameters: [{id: 'text', label: 'Message', type: 'text',
+      default: 'The gate responds.', path: ['nodes', 0, 'text']}],
+    inputs: [{id: 'input', kind: 'execution', targets: [{node: 'message', input: 'input'}]}],
+    outputs: [{id: 'next', kind: 'execution', sources: [{node: 'message', output: 'next'}]}]
+  }
+};
+const {template} = await api.blueprints.saveTemplate({
+  templateId: crypto.randomUUID(), expectedVersion: 0,
+  name: 'Gate message', description: '', definition
+});
+const invocation = {
+  id: 'call', type: 'invoke', x: 200, y: 100,
+  templateId: template.id, templateVersion: template.version,
+  definition: template.definition, bindings: {}, parameters: {text: 'The gate opens.'}
+};
+// Add invocation to an event graph and connect execution to its input port.
+```
+
+Each input maps to internal targets; each output maps to internal sources. A port
+has `kind: 'execution' | 'data'`; data ports also require a compatible native
+`type`. Parameters are `boolean`, `number` or `text` and target permitted scalar
+positions, without changing graph topology. Native typed resource bindings remain
+explicit UUID substitutions. `api.blueprints.capabilities().subgraphs` lists the
+formats, supported data types and limits.
+
+Execution edges name the destination port with `input` when it differs from
+`'input'`. Data outputs have exactly one source; inputs and execution outputs may
+fan out. Version 2 bindings do not declare `self`: native nodes retain their
+implicit Self target. An outer parameter may explicitly delegate to a nested
+call's parameter through `['nodes', index, 'parameters', parameterId]`.
+
+The server validates the supplied snapshot and expands calls before persistence.
+Saved graphs contain ordinary native nodes and an informational `instances` list
+with event, invocation ID, template ID/revision and materialized node IDs. Template
+identity is provenance, not an authorization claim or a live lookup. Updating or
+removing the library template does not rewrite existing instances. To use a new
+revision, read it explicitly and save a new invocation under the object's normal
+revision checks. The native editor edits the expanded graph; there is no hidden
+executable source that can overwrite those edits.
+
+Version 1 whole-element templates remain compatible. Version 2 subgraphs are
+authored through the SDK and are not listed in the native whole-element template
+picker. Authored variable names and signal names keep their native scope; only
+node identities and their control/continuation memory are isolated per call.
+
+Limits: 32 invocations per blueprint, nesting depth 8, 16 ports per direction and
+256 KiB per definition. Expansion remains within the native 32 nodes/64 edges per
+graph and 128 nodes per blueprint, counting calls as well as expanded primitives.
+Recursion, including an indirect call back to
+the same template/revision, is rejected. Each invocation has independent native
+node identities for counters, once gates and delayed continuations. Movement gates
+still accept only their existing pure primitives after expansion.
+
+`blueprints.nativeEvents.v1` adds `scene:activate` and `token:configure` to the
+capability catalog. They start native graphs within the triggering command's
+transaction and receipt; failure rolls back the command, and retries do not run
+the graphs again. Token configuration supplies the existing token/actor context.
+Native dispatch permits at most 32 initial element/context invocations per command and
+retains the normal graph limits. These triggers are separate from committed facts
+consumed through `api.events`.
+
 ## Map Builder, automations, library and permissions
 
 | Operation | Payload |

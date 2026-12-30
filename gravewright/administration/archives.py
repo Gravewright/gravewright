@@ -541,6 +541,15 @@ def preserve_blueprint_values(before, after):
                 if before.get("type") == "switch" and isinstance(before.get("cases"), list):
                     after["cases"] = deepcopy(before["cases"])
         if isinstance(before.get("graphs"), dict) and isinstance(after.get("graphs"), dict):
+            if "instances" in before:
+                from gravewright.maps.blueprint_subgraphs import clean_instances
+                from gravewright.maps.services import MapError
+                try:
+                    # Pins describe the authored source, not live library links.
+                    # Local node/event identities must follow preserved graphs.
+                    after["instances"] = clean_instances(before["instances"], before["graphs"])
+                except MapError:
+                    raise AuthError("invalid_archive") from None
             # A signal name may itself contain text resembling a UUID.
             after["graphs"] = {key: rewrite_graph for key, rewrite_graph in
                                zip(before["graphs"], after["graphs"].values())}
@@ -566,7 +575,8 @@ def preserve_blueprint_values(before, after):
                 if isinstance(before.get(key), str):
                     after[key] = before[key]
         for key, value in before.items():
-            if key not in ("automationVariables", "automationMemory") and key in after:
+            if (key not in ("automationVariables", "automationMemory") and key in after
+                    and not (key == "instances" and isinstance(before.get("graphs"), dict))):
                 preserve_blueprint_values(value, after[key])
 
 

@@ -36,6 +36,8 @@ KIND_STATES = {"door": DOOR_STATES, "lever": LEVER_STATES, "torch": LEVER_STATES
 KIND_EVENTS = {kind: DOOR_EVENTS for kind in KIND_STATES}
 KIND_EVENTS["lever"] = KIND_EVENTS["torch"] = ("interact", "presence:enter", "presence:exit", "destroy")
 KIND_EVENTS["region"] = ("presence:enter", "presence:exit", "movement:beforeEnter", "destroy")
+for _kind in KIND_EVENTS:
+    KIND_EVENTS[_kind] += ("scene:activate", "token:configure")
 VERB_EVENTS = DOOR_EVENTS
 WRITABLE_STATES = DOOR_STATES + LEVER_STATES
 ALL_STATES = WRITABLE_STATES + REGION_STATES
@@ -262,7 +264,7 @@ def _clean_node(raw, event, *, version, assets, lights, tracks, appearance_asset
         if kind not in {"event", "stopMovement", "condition", "sequence", "property", "compare",
                         "all", "any", "compareValue", "eventContext"}:
             raise MapError("Invalid blueprint node type.")
-    elif kind == "stopMovement":
+    elif event is not None and kind == "stopMovement":
         raise MapError("Invalid blueprint event.")
     if version == 1 and kind in VERSION_2_NODE_TYPES:
         raise MapError("Invalid blueprint node type.")
@@ -515,7 +517,7 @@ def execution_outputs(node):
     return EXECUTION_OUTPUTS.get(node["type"], ("next",))
 
 
-def _clean_graph(raw, event, *, version, assets, lights, tracks, appearance_assets, shaders=None):
+def _clean_graph(raw, event, *, version, assets, lights, tracks, appearance_assets, shaders=None, require_event=True):
     _fields(raw, {"nodes", "edges"}, label="graph")
     if (
         not isinstance(raw["nodes"], list)
@@ -531,7 +533,7 @@ def _clean_graph(raw, event, *, version, assets, lights, tracks, appearance_asse
     by_id = {node["id"]: node for node in nodes}
     if len(by_id) != len(nodes):
         raise MapError("Duplicate blueprint node identifier.")
-    if sum(node["type"] == "event" for node in nodes) != 1:
+    if sum(node["type"] == "event" for node in nodes) != int(require_event):
         raise MapError("Use exactly one event node in each blueprint graph.")
 
     edges = []
@@ -615,7 +617,7 @@ def clean_blueprint(raw, *, asset_ids=None, light_ids=None, track_ids=None, appe
     skips ownership resolution for already validated data, never UUID validation.
     The returned document shares no mutable data with the authored input.
     """
-    _fields(raw, {"version", "kind", "states", "graphs"}, label="document")
+    _fields(raw, {"version", "kind", "states", "graphs"}, ("instances",), label="document")
     if (
         type(raw["version"]) is not int
         or raw["version"] not in SUPPORTED_VERSIONS
@@ -646,14 +648,17 @@ def clean_blueprint(raw, *, asset_ids=None, light_ids=None, track_ids=None, appe
         raise MapError("Invalid blueprint event.")
     if sum(event.startswith("signal:") for event in raw_graphs) > MAX_SIGNAL_GRAPHS:
         raise MapError("The blueprint has too many signal events.")
+    from .blueprint_subgraphs import Expansion, clean_instances
+    expansion = Expansion()
     graphs = {}
     total_nodes = 0
     for event, graph in raw_graphs.items():
         if removed_event(event):
             continue
-        graphs[event] = _clean_graph(
-            graph, event, version=version, assets=assets, lights=lights, tracks=tracks, appearance_assets=appearance_assets, shaders=shaders
-        )
+        resources = dict(assets=assets, lights=lights, tracks=tracks, appearance_assets=appearance_assets, shaders=shaders)
+        if version == 2:
+            graph = expansion.graph(graph, event, resources)
+        graphs[event] = _clean_graph(graph, event, version=version, **resources)
         total_nodes += len(graphs[event]["nodes"])
         if total_nodes > MAX_BLUEPRINT_NODES:
             raise MapError("Blueprint node limit reached.")
@@ -661,6 +666,9 @@ def clean_blueprint(raw, *, asset_ids=None, light_ids=None, track_ids=None, appe
             for edge in graphs[event]["edges"]:
                 edge["kind"] = "execution"
     result = {"version": 2, "kind": kind, "states": states, "graphs": graphs}
+    instances = clean_instances(raw.get("instances", []), graphs) + expansion.instances
+    if instances:
+        result["instances"] = clean_instances(instances, graphs)
     definitions(result)
     return result
 

@@ -7,6 +7,7 @@ from django.test import TestCase
 from gravewright.modules.frontend import invoke
 from gravewright.modules.packages import ModuleFailure
 from gravewright.campaigns.models import Membership
+from gravewright.realtime.models import NotificationOutbox
 from gravewright.table.models import ClockReceipt, ProgressClock
 from gravewright.table.tests import test_clocks as clock_fixtures
 
@@ -28,12 +29,24 @@ class ClockFrontendTests(TestCase):
                    'scopeSceneId': None, 'sceneId': str(self.scene.pk), 'mapId': str(self.scene.pk)}
         with patch('gravewright.realtime.dispatch.send') as published, self.captureOnCommitCallbacks(execute=True):
             first = self.call('create', payload, rid)
+            published.assert_not_called()
+            self.assertIsNone(NotificationOutbox.objects.get(campaign=self.campaign).delivered_at)
         self.assertEqual(first.status_code, 200, first.content)
         clock = first.json()['value']['clock']
         self.assertEqual(clock['description'], payload['description'])
         self.assertIsNone(clock['sceneId'])
-        self.assertEqual({key: value for key, value in published.call_args.args[1].items() if key != 'revision'}, {'type': 'room.changes', 'resource': 'clocks', 'action': 'create', 'refresh': ['resources:clocks']})
-        self.assertEqual(self.call('create', payload, rid).json(), first.json())
+        intent = NotificationOutbox.objects.get(campaign=self.campaign)
+        expected = {'type': 'room.changes', 'resource': 'clocks', 'action': 'create',
+                    'refresh': ['resources:clocks'], 'revision': 1}
+        self.assertEqual((intent.pk.version, intent.kind, intent.payload), (4, 'changes', expected))
+        self.assertIsNotNone(intent.delivered_at)
+        published.assert_called_once_with(self.campaign.pk, {**expected, 'delivery_id': str(intent.pk)})
+        self.assertNotIn(payload['name'], str(intent.payload))
+        self.assertNotIn(payload['description'], str(intent.payload))
+        with patch('gravewright.realtime.dispatch.send') as retry, self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(self.call('create', payload, rid).json(), first.json())
+        retry.assert_not_called()
+        self.assertEqual(list(NotificationOutbox.objects.values_list('pk', flat=True)), [intent.pk])
         self.assertEqual(ProgressClock.objects.count(), 1)
         self.client.force_login(self.player)
         advanced = self.call('advance', {'id': clock['id'], 'version': clock['version'], 'delta': 1})

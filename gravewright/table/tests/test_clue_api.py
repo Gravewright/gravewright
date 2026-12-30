@@ -8,6 +8,7 @@ from django.test import TestCase
 from gravewright.campaigns.models import Membership
 from gravewright.modules.frontend import invoke
 from gravewright.modules.packages import ModuleFailure
+from gravewright.realtime.models import NotificationOutbox
 from gravewright.table.models import ClueReceipt, ProgressClue
 from gravewright.table.tests import test_clues as fixtures
 
@@ -28,11 +29,23 @@ class ClueFrontendTests(TestCase):
                    'scopeSceneId': None, 'sceneId': str(self.scene.pk), 'mapId': str(self.scene.pk)}
         with patch('gravewright.realtime.dispatch.send') as send, self.captureOnCommitCallbacks(execute=True):
             first = self.call('create', payload, request_id)
+            send.assert_not_called()
+            self.assertIsNone(NotificationOutbox.objects.get(campaign=self.campaign).delivered_at)
         self.assertEqual(first.status_code, 200, first.content)
         clue = first.json()['value']['clue']
         self.assertIsNone(clue['sceneId'])
-        self.assertEqual({key: value for key, value in send.call_args.args[1].items() if key != 'revision'}, {'type': 'room.changes', 'resource': 'clues', 'action': 'create', 'refresh': ['resources:clues']})
-        self.assertEqual(self.call('create', payload, request_id).json(), first.json())
+        intent = NotificationOutbox.objects.get(campaign=self.campaign)
+        expected = {'type': 'room.changes', 'resource': 'clues', 'action': 'create',
+                    'refresh': ['resources:clues'], 'revision': 1}
+        self.assertEqual((intent.pk.version, intent.kind, intent.payload), (4, 'changes', expected))
+        self.assertIsNotNone(intent.delivered_at)
+        send.assert_called_once_with(self.campaign.pk, {**expected, 'delivery_id': str(intent.pk)})
+        self.assertNotIn(payload['name'], str(intent.payload))
+        self.assertNotIn(payload['gmNotes'], str(intent.payload))
+        with patch('gravewright.realtime.dispatch.send') as retry, self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(self.call('create', payload, request_id).json(), first.json())
+        retry.assert_not_called()
+        self.assertEqual(list(NotificationOutbox.objects.values_list('pk', flat=True)), [intent.pk])
         self.assertEqual(ProgressClue.objects.count(), 1)
         revealed = self.call('reveal', {'id': clue['id'], 'version': 1})
         self.assertEqual(revealed.status_code, 200, revealed.content)

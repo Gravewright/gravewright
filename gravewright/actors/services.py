@@ -240,8 +240,17 @@ def sheet(campaign, user, actor_id, token_id=None):
     return view
 
 
-def save_sheet(who, data):
+def save_sheet(who, data, *, operation_id=None):
     """Validate revisions and system data before updating actor or token sheet data."""
+    from gravewright.modules import document_events
+    operation_id = operation_id or document_events.current_operation()
+    with document_events.operation(operation_id):
+        return _save_sheet(who, data, operation_id)
+
+
+def _save_sheet(who, data, operation_id):
+    from gravewright.modules import document_events
+    captured = document_events.before(who, 'actors', 'sheet.save', data) if operation_id else None
     token = None
     if data.get("tokenId"):
         from gravewright.tokens.services import control
@@ -294,7 +303,9 @@ def save_sheet(who, data):
             scenes = {entry.scene_id: entry.scene for entry in row.tokens.filter(linked=True).select_related("scene")}
         for scene in scenes.values():
             rebaseline(scene)
-    return {"sheetVersion": target.sheet_version, "version": row.version}
+    result = {"sheetVersion": target.sheet_version, "version": row.version}
+    document_events.after(who, 'actors', 'sheet.save', data, result, operation_id, captured)
+    return result
 
 
 def _touched(action, data, result):
@@ -329,7 +340,7 @@ def command(campaign, user, action, data, request_id):
         return receipt.result
     result = {}
     if action == "sheet.save":
-        result = save_sheet(who, data)
+        result = save_sheet(who, data, operation_id=request_id)
     else:
         manage(who)
         if action == "actor.create":

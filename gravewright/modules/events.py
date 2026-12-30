@@ -10,7 +10,9 @@ from . import execution
 from .models import CommittedEvent, EventCursor
 from .packages import ModuleFailure
 
-TYPES = {"tokens.moved", "tokens.created", "tokens.removed", "combat.changed", "doors.changed", "workflows.published"}
+from .document_events import TYPES as DOCUMENT_TYPES
+
+TYPES = {"tokens.moved", "tokens.created", "tokens.removed", "combat.changed", "doors.changed", "workflows.published", *DOCUMENT_TYPES}
 RETENTION = timedelta(days=7)
 MAX_EVENTS = 10000
 
@@ -132,6 +134,14 @@ def projected(who, row, module_id=None):
         return None
     from gravewright.maps.services import scene, MapError
     resource = row.resource
+    if row.type in DOCUMENT_TYPES:
+        from .document_events import projected as document_projection
+        data = document_projection(who, row)
+        if data is None:
+            return None
+        return {"id": str(row.public_id), "type": row.type, "schemaVersion": 1,
+                "operationId": str(row.operation_id), "occurredAt": row.created_at.isoformat(),
+                "resource": resource, "revision": data["version"], "data": data}
     if resource.get("kind") == "workflow":
         from .workflows import read, publication
         try:
@@ -212,8 +222,14 @@ def dispatch(who, module_id, action, payload, request_id):
         # This short snapshot transaction also writes the private cursor; it closes
         # before the client processes anything and leaves no baseline/stream gap.
         with transaction.atomic():
+            Campaign.objects.select_for_update().get(pk=who.campaign_id)
             latest = CommittedEvent.objects.filter(campaign_id=who.campaign_id).aggregate(n=Max("id"))["n"] or 0
             baseline = {}
+            if DOCUMENT_TYPES & set(question["types"]):
+                from .document_events import baseline as document_baseline
+                baseline["documents"] = document_baseline(who, question["types"], question["sceneId"])
+                # A fixed marker reveals no count of skipped private candidates.
+                baseline["documentsPartial"] = True
             if question["sceneId"] and any(t.startswith("tokens.") for t in question["types"]):
                 from gravewright.tokens.services import state
                 baseline["tokens"] = state(who.campaign_id, who.user_id, question["sceneId"])

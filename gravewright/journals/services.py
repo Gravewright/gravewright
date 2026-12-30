@@ -369,7 +369,11 @@ def command(campaign_id,user_id,action,payload,request_id):
             if receipt.result.get('message_id') and who.role != 'gm':
                 raise JournalError('Only the GM can retrieve a table roll.')
             return receipt.result
-        result=apply(who,action,payload)
+        from gravewright.modules import document_events
+        with document_events.operation(rid):
+            captured = document_events.before(who, 'journals', action, payload)
+            result=apply(who,action,payload)
+            document_events.after(who, 'journals', action, payload, result, rid, captured)
         Receipt.objects.create(campaign_id=campaign_id,user_id=user_id,request_id=rid,result=result)
         from gravewright.realtime.dispatch import changed
         changed(campaign_id,user_id,'journals',action,rid,result)

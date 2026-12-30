@@ -118,6 +118,7 @@ export function openBlueprintEditor({ element, elements, door, doors = [], asset
     const kindName = value => t(emptyObject ? 'Empty Object' : { door: 'Door', lever: 'Lever', torch: 'Torch', region: 'Region' }[value]);
     const triggerName = value => t({ 'verb-interact': 'On interaction',
         'verb-movement:beforeEnter': 'Before area enter',
+        'verb-scene:activate': 'On scene activation', 'verb-token:configure': 'On token configuration',
         'verb-destroy': 'On destroy', 'presence-enter': 'On area enter', 'presence-exit': 'On area exit' }[value] || value);
     const typeName = value => t({ shaderControl:'Control shader', event: 'Event', light: 'Set light', sound: 'Play sound', state: 'Change state', interact: 'Interact with object', condition: 'Check state',
         sprite: 'Change sprite', sequence: 'Sequence', property: 'Get property', compare: 'Compare state',
@@ -430,6 +431,8 @@ export function openBlueprintEditor({ element, elements, door, doors = [], asset
         const verbs = node('div', { class: 'smart-object__verb-events' });
         const descriptions = {
             'movement:beforeEnter': 'Before area enter',
+            'scene:activate': 'On scene activation',
+            'token:configure': 'On token configuration',
             interact: 'Starts when someone interacts.',
             'presence:enter': 'Starts when a token enters the area.',
             'presence:exit': 'Starts when a token leaves the area.',

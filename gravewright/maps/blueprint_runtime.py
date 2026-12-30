@@ -155,6 +155,13 @@ def clean_native_blueprint(raw, campaign_id=None, scene_id=None, *, kind=None):
         light_ids = (SceneObject.objects.filter(scene_id=scene_id, kind="lights")
                      .values_list("pk", flat=True)) if scene_id is not None else None
         track_ids = Track.objects.filter(campaign_id=campaign_id).values_list("pk", flat=True) if campaign_id is not None else None
+    # Compile before scanning resources; nested authored calls must receive the
+    # same shader ownership validation as an ordinary materialized node.
+    if isinstance(raw, dict) and isinstance(raw.get("graphs"), dict) and any(
+            isinstance(graph, dict) and isinstance(graph.get("nodes"), list)
+            and any(isinstance(node, dict) and node.get("type") == "invoke" for node in graph["nodes"])
+            for graph in raw["graphs"].values()):
+        raw = clean_blueprint(raw)
     uses_shaders = isinstance(raw, dict) and isinstance(raw.get("graphs"), dict) and any(
         isinstance(graph, dict) and isinstance(graph.get("nodes"), list)
         and any(isinstance(node, dict) and node.get("type") == "shaderControl" for node in graph["nodes"])

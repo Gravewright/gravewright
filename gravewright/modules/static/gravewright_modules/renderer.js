@@ -11,6 +11,37 @@ const POSITIONS = ['aboveMap', 'belowTokens', 'aboveTokens'];
 const FAR = 1e6;
 const invalid = message => { throw new ModuleError('invalid_data', message); };
 const plain = value => !!value && typeof value === 'object' && !Array.isArray(value);
+const presentationLayers = new WeakMap();
+
+/** Host-only coverage, independent of an object's authored mask and animation. */
+export function projectPresentationLayer(handle, mask) {
+  const layer = presentationLayers.get(handle);
+  if (!layer) throw new ModuleError('unavailable', 'The presentation layer is unavailable.');
+  const rectangles = [];
+  if (mask) {
+    const { bounds, columns, rows, bits } = mask;
+    if (!plain(bounds) || !['x', 'y', 'width', 'height'].every(key => Number.isFinite(bounds[key]) && bounds[key] >= 0 && bounds[key] <= FAR) ||
+      bounds.width <= 0 || bounds.height <= 0 || !Number.isInteger(columns) || columns < 1 || columns > 32 ||
+      !Number.isInteger(rows) || rows < 1 || rows > 32 || typeof bits !== 'string' || bits.length > 172)
+      throw new ModuleError('invalid_data', 'Invalid presentation coverage.');
+    let bytes;
+    try { bytes = atob(bits); } catch { throw new ModuleError('invalid_data', 'Invalid presentation coverage.'); }
+    if (bytes.length !== Math.ceil(columns * rows / 8)) throw new ModuleError('invalid_data', 'Invalid presentation coverage.');
+    const visible = (x, y) => { const index = y * columns + x; return bytes.charCodeAt(index >> 3) & (1 << (7 - index % 8)); };
+    for (let y = 0; y < rows; y++) for (let x = 0; x < columns;) {
+      if (!visible(x, y)) { x++; continue; }
+      const start = x++;
+      while (x < columns && visible(x, y)) x++;
+      rectangles.push({ x: bounds.x + start * bounds.width / columns, y: bounds.y + y * bounds.height / rows,
+        width: (x - start) * bounds.width / columns, height: bounds.height / rows });
+    }
+  }
+  layer.projection = rectangles;
+  if (layer.engine) {
+    if (!layer.engine.project) throw new ModuleError('unavailable', 'The presentation projection is unavailable.');
+    layer.engine.project(rectangles);
+  }
+}
 
 const number = (min, max) => (value, where) =>
   typeof value === 'number' && value >= min && value <= max ? value : invalid(`${where} is a number from ${min} to ${max}.`);
@@ -153,6 +184,10 @@ export class MapRenderer {
       },
       missing: url => module.report(new ModuleError('not_found', `This image could not be loaded: ${url}`)) });
     layer.engine.set({ visible, opacity });
+    if (layer.projection) {
+      if (!layer.engine.project) throw new ModuleError('unavailable', 'The presentation projection is unavailable.');
+      layer.engine.project(layer.projection);
+    }
     for (const object of layer.objects) this.mountObject(object);
   }
   mountObject(object) {
@@ -203,6 +238,7 @@ export class MapRenderer {
     this.layers.add(layer);
     layer.unlink = module.life.link(() => this.removeLayer(layer));
     layer.handle = this.layerHandle(layer);
+    presentationLayers.set(layer.handle, layer);
     if (this.engine) this.mount(layer);
     return layer.handle;
   }
@@ -220,6 +256,7 @@ export class MapRenderer {
   find(module, id) { return [...this.layers].find(layer => layer.module === module && layer.id === id); }
   removeLayer(layer) {
     if (!this.layers.delete(layer)) return;
+    presentationLayers.delete(layer.handle);
     for (const object of [...layer.objects]) this.removeObject(object);
     layer.engine?.remove();
     layer.unlink();
