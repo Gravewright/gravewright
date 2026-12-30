@@ -5,7 +5,7 @@
 Um módulo é um pacote cuja entrada exporta uma função, `setup(api)`. Tudo o que ele pode fazer em
 uma mesa está nessa `api`, separado pela parte da mesa a que se refere: `api.sheet`, `api.chat`,
 `api.map` e assim por diante. Esta é a única API do Gravewright para módulos, e a versão dela é
-**1.1.0**. O código roda no navegador, em JavaScript; módulos em Python ou Django não são aceitos.
+**1.0.0**. O código roda no navegador, em JavaScript; módulos em Python ou Django não são aceitos.
 
 | Página | O que traz |
 | --- | --- |
