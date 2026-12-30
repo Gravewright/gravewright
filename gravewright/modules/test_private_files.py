@@ -109,7 +109,12 @@ class PrivateFileTests(TestCase):
         client = Client()
         client.force_login(self.gm)
         base = f"/api/module-packages/{BOOK}/1.0.0/{package.digest}/"
-        self.assertEqual([client.get(base + path).status_code for path in ("art/map.webp", "books/lore.pdf", "loose.pdf", "main.js")], [404, 404, 200, 200])
+        for path, status in (("art/map.webp", 404), ("books/lore.pdf", 404), ("loose.pdf", 200), ("main.js", 200)):
+            with self.subTest(path=path):
+                response = client.get(base + path)
+                if response.streaming:
+                    self.assertTrue(b"".join(response.streaming_content))
+                self.assertEqual(response.status_code, status)
 
     def test_declarations_are_checked_on_install(self):
         for private in (

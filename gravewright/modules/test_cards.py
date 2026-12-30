@@ -85,7 +85,10 @@ class CardTests(TestCase):
         for user, status in ((self.gm, 200), (self.player, 200), (self.other, 404)):
             client = Client()
             client.force_login(user)
-            self.assertEqual(client.get(f"/api/tables/{self.campaign.pk}/card-images/{sent['id']}").status_code, status)
+            response = client.get(f"/api/tables/{self.campaign.pk}/card-images/{sent['id']}")
+            if response.streaming:
+                self.assertEqual(b"".join(response.streaming_content), b"picture")
+            self.assertEqual(response.status_code, status)
 
     def test_bad_cards_are_refused(self):
         for payload, status in (({}, 400), ({"title": " "}, 400), ({"title": "x", "html": "<b>"}, 400),
