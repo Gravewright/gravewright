@@ -5,7 +5,10 @@
 
 /* What modules add to the areas of the table. */
 [data-gw-style][hidden] { display: none !important; }
-[data-gw-covered] > :not(.gw-area, header) { display: none !important; }
+[data-gw-covered] > :not(.gw-area, header, .item-sheet > form) { display: none !important; }
+/* The title bar and the module buttons of an item's window are inside its form. */
+.item-sheet[data-gw-covered] > form { flex: none; height: auto; }
+.item-sheet[data-gw-covered] > form > :not(.gw-area, header) { display: none !important; }
 .gw-area { min-width: 0; }
 .gw-area[hidden], .gw-area [hidden] { display: none; }
 .gw-area--bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-2); }

@@ -21,6 +21,9 @@ export class Sheet {
       if (this.view && (this.kind === 'item' ? domain === 'items' : ['actors', 'tokens'].includes(domain))) void this.refresh();
     };
     window.addEventListener('gravewright:api-event', this.notice);
+    // Changes made while the connection was down announced themselves to nobody here.
+    this.connected = () => { if (this.view) void this.refresh(); };
+    window.addEventListener('gravewright:connected', this.connected);
   }
   finishing = new Set();
   revision = 0;
@@ -87,6 +90,7 @@ export class Sheet {
   close() {
     this.element.removeEventListener('gravewright:sheet-flush', this.flush);
     window.removeEventListener('gravewright:api-event', this.notice);
+    window.removeEventListener('gravewright:connected', this.connected);
     void this.life.close();
   }
 }

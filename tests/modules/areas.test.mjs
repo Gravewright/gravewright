@@ -87,6 +87,51 @@ test('a replacement that cannot be drawn gives the content back', async () => {
   areas.commands(module('one'), 'sheet').replace(async () => { throw Error('broken'); });
   await settled();
   assert.deepEqual([row.drawn, covered], [[], [false, true, false]]);
+  // The same for one that fails at once, in a sheet that was already read.
+  areas.commands(module('two'), 'sheet').replace(() => { throw Error('broken'); });
+  await settled();
+  assert.equal(covered.at(-1), false);
+});
+
+test('a replacement that failed in one sheet is drawn in the next one', async () => {
+  const areas = new Areas({ report() {} });
+  let broken = true;
+  areas.commands(module('one'), 'sheet').replace(() => { if (broken) throw Error('broken'); });
+  areas.start();
+  const read = { ready: async () => {} }, first = drawable(areas, instance('sheet', { ...read }));
+  await settled();
+  areas.resettle(); await settled();
+  assert.deepEqual(first.drawn, [], 'The sheet it failed in keeps the content of the table.');
+  broken = false;
+  const second = drawable(areas, instance('sheet', { ...read }));
+  await settled();
+  assert.deepEqual(second.drawn, ['one']);
+});
+
+test('types wait for a document whose type is known only after it is read', async () => {
+  const areas = new Areas(), heard = [];
+  const item = type => { const row = instance('sheet', { system: 'system', ready: async () => { await null; row.type = type; } }); return row; };
+  areas.start();
+  areas.commands(module('system'), 'sheet').replace(() => {});
+  const api = areas.commands(module('one'), 'sheet');
+  api.onOpen(() => heard.push('weapon'), { types: ['weapon'] });
+  api.onOpen(() => heard.push('spell'), { types: ['spell'] });
+  const weapon = drawable(areas, item('weapon'));
+  await settled();
+  assert.deepEqual(heard, ['weapon']);
+  assert.deepEqual(weapon.drawn, ['system']);
+  areas.chosen = () => 'two';
+  areas.commands(module('two'), 'sheet').replace(['weapon'], () => {});
+  assert.deepEqual(weapon.drawn, ['two']);
+  const drawn = [], next = drawable(areas, item('weapon')), other = drawable(areas, item('spell'));
+  next.cover = on => { drawn.push([...next.drawn, on]); };
+  await settled();
+  assert.deepEqual([next.drawn, other.drawn, drawn], [['two'], ['system'], [['two', true]]], 'One replacement, chosen once.');
+  assert.deepEqual(heard, ['weapon', 'weapon', 'spell']);
+  const gone = areas.attach(item('weapon'));
+  areas.detach(gone);
+  await settled();
+  assert.equal(heard.length, 3, 'A sheet closed while it was read hears nothing.');
 });
 
 test('menu entries reach their audience and only what "when" accepts', async () => {

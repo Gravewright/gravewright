@@ -31,13 +31,19 @@ export function createScreen({ module, role, t, sources, report }) {
   };
 
   function frame(where, options, modal) {
-    known(where, options, ['title', 'width', 'render', 'onClose']);
-    const { width = 420, render, onClose } = options;
+    known(where, options, ['title', 'width', 'render', 'canClose', 'onClose']);
+    const { width = 420, render, canClose, onClose } = options;
     const look = module.styles.look();
     let { title } = options, element, undo, unlink = () => {}, stopEscape, previous, undress;
     if (typeof title !== 'string' || !title.trim()) invalid(`${where} needs a title.`);
     if (!Number.isFinite(width) || width < 200 || width > 1600) invalid(`${where}: "width" goes from 200 to 1600.`);
+    if (canClose !== undefined && typeof canClose !== 'function') invalid(`${where}: "canClose" is a function.`);
     const key = `module-${module.id}-${++count}`;
+    // A question that fails never traps the person in the window.
+    const stays = force => {
+      if (force === true || !canClose) return false;
+      try { return canClose() === false; } catch (error) { report(error, module); return false; }
+    };
     const closed = () => {
       if (!element) return;
       const gone = element;
@@ -65,7 +71,13 @@ export function createScreen({ module, role, t, sources, report }) {
         try { undo = draw(render, body, handle); }
         catch (error) { element = undefined; throw error; }
         unlink = life.link(() => handle.close(true));
-        if (modal) { element.addEventListener('close', closed, { once: true }); mountModal(element, { nested: true }); }
+        if (modal) {
+          element.addEventListener('close', closed, { once: true });
+          mountModal(element, { nested: true });
+          // The table closes a modal through the element too.
+          const close = element.close;
+          element.close = force => stays(force) ? undefined : close(force);
+        }
         else {
           stopEscape = registerEscapeClose(element, () => handle.close());
           document.body.append(element);
@@ -73,7 +85,7 @@ export function createScreen({ module, role, t, sources, report }) {
         }
         return handle;
       },
-      close(force) { if (modal) element?.close(force === true); else closed(); },
+      close(force) { if (modal) element?.close(force === true); else if (element && !stays(force)) closed(); },
       update(changes = {}) {
         if (changes.title !== undefined) {
           if (typeof changes.title !== 'string' || !changes.title.trim()) invalid(`${where} needs a title.`);

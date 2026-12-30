@@ -14,7 +14,7 @@ const DRAWN = new Set(['button', 'menu', 'section', 'tab', 'replace']);
  * to an instance ends with it. Every contribution ends with the module that made it.
  *
  * An instance is { area, element, ... }, with these optional parts:
- *   type        document type that `types` is compared with
+ *   type        document type that `types` is compared with; ready() may be what finds it
  *   system      package id preferred when several modules replace the area
  *   readOnly    nobody may add controls to it (a presented document)
  *   end         buttons go to the end of the element, for one without a header
@@ -43,7 +43,7 @@ export class Areas {
 
   attach(instance) {
     const area = this.area(instance.area);
-    Object.assign(instance, { views: new Map(), mounts: new Map(), quotas: new Map(), layout: instance.element && new Layout(instance) });
+    Object.assign(instance, { views: new Map(), mounts: new Map(), quotas: new Map(), failed: new WeakSet(), layout: instance.element && new Layout(instance) });
     area.instances.add(instance);
     for (const contribution of [...area.contributions]) this.mount(contribution, instance);
     this.settle(instance);
@@ -97,7 +97,20 @@ export class Areas {
     if (kind === 'section') return reaches(spec.for, role, false);
     return true;
   }
+  /** `types` cannot be compared yet. The document is read, and what asked for its type is mounted then. */
+  untyped({ spec, only }, instance) {
+    if (!spec.types || instance.type !== undefined || !instance.ready || instance.identified || only && only !== instance) return false;
+    instance.identifying ??= instance.ready().then(() => { instance.prepared = true; }, error => this.report(error)).then(() => {
+      instance.identified = true;
+      const { instances, contributions } = this.area(instance.area);
+      if (!instances.has(instance)) return;
+      for (const contribution of [...contributions]) if (contribution.spec.types && !instance.mounts.has(contribution)) this.mount(contribution, instance);
+      this.settle(instance);
+    });
+    return true;
+  }
   mount(contribution, instance) {
+    if (this.untyped(contribution, instance)) return;
     // Which module replaces the content depends on all of them; see settle().
     if (contribution.kind === 'replace' || !this.applies(contribution, instance)) return;
     this.open(contribution, instance);
@@ -115,7 +128,7 @@ export class Areas {
       void life.close();
       instance.mounts.delete(contribution);
       this.report(error, module);
-      if (kind === 'replace') { contribution.failed = true; this.settle(instance); }
+      if (kind === 'replace') { instance.failed.add(contribution); this.settle(instance); }
     };
     try {
       if (!instance.ready || instance.prepared) { show(); return; }
@@ -188,7 +201,7 @@ export class Areas {
       life.onDispose(contribution.look.dress(root));
       life.onDispose(() => instance.layout.restore(root));
       const failed = error => {
-        contribution.failed = true;
+        instance.failed.add(contribution);
         instance.mounts.delete(contribution);
         void life.close();
         this.report(error, module);
@@ -206,8 +219,10 @@ export class Areas {
 
   /** Keeps one replacement: the GM's choice, then the table's system, then the only candidate. */
   settle(instance) {
-    const candidates = [...this.area(instance.area).contributions]
-      .filter(contribution => contribution.kind === 'replace' && !contribution.failed && this.applies(contribution, instance));
+    const replacements = [...this.area(instance.area).contributions].filter(({ kind }) => kind === 'replace');
+    // A choice made before the type is known would draw one replacement and then another.
+    if (replacements.some(contribution => this.untyped(contribution, instance))) return;
+    const candidates = replacements.filter(contribution => !instance.failed.has(contribution) && this.applies(contribution, instance));
     const by = id => id && candidates.find(({ module }) => module.id === id);
     const only = new Set(candidates.map(({ module }) => module.id)).size === 1 ? candidates[0] : undefined;
     const next = by(this.chosen(instance.area)) ?? by(instance.system) ?? only;
@@ -215,6 +230,8 @@ export class Areas {
     if (current?.[0] !== next) {
       if (current) { instance.mounts.delete(current[0]); void current[1].close(); }
       if (next) this.open(next, instance);
+      // It failed at once, and what to show instead is already decided.
+      if (next && !instance.mounts.has(next)) return;
     }
     if (!this.started || instance.replaced === !!next) return;
     instance.replaced = !!next;

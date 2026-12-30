@@ -1,7 +1,7 @@
 import { ModuleError } from './lifetime.js';
 import { serverNow } from './table-hooks.js';
 
-const SEEN_MS = 3000, RETRIES = 5;
+const SEEN_MS = 3000, RETRIES = 5, ENDING_MS = 2000;
 const WRITE_OPTIONS = new Set(['audience', 'expires']);
 const freeze = value => {
   if (value && typeof value === 'object') { Object.values(value).forEach(freeze); Object.freeze(value); }
@@ -78,20 +78,28 @@ export function createLive({ store, send, module, life, report = store.report })
   };
   const row = (name, list, id) => store.rows(module, name, list).find(entry => id === undefined || entry.id === id);
   const latest = async (name, list, id) => (await command(name, list, 'read')).find(entry => id === undefined || entry.id === id);
-  /** Applies `change` to the current value, reading it again when somebody was faster. */
-  const rewrite = async (name, list, id, change, action, options) => {
+  /** The server may end an entry a moment before this page does. */
+  const ending = entry => typeof entry?.expiresAt === 'number' && entry.expiresAt <= store.now() + ENDING_MS;
+  /**
+   * Applies `change` to the current value, reading it again when somebody was faster.
+   * `base` goes with a write that creates the entry.
+   */
+  const rewrite = async (name, list, id, change, action, options, base = {}) => {
     let current = row(name, list, id);
     for (let attempt = 0; ; attempt++) {
       if (list && !current) current = await latest(name, list, id);
       if (list && !current) throw new ModuleError('not_found', 'The live item no longer exists.');
       const value = typeof change === 'function' ? await change(structuredClone(current?.value ?? null)) : change;
       try {
-        const saved = await command(name, list, action, { ...options, value, expectedRevision: current?.revision ?? null, ...(list ? { id } : {}) });
+        const saved = await command(name, list, action, { ...(current ? {} : base), ...options, value, expectedRevision: current?.revision ?? null, ...(list ? { id } : {}) });
         await store.seen(() => { const seen = row(name, list, saved.id); return !!seen && seen.revision >= saved.revision; });
         return structuredClone(saved.value);
       } catch (error) {
-        if (error?.code !== 'conflict' || typeof change !== 'function' || attempt >= RETRIES) throw error;
+        const again = typeof change === 'function';
+        if (error?.code !== 'conflict' || attempt >= RETRIES || !(again || ending(current))) throw error;
         current = await latest(name, list, id);
+        // A plain value follows one that ended, never one that somebody else wrote.
+        if (!again && current) throw error;
       }
     }
   };
@@ -104,8 +112,8 @@ export function createLive({ store, send, module, life, report = store.report })
       return Object.freeze({
         name, get,
         /** The audience and duration given here belong to this write; without them the entry keeps its own. */
-        set: (value, options) => { const given = check(name, options); return inOrder(key, () => rewrite(name, false, undefined, value, 'set', row(name, false) ? given : { ...base, ...given })); },
-        update: (change, options) => { const given = check(name, options); return inOrder(key, () => rewrite(name, false, undefined, change, 'set', row(name, false) ? given : { ...base, ...given })); },
+        set: (value, options) => { const given = check(name, options); return inOrder(key, () => rewrite(name, false, undefined, value, 'set', given, base)); },
+        update: (change, options) => { const given = check(name, options); return inOrder(key, () => rewrite(name, false, undefined, change, 'set', given, base)); },
         clear: () => { life.check(); return inOrder(key, async () => { const ids = store.rows(module, name, false).map(entry => entry.id); await command(name, false, 'clear'); await gone(ids); }); },
         onChange: handler => watch(handler, run => {
           let seen;

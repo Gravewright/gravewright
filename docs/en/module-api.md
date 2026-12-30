@@ -63,7 +63,7 @@ position, for, types})`. `position` is `top` or `bottom`. `render(root, instance
 **Replacing** draws in the place of the native content: `replace(render)` or, in sheets and
 journals, `replace(types, render)`. When several modules replace the same thing, the GM's choice wins, then the
 module of the table's system, then the only one left; without any of these the native content
-stays. If `render` fails, the native content comes back.
+stays. If `render` fails, the native content comes back in that window, and the next one tries again.
 
 **Errors** have a `code`: `not_found`, `permission_denied`, `invalid_data`, `conflict`,
 `limit`, `unavailable`, `cancelled` or `stale_context`. A command an area does not have fails
@@ -106,7 +106,7 @@ The general commands and where each exists:
 
 `onOpen(fn)` runs for what is already open and for what opens later. `onChange(fn)` of an area
 with data runs once with the current state and again after each change; it follows the scene
-the member has open. For sheets it runs when the document changes, and for the map when the
+the member has open. For sheets it runs when the document changes, also while the connection was down, and for the map when the
 view moves. `root` is the element itself, for what no command covers; its content is not part
 of the API and may change.
 
@@ -349,13 +349,16 @@ The colors and sizes of the table are variables, such as `--surface`, `--text`, 
 
 | Command | |
 | --- | --- |
-| `api.screen.window({title, width, render, onClose})` | A movable window with the frame of the table. Answers `{open, close, update, style, isOpen}`; it opens with `open()` |
-| `api.screen.modal({title, width, render, onClose})` | The same over a blocked table, opened at once |
+| `api.screen.window({title, width, render, canClose, onClose})` | A movable window with the frame of the table. Answers `{open, close, update, style, isOpen}`; it opens with `open()` |
+| `api.screen.modal({title, width, render, canClose, onClose})` | The same over a blocked table, opened at once |
 | `api.screen.form({fields, values, submit})` | A form element to place anywhere |
 | `api.screen.confirm({title, text, name, label})` | The table's question before a removal; answers `true` or `false` |
 | `api.screen.stage({...})` | One scene over the map or the table, below |
 
 `render(body, window)` draws and may return a cleanup.
+
+While `canClose()` answers `false` the window stays open to ×, Escape and `close()`. `close(true)`
+closes it anyway, and so does turning the module off.
 
 ```javascript
 const panel = api.screen.window({

@@ -63,7 +63,7 @@ e pode devolver uma função de limpeza.
 **Substituir** desenha no lugar do conteúdo nativo: `replace(render)` ou, nas fichas e nos
 diários, `replace(types, render)`. Quando vários módulos substituem a mesma coisa, vale a escolha
 do mestre, depois o módulo do sistema da mesa, depois o único que sobrar; sem nada disso, fica o
-conteúdo nativo. Se `render` falhar, o conteúdo nativo volta.
+conteúdo nativo. Se `render` falhar, o conteúdo nativo volta naquela janela, e a próxima tenta de novo.
 
 **Erros** têm um `code`: `not_found`, `permission_denied`, `invalid_data`, `conflict`, `limit`,
 `unavailable`, `cancelled` ou `stale_context`. Um comando que a área não tem falha com
@@ -106,7 +106,7 @@ Os comandos gerais e onde cada um existe:
 
 `onOpen(fn)` roda para o que já está aberto e para o que abrir depois. O `onChange(fn)` de uma área
 com dados roda uma vez com o estado atual e de novo a cada mudança; ele acompanha a cena que a
-pessoa tem aberta. Nas fichas, roda quando o documento muda; no mapa, quando a visão se move.
+pessoa tem aberta. Nas fichas, roda quando o documento muda, também durante uma queda de conexão; no mapa, quando a visão se move.
 `root` é o próprio elemento, para o que nenhum comando cobre; o conteúdo dele não faz parte da API
 e pode mudar.
 
@@ -350,13 +350,16 @@ As cores e medidas da mesa são variáveis, como `--surface`, `--text`, `--text-
 
 | Comando | |
 | --- | --- |
-| `api.screen.window({title, width, render, onClose})` | Uma janela móvel com a moldura da mesa. Responde `{open, close, update, style, isOpen}`; abre com `open()` |
-| `api.screen.modal({title, width, render, onClose})` | O mesmo sobre a mesa bloqueada, aberto na hora |
+| `api.screen.window({title, width, render, canClose, onClose})` | Uma janela móvel com a moldura da mesa. Responde `{open, close, update, style, isOpen}`; abre com `open()` |
+| `api.screen.modal({title, width, render, canClose, onClose})` | O mesmo sobre a mesa bloqueada, aberto na hora |
 | `api.screen.form({fields, values, submit})` | Um formulário para colocar em qualquer lugar |
 | `api.screen.confirm({title, text, name, label})` | A pergunta da mesa antes de remover; responde `true` ou `false` |
 | `api.screen.stage({...})` | Uma cena só sobre o mapa ou a mesa, abaixo |
 
 `render(body, window)` desenha e pode devolver uma limpeza.
+
+Enquanto `canClose()` responde `false`, a janela continua aberta ao ×, ao Escape e a `close()`.
+`close(true)` fecha mesmo assim, e desativar o módulo também.
 
 ```javascript
 const panel = api.screen.window({

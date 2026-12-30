@@ -295,7 +295,27 @@ def check_browser(base, seed, output, executable, db_snapshot):
                 item_sheet = gm.locator('.item-sheet')
                 expect(item_sheet.locator('.gw-area__section')).to_contain_text('Section of Rope')
                 gm.screenshot(path=str(output / 'sheet-item.png'))
-                item_sheet.locator('[data-frame-action=close], [data-close]').first.click()
+                # A tab or a replacement of an item keeps the title bar and the module buttons.
+                item_sheet.get_by_role('tab', name='Powers').click()
+                expect(item_sheet.locator('[data-close]')).to_be_visible(); expect(item_sheet.get_by_role('button', name='Bless')).to_be_visible()
+                expect(item_sheet.locator('[name=name]')).to_be_hidden()
+                item_sheet.locator('[data-close]').click(); expect(item_sheet).to_have_count(0)
+                gm.evaluate('''()=>{window.tries=0;window.gear=fx.sheet.replace(['gear'],(root,sheet)=>{if(!tries++)throw Error('Intentional first failure');root.textContent='Drawn '+sheet.item.name;});
+                  window.never=fx.sheet.replace(['scroll'],root=>{root.textContent='Wrong type';});}''')
+                gm.evaluate('id=>fx.sheet.open({item:id})', data['item'])
+                gm.wait_for_function('tries===1')
+                expect(item_sheet.locator('[name=name]')).to_be_visible(); expect(item_sheet.locator('.gw-area__replacement')).to_have_count(0)
+                item_sheet.locator('[data-close]').click(); expect(item_sheet).to_have_count(0)
+                gm.evaluate('id=>fx.sheet.open({item:id})', data['item'])
+                expect(item_sheet.locator('.gw-area__replacement')).to_have_text('Drawn Rope')
+                expect(item_sheet.locator('[name=name]')).to_be_hidden(); expect(item_sheet.locator('[type=submit]')).to_be_hidden()
+                expect(item_sheet.get_by_role('button', name='Bless')).to_be_visible()
+                box, inside = item_sheet.bounding_box(), item_sheet.locator('.gw-area__replacement').bounding_box()
+                assert inside['y'] >= item_sheet.locator('header').first.bounding_box()['y'] + 20 and inside['y'] + inside['height'] <= box['y'] + box['height'] + 1, (box, inside)
+                gm.screenshot(path=str(output / 'sheet-item-replaced.png'))
+                gm.evaluate('()=>{gear.remove();never.remove();}')
+                expect(item_sheet.locator('[name=name]')).to_be_visible()
+                item_sheet.locator('[data-close]').click()
                 cases.append('Sheets of heroes, monsters and items open with the system body, buttons, sections and tabs')
 
             def live():
@@ -420,6 +440,19 @@ def check_browser(base, seed, output, executable, db_snapshot):
                 assert sent['size'] == 2 and sent['on'] is False and sent['who'] == data['hero'], sent
                 gm.keyboard.press('Escape')
                 expect(window).to_have_count(0); gm.wait_for_function('winClosed===true')
+                # A window that is busy stays open to every way of closing it, until it is done or forced.
+                for kind in ('window', 'modal'):
+                    gm.evaluate('''kind=>{window.busy=true;window.asked=0;window.ended=0;
+                      window.held=fx.screen[kind]({title:'Busy',render(root){root.append(document.createElement('p'));},
+                        canClose(){asked++;return !busy;},onClose(){ended++;}});held.open();}''', kind)
+                    held = gm.locator('.gw-module-window')
+                    held.locator('header [data-close]').click(); gm.keyboard.press('Escape'); gm.evaluate('held.close()')
+                    assert gm.evaluate('[held.isOpen,ended,asked>=3]') == [True, 0, True], kind
+                    expect(held).to_be_visible()
+                    gm.evaluate('busy=false'); gm.keyboard.press('Escape')
+                    expect(held).to_have_count(0); assert gm.evaluate('[held.isOpen,ended]') == [False, 1], kind
+                    gm.evaluate("kind=>{busy=true;held=fx.screen[kind]({title:'Busy',render(){},canClose:()=>!busy,onClose(){ended++;}});held.open();held.close(true);}", kind)
+                    expect(held).to_have_count(0); assert gm.evaluate('ended') == 2, kind
                 gm.evaluate("()=>{window.answer=undefined;fx.screen.confirm({title:'Remove the cast',name:'Bard'}).then(value=>{answer=value;});}")
                 expect(gm.locator('.removal-modal')).to_be_visible()
                 gm.screenshot(path=str(output / 'confirm.png'))
@@ -692,7 +725,17 @@ def check_browser(base, seed, output, executable, db_snapshot):
                 second.evaluate('sockets_.at(-1).close()')
                 gm.evaluate("scene_.set({text:'While you were away'})")
                 second.wait_for_function("speech.at(-1)?.text==='While you were away'", timeout=20000)
-                cases.append('A reload and a dropped connection restore the live state')
+                # An open sheet reads what changed while the connection was down.
+                player.evaluate('id=>fx.sheet.open(id)', data['hero'])
+                expect(player.locator('.actor-directory__sheet [data-health]')).to_be_visible()
+                player.context.set_offline(True)
+                player.evaluate('sockets_.at(-1).close()')
+                gm.evaluate('''async id=>{const view=await fx.actors.sheet(id);await fx.actors.saveSheet({actorId:id,name:view.name,version:view.version,sheetVersion:view.sheetVersion,data:{...view.data,health:3}});}''', data['hero'])
+                player.wait_for_timeout(500)
+                player.context.set_offline(False)
+                expect(player.locator('.actor-directory__sheet [data-health]')).to_have_value('3', timeout=30000)
+                player.locator('.actor-directory__sheet [data-window=close]').click()
+                cases.append('A reload and a dropped connection restore the live state and the open sheets')
 
             def deactivate():
                 # Turning the module off leaves nothing on any screen.

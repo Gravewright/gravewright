@@ -42,3 +42,17 @@ test('style answers the reference, refuses what is not a style and ends with the
   await life.close();
   assert.throws(() => handle.style(null), { code: 'stale_context' });
 });
+
+test('the file loaded last wins, whichever arrives first', async () => {
+  const head = [], before = globalThis.document;
+  const node = () => ({ dataset: {}, before(other) { head.splice(head.indexOf(this), 0, other); }, remove() { head.splice(head.indexOf(this), 1); } });
+  globalThis.document = { createElement: node, head: { append: row => head.push(row) },
+    querySelector: text => head.find(row => text.includes(`"${row.dataset.gwRules}"`)), querySelectorAll: () => head };
+  try {
+    const arrive = {}, assets = { url: path => `http://table.test/${path}`, text: path => new Promise(resolve => { arrive[path] = () => resolve(`p { content: '${path}' }`); }) };
+    const { api } = createStyles({ life: new Lifetime(), assets });
+    const sheets = ['a.css', 'b.css', 'c.css'].map(path => api.load(path));
+    for (const path of ['c.css', 'a.css', 'b.css']) { arrive[path](); await sheets.find(sheet => sheet.path === path).ready; }
+    assert.deepEqual(head.map(row => /'(\w)\.css'/.exec(row.textContent)[1]), ['a', 'b', 'c']);
+  } finally { globalThis.document = before; }
+});

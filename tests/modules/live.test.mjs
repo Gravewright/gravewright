@@ -92,6 +92,21 @@ test('entries end by the clock of the server, without another message', () => {
   time.advance(1); assert.deepEqual(seen, [null, 'brief', null]);
 });
 
+test('a value that the server ended first makes room for the next one, with the defaults of a new value', async () => {
+  const { live, store, rows, sent } = fixture(), value = live.value('n', { audience: 'everyone', expires: 8000 });
+  const still = expiresAt => store.receive({ entries: [entry('a', 'brief', { expiresAt })] });
+  still(1050);
+  assert.equal(await value.set('next'), 'next');
+  assert.deepEqual(sent.map(({ action, audience, expires, expectedRevision }) => [action, audience, expires, expectedRevision]),
+    [['set', undefined, undefined, 1], ['read', undefined, undefined, undefined], ['set', 'everyone', 8000, null]]);
+  // Somebody wrote another value after it ended: that one is not replaced unseen.
+  rows.set('b', entry('b', 'theirs', { revision: 4 })); rows.delete('id1'); still(1050);
+  await assert.rejects(value.set('mine'), { code: 'conflict' });
+  // A value that had long to go was removed by somebody.
+  rows.clear(); still(60_000);
+  await assert.rejects(value.set('mine'), { code: 'conflict' });
+});
+
 test('nothing is told before the first state arrives, and modules do not see each other', () => {
   const store = new LiveStore(clock()), seen = [], live = createLive({ store, send() {}, module: 'm', life: new Lifetime() });
   live.value('n').onChange(next => seen.push(next));

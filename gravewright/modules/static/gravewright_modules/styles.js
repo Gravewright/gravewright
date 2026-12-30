@@ -91,7 +91,7 @@ function declarations(rules) {
 let count = 0;
 /** One <style>, also in the windows of the browser its items were moved to. */
 class Rules {
-  constructor(text) { this.mark = `m${++count}`; if (text) this.write(text(this.mark)); }
+  constructor(text) { this.order = ++count; this.mark = `m${this.order}`; if (text) this.write(text(this.mark)); }
   nodes = new Map();
   write(text) { this.text = text; this.reach(document); for (const doc of this.nodes.keys()) this.reach(doc); }
   reach(doc) {
@@ -103,7 +103,9 @@ class Rules {
       node = doc.createElement('style');
       node.dataset.gwRules = this.mark;
       node.textContent = this.text;
-      doc.head.append(node);
+      // The one loaded last wins, whichever file arrives first.
+      const after = [...doc.querySelectorAll('style[data-gw-rules]')].find(other => Number(other.dataset.gwRules.slice(1)) > this.order);
+      if (after) after.before(node); else doc.head.append(node);
     }
     this.nodes.set(doc, node);
     for (const old of this.nodes.keys()) if (old !== document && !old.defaultView) this.nodes.delete(old);
