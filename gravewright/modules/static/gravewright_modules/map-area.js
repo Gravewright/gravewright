@@ -139,6 +139,7 @@ export class MapArea {
       const finish = value => {
         if (this.cancelPick !== cancel) return;
         this.cancelPick = undefined;
+        for (const type of Object.keys(pointer)) view.removeEventListener(type, onPointer, true);
         unlink(); stopEscape(); cover.remove();
         if (previous?.isConnected) previous.focus({ preventScroll: true });
         resolve(value);
@@ -160,14 +161,21 @@ export class MapArea {
         if (token) finish(copy(token));
       };
       let pressed;
-      cover.addEventListener('pointerdown', event => { if (event.button !== 0) return; event.stopPropagation(); event.preventDefault(); pressed = event.pointerId; cover.focus({ preventScroll: true }); });
-      cover.addEventListener('pointerup', event => { if (event.button !== 0 || pressed !== event.pointerId) return; event.stopPropagation(); pressed = undefined; answer(place(event)); });
-      for (const type of ['click', 'dblclick', 'contextmenu']) cover.addEventListener(type, event => { event.stopPropagation(); if (type === 'contextmenu') event.preventDefault(); });
-      cover.addEventListener('pointermove', event => {
-        if (kind !== 'token') return;
-        const token = under(place(event));
-        show(token && this.frame.place(token)); name.textContent = token?.name ?? '';
-      });
+      // The tools of the map take pointers on their way down to the surface, so the pick reads them on the window first.
+      const pointer = {
+        pointerdown(event) { if (event.button !== 0) return; event.stopPropagation(); event.preventDefault(); pressed = event.pointerId; cover.focus({ preventScroll: true }); },
+        pointerup(event) { if (event.button !== 0 || pressed !== event.pointerId) return; event.stopPropagation(); pressed = undefined; answer(place(event)); },
+        pointermove(event) {
+          if (kind !== 'token') return;
+          const token = under(place(event));
+          show(token && this.frame.place(token)); name.textContent = token?.name ?? '';
+        },
+        click(event) { event.stopPropagation(); }, dblclick(event) { event.stopPropagation(); },
+        contextmenu(event) { event.stopPropagation(); event.preventDefault(); },
+      };
+      const onPointer = event => { if (cover.contains(event.target)) pointer[event.type].call(this, event); };
+      const view = cover.ownerDocument.defaultView;
+      for (const type of Object.keys(pointer)) view.addEventListener(type, onPointer, true);
       cover.addEventListener('keydown', event => {
         const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
         if (!step && event.key !== 'Enter' && event.key !== ' ') return;

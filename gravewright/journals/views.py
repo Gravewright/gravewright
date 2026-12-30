@@ -42,7 +42,7 @@ def upload(request):
         try:asset.save()
         except Exception:
             asset.file.delete(save=False);raise
-        return JsonResponse({'asset_id':str(asset.pk),'src':f'/game/journal/asset/{asset.pk}'})
+        return JsonResponse({'id':str(asset.pk),'asset_id':str(asset.pk),'src':f'/game/journal/asset/{asset.pk}'})
     except services.JournalError as error:
         return JsonResponse({'error':str(error)},status=400)
 

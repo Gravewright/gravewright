@@ -147,6 +147,7 @@ alguns tipos de documento.
 | `addButton`, `addSection`, `addTab(title, render)`, `replace(render)` | Só nesta ficha |
 | `onChange(fn)`, `onClose(fn)` | Só desta ficha |
 | `beforeClose(fn)` | Roda antes de a janela fechar. Uma promessa é aguardada, e uma falha mantém a ficha aberta |
+| `size({width, height})` | O tamanho com que a janela abre, em pixels. `height: 'content'` acompanha o conteúdo. Vale antes o tamanho que a pessoa deu à janela |
 | `root` | O elemento |
 
 ```javascript
@@ -355,11 +356,20 @@ As cores e medidas da mesa são variáveis, como `--surface`, `--text`, `--text-
 | `api.screen.form({fields, values, submit})` | Um formulário para colocar em qualquer lugar |
 | `api.screen.confirm({title, text, name, label})` | A pergunta da mesa antes de remover; responde `true` ou `false` |
 | `api.screen.stage({...})` | Uma cena só sobre o mapa ou a mesa, abaixo |
+| `api.screen.aside(run)` | Tira as fichas, janelas e modais abertos de cima do mapa enquanto `run` trabalha, e responde o que ele responder |
 
 `render(body, window)` desenha e pode devolver uma limpeza.
 
-Enquanto `canClose()` responde `false`, a janela continua aberta ao ×, ao Escape e a `close()`.
-`close(true)` fecha mesmo assim, e desativar o módulo também.
+Enquanto `canClose()` responde `false`, a janela continua aberta ao ×, ao Escape e a `close()`. Ele
+também pode responder uma promessa, como uma gravação: a janela espera, e continua aberta se ela
+responder `false` ou falhar. `close()` responde uma promessa que diz se a janela saiu. `close(true)`
+fecha mesmo assim, e desativar o módulo também.
+
+```javascript
+api.screen.modal({ title: api.t('Notes'), render, canClose: () => saveNotes() });
+
+const point = await api.screen.aside(() => api.map.pick('point'));
+```
 
 ```javascript
 const panel = api.screen.window({
@@ -523,6 +533,7 @@ documentos novos e os registros ficam sem dono.
 | `api.styles.load(path)` | Um arquivo CSS do pacote, para o [`.style()`](#estilos) |
 | `api.table` | `present`, `presentation`, `search`, `lobby`, `updateLobby` |
 | `api.capabilities()` | Uma cópia do contrato. Não concede nada |
+| `api.onReady(fn)` | Roda uma vez, com a mesa aberta e a janela de entrada já fechada; na hora, se já estiver |
 | `api.onStop(fn)`, `api.signal` | O fim do módulo |
 
 ### Traduções

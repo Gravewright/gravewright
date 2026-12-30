@@ -1,6 +1,6 @@
 import { ModuleError } from './lifetime.js';
 import { make } from './elements.js';
-import { mountModal } from '/static/gravewright_table/modal.js';
+import { mountModal, suspendActiveModal } from '/static/gravewright_table/modal.js';
 import { confirmRemoval } from '/static/gravewright_table/form-modal.js';
 import { registerEscapeClose } from '/static/gravewright_web/escape.js';
 import { styler } from './styles.js';
@@ -9,7 +9,24 @@ import { createForm } from './module-form.js';
 const invalid = message => { throw new ModuleError('invalid_data', message); };
 const COVERS = { map: '.game-table__scene-frame', table: '#table-workspace' };
 const BACKDROPS = new Set(['none', 'dim', 'blur']);
-let count = 0, stage;
+// What modules open over the map: sheets, their windows and modals. The panels of the table stay.
+const ASIDE = '.actor-directory__sheet, .token-sheet, .item-sheet, .gw-module-window, .ownership-modal-overlay';
+let count = 0, stage, aside = 0, bringBack = [];
+
+/** Takes the open windows off the map; the last one to finish brings them back. */
+function stepAside() {
+  if (!aside++) {
+    const resume = suspendActiveModal(), moved = [...document.querySelectorAll(ASIDE)];
+    for (const element of moved) element.setAttribute('data-gw-aside', '');
+    bringBack = [() => moved.forEach(element => element.removeAttribute('data-gw-aside')), resume];
+  }
+  let over = false;
+  return () => {
+    if (over) return;
+    over = true;
+    if (!--aside) for (const work of bringBack.splice(0)) work();
+  };
+}
 
 /** api.screen for one module: windows, modals, the stage, forms and the removal question. */
 export function createScreen({ module, role, t, sources, report }) {
@@ -34,15 +51,32 @@ export function createScreen({ module, role, t, sources, report }) {
     known(where, options, ['title', 'width', 'render', 'canClose', 'onClose']);
     const { width = 420, render, canClose, onClose } = options;
     const look = module.styles.look();
-    let { title } = options, element, undo, unlink = () => {}, stopEscape, previous, undress;
+    let { title } = options, element, undo, unlink = () => {}, stopEscape, previous, undress, asking;
     if (typeof title !== 'string' || !title.trim()) invalid(`${where} needs a title.`);
     if (!Number.isFinite(width) || width < 200 || width > 1600) invalid(`${where}: "width" goes from 200 to 1600.`);
     if (canClose !== undefined && typeof canClose !== 'function') invalid(`${where}: "canClose" is a function.`);
     const key = `module-${module.id}-${++count}`;
-    // A question that fails never traps the person in the window.
-    const stays = force => {
-      if (force === true || !canClose) return false;
-      try { return canClose() === false; } catch (error) { report(error, module); return false; }
+    /** true, false, or the promise of either: one question at a time. */
+    const mayClose = force => {
+      if (force === true || !canClose) return true;
+      if (asking) return asking;
+      let answer;
+      // A question that fails at once never traps the person in the window.
+      try { answer = canClose(); } catch (error) { report(error, module); return true; }
+      if (typeof answer?.then !== 'function') return answer !== false;
+      const exit = element.querySelector('header [data-close]');
+      exit?.setAttribute('aria-busy', 'true');
+      return asking = Promise.resolve(answer).then(value => value !== false, error => {
+        // What was not saved is still in the window.
+        if (!life.signal.aborted) void module.act(() => { throw error; });
+        return false;
+      }).finally(() => { asking = undefined; exit?.removeAttribute('aria-busy'); });
+    };
+    /** Closes now when it can. The answer says whether this window is gone. */
+    const leave = (force, finish) => {
+      const current = element, may = current ? mayClose(force) : true;
+      const end = yes => { if (yes && current && element === current) finish(); return element !== current || !current; };
+      return typeof may === 'boolean' ? Promise.resolve(end(may)) : may.then(end);
     };
     const closed = () => {
       if (!element) return;
@@ -76,7 +110,7 @@ export function createScreen({ module, role, t, sources, report }) {
           mountModal(element, { nested: true });
           // The table closes a modal through the element too.
           const close = element.close;
-          element.close = force => stays(force) ? undefined : close(force);
+          element.close = force => leave(force, () => close(force));
         }
         else {
           stopEscape = registerEscapeClose(element, () => handle.close());
@@ -85,7 +119,7 @@ export function createScreen({ module, role, t, sources, report }) {
         }
         return handle;
       },
-      close(force) { if (modal) element?.close(force === true); else if (element && !stays(force)) closed(); },
+      close: force => modal && element ? element.close(force === true) : leave(force, closed),
       update(changes = {}) {
         if (changes.title !== undefined) {
           if (typeof changes.title !== 'string' || !changes.title.trim()) invalid(`${where} needs a title.`);
@@ -167,6 +201,13 @@ export function createScreen({ module, role, t, sources, report }) {
     window: options => frame('api.screen.window', options, false),
     modal: options => frame('api.screen.modal', options, true).open(),
     stage: openStage,
+    /** Runs `run` with the windows over the map out of the way. */
+    async aside(run) {
+      life.check();
+      if (typeof run !== 'function') invalid('api.screen.aside takes a function.');
+      const back = stepAside(), unlink = life.link(back);
+      try { return await run(); } finally { unlink(); back(); }
+    },
     form: options => { life.check(); return createForm({ module, t, options }); },
     confirm({ title, text, name, label } = {}) {
       life.check();

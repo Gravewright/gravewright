@@ -10,7 +10,7 @@ import { createLive } from './live.js';
 import { createScreen } from './screen.js';
 import { createStyles } from './styles.js';
 import { checkPoint } from './map-area.js';
-import { RESERVED_COMMANDS, followTokens, hasCommand, provideCommand } from './table-hooks.js';
+import { RESERVED_COMMANDS, followTokens, hasCommand, onTableReady, provideCommand } from './table-hooks.js';
 
 const { areas: AREAS, domains: RENAMED, moved: MOVED } = FRONTEND_CONTRACT.modules;
 const GENERAL = ['onOpen', 'onClose', 'onChange', 'open', 'addButton', 'addMenu', 'addSection', 'replace', 'root'];
@@ -214,6 +214,7 @@ export function createModuleApi({ descriptor, life, bridge, areas, map, renderer
     version: FRONTEND_CONTRACT.version, id, me: Object.freeze({ ...member }), t: translator.t, i18n: translator,
     storage: bridge.storage(id, life), assets, styles: styles.api, signal: life.signal, table: data.table,
     capabilities: data.capabilities,
+    onReady: handler => listen('api.onReady', handler, run => onTableReady(() => run())),
     onStop: cleanup => life.onDispose(readHandler('api.onStop', cleanup)),
   });
   for (const value of Object.values(api)) if (value && typeof value === 'object') Object.freeze(value);

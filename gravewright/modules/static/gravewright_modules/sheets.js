@@ -2,6 +2,8 @@ import { ModuleError } from './lifetime.js';
 import { tableApi } from './frontend-api.js';
 import { merged, plain } from './merge.js';
 
+const SIZE = { width: [280, 1600], height: [200, 1200] };
+
 /**
  * One open sheet: of an actor, a token or an item. What modules read here is the
  * document as this member may see it; saving uses the versions that were read, so a
@@ -46,7 +48,30 @@ export class Sheet {
     } catch (error) { if (!this.life.signal.aborted && !['not_found', 'permission_denied', 'forbidden'].includes(error.code)) console.error(error); }
     finally { this.refreshing = false; }
   }
-  accept(view) { this.view = view; this.revision++; if (this.instance) this.areas.changed(this.instance); }
+  /** The window follows a new name also when a module draws the sheet. */
+  rename(before, name) {
+    const title = this.element.querySelector?.(':scope > header strong, :scope > form > header strong');
+    if (!name || before === name || title?.textContent !== before) return;
+    title.textContent = name;
+    if (this.element.getAttribute('aria-label') === before) this.element.setAttribute('aria-label', name);
+  }
+  /** The size this window opens with; the one the person gave it wins. */
+  size(options) {
+    if (!plain(options) || Object.keys(options).some(name => !(name in SIZE))) throw new ModuleError('invalid_data', 'sheet.size takes width and height.');
+    for (const [name, [least, most]] of Object.entries(SIZE)) {
+      const value = options[name];
+      if (value === undefined || name === 'height' && value === 'content') continue;
+      if (!Number.isFinite(value) || value < least || value > most) throw new ModuleError('invalid_data', `sheet.size: "${name}" goes from ${least} to ${most}${name === 'height' ? ', or is "content"' : ''}.`);
+    }
+    const { style, dataset } = this.element, { width, height } = options;
+    dataset.gwSized = height === 'content' ? 'content' : 'fixed';
+    // Short names: the styles of the window recognize a height the person chose by its property.
+    for (const [name, value] of [['--gw-sheet-w', width], ['--gw-sheet-h', height]]) {
+      if (Number.isFinite(value)) style.setProperty(name, `${value}px`); else style.removeProperty(name);
+    }
+  }
+  unsize() { delete this.element.dataset.gwSized; for (const name of ['--gw-sheet-w', '--gw-sheet-h']) this.element.style.removeProperty(name); }
+  accept(view) { this.rename(this.view?.name, view.name); this.view = view; this.revision++; if (this.instance) this.areas.changed(this.instance); }
 
   async save(changes) {
     this.life.check();
@@ -77,6 +102,11 @@ export class Sheet {
       get data() { if (copied !== sheet.revision) { copied = sheet.revision; data = structuredClone(sheet.view?.data ?? {}); } return data; },
       get canEdit() { return !!sheet.view?.canEdit && !sheet.ticket; },
       save: changes => sheet.save(changes),
+      size(options) {
+        module.life.check();
+        sheet.size(options);
+        sheet.sizing ??= module.life.link(() => { sheet.sizing = undefined; sheet.unsize(); });
+      },
       beforeClose(finish) {
         module.life.check();
         if (typeof finish !== 'function') throw new ModuleError('invalid_data', 'sheet.beforeClose takes a function.');

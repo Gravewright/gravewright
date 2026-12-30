@@ -91,3 +91,20 @@ export function readShortcuts(reader) {
   shortcutReaders.add(reader); reader([...shortcuts]);
   return () => shortcutReaders.delete(reader);
 }
+
+let isReady = false;
+const waiting = new Set();
+/** The table finished opening and the person is past its entry window. */
+export function tableReady() {
+  if (isReady) return;
+  isReady = true;
+  for (const run of [...waiting]) run();
+  waiting.clear();
+}
+/** Runs once: after this turn when the table is already open. */
+export function onTableReady(run) {
+  let stopped = false;
+  const once = () => { if (!stopped) { stopped = true; waiting.delete(once); run(); } };
+  if (isReady) queueMicrotask(once); else waiting.add(once);
+  return () => { stopped = true; waiting.delete(once); };
+}

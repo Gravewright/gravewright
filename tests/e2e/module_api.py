@@ -157,6 +157,13 @@ def check_browser(base, seed, output, executable, db_snapshot):
                 for page in pages.values():
                     page.wait_for_function('!!window.fx')
                     assert page.evaluate('fx.version') == '1.0.0'
+                    page.evaluate('()=>{window.entered=0;fx.onReady(()=>{entered++;});fx.onReady(()=>{entered+=10;}).remove();}')
+                    if page is second:
+                        # This player still has the entry window open: the table is not ready behind it.
+                        entry = page.locator('.entry-preferences-modal')
+                        expect(entry).to_be_visible(); assert page.evaluate('entered') == 0
+                        entry.locator('header [data-close]').click()
+                    page.wait_for_function('entered===1')
                     assert page.evaluate('window.previousStarted') is None
                 assert [pages[r].evaluate('fx.me.role') for r in pages] == ['gm', 'player', 'player', 'streamer']
                 for role in pages:
@@ -316,6 +323,33 @@ def check_browser(base, seed, output, executable, db_snapshot):
                 gm.evaluate('()=>{gear.remove();never.remove();}')
                 expect(item_sheet.locator('[name=name]')).to_be_visible()
                 item_sheet.locator('[data-close]').click()
+                expect(item_sheet).to_have_count(0)
+                # The size a module gives a window, the one its person prefers, and a name changed elsewhere.
+                gm.evaluate('''()=>{window.sized=fx.sheet.onOpen(sheet=>{window.sizedSheet=sheet;sheet.size(sheet.kind==='item'?{width:520,height:'content'}:{width:700,height:500});});}''')
+                gm.evaluate('id=>fx.sheet.open(id)', data['hero'])
+                box = lambda locator: [round(value) for key, value in locator.bounding_box().items() if key in ('width', 'height')]
+                expect(gm_sheet).to_have_attribute('data-gw-sized', 'fixed')
+                assert box(gm_sheet) == [700, 500], box(gm_sheet)
+                assert gm.evaluate("()=>{try{sizedSheet.size({width:5000});return null;}catch(error){return error.code;}}") == 'invalid_data'
+                gm.evaluate("()=>{const sheet=document.querySelector('.actor-directory__sheet');sheet.style.width='610px';}")
+                assert box(gm_sheet)[0] == 610
+                gm.evaluate('''async id=>{const view=await gravewright.actors.sheet(id);
+                  await gravewright.actors.saveSheet({actorId:id,name:'Renamed hero',version:view.version,sheetVersion:view.sheetVersion,data:view.data});}''', data['hero'])
+                expect(gm_sheet.locator('header strong').first).to_have_text('Renamed hero')
+                gm.evaluate('''async id=>{const view=await gravewright.actors.sheet(id);
+                  await gravewright.actors.saveSheet({actorId:id,name:'Hero',version:view.version,sheetVersion:view.sheetVersion,data:view.data});}''', data['hero'])
+                expect(gm_sheet.locator('header strong').first).to_have_text('Hero')
+                gm.evaluate('sized.remove()'); gm_sheet.locator('[data-window=close]').click()
+                gm.evaluate('''()=>{window.sized=fx.sheet.replace(['gear'],(root,sheet)=>{sheet.size({width:520,height:'content'});const p=document.createElement('p');p.style.height='150px';p.textContent=sheet.item.name;root.append(p);});}''')
+                gm.evaluate('id=>fx.sheet.open({item:id})', data['item'])
+                expect(item_sheet.locator('.gw-area__replacement')).to_have_text('Rope')
+                assert box(item_sheet)[0] == 520 and 180 < box(item_sheet)[1] < 420, box(item_sheet)
+                gm.evaluate('''async id=>{const item=await gravewright.items.get(id);await gravewright.items.update({id,version:item.version,name:'Long rope',data:item.data});}''', data['item'])
+                expect(item_sheet.locator('header strong')).to_have_text('Long rope')
+                gm.evaluate("()=>{document.querySelector('.item-sheet .gw-area__replacement p').style.height='3000px';}")
+                assert box(item_sheet.locator('.gw-area__replacement'))[1] == 680 and box(item_sheet)[1] <= 968, box(item_sheet)
+                gm.evaluate('''async id=>{const item=await gravewright.items.get(id);await gravewright.items.update({id,version:item.version,name:'Rope',data:item.data});}''', data['item'])
+                item_sheet.locator('[data-close]').click(); gm.evaluate('sized.remove()')
                 cases.append('Sheets of heroes, monsters and items open with the system body, buttons, sections and tabs')
 
             def live():
@@ -453,6 +487,31 @@ def check_browser(base, seed, output, executable, db_snapshot):
                     expect(held).to_have_count(0); assert gm.evaluate('[held.isOpen,ended]') == [False, 1], kind
                     gm.evaluate("kind=>{busy=true;held=fx.screen[kind]({title:'Busy',render(){},canClose:()=>!busy,onClose(){ended++;}});held.open();held.close(true);}", kind)
                     expect(held).to_have_count(0); assert gm.evaluate('ended') == 2, kind
+                    # A save the window waits for: asked once, kept when it fails, closed when it works.
+                    gm.evaluate('''kind=>{window.asked=0;window.ended=0;window.left=[];
+                      held=fx.screen[kind]({title:'Saving',render(root){root.append(document.createElement('p'));},
+                        canClose(){asked++;return new Promise((yes,no)=>{window.saved=yes;window.unsaved=no;});},onClose(){ended++;}});held.open();}''', kind)
+                    held.locator('header [data-close]').click(); gm.keyboard.press('Escape'); gm.evaluate('()=>{held.close().then(gone=>left.push(gone));}')
+                    assert gm.evaluate('[held.isOpen,asked,left.length]') == [True, 1, 0], kind
+                    expect(held.locator('header [data-close]')).to_have_attribute('aria-busy', 'true')
+                    gm.evaluate("unsaved(Error('Not saved'))"); gm.wait_for_function('left[0]===false')
+                    expect(gm.get_by_text('Not saved')).to_be_visible()
+                    assert gm.evaluate('[held.isOpen,ended]') == [True, 0], kind
+                    gm.evaluate('()=>{held.close().then(gone=>left.push(gone));saved();}'); gm.wait_for_function('left[1]===true')
+                    expect(held).to_have_count(0); assert gm.evaluate('[ended,asked]') == [1, 2], kind
+                # Windows and modals leave the map while a module works on it, and come back.
+                gm.evaluate('''()=>{window.under=fx.screen.window({title:'Under',render(root){root.append(document.createElement('p'));}});under.open();
+                  window.over=fx.screen.modal({title:'Over',render(root){root.append(document.createElement('input'));}});
+                  window.point=undefined;fx.screen.aside(()=>fx.map.pick('point')).then(value=>{point=value;});}''')
+                expect(gm.locator('.gw-map-pick')).to_be_visible()
+                for name in ('Under', 'Over'): expect(gm.locator('.gw-module-window').filter(has_text=name)).not_to_be_visible()
+                box = gm.locator('.gw-map-pick').bounding_box()
+                gm.mouse.click(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
+                gm.wait_for_function('Number.isFinite(point?.x)')
+                for name in ('Under', 'Over'): expect(gm.locator('.gw-module-window').filter(has_text=name)).to_be_visible()
+                assert gm.evaluate("fx.screen.aside(()=>{throw Error('stop');}).catch(error=>error.message)") == 'stop'
+                expect(gm.locator('.gw-module-window').filter(has_text='Over')).to_be_visible()
+                gm.evaluate('over.close();under.close()'); expect(gm.locator('.gw-module-window')).to_have_count(0)
                 gm.evaluate("()=>{window.answer=undefined;fx.screen.confirm({title:'Remove the cast',name:'Bard'}).then(value=>{answer=value;});}")
                 expect(gm.locator('.removal-modal')).to_be_visible()
                 gm.screenshot(path=str(output / 'confirm.png'))

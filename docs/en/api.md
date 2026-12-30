@@ -548,8 +548,8 @@ See [PDF System](pdf-system.md) for the mapping, calculation and export workflow
 
 ## Files
 
-The methods below take a `File` or `Blob` in `payload.file`. The ones that download return
-`{blob, name, contentType, size}`.
+The methods below take a `File` or `Blob` in `payload.file` and answer what they created, with its `id`.
+The ones that download return `{blob, name, contentType, size}`.
 
 | Method | Additional payload |
 | --- | --- |

@@ -558,8 +558,8 @@ Veja o fluxo de mapeamento, cálculo e exportação no [guia do PDF System](pdf-
 
 ## Arquivos
 
-Os métodos abaixo recebem um `File` ou `Blob` em `payload.file`. Os que baixam devolvem
-`{blob, name, contentType, size}`.
+Os métodos abaixo recebem um `File` ou `Blob` em `payload.file` e respondem o que criaram, com o `id`.
+Os que baixam devolvem `{blob, name, contentType, size}`.
 
 | Método | Payload adicional |
 | --- | --- |

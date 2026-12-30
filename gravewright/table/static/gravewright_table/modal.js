@@ -8,6 +8,12 @@ function connectedPrior(origin) {
   return origin?.modal;
 }
 
+/** Sets the open modal aside, so the table behind it answers again. The answer brings it back. */
+export function suspendActiveModal() {
+  const modal = active;
+  return modal?.suspend() ? () => modal.resume() : () => {};
+}
+
 export function mountModal(modal, {canClose = () => true, nested = false} = {}) {
   if (modal.localName === 'dialog') throw new TypeError('Use a section for project modals.');
   // Template clones belong to an inert document until adopted by the page.
@@ -49,11 +55,12 @@ export function mountModal(modal, {canClose = () => true, nested = false} = {}) 
   };
   modal.addEventListener('gravewright:window-document', documentChanged);
   modal.suspend = ({hide = true} = {}) => {
-    if (closed || suspended) return;
+    if (closed || suspended) return false;
     suspended = true; overlay.hidden = hide; overlay.classList.toggle('gw-overlay--modeless', !hide);
     for (const [element, inert] of background) element.inert = inert;
     document.body.style.overflow = overflow;
     keyboardDocument.removeEventListener('keydown', keydown, true);
+    return true;
   };
   modal.resume = () => {
     if (closed || !suspended) return;

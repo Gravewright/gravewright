@@ -9,6 +9,13 @@
 /* The title bar and the module buttons of an item's window are inside its form. */
 .item-sheet[data-gw-covered] > form { flex: none; height: auto; }
 .item-sheet[data-gw-covered] > form > :not(.gw-area, header) { display: none !important; }
+/* The size a module gives the window of a sheet, until the person gives it another. */
+.gw-window[data-gw-sized]:not(.gw-window--detached, .gw-window--minimized) { top: 16px; right: auto; bottom: auto; left: max(16px, calc((100vw - var(--gw-sheet-w, 840px)) / 2)); box-sizing: border-box; width: min(var(--gw-sheet-w, 840px), calc(100vw - 32px)); min-width: min(320px, calc(100vw - 32px)); max-width: calc(100vw - 32px); height: min(var(--gw-sheet-h, 720px), calc(100dvh - 32px)); min-height: min(280px, calc(100dvh - 32px)); max-height: calc(100dvh - 32px); }
+.gw-window[data-gw-sized=content]:not(.gw-window--detached, .gw-window--minimized) { height: fit-content; min-height: 0; }
+.ownership-modal-overlay > .item-sheet[data-gw-sized]:not(.gw-window--detached, .gw-window--minimized) { width: min(var(--gw-sheet-w, 600px), calc(100vw - 32px)); height: min(var(--gw-sheet-h, 720px), calc(100dvh - 32px)); min-height: 0; max-height: calc(100dvh - 32px); }
+.ownership-modal-overlay > .item-sheet[data-gw-sized=content]:not(.gw-window--detached, .gw-window--minimized) { height: fit-content; }
+.ownership-modal-overlay > .item-sheet[data-gw-sized=content]:not([style*="height"]) .gw-area__replacement { max-height: min(680px, calc(100dvh - 72px)); overflow: auto; }
+[data-gw-aside] { visibility: hidden !important; pointer-events: none; }
 .gw-area { min-width: 0; }
 .gw-area[hidden], .gw-area [hidden] { display: none; }
 .gw-area--bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-2); }

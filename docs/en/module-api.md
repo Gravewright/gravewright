@@ -146,6 +146,7 @@ some document types.
 | `addButton`, `addSection`, `addTab(title, render)`, `replace(render)` | Only in this sheet |
 | `onChange(fn)`, `onClose(fn)` | Only of this sheet |
 | `beforeClose(fn)` | Runs before the window closes. A promise is awaited and a failure keeps the sheet open |
+| `size({width, height})` | The size the window opens with, in pixels. `height: 'content'` follows the content. The size the person gave the window wins |
 | `root` | The element |
 
 ```javascript
@@ -354,11 +355,20 @@ The colors and sizes of the table are variables, such as `--surface`, `--text`, 
 | `api.screen.form({fields, values, submit})` | A form element to place anywhere |
 | `api.screen.confirm({title, text, name, label})` | The table's question before a removal; answers `true` or `false` |
 | `api.screen.stage({...})` | One scene over the map or the table, below |
+| `api.screen.aside(run)` | Takes the open sheets, windows and modals off the map while `run` works, and answers what it answers |
 
 `render(body, window)` draws and may return a cleanup.
 
-While `canClose()` answers `false` the window stays open to ×, Escape and `close()`. `close(true)`
-closes it anyway, and so does turning the module off.
+While `canClose()` answers `false` the window stays open to ×, Escape and `close()`. It may also
+answer a promise, such as a save: the window waits for it, and stays open when it answers `false` or
+fails. `close()` answers a promise that tells whether the window is gone. `close(true)` closes it
+anyway, and so does turning the module off.
+
+```javascript
+api.screen.modal({ title: api.t('Notes'), render, canClose: () => saveNotes() });
+
+const point = await api.screen.aside(() => api.map.pick('point'));
+```
 
 ```javascript
 const panel = api.screen.window({
@@ -522,6 +532,7 @@ records have no owner.
 | `api.styles.load(path)` | A CSS file of the package, for [`.style()`](#styles) |
 | `api.table` | `present`, `presentation`, `search`, `lobby`, `updateLobby` |
 | `api.capabilities()` | A copy of the contract. It grants nothing |
+| `api.onReady(fn)` | Runs once the table is open and the person is past its entry window; at once when it already is |
 | `api.onStop(fn)`, `api.signal` | The end of the module |
 
 ### Translations
