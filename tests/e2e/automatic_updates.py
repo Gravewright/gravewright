@@ -102,7 +102,8 @@ def main():
     connections.close_all()
     supervisor=Supervisor(ROOT,directory/'updates',settings.DATABASES['default']['NAME'],media,'127.0.0.1',port)
     files=subprocess.check_output(['git','ls-files','-z','--cached','--others','--exclude-standard'],cwd=source_root).decode().split('\0')
-    installed_version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
+    installed_project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
+    installed_version = installed_project["version"]
     (ROOT / 'obsolete-release-file.txt').write_text('remove on upgrade', encoding='utf-8')
     (ROOT / '.env').write_text('# local configuration must survive\n', encoding='utf-8')
     def archive(sequence, failure=None):
@@ -113,8 +114,13 @@ def main():
                 from scripts.build_release import public_path
                 if not name or not file.is_file() or not public_path(name):continue
                 data=file.read_bytes()
-                if name in ('pyproject.toml','uv.lock'):
-                    data=data.replace(f'version = "{installed_version}"'.encode(), f'version = "0.1.0a{sequence}"'.encode())
+                if name == 'pyproject.toml':
+                    data=data.replace(f'version = "{installed_version}"'.encode(), f'version = "0.1.0a{sequence}"'.encode(), 1)
+                elif name == 'uv.lock':
+                    # Dependencies can share the host version; change only the host package.
+                    marker = f'name = "{installed_project["name"]}"\nversion = "{installed_version}"'.encode()
+                    assert data.count(marker) == 1, 'Expected one host package in the lockfile'
+                    data=data.replace(marker, f'name = "{installed_project["name"]}"\nversion = "0.1.0a{sequence}"'.encode(), 1)
                 if name=='config/managed_asgi.py' and failure=='startup':
                     data=b"raise RuntimeError('Intentional startup failure')\n"+data
                 if name == 'scripts/launcher/core.py':
