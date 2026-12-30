@@ -12,6 +12,7 @@ from gravewright.maps.services import scene
 from gravewright.maps.models import SceneObject
 from gravewright.tokens.models import Token
 from gravewright.tokens.services import control, geometry, presentation as token_data
+from gravewright.maps.levels import elements as level_elements, bind as bind_level
 from .models import Track,Playlist,Playback
 from .geometry import sound_attenuation
 from .transport import project as project_playback
@@ -108,11 +109,12 @@ def spatial_state(target, who, preview_token_id=None):
 
     Players receive only the sources they can hear at this moment.
     """
+    bind_level(target, who)
     cell, ox, oy, _, _ = geometry(target)
-    candidates = Token.objects.filter(scene=target).select_related('actor')
+    candidates = Token.objects.filter(scene=target, level_id=getattr(target, '_level_id', None)).select_related('actor')
     if who.role == 'gm':
         candidates = candidates.filter(pk=identifier(preview_token_id)) if preview_token_id else candidates.none()
-    objects = list(SceneObject.objects.filter(scene=target, kind='spatialSounds'))
+    objects = list(level_elements(target).filter(kind='spatialSounds'))
     listeners = []
     if any(obj.data['enabled'] and obj.data['gain'] > 0 for obj in objects):
         for token in candidates:
@@ -140,7 +142,7 @@ def spatial_state(target, who, preview_token_id=None):
                 acoustic = 1
                 if data.get('occlusion'):
                     if walls is None:
-                        walls = list(SceneObject.objects.filter(scene=target, kind='walls').values_list('data', flat=True))
+                        walls = list(level_elements(target).filter(kind='walls').values_list('data', flat=True))
                     acoustic = sound_attenuation(walls=walls, origin=(data['x'], data['y'], 0), target=(x, y, z))
                 gain = max(gain, falloff * acoustic * data['gain'])
         if who.role != 'gm':

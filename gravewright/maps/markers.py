@@ -1,4 +1,5 @@
 """Shared area markers, with scene revisions and creator ownership."""
+from gravewright.maps.levels import elements as level_elements
 import hashlib
 import json
 
@@ -73,8 +74,9 @@ def receipt(payload):
 def replay(scene, who):
     from .objects import entry
     from .models import SceneState
-    env = SceneState.objects.get(scene=scene)
-    return {'version': env.version, 'markers': visible([entry(row) for row in SceneObject.objects.filter(scene=scene, kind='markers')], who)}
+    from .levels import environment
+    env = environment(scene, create=True)
+    return {'version': env.version, 'markers': visible([entry(row) for row in level_elements(scene).filter(kind='markers')], who)}
 
 
 def patch(scene, who, env, payload):
@@ -84,7 +86,7 @@ def patch(scene, who, env, payload):
     limit = runtime.BOARD_MARKERS_MAX_PER_SCENE
     if not isinstance(upserts, list) or not isinstance(removed, list) or not 1 <= len(upserts) + len(removed) <= limit:
         raise MapError('Invalid measurement changes.')
-    current = {str(row.pk): row for row in SceneObject.objects.filter(scene=scene, kind='markers')}
+    current = {str(row.pk): row for row in level_elements(scene).filter(kind='markers')}
     seen, updates, deletions = set(), [], []
     for deleting, rows in ((False, upserts), (True, removed)):
         for value in rows:
@@ -121,7 +123,7 @@ def patch(scene, who, env, payload):
             previous.save(update_fields=['data', 'version'])
     env.version += 1
     env.save(update_fields=['version'])
-    return {'version': env.version, 'markers': visible([entry(row) for row in SceneObject.objects.filter(scene=scene, kind='markers')], who)}
+    return {'version': env.version, 'markers': visible([entry(row) for row in level_elements(scene).filter(kind='markers')], who)}
 
 
 def replace(scene, who, env, payload):
@@ -130,7 +132,7 @@ def replace(scene, who, env, payload):
     rows = payload.get('rows')
     if not isinstance(rows, list) or len(rows) > runtime.BOARD_MARKERS_MAX_PER_SCENE:
         raise MapError('This scene has too many markers.')
-    all_rows = list(SceneObject.objects.filter(scene=scene, kind='markers'))
+    all_rows = list(level_elements(scene).filter(kind='markers'))
     current = {str(row.pk): row for row in all_rows
                if who.role == 'gm' or row.data.get('audience', 'campaign') == 'campaign'}
     if len(rows) + len(all_rows) - len(current) > runtime.BOARD_MARKERS_MAX_PER_SCENE:

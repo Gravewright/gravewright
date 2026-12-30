@@ -137,6 +137,6 @@ def receipt(payload):
 
 def replay(scene, who):
     """A retried patch returns the current projection, filtered for the caller's current role."""
-    from .models import SceneState
-    version, rows = document(SceneState.objects.filter(scene=scene).first())
+    from .levels import environment
+    version, rows = document(environment(scene))
     return {'version': version, 'rows': visible(rows, who)}

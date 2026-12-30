@@ -1,4 +1,5 @@
 """Original drawing/image/effect shapes validated at the Django command boundary."""
+from gravewright.maps.levels import elements as level_elements
 
 from copy import deepcopy
 
@@ -286,11 +287,11 @@ def apply(scene, who, env, area, action, p):
             from .torches import detach_component
             if area == "images":
                 from .blueprint_lifecycle import destroy_objects
-                destroy_objects(scene, who, scene.elements.filter(kind=area))
+                destroy_objects(scene, who, level_elements(scene).filter(kind=area))
             else:
-                for row in list(scene.elements.filter(kind=area)):
+                for row in list(level_elements(scene).filter(kind=area)):
                     detach_component(scene, row.pk)
-                scene.elements.filter(kind=area).delete()
+                level_elements(scene).filter(kind=area).delete()
             return {}
         if action == "duplicate" and area == "images":
             from .torches import duplicate
@@ -341,9 +342,9 @@ def apply(scene, who, env, area, action, p):
     if area == "effects":
         if action == "clear":
             from .torches import detach_component
-            for child in list(scene.elements.filter(kind__in=("particles", "shaders"))):
+            for child in list(level_elements(scene).filter(kind__in=("particles", "shaders"))):
                 detach_component(scene, child.pk)
-            scene.elements.filter(kind__in=("particles", "shaders")).delete()
+            level_elements(scene).filter(kind__in=("particles", "shaders")).delete()
             return {}
         rows = p.get("effects")
         if not isinstance(rows, list) or not 1 <= len(rows) <= 500:

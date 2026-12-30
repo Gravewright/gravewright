@@ -38,7 +38,8 @@ def scene_cards(target, who):
     Players receive those their board shows.
     """
     from gravewright.maps.concealment import cards
-    rows = Card.objects.filter(deck__campaign_id=who.campaign_id, zone='scene', scene=target).select_related('deck').order_by('pk')
+    rows = Card.objects.filter(deck__campaign_id=who.campaign_id, zone='scene', scene=target,
+                              level_id=getattr(target, '_level_id', None)).select_related('deck').order_by('pk')
     return cards(target, who, [card_data(card, who) for card in rows])
 
 
@@ -118,7 +119,7 @@ def command(who,action,p):
             target=scene(p.get('sceneId'),who) if destination in ('scene','table') else None
             for card in cards:
                 _renew(card)
-                card.zone='hand' if destination=='hand' else 'discard' if destination=='chat' else 'scene';card.owner_id=recipient;card.scene=target;card.revealed=p.get('face_state','face_up')=='face_up'
+                card.zone='hand' if destination=='hand' else 'discard' if destination=='chat' else 'scene';card.owner_id=recipient;card.scene=target;card.level_id=getattr(target, '_level_id', None);card.revealed=p.get('face_state','face_up')=='face_up'
                 card.x=number(p.get('x',0));card.y=number(p.get('y',0));card.save()
             if destination=='chat':
                 from django.db import transaction
@@ -141,14 +142,16 @@ def command(who,action,p):
         secrets.SystemRandom().shuffle(cards)
         for i,card in enumerate(cards):
             card.position=i
-            if action=='reset':card.zone='draw';card.owner=None;card.scene=None;card.revealed=False
+            if action=='reset':card.zone='draw';card.owner=None;card.scene=None;card.level=None;card.revealed=False
             card.version+=1;card.save()
         deck.version+=1;deck.save();return {}
     row=Card.objects.select_related('deck').filter(pk=identifier(p.get('id')),deck__campaign_id=who.campaign_id).first()
     if not row or row.zone not in ('hand','scene'):raise MapError('Card not found.')
     if who.role!='gm' and row.owner_id!=who.user_id:raise MapError('You do not control this card.', 'forbidden')
     version(row,p)
-    place=(row.zone,row.owner_id,row.scene_id)
+    place=(row.zone,row.owner_id,row.scene_id,row.level_id)
+    if row.zone == 'scene' and row.level_id != getattr(scene(row.scene_id, who), '_level_id', None):
+        raise MapError('Card not found.')
     if action=='discard':row.zone='discard';row.owner=None;row.scene=None;row.revealed=False
     elif action=='return':
         row.zone='draw';row.owner=None;row.scene=None;row.revealed=False
@@ -165,7 +168,11 @@ def command(who,action,p):
         if row.zone!='scene':raise MapError('Card is not on the table.')
         scene(row.scene_id,who);row.x=number(p.get('x',row.x));row.y=number(p.get('y',row.y));row.rotation=number(p.get('rotation',row.rotation))%360
     else:raise MapError('Unknown card action.')
-    if (row.zone,row.owner_id,row.scene_id)!=place:_renew(row)
+    if action == 'place':
+        row.level_id = getattr(row.scene, '_level_id', None)
+    elif row.zone != 'scene':
+        row.level = None
+    if (row.zone,row.owner_id,row.scene_id,row.level_id)!=place:_renew(row)
     if action in ('place','move'):
         row.scale=number(p.get('scale',row.scale),0.01,100)
         z=p.get('z_index',row.z_index)

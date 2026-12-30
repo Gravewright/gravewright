@@ -1,5 +1,7 @@
 import { FRONTEND_CONTRACT } from './frontend-contract.js';
 import { ModuleError } from './lifetime.js';
+import { CURVES, RenderTimeline } from './render-timeline.js';
+import { RenderMedia, MediaPlayback } from './render-media.js';
 
 // What modules draw on the map. This side checks what they ask, counts it, follows tokens and
 // runs animations; the board draws. Neither the module nor this file sees the graphics engine.
@@ -41,8 +43,8 @@ const asset = (value, where) => {
   return url.href;
 };
 const far = number(-FAR, FAR), size = number(0, FAR);
-const PLACE = { x: far, y: far, rotation: far, scale: number(0, 100), opacity: number(0, 1), visible: flag };
-const START = { x: 0, y: 0, rotation: 0, scale: 1, opacity: 1, visible: true };
+const PLACE = { x: far, y: far, rotation: far, scale: number(0, 100), scaleX: number(0, 100), scaleY: number(0, 100), opacity: number(0, 1), visible: flag };
+const START = { x: 0, y: 0, rotation: 0, scale: 1, scaleX: 1, scaleY: 1, opacity: 1, visible: true };
 const LINE = { stroke: readColor, strokeWidth: number(0, 1000) }, AREA = { ...LINE, fill: readColor };
 const LOOKS = {
   circle: { radius: size, ...AREA },
@@ -51,14 +53,15 @@ const LOOKS = {
   polygon: { points, ...AREA },
   line: { points, ...LINE },
   sprite: { asset, width: size, height: size, anchor },
+  image: { width: size, height: size, anchor },
+  video: { width: size, height: size, anchor },
+  animatedSprite: { width: size, height: size, anchor },
   text: { text: string(2000), font, size: number(1, 1024), bold: flag, color: readColor, align: among('left', 'center', 'right'), maxWidth: size, anchor, ...LINE },
 };
-const NEEDS = { circle: ['radius'], ellipse: ['width', 'height'], rect: ['width', 'height'], polygon: ['points'], line: ['points', 'stroke'], sprite: ['asset'], text: ['text'] };
+const NEEDS = { circle: ['radius'], ellipse: ['width', 'height'], rect: ['width', 'height'], polygon: ['points'], line: ['points', 'stroke'], sprite: ['asset'], image: [], video: [], animatedSprite: [], text: ['text'] };
 const DEFAULTS = { strokeWidth: 2, anchor: { x: .5, y: .5 } };
-const MOVES = ['x', 'y', 'rotation', 'scale', 'opacity'];
-const EASINGS = {
-  linear: t => t, easeIn: t => t * t, easeOut: t => t * (2 - t), easeInOut: t => t < .5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2,
-};
+const MOVES = ['x', 'y', 'rotation', 'scale', 'scaleX', 'scaleY', 'opacity'];
+const EASINGS = CURVES;
 
 /** Splits { x, fill, ... } into where the object stands and how it looks, both checked. */
 export function readObject(kind, options, where) {
@@ -84,12 +87,16 @@ function complete(kind, look, where) {
  * one added while no scene is open waits for the next.
  */
 export class MapRenderer {
-  constructor({ map, fps = () => 60, calm = () => false, frames = globalThis }) {
-    Object.assign(this, { map, fps, calm, frames });
+  constructor({ map, fps = () => 60, calm = () => false, frames = globalThis, media = new RenderMedia() }) {
+    Object.assign(this, { map, fps, calm, frames, media });
     map.followers.add(this.follow);
+    globalThis.document?.addEventListener('visibilitychange', this.preferencesChanged);
   }
   layers = new Set();
   playing = new Set();
+  timelines = new Set();
+  handles = new WeakMap();
+  mediaObjects = new Set();
   opened = false;
   follow = () => { for (const layer of this.layers) for (const object of layer.objects) if (object.target?.token) this.settle(object); };
 
@@ -108,12 +115,24 @@ export class MapRenderer {
     for (const layer of [...this.layers]) this.removeLayer(layer);
     this.engine = undefined;
   }
-  close() { this.opened = true; this.closeScene(); this.map.followers.delete(this.follow); }
+  close() {
+    this.opened = true; this.closeScene(); this.map.followers.delete(this.follow);
+    globalThis.document?.removeEventListener('visibilitychange', this.preferencesChanged);
+  }
+  preferencesChanged = () => {
+    for (const object of this.mediaObjects) void object.media.visibility(object.media.visible).catch(object.layer.module.report);
+    if (this.calm()) {
+      for (const animation of [...this.playing]) if (!animation.paused && animation.repeat !== Infinity)
+        this.advance(animation, animation.duration * (animation.repeat + 1));
+      for (const timeline of [...this.timelines]) if (!timeline.paused) timeline.advance(timeline.duration);
+    }
+    this.sleep(); this.wake();
+  };
 
   count(module, kind) {
     let own = 0, all = 0;
     for (const layer of this.layers) for (const object of layer.objects) {
-      if (kind && object.kind !== kind) continue;
+      if (kind && (kind === 'sprite' ? !['sprite', 'image', 'video', 'animatedSprite'].includes(object.kind) : object.kind !== kind)) continue;
       all++;
       if (layer.module === module) own++;
     }
@@ -136,12 +155,15 @@ export class MapRenderer {
     for (const object of layer.objects) this.mountObject(object);
   }
   mountObject(object) {
-    object.engine = object.layer.engine.add(['sprite', 'text'].includes(object.kind) ? object.kind : 'shape');
+    object.engine = object.layer.engine.add(['sprite', 'image', 'video', 'animatedSprite'].includes(object.kind) ? 'sprite' : object.kind === 'text' ? 'text' : 'shape');
     object.seen = undefined;
     this.paint(object);
     this.settle(object);
   }
-  paint({ engine, kind, look }) { engine?.paint({ shape: kind, ...DEFAULTS, ...look }); }
+  paint({ engine, kind, look, media }) {
+    if (media && !media.canvas) return;
+    engine?.paint({ shape: kind, ...DEFAULTS, ...look, ...(media ? { resource: media.canvas } : {}) });
+  }
 
   /** Puts the object where it stands now: at its own place, beside a point or on its token. */
   settle(object) {
@@ -153,8 +175,12 @@ export class MapRenderer {
       if (at) object.last = { x: at.x + (at.width ?? 0) / 2, y: at.y + (at.height ?? 0) / 2 }; else visible = false;
       ({ x, y } = object.last ?? values);
     }
+    if (object.media && object.media.visible !== (visible && layer.visible)) {
+      void object.media.visibility(visible && layer.visible).catch(layer.module.report);
+      this.wake();
+    }
     if (!engine || !layer.visible) return;
-    const next = { x, y, scale: values.scale, rotation: values.rotation, opacity: values.opacity, visible,
+    const next = { x, y, scale: values.scale, scaleX: values.scaleX, scaleY: values.scaleY, rotation: values.rotation, opacity: values.opacity, visible,
       screen: target?.scale === 'screen', offsetX: target?.offset.x ?? 0, offsetY: target?.offset.y ?? 0 };
     const { seen } = object;
     if (seen && (!seen.visible && !visible || Object.keys(next).every(name => seen[name] === next[name]))) return;
@@ -202,15 +228,27 @@ export class MapRenderer {
       module.life.check();
       if (!this.layers.has(layer)) throw new ModuleError('stale_context', `The layer "${layer.id}" ended with its scene or was removed.`);
     };
-    const add = (kind, options, where) => {
+    const add = (kind, options, where, source, playback) => {
       live();
       const { place, look } = readObject(kind, options, where);
       complete(kind, look, where);
       const objects = this.count(module), sprites = this.count(module, 'sprite');
       this.check(objects.own, objects.all, limits.renderObjects, limits.renderTotalObjects, 'objects');
-      if (kind === 'sprite') this.check(sprites.own, 0, limits.renderSprites, Infinity, 'images');
+      if (['sprite', 'image', 'video', 'animatedSprite'].includes(kind)) this.check(sprites.own, 0, limits.renderSprites, Infinity, 'images');
+      if (kind === 'video') {
+        const videos = this.count(module, 'video');
+        this.check(videos.own, videos.all, limits.renderVideos, limits.renderTotalVideos, 'videos');
+      }
       if (kind === 'text') look.font ??= tableFont();
       const object = { kind, layer, look, values: { ...START, ...place } };
+      if (source) {
+        const retained = this.media.retain(module, source, kind === 'video' ? 'video' : kind === 'image' ? 'image' : 'atlas');
+        try { object.media = new MediaPlayback(retained.record, playback, () => this.paint(object), () => this.calm() || !!globalThis.document?.hidden); }
+        catch (error) { retained.release(); throw error; }
+        object.releaseMedia = retained.release;
+        object.media.ready.catch(error => { if (layer.objects.has(object)) { module.report(error); this.removeObject(object); } });
+        this.mediaObjects.add(object);
+      }
       layer.objects.add(object);
       if (layer.engine) this.mountObject(object);
       if (kind === 'text') this.awaitFont(object);
@@ -220,10 +258,24 @@ export class MapRenderer {
       id: layer.id, position: layer.position,
       draw: options => {
         const { shape, ...rest } = plain(options) ? options : invalid('layer.draw takes an object.');
-        if (!Object.hasOwn(LOOKS, shape) || shape === 'sprite' || shape === 'text') invalid('layer.draw: "shape" is circle, rect, ellipse, polygon or line.');
+        if (!['circle', 'rect', 'ellipse', 'polygon', 'line'].includes(shape)) invalid('layer.draw: "shape" is circle, rect, ellipse, polygon or line.');
         return add(shape, rest, 'layer.draw');
       },
-      addSprite: options => add('sprite', options, 'layer.addSprite'),
+      addSprite: options => {
+        if (!options?.source) return add('sprite', options, 'layer.addSprite');
+        const { source, ...rest } = options;
+        return add('image', rest, 'layer.addSprite', source, {});
+      },
+      addVideo: options => {
+        if (!plain(options) || !options.source) invalid('layer.addVideo needs a managed source.');
+        const { source, loop, ...rest } = options;
+        return add('video', rest, 'layer.addVideo', source, { loop });
+      },
+      addAnimatedSprite: options => {
+        if (!plain(options) || !options.source) invalid('layer.addAnimatedSprite needs a managed source.');
+        const { source, loop, clip, ...rest } = options;
+        return add('animatedSprite', rest, 'layer.addAnimatedSprite', source, { loop, clip });
+      },
       addText: options => add('text', { align: 'center', color: '#FFFFFF', size: 24, ...options }, 'layer.addText'),
       clear: () => { live(); for (const object of [...layer.objects]) this.removeObject(object); },
       update: options => {
@@ -231,7 +283,7 @@ export class MapRenderer {
         const looks = this.readLayer(options, 'layer.update');
         Object.assign(layer, looks);
         layer.engine?.set(looks);
-        if (looks.visible) for (const object of layer.objects) this.settle(object);
+        if ('visible' in looks) for (const object of layer.objects) this.settle(object);
       },
       remove: () => this.removeLayer(layer),
     });
@@ -248,7 +300,12 @@ export class MapRenderer {
   removeObject(object) {
     if (!object.layer.objects.delete(object)) return;
     for (const animation of [...this.playing]) if (animation.object === object) this.finish(animation, 'cancelled');
+    for (const timeline of [...this.timelines]) if (timeline.tracks.some(track => track.object === object)) timeline.end('cancelled');
+    this.mediaObjects.delete(object);
+    object.media?.close();
     object.engine?.remove();
+    object.releaseMedia?.();
+    this.sleep();
   }
   objectHandle(object) {
     const { layer, values } = object, { module } = layer;
@@ -259,7 +316,14 @@ export class MapRenderer {
     const loose = (changes, where) => {
       if (object.target && ('x' in changes || 'y' in changes)) invalid(`${where}: an attached object moves with its target; use "offset" in attach.`);
     };
-    return Object.freeze({
+    const handle = {
+      ...(object.media ? { ready: object.media.ready } : {}),
+      ...(object.media && object.kind !== 'image' ? {
+        ready: object.media.ready,
+        play: async () => { live(); await object.media.play(); live(); this.wake(); },
+        pause: () => { live(); object.media.pause(); this.sleep(); },
+        seek: time => { live(); return object.media.seek(time); },
+      } : {}),
       update: options => {
         live();
         const { place, look } = readObject(object.kind, options, 'object.update');
@@ -299,13 +363,31 @@ export class MapRenderer {
       },
       animate: options => { live(); if (plain(options?.to)) loose(options.to, 'object.animate'); return this.animate(object, options); },
       remove: () => this.removeObject(object),
+    };
+    if (object.media) Object.defineProperties(handle, {
+      duration: { enumerable: true, get: () => object.media.duration },
+      position: { enumerable: true, get: () => object.media.elapsed },
     });
+    Object.freeze(handle);
+    this.handles.set(handle, object);
+    return handle;
   }
 
   /** A newer change to a property ends the animation that was changing it. */
-  settleAnimations(object, names) {
+  settleAnimations(object, names, except) {
     for (const animation of [...this.playing])
       if (animation.object === object && names.some(name => Object.hasOwn(animation.to, name))) this.finish(animation, 'cancelled');
+    for (const timeline of [...this.timelines]) if (timeline !== except &&
+        timeline.tracks.some(track => track.object === object && names.some(name => track.names.includes(name)))) timeline.end('cancelled');
+  }
+  animationRoom(module, requested = 1) {
+    let own = 0, total = this.playing.size;
+    for (const animation of this.playing) if (animation.object.layer.module === module) own++;
+    for (const timeline of this.timelines) {
+      total += timeline.tracks.length;
+      if (timeline.module === module) own += timeline.tracks.length;
+    }
+    this.check(own + requested - 1, total + requested - 1, limits.renderAnimations, limits.renderTotalAnimations, 'animations');
   }
   animate(object, options) {
     const where = 'object.animate';
@@ -321,8 +403,7 @@ export class MapRenderer {
     flag(yoyo, `${where}: "yoyo"`);
     this.settleAnimations(object, Object.keys(to));
     const { module } = object.layer;
-    this.check([...this.playing].filter(animation => animation.object.layer.module === module).length, this.playing.size,
-      limits.renderAnimations, limits.renderTotalAnimations, 'animations');
+    this.animationRoom(module);
     let resolve;
     const finished = new Promise(done => { resolve = done; });
     const from = Object.fromEntries(Object.keys(to).map(name => [name, object.values[name]]));
@@ -339,7 +420,13 @@ export class MapRenderer {
       cancel: () => this.finish(animation, 'cancelled'),
     });
   }
-  finish(animation, state) { if (this.playing.delete(animation)) animation.resolve(state); }
+  finish(animation, state) { if (this.playing.delete(animation)) animation.resolve(state); this.sleep(); }
+  sleep() {
+    if (!this.active() && this.frame && this.frames.cancelAnimationFrame) {
+      this.frames.cancelAnimationFrame(this.frame);
+      this.frame = undefined;
+    }
+  }
   advance(animation, passed) {
     const { object, from, to, duration, ease, repeat, yoyo } = animation;
     animation.elapsed += passed;
@@ -352,21 +439,29 @@ export class MapRenderer {
   }
   /** One loop for all of them, at the frame rate of the chosen graphics profile. A hidden tab gets no frames. */
   wake() {
-    if (this.frame || !this.active()) return;
+    if (this.frame || this.ticking || !this.active()) return;
     let last;
     const step = now => {
       this.frame = undefined;
       last ??= now;
       const passed = now - last;
+      this.ticking = true;
       if (passed >= 1000 / this.fps() - 2) {
         last = now;
         for (const animation of [...this.playing]) if (!animation.paused && this.playing.has(animation)) this.advance(animation, Math.min(passed, 250));
+        for (const timeline of [...this.timelines]) if (!timeline.paused && !timeline.ended) timeline.advance(Math.min(passed, 250));
+        for (const object of [...this.mediaObjects]) {
+          try { object.media.advance(Math.min(passed, 250)); }
+          catch (error) { object.layer.module.report(error); this.removeObject(object); }
+        }
       }
+      this.ticking = false;
       if (this.active()) this.frame = this.frames.requestAnimationFrame(step);
     };
     this.frame = this.frames.requestAnimationFrame(step);
   }
-  active() { return !this.calm() && [...this.playing].some(({ paused }) => !paused); }
+  active() { return !globalThis.document?.hidden && !this.calm() && ([...this.playing].some(({ paused }) => !paused) || [...this.timelines].some(({ paused }) => !paused) ||
+    [...this.mediaObjects].some(({ media }) => !media.paused && media.visible)); }
 
   /** The api.renderer of one module. */
   forModule(id, life, report) {
@@ -374,6 +469,15 @@ export class MapRenderer {
     return Object.freeze({
       addLayer: options => { life.check(); return this.addLayer(module, options); },
       getLayer: name => { life.check(); return this.find(module, name)?.handle ?? null; },
+      load: source => { life.check(); return this.media.load(module, source); },
+      timeline: definition => {
+        life.check();
+        this.check([...this.timelines].filter(item => item.module === module).length, this.timelines.size,
+          limits.renderTimelines, limits.renderTotalTimelines, 'timelines');
+        const timeline = new RenderTimeline(this, module, definition, Object.fromEntries(MOVES.map(name => [name, PLACE[name]])), limits);
+        this.timelines.add(timeline);
+        return timeline.handle();
+      },
     });
   }
 }

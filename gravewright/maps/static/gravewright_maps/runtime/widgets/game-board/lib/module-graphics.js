@@ -41,6 +41,8 @@ var ModuleObject = class {
   #owner;
   #kind;
   #image;
+  #media;
+  #mediaTexture;
   #revision = 0;
   #removed = false;
   #at = { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, visible: true, screen: false, offsetX: 0, offsetY: 0 };
@@ -90,13 +92,25 @@ var ModuleObject = class {
     node.anchor.set(anchor.x, anchor.y);
     node.resolution = this.#resolution();
   }
-  #paintSprite({ asset, width, height, anchor }) {
+  #paintSprite({ asset, resource, width, height, anchor }) {
     this.node.anchor.set(anchor.x, anchor.y);
     const size = () => {
       const { texture } = this.node, ratio = texture.width / texture.height || 1;
       this.#size = { width: width ?? (height ? height * ratio : texture.width), height: height ?? (width ? width / ratio : texture.height) };
       this.#transform();
     };
+    if (resource) {
+      if (this.#media !== resource) {
+        this.#mediaTexture?.destroy(true);
+        this.#media = resource;
+        this.#mediaTexture = new Texture({ source: new CanvasSource({ resource, autoGenerateMipmaps: false }) });
+        this.node.texture = this.#mediaTexture;
+      }
+      this.#mediaTexture.source.resize(resource.width, resource.height);
+      this.#mediaTexture.source.update();
+      size();
+      return;
+    }
     if (asset === this.#image) {
       size();
       return;
@@ -132,14 +146,14 @@ var ModuleObject = class {
     return this.#at.screen ? this.#owner.density : this.#owner.textResolution;
   }
   #transform() {
-    const { x, y, scale, rotation, opacity, visible, screen, offsetX, offsetY } = this.#at, node = this.node;
+    const { x, y, scale, scaleX = 1, scaleY = 1, rotation, opacity, visible, screen, offsetX, offsetY } = this.#at, node = this.node;
     const unit = screen ? 1 / this.#owner.zoom : 1;
     node.position.set(x + offsetX * unit, y + offsetY * unit);
     const size = this.#size;
     if (size)
-      node.scale.set(scale * unit * size.width / (node.texture.width || 1), scale * unit * size.height / (node.texture.height || 1));
+      node.scale.set(scale * scaleX * unit * size.width / (node.texture.width || 1), scale * scaleY * unit * size.height / (node.texture.height || 1));
     else
-      node.scale.set(scale * unit);
+      node.scale.set(scale * scaleX * unit, scale * scaleY * unit);
     node.angle = rotation;
     node.alpha = opacity;
     node.visible = visible;
@@ -152,6 +166,7 @@ var ModuleObject = class {
     this.layer.objects.delete(this);
     this.node.removeFromParent();
     this.node.destroy();
+    this.#mediaTexture?.destroy(true);
     if (this.#image)
       images.release(this.#image);
     this.#owner.changed(this.layer);

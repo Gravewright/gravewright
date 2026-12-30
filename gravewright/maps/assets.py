@@ -123,7 +123,7 @@ def file(request, asset_id):
                     or shows_marker(asset.campaign_id, active, asset.pk, member)):
                 if not placed:
                     raise Http404
-                cover = fog.over(Scene.objects.get(pk=active), member)
+                cover = fog.over(services.scene(active, member), member)
                 masked = fog.artwork(cover, asset, placed) if cover else None
                 if masked is not None:
                     return HttpResponse(masked, content_type="image/png", headers={

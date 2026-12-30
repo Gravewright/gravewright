@@ -4,10 +4,11 @@ Only the explicit registry is callable. Identity is always derived from the
 session; a module additionally names the activation set it was started from.
 """
 from contextlib import nullcontext
+import json
 from uuid import UUID
 
 from django.http import JsonResponse
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_http_methods
 
 from api import actors, tokens, maps, journals, resources, chat, dice, table, trade
 from api.errors import AuthError, JournalError, MapError, RollError
@@ -63,6 +64,14 @@ def invoke(campaign_id, user_id, domain, method, payload, request_id=None, scene
                 return mindmaps.public_resources(campaign_id, user_id, query=p.get('query', ''),
                     kinds=p.get('kinds'), limit=p.get('limit', 80), scene_id=scene)
             return mindmaps.public_resolve(campaign_id, user_id, p.get('reference'))
+        if domain == 'levels':
+            from gravewright.maps import levels
+            if method in ('state', 'list'):
+                if set(p) - {'sceneId', 'mapId'}:
+                    raise ModuleFailure('invalid_data')
+                return levels.state(campaign_id, user_id, scene)
+            return levels.command(campaign_id, user_id, method,
+                {**{key: value for key, value in p.items() if key not in ('sceneId', 'mapId')}, 'sceneId': scene}, request_id)
         if domain in ('mapBuilder', 'blueprints') or domain == 'maps' and method == 'exportUniversalVtt':
             if method != 'state' and method not in CONTRACT['domains'].get(domain, {}):
                 raise ModuleFailure('unavailable')
@@ -183,7 +192,7 @@ def caller(table_id, module_id):
     return acting_as('system' if module_id == resolve_system_id(system) else 'module', module_id)
 
 
-@require_POST
+@require_http_methods(['GET', 'POST'])
 @authenticated
 @explained
 def call(request, table_id, module_id=None):
@@ -192,7 +201,18 @@ def call(request, table_id, module_id=None):
     In particular, map rendering prepares files outside its write transaction
     and rechecks authority and revisions when committing the prepared result.
     """
-    data = read_json(request)
+    if request.method == 'GET':
+        question = request.GET.get('question', '')
+        if len(question) > 7000:
+            raise ModuleFailure('limit')
+        try:
+            data = json.loads(question)
+        except (ValueError, TypeError):
+            raise ModuleFailure('invalid_data') from None
+        if not isinstance(data, dict) or data.get('domain') != 'levels' or data.get('method') not in ('state', 'list'):
+            raise ModuleFailure('permission_denied')
+    else:
+        data = read_json(request)
     allowed = {'domain', 'method', 'payload', 'requestId'}
     if module_id is not None:
         allowed.add('moduleSetRevision')
@@ -216,4 +236,6 @@ def call(request, table_id, module_id=None):
         if error.message != error.code:
             failure['message'] = error.message
         return JsonResponse(failure, status=error.status)
-    return JsonResponse({'value': value})
+    response = JsonResponse({'value': value})
+    response['Cache-Control'] = 'private, no-store'
+    return response

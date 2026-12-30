@@ -9,6 +9,7 @@ from .element_names import copy_name
 from gravewright.campaigns.read_scope import reuse
 from gravewright.journals.services import identifier
 from gravewright.administration.configuration import runtime
+from .levels import elements as level_elements, key as level_key, environment as level_environment
 
 
 def number(value, low=-1e6, high=1e6):
@@ -138,14 +139,15 @@ def light(raw, previous=None):
 
 
 def get_object(scene, pk, kind=None):
-    obj = SceneObject.objects.filter(scene=scene, pk=identifier(pk)).first()
+    obj = level_elements(scene).filter(pk=identifier(pk)).first()
     if not obj or (kind and obj.kind != kind):
         raise MapError("Scene object not found.")
+    obj.scene = scene
     return obj
 
 
 def entry(obj):
-    data = {"id": str(obj.pk), **obj.data, "version": obj.version}
+    data = {"id": str(obj.pk), **obj.data, "version": obj.version, "levelId": str(obj.level_id) if obj.level_id else None}
     data.pop("areaPresence", None)
     if obj.kind == "images" and data.get("empty") is True:
         # Older saved scenes are private immediately, before their next edit.
@@ -351,12 +353,13 @@ def door_presentation(row, *, private=False, automation_enabled=True):
 
 def environment(scene):
     """The scene's stored lighting, fog and drawings, read once per delivery."""
-    return reuse(("scene-state", scene.pk), lambda: SceneState.objects.filter(scene=scene).first())
+    return reuse(("scene-state", level_key(scene)), lambda: level_environment(scene))
 
 
 def layer_state(scene, who):
     env = environment(scene)
     result = {
+        "levelId": str(scene._level_id) if getattr(scene, '_level_id', None) else None,
         "containerId": str(scene.campaign_id),
         "blockId": str(scene.block_id),
         "sceneId": str(scene.pk),
@@ -402,7 +405,7 @@ def layer_state(scene, who):
         },
     }
     stocks = []
-    for obj in scene.elements.all():
+    for obj in level_elements(scene).all():
         if obj.kind == "stockPins":
             stocks.append(obj)
             continue
@@ -485,7 +488,7 @@ def apply(scene, who, area, action, p):
         area == 'lights' or area == 'lighting' and p.get('mode') == 'dynamic'
     ):
         raise MapError('Dynamic lighting is disabled.', 'forbidden')
-    env, _ = SceneState.objects.get_or_create(scene=scene)
+    env = level_environment(scene, create=True)
     result = {}
     if area == 'journalPins':
         from .journal_pins import apply as pins
@@ -598,15 +601,15 @@ def apply(scene, who, area, action, p):
             if action == "clear":
                 if area == "lights":
                     from .blueprint_runtime import detach_scene_lights
-                    detach_scene_lights(scene.pk, scene.elements.filter(kind="lights").values_list("pk", flat=True))
+                    detach_scene_lights(scene.pk, level_elements(scene).filter(kind="lights").values_list("pk", flat=True))
                     from .torches import detach_component
-                    for child in list(scene.elements.filter(kind="lights")):
+                    for child in list(level_elements(scene).filter(kind="lights")):
                         detach_component(scene, child.pk)
                 if area == "walls":
                     from .blueprint_lifecycle import destroy_objects
-                    destroy_objects(scene, who, scene.elements.filter(kind=area))
+                    destroy_objects(scene, who, level_elements(scene).filter(kind=area))
                 else:
-                    scene.elements.filter(kind=area).delete()
+                    level_elements(scene).filter(kind=area).delete()
             elif action == "create":
                 if scene.elements.count() >= 5000:
                     raise MapError("Scene object limit reached.")
@@ -661,7 +664,7 @@ def apply(scene, who, area, action, p):
                 rows = (
                     [get_object(scene, p.get("wall_id"), "walls")]
                     if action == "move-endpoint"
-                    else list(scene.elements.filter(kind="walls"))
+                    else list(level_elements(scene).filter(kind="walls"))
                 )
                 endpoint = p.get("endpoint")
                 if action == "move-endpoint" and endpoint not in (1, 2):
@@ -710,11 +713,11 @@ def apply(scene, who, area, action, p):
         elif area == "light-selection":
             if action == "clear":
                 from .blueprint_runtime import detach_scene_lights
-                detach_scene_lights(scene.pk, scene.elements.filter(kind="lights").values_list("pk", flat=True))
+                detach_scene_lights(scene.pk, level_elements(scene).filter(kind="lights").values_list("pk", flat=True))
                 from .torches import detach_component
-                for child in list(scene.elements.filter(kind="lights")):
+                for child in list(level_elements(scene).filter(kind="lights")):
                     detach_component(scene, child.pk)
-                scene.elements.filter(kind="lights").delete()
+                level_elements(scene).filter(kind="lights").delete()
             elif action == "paste":
                 rows = p.get("effects")
                 if (
@@ -764,7 +767,7 @@ def apply(scene, who, area, action, p):
         elif area == "wall-selection":
             if action == "clear":
                 from .blueprint_lifecycle import destroy_objects
-                destroy_objects(scene, who, scene.elements.filter(kind="walls"))
+                destroy_objects(scene, who, level_elements(scene).filter(kind="walls"))
             elif action == "paste":
                 rows = p.get("walls")
                 if not isinstance(rows, list) or not 1 <= len(rows) <= 500:

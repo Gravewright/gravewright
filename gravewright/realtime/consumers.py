@@ -1459,7 +1459,9 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
         if not await self.authorized():
             return
         try:
-            await self.visible_scene(self.user_id, packet['mapId'])
+            scene, _ = await self.visible_scene(self.user_id, packet['mapId'])
+            if packet.get('levelId') != (str(scene._level_id) if scene._level_id else None):
+                return
         except maps.MapError, journals.JournalError:
             return
         # The GM's pointer over the manual fog would show players where to look.
@@ -1479,7 +1481,9 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
             return
         try:
             who = await db(maps.member)(self.campaign_id, self.user_id)
-            await db(maps.scene)(event["payload"]["mapId"], who)
+            scene = await db(maps.scene)(event["payload"]["mapId"], who)
+            if event['payload'].get('levelId') != (str(scene._level_id) if scene._level_id else None):
+                return
         except maps.MapError, journals.JournalError:
             return
         await self.emit("maps.ping", event["payload"])
@@ -1574,7 +1578,9 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
             if not value:
                 continue
             try:
-                await db(maps.scene)(value['mapId'], who)
+                scene = await db(maps.scene)(value['mapId'], who)
+                if kind == 'cursor' and value.get('levelId') != (str(scene._level_id) if scene._level_id else None):
+                    await self.hide_cursor()
             except maps.MapError, journals.JournalError:
                 await (self.hide_cursor() if kind == 'cursor' else self.stop_stream())
         await (notify or self.notify_api)('maps')

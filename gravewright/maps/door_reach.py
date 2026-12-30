@@ -46,7 +46,7 @@ def require_door_reach(scene, who, door):
     ax, ay = (door['x1'] - ox) / cell, (door['y1'] - oy) / cell
     bx, by = (door['x2'] - ox) / cell, (door['y2'] - oy) / cell
     # Read committed token placement/ownership, never coordinates supplied by a client.
-    for token in scene.tokens.filter(hidden=False, actor__campaign_id=scene.campaign_id).select_related('actor'):
+    for token in scene.tokens.filter(hidden=False, actor__campaign_id=scene.campaign_id, level_id=getattr(scene, '_level_id', None)).select_related('actor'):
         if not control(token, who) or not height_blocked(door, token.elevation):
             continue
         size = presentation(token)['token']['size']

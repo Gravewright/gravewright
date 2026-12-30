@@ -7,6 +7,7 @@ import { initialContent, sceneRestored, afterContentReady } from '/static/gravew
 import { directoryView } from "./directory.js";
 import { canContain, layerPath, layersBelow, MAX_LAYERS } from "./map-layers.js";
 import { openUniversalVtt } from './universal-vtt.js';
+import { openSceneLevels } from './level-controls.js';
 import { createSceneBuilder } from './scene-builder.js';
 import { HttpClient } from '/static/gravewright_modules/http-client.js';
 import { createTranslator } from '/static/gravewright_modules/i18n.js';
@@ -37,8 +38,10 @@ const clone = (name) =>
     .content.firstElementChild.cloneNode(true);
 const show = (element, on) => element.toggleAttribute("hidden", !on);
 const builderButton = document.querySelector('[data-scene-builder-open]');
+const levelButton = document.querySelector('[data-scene-levels-open]');
 let builderOpening = false;
 function updateBuilderButton() {
+  if (levelButton) show(levelButton, workspace.dataset.role !== 'streamer' && !!current && (state.is_gm || current.sceneLevels?.length));
   if (!builderButton) return;
   show(builderButton, state.is_gm && Boolean(current) && !builderLifetime.signal.aborted);
   builderButton.disabled = builderOpening;
@@ -856,7 +859,7 @@ const readMap = async (map, path) => {
 /** Fetch a map that the pointer or the focus is on, so that opening it takes no wait. */
 function approach(map) {
   if (!map || map.id === current?.id || performance.now() - early.get(map.id)?.at < 4000) return;
-  const entry = { at: performance.now(), manifest: readMap(map, 'manifest'), state: readMap(map, 'state') };
+  const entry = { levelId: map.levelId, at: performance.now(), manifest: readMap(map, 'manifest'), state: readMap(map, 'state') };
   early.set(map.id, entry);
   // Speculation may fail; opening the map reads it again.
   entry.state.catch(() => early.delete(map.id));
@@ -933,7 +936,7 @@ async function navigate(map, privateView = true, at) {
     // Network reads and module loading are independent; avoid a startup waterfall.
     const ahead = early.get(map.id);
     early.delete(map.id);
-    const read = performance.now() - ahead?.at < 4000 ? path => ahead[path].catch(() => readMap(map, path)) : path => readMap(map, path);
+    const read = ahead?.levelId === map.levelId && performance.now() - ahead?.at < 4000 ? path => ahead[path].catch(() => readMap(map, path)) : path => readMap(map, path);
     const [manifest, layerState, {createBoard}, {createLayers}, {createTokens}] = await Promise.all([
       read('manifest'), read('state'), import('./vendor/board.js'), import('./layers.js'),
       import('/static/gravewright_tokens/workspace.js'),
@@ -1154,11 +1157,14 @@ function receiveState(nextState) {
       state.maps.find((m) => m.id === state.activeMapId),
       false,
     );
-  } else if (!next && !current || next?.id !== current?.id || next?.version !== current?.version)
+  } else if (!next && !current || next?.id !== current?.id || next?.version !== current?.version || next?.levelId !== current?.levelId)
     void navigate(next, false);
   updateBuilderButton();
   tree();
 }
+levelButton?.addEventListener('click', () => {
+  if (current) void openSceneLevels(current, state.is_gm, window.gravewright.levels, cause => error(cause.message)).catch(cause => error(cause.message));
+});
 builderButton?.addEventListener('click', async () => {
   if (!state.is_gm || !current || builderOpening || builderLifetime.signal.aborted) return;
   builderOpening = true;

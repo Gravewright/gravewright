@@ -25,6 +25,7 @@ function stage({ calm = false, fps = 60, tokens = {} } = {}) {
   let now = 0;
   const renderer = new MapRenderer({ map, calm: () => calm, fps: () => fps, frames: { requestAnimationFrame(run) { queue.push(run); return queue.length; } } });
   return { map, renderer, drawn, queue, reports: [],
+    reducedMotion(value) { calm = value; renderer.preferencesChanged(); },
     frame(ms) { now += ms; for (const run of queue.splice(0)) run(now); },
     module(id = 'a') { const life = new Lifetime(), reports = []; return { life, reports, api: renderer.forModule(id, life, error => reports.push(error)) }; } };
 }
@@ -179,4 +180,67 @@ test('a layer the board could not draw is removed and only its module hears of i
   drawn[0].options.failed(Error('GPU'));
   assert.equal(a.api.getLayer('x'), null); assert.equal(a.reports[0].code, 'unavailable'); assert.equal(a.reports[0].cause.message, 'GPU');
   assert.ok(b.api.getLayer('x')); assert.equal(b.reports.length, 0);
+});
+
+test('timelines seek parallel tracks without replaying markers and finish once', async () => {
+  const { renderer, drawn, module, frame } = stage(), { api } = module();
+  renderer.open();
+  const layer = api.addLayer({ id: 'sequence', position: 'aboveMap' });
+  const a = layer.draw({ shape: 'circle', radius: 2, fill: '#fff' });
+  const b = layer.draw({ shape: 'circle', radius: 2, fill: '#fff' });
+  const timeline = api.timeline({ tracks: [
+    { target: a, keyframes: [{ at: 0, x: 0, scaleX: 1 }, { at: 100, x: 100, scaleX: 2 }, { at: 200, x: 0 }] },
+    { target: b, keyframes: [{ at: 0, opacity: 0 }, { at: 200, opacity: 1 }] },
+  ], markers: [{ at: 100, name: 'impact' }] });
+  const markers = []; timeline.onMarker(value => markers.push(value.name));
+  timeline.seek(150);
+  assert.equal(drawn[0].objects[0].places.at(-1).x, 50);
+  assert.equal(drawn[0].objects[1].places.at(-1).opacity, .75);
+  assert.deepEqual(markers, []);
+  timeline.seek(0); timeline.play(); frame(20); frame(100);
+  assert.deepEqual(markers, ['impact']); assert.equal(timeline.position, 100);
+  timeline.pause(); frame(1000); assert.equal(timeline.position, 100);
+  timeline.play(); frame(20); frame(100);
+  assert.equal(await timeline.finished, 'finished'); assert.equal(timeline.position, 200);
+  assert.throws(() => timeline.play(), code('stale_context'));
+});
+
+test('timelines reject foreign targets and competing channels before changing objects', async () => {
+  const { renderer, module } = stage(), a = module('a'), b = module('b'); renderer.open();
+  const make = api => api.addLayer({ id: 'x', position: 'aboveMap' }).draw({ shape: 'circle', radius: 1, fill: '#fff' });
+  const one = make(a.api), foreign = make(b.api);
+  const track = target => ({ target, keyframes: [{ at: 0, x: 0 }, { at: 100, x: 10 }] });
+  assert.throws(() => a.api.timeline({ tracks: [track(foreign)] }), code('invalid_data'));
+  assert.throws(() => a.api.timeline({ tracks: [track(one), track(one)] }), code('invalid_data'));
+  assert.equal(renderer.timelines.size, 0);
+  const first = a.api.timeline({ tracks: [track(one)] }); first.play();
+  one.update({ x: 4 }); assert.equal(await first.finished, 'cancelled');
+  const second = a.api.timeline({ tracks: [track(one)] });
+  renderer.closeScene(); assert.equal(await second.finished, 'cancelled');
+  assert.equal(renderer.timelines.size, 0);
+});
+
+test('reduced-motion timelines settle all tracks and release their animation quota', async () => {
+  const { renderer, module, drawn, queue } = stage({ calm: true }), { api } = module(); renderer.open();
+  const target = api.addLayer({ id: 'x', position: 'aboveMap' }).draw({ shape: 'circle', radius: 1, fill: '#fff' });
+  const timeline = api.timeline({ tracks: [{ target, keyframes: [{ at: 0, scaleY: 1 }, { at: 100, scaleY: 3 }] }] });
+  timeline.play(); assert.equal(await timeline.finished, 'finished');
+  assert.equal(drawn[0].objects[0].places.at(-1).scaleY, 3);
+  assert.equal(renderer.timelines.size, 0); assert.equal(queue.length, 0);
+});
+
+test('changing reduced motion completes finite tracks and suspends endless animations without invalid positions', async () => {
+  const { renderer, drawn, frame, module, reducedMotion } = stage(), { api } = module();
+  renderer.open();
+  const object = api.addLayer({ id: 'motion', position: 'aboveMap' }).draw({ shape: 'circle', radius: 2, fill: '#fff' });
+  const forever = object.animate({ to: { x: 100 }, duration: 100, repeat: Infinity });
+  const finite = object.animate({ to: { opacity: 0 }, duration: 1000 });
+  frame(20); frame(50);
+  const before = drawn[0].objects[0].places.at(-1).x;
+  reducedMotion(true);
+  assert.equal(await finite.finished, 'finished');
+  assert.equal(drawn[0].objects[0].places.at(-1).x, before);
+  assert.ok(Number.isFinite(before)); assert.equal(renderer.playing.size, 1);
+  forever.cancel(); assert.equal(await forever.finished, 'cancelled');
+  renderer.close();
 });

@@ -19,6 +19,7 @@ Markers and journal pins are drawn above the darkness on purpose. The shape of t
 walls and the artwork the Map Builder generates for floors and walls belong to the
 map picture, which players still receive whole.
 """
+from gravewright.maps.levels import key as level_key
 import math
 import threading
 from collections import OrderedDict
@@ -145,14 +146,14 @@ def in_sight(scene, who):
         view = visibility.view(scene, who)
         width, height = view.geometry[3:]
         walls = view.walls()
-        key = (scene.pk, walls["key"], width, height,
+        key = (level_key(scene), walls["key"], width, height,
                tuple((channel, reach, tuple(sorted(source.items()))) for channel, source, reach in view.sources))
         return areas.get(key, lambda: _raster(width, height, view.polygons()))
 
     def blank():
         width, height = _geometry(scene)[3:]
         return _raster(width, height, [])
-    return reuse(("in-sight", scene.pk, who.user_id), lambda: visibility.guard(scene, who, compute, blank, "area"))
+    return reuse(("in-sight", level_key(scene), who.user_id), lambda: visibility.guard(scene, who, compute, blank, "area"))
 
 
 def _geometry(scene):
@@ -186,7 +187,7 @@ def _lit(scene, area, kind, row, walls):
     for channel, source, reach in _emissions(kind, row, cell, width, height):
         x, y = source["x"], source["y"]
         if reach > 0 and area.box(x - reach, y - reach, x + reach, y + reach):
-            points = visibility.cache.polygon(scene.pk, walls, channel, source, reach)
+            points = visibility.cache.polygon(level_key(scene), walls, channel, source, reach)
             if len(points) > 2 and area.meets(points.tolist()):
                 return True
     return False
@@ -233,7 +234,7 @@ def _walls(scene, area, state, walls):
                 near = [(door, place) for door, place in places if door not in lit
                         and math.hypot(place[0] - source["x"], place[1] - source["y"]) <= reach]
                 if near:
-                    points = visibility.cache.polygon(scene.pk, walls, channel, source, reach)
+                    points = visibility.cache.polygon(level_key(scene), walls, channel, source, reach)
                     shown = sight.reveals(source, points, [place for _, place in near])
                     lit |= {door for (door, _), hit in zip(near, shown, strict=True) if hit}
     unseen = {row["id"] for row in hidden}
@@ -280,7 +281,11 @@ def conceal(scene, who, state):
 
 
 def shows_object(scene, who, obj):
-    """Whether this stored object is in the member's scene."""
+    """Whether this stored object is on the member's visible floor and in sight."""
+    from .levels import bind
+    bind(scene, who)
+    if obj.level_id != getattr(scene, '_level_id', None):
+        return False
     if not fog.shows_object(scene, who, obj):
         return False
     area = in_sight(scene, who)

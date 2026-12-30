@@ -1,4 +1,5 @@
 """Atomic GM-owned scene transfer with durable retry and audience destinations."""
+from gravewright.maps.levels import elements as level_elements
 from copy import deepcopy
 import json
 
@@ -18,9 +19,9 @@ from . import services as tokens
 
 def placement(scene, selected):
     """Validate the complete formation, including occupied destination cells."""
-    walls = list(scene.elements.filter(kind="walls"))
+    walls = list(level_elements(scene).filter(kind="walls"))
     occupants = [(row.grid_x, row.grid_y, tokens.presentation(row)["token"]["size"])
-                 for row in scene.tokens.select_related("actor")]
+                 for row in scene.tokens.filter(level_id=getattr(scene, '_level_id', None)).select_related("actor")]
     if len(selected) * max(1, len(walls) + len(occupants) + len(selected)) > 2_000_000:
         raise maps.MapError("Token creation limit exceeded.")
     cell, ox, oy, _, _ = tokens.geometry(scene)
@@ -93,6 +94,9 @@ def transfer(campaign_id, user_id, payload, request_id):
         before = (token.grid_x, token.grid_y, token.elevation)
         departing.append({"token": deepcopy(token), "id": str(token.pk), "before": before, "after": None, "teleport": True})
         token.scene = target
+        token.level_id = getattr(target, '_level_id', None)
+        if token.level_id:
+            token.elevation = target._view_level.bottom
         token.grid_x, token.grid_y = x + before[0] - anchor[0], y + before[1] - anchor[1]
         arriving.append({"token": token, "id": str(token.pk), "before": None,
                          "after": (token.grid_x, token.grid_y, token.elevation), "teleport": True})
@@ -105,7 +109,7 @@ def transfer(campaign_id, user_id, payload, request_id):
         for token in selected:
             # Departure automations may touch the token. Never overwrite that work.
             updated = tokens.Token.objects.filter(pk=token.pk, scene=source, version=token.version).update(
-                scene=target, grid_x=token.grid_x, grid_y=token.grid_y, version=token.version + 1)
+                scene=target, level_id=token.level_id, elevation=token.elevation, grid_x=token.grid_x, grid_y=token.grid_y, version=token.version + 1)
             if not updated:
                 raise maps.MapError("The triggering token changed. Try again.", "conflict")
             token.version += 1

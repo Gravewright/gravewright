@@ -18,8 +18,8 @@ completa; não indicam que todos os recursos propostos já estejam disponíveis.
 | --- | --- | --- |
 | A — Execução | `events.read/subscribe`, workflows declarados no manifesto, coordenadores no navegador com concessão, respostas privadas, lotes nativos atômicos e reversão protegida | Ampliação do catálogo de eventos, notificações duráveis, precondições de leitura, publicação de resultados, ciclo de vida dos dados de pacotes e casos de aceitação de sistemas; veja as seções 14–15 |
 | B — Automações | `blueprints.capabilities`, condições puras de `movement:beforeEnter` com `stopMovement`, `tokens.transfer` e destinos persistidos dos jogadores | Invocação de subgrafos parametrizados, eventos nativos adicionais e nós de transferência nos blueprints |
-| C — Efeitos | Sem implementação nova nesta entrega | Mídia animada gerenciada, timelines, máscaras, filtros e apresentações sincronizadas |
-| D/E — Andares | Sem implementação nova nesta entrega | Modelos de níveis/superfícies, visão autoritativa, exploração por nível, edição, renderização e intercâmbio |
+| C — Efeitos | Imagens gerenciadas, vídeo sem som, sprites de atlas, timelines com quadros-chave, escala por eixo e limites de recursos/ciclo de vida | Máscaras personalizadas, filtros e apresentações sincronizadas |
+| D/E — Andares | Andares sobrepostos persistidos, seleção privada, filtragem no servidor por andar, ambiente/exploração separados, controles nativos e arquivos de campanha | Superfícies horizontais/aberturas, tetos, visão entre andares e objetos que atravessam andares |
 
 A [API atual](module-api.md#execução-persistente) e os [métodos de dados](api.md#paradas-de-movimento-e-transferência-entre-cenas)
 descrevem assinaturas, limites e permissões entregues. Lotes atômicos e transferências
@@ -48,10 +48,10 @@ Esses projetos orientam cenários de aceitação. Não constituem promessa de co
 | Recibos, revisões e lotes atômicos limitados de fichas/tokens/registros | Precondições de recursos somente lidos e adaptadores explícitos para outros domínios transacionais |
 | Fichas, chat, dados, combate, armazenamento e workflows persistentes | Políticas prévias de autorização da mesa, publicação de resultados e ciclo de vida das versões de execução |
 | Blueprints de regiões, paradas de movimento, consulta de capacidades e transferências entre cenas | Eventos adicionais, nós de transferência e subgrafos parametrizados |
-| Renderer de formas, textos e imagens estáticas | Fontes animadas, máscaras próprias, filtros e uma linha do tempo |
+| Renderer de formas, textos, mídia gerenciada e timelines | Máscaras próprias, filtros e apresentações sincronizadas |
 | `api.live` com audiência | Apresentações com instante de início, preparação e política de entrada tardia |
 | Elevação de tokens e intervalos verticais de paredes | Superfícies horizontais e consultas de visibilidade entre alturas |
-| Mapas organizados em árvore e exploração por cena | Andares sobrepostos numa cena e exploração separada por nível |
+| Mapas organizados em árvore, andares sobrepostos e exploração por andar | Visão agregada através de aberturas e políticas explícitas de exploração entre andares |
 
 `api.system.call` chama operações dos sistemas incorporados ao host. Ele não registra operações de um pacote instalado. `api.live` permite escrita pelo mestre. `onChange` não é um histórico de operações. As camadas de `api.renderer` são locais à página e à cena; não representam andares físicos.
 
@@ -156,6 +156,8 @@ Novos nós genéricos, como transferir, controlar elevação e interromper movim
 
 ## 8. Renderer e apresentações sincronizadas
 
+Mídia gerenciada e timelines locais estão implementadas; consulte a [referência atual](module-api.md#timelines-e-mídia-gerenciada) para assinaturas e limites exatos. Extensão entre pontos, máscaras, filtros e apresentações sincronizadas abaixo continuam propostos. Vídeos atualmente tocam sem som; áudio usa faixas separadas do mixer.
+
 | Contrato proposto | Comportamento |
 | --- | --- |
 | `api.renderer.load(source)` | Prepara imagem, vídeo ou atlas autorizado; retorna recurso com `ready`, metadados e `release()` |
@@ -181,6 +183,8 @@ Limites atuais de 8 camadas, 500 objetos e 64 animações por módulo não são 
 
 ## 9. Andares, superfícies e visibilidade
 
+Andares sobrepostos com seleção individual, ambiente próprio e isolamento de conteúdo estão implementados. A visão atual fica restrita a um andar por vez; aberturas, objetos que atravessam andares e visão entre pisos ainda dependem do contrato de superfícies abaixo.
+
 Esta entrega requer mudanças no modelo e nos serviços do núcleo antes da fachada JavaScript. A cena atual permanece válida como um único nível implícito.
 
 | Contrato proposto | Responsabilidade |
@@ -202,7 +206,7 @@ Somente observadores controlados/autorizados e destinos permitidos podem ser con
 
 Iluminação, som espacial e efeitos respeitam os níveis e canais que ocupam. Fog/exploração são identificados por cena, nível e audiência, sem misturar o conhecimento de andares diferentes. Uma varanda pode mostrar parte do nível inferior sem conceder acesso ao restante dele. A visualização agregada de múltiplos tokens precisa de política explícita e testada.
 
-Importação/exportação e backups preservam IDs, aberturas, exploração e vínculos. Cenas antigas permanecem com seu comportamento anterior; ativar múltiplos níveis é uma conversão explícita e reversível por backup. Dois mapas na árvore atual continuam sendo cenas distintas, não são transformados automaticamente em pisos sobrepostos.
+A implementação atual preserva andares, ambiente e vínculos nos arquivos de campanha; cenas antigas permanecem no andar base implícito, sem conversão de conteúdo. UVTT exporta somente o andar selecionado. A geometria de aberturas e a exploração entre andares pertencem ao contrato pendente de superfícies. Dois mapas na árvore atual continuam sendo cenas distintas, não são transformados automaticamente em pisos sobrepostos.
 
 ## 10. Sequência de entrega
 

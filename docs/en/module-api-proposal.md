@@ -18,8 +18,8 @@ complete proposal; they are not an assertion that every proposed feature is avai
 | --- | --- | --- |
 | A — Execution | `events.read/subscribe`, manifest-declared workflows, leased browser coordinators, private responses, atomic native batches and guarded reversal | Broader domain-event catalog, durable notifications, read preconditions, result publication, package-data lifecycle and system acceptance cases; see sections 14–15 |
 | B — Automations | `blueprints.capabilities`, pure `movement:beforeEnter` gates with `stopMovement`, `tokens.transfer` and persistent player destinations | Parametric subgraph invocation, additional native events and transfer nodes inside blueprints |
-| C — Effects | No new implementation in this delivery | Managed animated media, timelines, masks, filters and synchronized presentations |
-| D/E — Levels | No new implementation in this delivery | Level/surface models, authoritative visibility, per-level exploration, editing, rendering and interchange |
+| C — Effects | Managed images, silent video, atlas sprites, keyframe timelines, per-axis scale and lifecycle/resource limits | Custom masks, filters and synchronized presentations |
+| D/E — Levels | Persisted overlapping floors, private selection, server filtering within each floor, separate environment/exploration, native controls and campaign archives | Horizontal surfaces/openings, ceilings, cross-floor sight and objects spanning floors |
 
 The [current API](module-api.md#durable-execution) and [data methods](api.md#movement-gates-and-scene-transfer)
 document the delivered signatures, limits and permissions. Atomic batches and scene
@@ -48,10 +48,10 @@ These projects guide acceptance scenarios. They are not a promise to copy their 
 | Receipts, revisions and bounded atomic sheet/token/record batches | Read-only preconditions and explicit adapters for further transactional domains |
 | Sheets, chat, dice, combat, storage and durable workflows | Prior table authorization policies, result publication and execution-version lifecycle |
 | Region blueprints, movement gates, capability discovery and scene transfers | Additional events, transfer nodes and parameterized subgraphs |
-| Renderer for shapes, text and static images | Animated sources, custom masks, filters and a timeline |
+| Renderer with shapes, text, managed media and timelines | Custom masks, filters and synchronized presentations |
 | `api.live` with audiences | Presentations with a start time, preparation and a late-join policy |
 | Token elevation and vertical wall intervals | Horizontal surfaces and visibility queries across elevations |
-| Maps organized in a tree and exploration per scene | Overlapping levels within a scene and exploration per level |
+| Maps organized in a tree, overlapping floors and per-floor exploration | Combined views through openings and explicit policies for cross-floor exploration |
 
 `api.system.call` calls operations of systems bundled with the host. It does not register operations from an installed package. `api.live` permits GM writes. `onChange` is not an operation history. The layers in `api.renderer` are local to the page and scene; they do not represent physical levels.
 
@@ -156,6 +156,8 @@ New generic nodes, such as transfer, elevation control and movement interruption
 
 ## 8. Renderer and synchronized presentations
 
+Managed media and local timelines are implemented; see the [current reference](module-api.md#timelines-and-managed-media) for exact signatures and limits. Stretching, masks, filters and synchronized presentations below remain proposed. Videos currently play muted; audio uses separate mixer tracks.
+
 | Proposed contract | Behavior |
 | --- | --- |
 | `api.renderer.load(source)` | Prepares an authorized image, video or atlas; returns a resource with `ready`, metadata and `release()` |
@@ -181,6 +183,8 @@ Current limits of 8 layers, 500 objects and 64 animations per module are not aut
 
 ## 9. Levels, surfaces and visibility
 
+Overlapping floors with individual selection, separate environments and content isolation are implemented. The current view is restricted to one floor at a time; openings, objects spanning floors and cross-floor sight still require the surface contract below.
+
 This delivery needs changes to core models and services before the JavaScript facade. Existing scenes remain valid as a single implicit level.
 
 | Proposed contract | Responsibility |
@@ -202,7 +206,7 @@ Only controlled/authorized observers and permitted targets can be queried. Reque
 
 Lighting, spatial sound and effects respect the levels and channels they occupy. Fog/exploration is identified by scene, level and audience without mixing knowledge of different levels. A balcony may show part of the level below without granting access to the rest. Combined views from multiple tokens need an explicit, tested policy.
 
-Import/export and backups preserve IDs, openings, exploration and relationships. Old scenes keep their previous behavior; enabling multiple levels is an explicit conversion reversible through backup. Two maps in the current tree remain separate scenes; they are not automatically converted into overlapping floors.
+The current implementation preserves floors, environment and relationships in campaign archives; old scenes remain an implicit base floor without content conversion. UVTT exports only the selected floor. Opening geometry and cross-floor exploration belong to the pending surface contract. Two maps in the current tree remain separate scenes; they are not automatically converted into overlapping floors.
 
 ## 10. Delivery sequence
 

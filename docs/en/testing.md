@@ -98,6 +98,22 @@ reconnection and deactivation. Its packages are synthetic and exist only in the 
 database. Set `MODULE_API_SECTIONS` to run some of its cases, and use `--output` and
 `--browser-executable` as in the other scenarios.
 
+The `renderer_media` section checks actual WebGL pixels for managed video and atlas
+frames, playback, timeline seeking, reduced motion and disposal. The `levels`
+section checks private floors, per-member persistence, token assignment, realtime
+refresh and native create/edit/remove controls in English, Portuguese and Spanish
+at 1440px and 390px. Run them with `MODULE_API_SECTIONS='start renderer_media levels'`.
+Use a fresh, short installation-local `--output` path on Linux to keep Chromium's
+Unix socket path within its limit. The fixture video `tests/fixtures/renderer.webm`
+is a silent, synthetic two-second color sample; Chromium/WebM validation does not
+establish support for every browser, codec or platform.
+
+`tests/modules/render-media.test.mjs` covers shared sources, disposal, ownership,
+byte/pixel limits and atlas playback. Timeline and reduced-motion coverage lives
+in `tests/modules/renderer.test.mjs`. `gravewright.maps.tests.test_levels` covers
+permissions, revisions, retry receipts, floor projections, archives, snapshots and
+legacy base-floor content. Run Django tests with the isolated settings above.
+
 ## Browser scenarios
 
 `tests/e2e/action_logging.py` uses disposable campaign data and the production

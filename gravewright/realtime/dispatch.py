@@ -130,6 +130,8 @@ def refreshes(campaign_id, resource, action, result):
                 names.add('resources:trade')  # Its merchants are placed nowhere again.
             if action == 'update':
                 names |= {'maps.layers', 'resources:audio'}
+                if result.get('levels'):
+                    names |= {'tokens', 'resources:cards', 'resources:combat', 'resources:trade', 'live', 'maps.hexes'}
     elif resource == 'journals':
         names = {'journals'}
         # Journal/page grants, titles and board membership also change map locations.

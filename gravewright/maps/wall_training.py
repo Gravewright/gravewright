@@ -161,7 +161,10 @@ def authorize(map_id, user_id):
         raise MapError('Scene not found.', 'not_found')
     who = member(row.campaign_id, user_id)
     manage(who)
-    return scene(map_id, who, write=True)
+    authorized = scene(map_id, who, write=True)
+    if getattr(authorized, '_level_id', None):
+        raise MapError('Automatic wall detection is available on the base level only.')
+    return authorized
 
 
 def raster(row):

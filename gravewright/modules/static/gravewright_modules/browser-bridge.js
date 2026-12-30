@@ -45,6 +45,8 @@ export class ModuleBridge {
       if (domain === 'table' && method === 'presentation')
         return this.http.get(`/api/containers/${segment(this.tableId)}/document-presentation/${segment(payload.ticket)}`, { signal, cache: 'no-store' });
       encodeJson(payload);
+      if (domain === 'levels' && ['state', 'list'].includes(method))
+        return this.ask(id, 'api', { domain, method, payload: this.located(domain, method, payload) }, signal);
       return this.post(id, 'api', { domain, method, payload: this.located(domain, method, payload),
         requestId: options.requestId ?? crypto.randomUUID() }, signal, domainTiming(domain, method, options));
     }, options.signal);

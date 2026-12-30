@@ -43,6 +43,7 @@ function mountModules(table) {
   const map = new MapArea({ table, translate: t, scene: sceneContext });
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const renderer = new MapRenderer({ map, calm: () => calm.matches, fps: () => FRAME_RATES[renderingPreferences.current().name] ?? 30 });
+  calm.addEventListener('change', renderer.preferencesChanged, { signal });
   const toolbar = new Toolbar({ table, role });
   const bridge = new ModuleBridge(tableId, () => runtime.revision, { http, scene: () => current()?.id });
   const runtime = new ModuleRuntime({
@@ -60,7 +61,7 @@ function mountModules(table) {
     const scene = current();
     if (!scene) return null;
     const scale = scene.imageScale ?? 1;
-    return { id: scene.id, name: scene.name, width: scene.width * scale, height: scene.height * scale, grid: {
+    return { id: scene.id, levelId: scene.levelId ?? null, name: scene.name, width: scene.width * scale, height: scene.height * scale, grid: {
       type: scene.gridType || 'square', size: scene.gridSize * scale, distance: scene.measureValue, unit: scene.measureUnit || 'm',
       offsetX: (scene.gridOffsetX || 0) * scale, offsetY: (scene.gridOffsetY || 0) * scale } };
   }

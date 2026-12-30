@@ -83,3 +83,5 @@ body[data-interface-mode=classic] .map-trail { left: calc(var(--classic-rail-wid
 /* Where a dragged map or folder would go. Only the outline changes, so nothing moves under the pointer. */
 .game-directory__scene[data-scene-drop] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
 [data-map-folder][data-scene-drop] { outline: 1px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: -1px; border-radius: var(--radius-sm); }
+.scene-levels-modal > form > footer { flex-wrap: wrap; }
+.scene-levels-modal > form > footer button { flex-shrink: 0; }

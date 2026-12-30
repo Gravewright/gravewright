@@ -32,6 +32,26 @@
         "pt-BR": "Fichas de módulos mantêm os controles, recuperam-se de falhas e atualizam após reconexão. Janelas podem esperar a gravação antes de fechar.",
         "es": "Las fichas de los módulos conservan sus controles, se recuperan de errores y se actualizan al reconectar. Las ventanas pueden esperar a que termine el guardado antes de cerrarse."
       }
+    },
+    {
+      "id": "module-renderer-media-timelines",
+      "area": "modules",
+      "severity": "changes",
+      "text": {
+        "en": "The renderer supports local keyframe timelines, managed videos and animated atlas sprites with playback controls and reduced motion.",
+        "pt-BR": "O renderer oferece timelines locais com quadros-chave, vídeos e sprites de atlas gerenciados com controles de reprodução e movimento reduzido.",
+        "es": "El renderer admite timelines locales con fotogramas clave, vídeos y sprites de atlas gestionados con controles de reproducción y movimiento reducido."
+      }
+    },
+    {
+      "id": "scene-levels",
+      "area": "game",
+      "severity": "changes",
+      "text": {
+        "en": "Scenes support overlapping floors with separate content, lighting and fog and persistent selection per participant. Cross-floor sight and openings remain pending.",
+        "pt-BR": "Cenas oferecem andares sobrepostos com conteúdo, iluminação e névoa separados e seleção persistente por participante. Visão entre pisos e aberturas continuam pendentes.",
+        "es": "Las escenas admiten pisos superpuestos con contenido, iluminación y niebla separados y selección persistente por participante. La visión entre pisos y las aberturas siguen pendientes."
+      }
     }
   ],
   "api": {
@@ -75,20 +95,29 @@
   },
   "texts": [
     "A player of the live audience is not at this table.",
+    "Automatic wall detection is available on the base level only.",
+    "Base level",
     "Choose a point on the map",
     "Choose a token",
     "Content drawn by",
     "Could not read the table modules.",
     "Could not start.",
+    "Create level",
     "Delete module data",
+    "Destination level",
     "Dice results",
     "Django modules are not accepted.",
+    "Edit level",
+    "Invalid renderer media source.",
+    "Invalid renderer timeline.",
+    "Lower elevation",
     "Members, invitations, chat and user permissions are excluded. The source stays intact.",
     "Message actions",
     "Module",
     "Module data",
     "Module data deleted",
     "Modules:",
+    "Move this level’s objects and tokens to the destination and discard its fog, lighting, drawings and exploration?",
     "No module keeps records.",
     "No scene is open.",
     "Not accepted",
@@ -96,11 +125,15 @@
     "Only the GM writes records.",
     "Packages are separate. Install the required modules before opening imported sheets.",
     "Records",
+    "Remove level",
     "Requires module API {range}.",
+    "Scene level",
+    "Scene levels",
     "Somebody else changed this sheet. It was read again.",
     "The filter is too long.",
     "The live data changed meanwhile.",
     "The live item no longer exists.",
+    "The media could not be decoded.",
     "The module could not finish this.",
     "The module took too long to start.",
     "The owner of the record is not at this table.",
@@ -114,6 +147,9 @@
     "This module's data is full at this table.",
     "This module's live data is full at this table.",
     "This sheet is read only.",
+    "UVTT exports only the selected level. Use a campaign archive to preserve all levels.",
+    "Upper elevation",
+    "Video playback is unavailable.",
     "Written for the previous module API.",
     "{name} (not installed)"
   ]

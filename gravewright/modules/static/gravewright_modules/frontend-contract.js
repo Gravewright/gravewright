@@ -17,6 +17,14 @@ export const FRONTEND_CONTRACT = {
     ]
   },
   "domains": {
+    "levels": {
+      "list": "list",
+      "create": "create",
+      "update": "update",
+      "remove": "remove",
+      "select": "select",
+      "assign": "assign"
+    },
     "mindmaps": {
       "create": "create",
       "update": "update",
@@ -233,6 +241,9 @@ export const FRONTEND_CONTRACT = {
     }
   },
   "reads": {
+    "levels": [
+      "list"
+    ],
     "mindmaps": [
       "read",
       "resources",
@@ -472,7 +483,9 @@ export const FRONTEND_CONTRACT = {
         "focus",
         "scene",
         "toScreen",
-        "toMap"
+        "toMap",
+        "level",
+        "setLevel"
       ],
       "tokens": [
         "onChange",
@@ -492,7 +505,8 @@ export const FRONTEND_CONTRACT = {
         "addButton",
         "addSection",
         "replace",
-        "root"
+        "root",
+        "levels"
       ],
       "travel": [
         "onOpen",
@@ -622,6 +636,19 @@ export const FRONTEND_CONTRACT = {
       "renderTotalLayers": 32,
       "renderTotalObjects": 2000,
       "renderTotalAnimations": 256,
+      "renderTimelines": 8,
+      "renderTotalTimelines": 32,
+      "renderTimelineTracks": 32,
+      "renderTimelineKeyframes": 128,
+      "renderTimelineMarkers": 128,
+      "renderMedia": 16,
+      "renderTotalMedia": 64,
+      "renderMediaBytes": 33554432,
+      "renderMediaPixels": 16777216,
+      "renderMediaTotalPixels": 67108864,
+      "renderVideos": 4,
+      "renderTotalVideos": 8,
+      "renderAtlasFrames": 512,
       "databaseCollections": 16,
       "databaseRecordBytes": 32768,
       "databaseTotalBytes": 16777216,
@@ -661,7 +688,9 @@ export const FRONTEND_CONTRACT = {
     ],
     "renderer": [
       "addLayer",
-      "getLayer"
+      "getLayer",
+      "timeline",
+      "load"
     ],
     "database": [
       "insert",
@@ -725,7 +754,10 @@ export const FRONTEND_CONTRACT = {
       "workflows.v1": true,
       "operations.atomic.v1": true,
       "blueprints.movementGate.v1": true,
-      "tokens.transfer.v1": true
+      "tokens.transfer.v1": true,
+      "renderer.timelines.v1": true,
+      "renderer.media.v1": true,
+      "scenes.levels.v1": true
     }
   }
 };

@@ -146,9 +146,19 @@ def manifest(request, map_id):
 @require_GET
 def tile(request, map_id, lod, x, y):
     row = authorized(request, map_id)
+    if 'floor' in request.GET and request.GET['floor'] != str(getattr(row, '_level_id', None) or ''):
+        raise Http404
     item = Tile.objects.filter(scene=row, lod=lod, x=x, y=y).first()
     if item is None:
         raise Http404
+    if getattr(row, '_level_id', None):
+        # The original raster belongs to the implicit base floor. Other floors use
+        # their own authenticated image placements in the same coordinate space.
+        from io import BytesIO
+        from PIL import Image
+        content = BytesIO()
+        Image.new('RGBA', (row.tile_size, row.tile_size)).save(content, 'PNG')
+        return HttpResponse(content.getvalue(), content_type='image/png', headers={'Cache-Control': 'private, no-store'})
     from . import fog
     try:
         cover = fog.over(row, member(row.campaign_id, request.user.pk))

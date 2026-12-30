@@ -159,6 +159,33 @@ class SampleWorkTests(TransactionTestCase):
         finally:
             await self.finish()
 
+    async def test_floor_selection_filters_live_cursors_and_invalidates_cached_views(self):
+        from gravewright.maps import levels
+        try:
+            player = await self.joined(self.player, ('maps.layers', 'maps.layers'))
+            gm = await self.joined(self.gm, ('maps.layers', 'maps.layers'))
+            self.assertEqual(await self.cursors_at(player, gm, (10,)), [10])
+            created = await db(levels.command)(self.campaign.pk, self.gm.pk, 'create', {
+                'sceneId': str(self.scene.pk), 'expectedVersion': self.scene.version,
+                'name': 'Private upper floor', 'bottom': 3, 'top': 6, 'visibility': 'gm',
+            }, uuid.uuid4())
+            floor_id = created['levels'][0]['id']
+            await db(levels.command)(self.campaign.pk, self.gm.pk, 'select', {
+                'sceneId': str(self.scene.pk), 'levelId': floor_id,
+            }, uuid.uuid4())
+            await self.event(gm, 'maps.layers', lambda p: p.get('levelId') == floor_id)
+            await self.collect(player, .2, {'maps.cursor'})  # Clear the old floor's cursor removal.
+            self.assertEqual(await self.cursors_at(player, gm, (20,)), [])
+            self.assertEqual(await self.cursors_at(gm, player, (30,)), [])
+            await db(levels.command)(self.campaign.pk, self.gm.pk, 'select', {
+                'sceneId': str(self.scene.pk), 'levelId': None,
+            }, uuid.uuid4())
+            await self.event(gm, 'maps.layers', lambda p: p.get('levelId') is None)
+            await self.collect(player, .2, {'maps.cursor'})
+            self.assertEqual(await self.cursors_at(player, gm, (40,)), [40])
+        finally:
+            await self.finish()
+
     async def test_subscription_changes_do_not_recompute_audio_or_combat(self):
         states = Counter(domain.state)
         try:

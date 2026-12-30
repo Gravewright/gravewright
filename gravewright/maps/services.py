@@ -119,9 +119,10 @@ def scene(scene_id, who, write=False):
 
 
 def _scene(scene_id, who, write):
-    row = Scene.objects.filter(
+    from .levels import selected_query
+    row = selected_query(Scene.objects.filter(
         pk=identifier(scene_id), campaign_id=who.campaign_id
-    ).first()
+    ), who).first()
     if write:
         manage(who)
     from gravewright.table.ownership import resource_allows
@@ -136,7 +137,9 @@ def _scene(scene_id, who, write):
         )
     ):
         raise MapError("Scene not found or access denied.", "not_found")
-    return row
+    from .levels import bind
+    row._selected_level_reader = (who.pk, who.role)
+    return bind(row, who)
 
 
 def folder(folder_id, who):
@@ -188,6 +191,8 @@ def view(row):
         "groupId": str(row.folder_id) if row.folder_id else None,
         "visibility": row.visibility,
         **{key: value for key, value in row.settings.items() if key not in ("automationVariables", "exploration", "travel")},
+        "levelId": None,
+        "sceneLevels": [],
         "version": row.version,
         "createdAt": int(row.created_at.timestamp() * 1000),
         "updatedAt": int(row.updated_at.timestamp() * 1000),
@@ -224,8 +229,14 @@ def state(campaign_id, user_id):
         ).order_by("-updated_at", "id").values_list("scene_id", "id"):
             builder_projects.setdefault(scene_id, str(project_id))
     projected_maps = []
+    maps = list(maps)
+    from .levels import catalog as level_catalog
+    floors_by_scene = level_catalog(maps, who)
     for row in maps:
         projected = view(row)
+        floors = floors_by_scene[row.pk]
+        projected['levelId'] = floors['selected']
+        projected['sceneLevels'] = floors['levels']
         projected.pop("builderProjectId", None)
         projected["name"] = shown_name(row, who)
         if who.role == "gm":
@@ -272,6 +283,7 @@ def manifest(row):
     height = row.height
     return {
         "mapId": str(row.pk),
+        "floorId": str(row._level_id) if getattr(row, '_level_id', None) else None,
         "blockId": str(row.block_id),
         "width": width,
         "height": height,
@@ -287,7 +299,7 @@ def manifest(row):
             }
             for lod in range(row.max_lod + 1)
         ],
-        "tileUrlTemplate": f"/api/maps/{row.pk}/tiles/{{lod}}/{{x}}/{{y}}.webp?v={row.version}",
+        "tileUrlTemplate": f"/api/maps/{row.pk}/tiles/{{lod}}/{{x}}/{{y}}.webp?v={row.version}&floor={getattr(row, '_level_id', None) or ''}",
     }
 
 
@@ -481,9 +493,9 @@ def apply(who, action, p):
         if not isinstance(raw, dict):
             raise MapError("Invalid scene settings.")
         if 'lighting' in p:
-            from .models import SceneState
+            from .levels import environment as level_environment
             from .objects import apply as object_command
-            environment = SceneState.objects.filter(scene=row).first()
+            environment = level_environment(row)
             expected = p.get('environmentVersion')
             if type(expected) is not int or expected != (environment.version if environment else 1):
                 raise MapError('The scene environment changed. Reopen its settings and try again.', 'conflict')
@@ -545,6 +557,7 @@ def ping(campaign_id, user_id, payload):
     )
     return {
         "mapId": str(row.pk),
+        "levelId": str(row._level_id) if row._level_id else None,
         "x": payload["x"],
         "y": payload["y"],
         "focus": payload.get("focus") is True and who.role == "gm",

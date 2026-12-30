@@ -148,6 +148,7 @@ class SceneObject(models.Model):
     """A typed object such as a wall, light, marker, zone or spatial sound."""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     scene = models.ForeignKey(Scene, related_name="elements", on_delete=models.CASCADE)
+    level = models.ForeignKey("SceneLevel", null=True, blank=True, on_delete=models.RESTRICT, related_name="elements")
     kind = models.CharField(max_length=16)
     data = models.JSONField(default=dict)
     version = models.PositiveIntegerField(default=1)
@@ -156,6 +157,42 @@ class SceneObject(models.Model):
     class Meta:
         ordering = ["created_at", "id"]
         indexes = [models.Index(fields=["scene", "kind"], name="map_objects_kind")]
+
+    def save(self, *args, **kwargs):
+        if self._state.adding and self.level_id is None and "scene" in self._state.fields_cache:
+            self.level_id = getattr(self.scene, "_level_id", None)
+        super().save(*args, **kwargs)
+
+
+class SceneLevel(models.Model):
+    """A physical floor in one scene; the original scene remains the implicit base floor."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    scene = models.ForeignKey(Scene, on_delete=models.CASCADE, related_name="floors")
+    name = models.CharField(max_length=120)
+    bottom = models.FloatField()
+    top = models.FloatField()
+    visibility = models.CharField(max_length=8, default="gm")
+    version = models.PositiveIntegerField(default=1)
+    lighting = models.JSONField(default=dict)
+    fog = models.JSONField(default=dict)
+    drawings = models.JSONField(default=dict)
+    cells = models.JSONField(default=dict)
+    moving = models.BooleanField(default=True)
+    sight = models.PositiveSmallIntegerField(default=1)
+
+    class Meta:
+        ordering = ["bottom", "id"]
+
+
+class SceneLevelSelection(models.Model):
+    """A member's viewing floor; selecting it never moves a token or grants access."""
+    membership = models.ForeignKey("gravewright_campaigns.Membership", on_delete=models.CASCADE)
+    scene = models.ForeignKey(Scene, on_delete=models.CASCADE)
+    level = models.ForeignKey(SceneLevel, null=True, blank=True, on_delete=models.SET_NULL)
+    version = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["membership", "scene"], name="map_level_selection")]
 
 
 class AutomationRun(models.Model):

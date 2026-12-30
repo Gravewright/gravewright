@@ -33,6 +33,10 @@ export function tableApi(tableId, sceneId, life = page, presentationTicket) {
       if (['sceneId', 'mapId'].some(key => payload[key] && payload[key] !== sceneId)) throw new ModuleError('stale_context');
       payload = { ...payload, sceneId, mapId: sceneId };
     }
+    if (domain === 'levels' && ['state', 'list'].includes(method)) {
+      const question = encodeURIComponent(JSON.stringify({ domain, method, payload }));
+      return (await http.get(`/api/tables/${segment(tableId)}/api?question=${question}`, { signal, cache: 'no-store' })).value;
+    }
     if (domain === 'journals' && method === 'state') {
       return http.get(`/api/containers/${segment(tableId)}/journals`,
         { signal, cache: 'no-store', ...domainTiming(domain, method, options) });

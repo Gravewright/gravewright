@@ -1,4 +1,5 @@
 """Private region and object-area membership from committed token commands."""
+from gravewright.maps.levels import elements as level_elements
 
 from copy import deepcopy
 from contextvars import ContextVar
@@ -132,7 +133,7 @@ def object_area(row):
 def presence_rows(scene):
     """Bound the active listeners, keeping ordinary artwork outside the pass."""
     from django.db.models import Q
-    candidates = scene.elements.filter(Q(kind="zones", data__region__isnull=False)
+    candidates = level_elements(scene).filter(Q(kind="zones", data__region__isnull=False)
         | Q(kind="images", data__blueprint__isnull=False)).order_by("created_at", "id")
     return [row for row in candidates if row.kind == "zones" or object_area(row)]
 
@@ -212,7 +213,7 @@ def baseline(scene, rows=None, *, cell=None):
     if not rows:
         return rows
     points = [(str(token.pk), token, token_point(scene, token, cell=cell))
-              for token in scene.tokens.select_related("actor")]
+              for token in scene.tokens.filter(level_id=getattr(scene, '_level_id', None)).select_related("actor")]
     for row in rows:
         if row.kind == "images":
             zone = object_shape(row.data)
@@ -244,8 +245,9 @@ def remove_actor_tokens(actors, who):
     """Release physical presence before an actor deletion cascades its tokens."""
     from gravewright.tokens.models import Token
     by_scene = {}
-    for token in Token.objects.filter(actor__in=actors).select_related("actor", "scene"):
-        scene, changes = by_scene.setdefault(token.scene_id, (token.scene, []))
+    from .levels import at
+    for token in Token.objects.filter(actor__in=actors).select_related("actor", "scene", "level"):
+        scene, changes = by_scene.setdefault((token.scene_id, token.level_id), (at(token.scene, token.level), []))
         changes.append({"token": token, "id": str(token.pk),
                         "before": (token.grid_x, token.grid_y, token.elevation), "after": None})
     for scene, changes in by_scene.values():

@@ -24,6 +24,7 @@ from gravewright.campaigns.read_scope import reuse
 from . import fog, hexcrawl, hexgrid
 from .models import Exploration, HexPlace, HexRegion
 from .services import MapError
+from .levels import key as level_key
 
 MAX_CELLS = 200_000
 MAX_SIGHT = 10
@@ -41,11 +42,13 @@ def enabled(scene):
 
 
 def record(scene):
-    return reuse(("exploration", scene.pk), lambda: _record(scene))
+    return reuse(("exploration", level_key(scene)), lambda: _record(scene))
 
 
 def _record(scene):
-    row = Exploration.objects.filter(scene=scene).first() or Exploration(scene=scene)
+    from .levels import environment
+    row = (environment(scene) if getattr(scene, '_level_id', None) else
+           Exploration.objects.filter(scene=scene).first() or Exploration(scene=scene))
     row.scene = scene
     return row
 
@@ -213,7 +216,7 @@ def cover(scene, manual):
     """The ``Cover`` of a scene that uses exploration; ``manual`` is its fog, if any."""
     from gravewright.tokens.services import geometry
     ground = (hexcrawl.grid(scene)[0], *geometry(scene))
-    entry = rasters.get(scene.pk, ground, _runs(record(scene)))
+    entry = rasters.get(level_key(scene), ground, _runs(record(scene)))
     if manual:
         return Cover(entry, manual)
     if entry["cover"] is None:
@@ -309,7 +312,7 @@ def follow(scene, walks):
     kind, reached, leader = hexcrawl.grid(scene)[0], set(), party(scene)
     for token, points in walks:
         # Only the campaign of the reader matters here, and a scene names it as well.
-        if not token.hidden and (token.pk == leader or player_character(token.actor, scene)):
+        if token.level_id == getattr(scene, '_level_id', None) and not token.hidden and (token.pk == leader or player_character(token.actor, scene)):
             reached |= crossed(kind, presentation(token)["token"]["size"], points)
     if not reached:
         return False
@@ -320,7 +323,7 @@ def follow(scene, walks):
 def _party(scene):
     """The players' characters where they stand."""
     return [(token, [(token.grid_x, token.grid_y)])
-            for token in scene.tokens.filter(hidden=False).select_related("actor").prefetch_related("actor__assets")]
+            for token in scene.tokens.filter(hidden=False, level_id=getattr(scene, '_level_id', None)).select_related("actor").prefetch_related("actor__assets")]
 
 
 # --- the GM's commands (hexcrawl.apply)

@@ -465,7 +465,7 @@ class TimerMigrationTests(TransactionTestCase):
             raw = delay_fixtures.waiting()
             historical_data = objects.wall({"x1": 0, "y1": 0, "x2": 100, "y2": 0, "kind": "door"})
             historical_data["blueprint"] = raw
-            obj = SceneObject.objects.create(scene_id=scene.pk, kind="walls", data=historical_data)
+            obj = old_apps.get_model('gravewright_maps', 'SceneObject').objects.create(scene_id=scene.pk, kind="walls", data=historical_data)
             first = evaluate_graph(raw, EVENT, "closed")
             job = old_model.objects.create(scene_id=scene.pk, element_id=obj.pk, user_id=gm.pk, role="gm",
                 chain_id=uuid.uuid4(), request_id=uuid.uuid4(), event=EVENT, node_id="wait", seconds=3,

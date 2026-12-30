@@ -684,3 +684,60 @@ mapas mentais permanecem ocultos. A revogação fecha a janela.
 | `unavailable` | Operação que não existe aqui, versão incompatível ou falha do serviço |
 | `cancelled` | Cancelamento de operação pelo chamador |
 | `stale_context` | O módulo foi desligado, ou a cena ou a ativação deixou de valer |
+
+## Andares da cena
+
+`api.scenes.levels` oferece `state`/`list`, `create`, `update`, `remove`, `select`
+e `assign`. Esses métodos usam `(payload, {requestId?, signal?})`; reutilize um ID
+somente para repetir o mesmo comando. Retornam `{sceneId, version, selected, levels}`.
+`levels` contém entradas autorizadas `{id, name, bottom, top, visibility, version}`;
+`selected` é um ID ou `null` para o andar base implícito. A `version` externa é
+**a revisão da cena**; cada entrada tem sua própria revisão. `list` e `state`
+são leituras GET autenticadas, inclusive para streamers.
+
+| Método | Payload além de `sceneId` |
+| --- | --- |
+| `create` | `{expectedVersion: sceneVersion, name, bottom, top, visibility?: 'gm'}` |
+| `update` | `{levelId, expectedVersion: levelVersion, name?, bottom?, top?, visibility?}` |
+| `select` | `{levelId}`; `null` volta ao andar base |
+| `assign` | `{levelId, objects?: [{id, expectedVersion}], tokens?: [{id, expectedVersion}]}` |
+| `remove` | `{levelId, expectedVersion: levelVersion, destinationId, discardState?: false}` |
+
+Somente mestres criam, editam, atribuem ou removem andares. Jogadores podem selecionar
+andares publicados (`visibility: 'players'`); andares privados e seus nomes são
+excluídos pelo servidor. Streamers leem projeções e não alteram a seleção persistida.
+A seleção pertence ao participante e à cena, sobrevive à reconexão e não move tokens
+nem concede acesso à cena. Criar ou editar um andar atualiza a revisão da cena.
+Após conflito, releia o estado; não substitua silenciosamente a revisão esperada.
+
+Uma cena aceita 32 andares explícitos com intervalos finitos `[bottom, top)` sem
+sobreposição, entre ±1.000.000, nas mesmas unidades de elevação dos tokens e paredes.
+Compartilham coordenadas XY, dimensões e grade. O vínculo com um andar é explícito;
+mudar a elevação do token não o transfere automaticamente. A atribuição processa
+até 128 referências de objetos/tokens atomicamente, preserva IDs, posiciona tokens
+na elevação inferior do destino (zero na base) e estabelece ocupação inicial sem
+reexecutar automações de entrada/saída. Tochas compostas devem levar todos os filhos.
+
+Cada andar tem iluminação, neblina manual, desenhos e células de exploração próprios.
+Comandos espaciais nativos usam o andar selecionado; projeções de objetos/tokens
+incluem `levelId`. Paredes, visão, movimento, áudio espacial, cartas na cena e
+entrega de ponteiros usam esse andar. O servidor filtra objetos e assets protegidos
+antes do envio. O raster original pertence somente à base; use imagens comuns nos
+andares superiores como sua arte. A geometria é opaca entre andares: visão entre
+andares, aberturas, tetos, objetos que atravessam andares e câmera 3D livre não estão
+implementados. Outros documentos da cena/campanha mantêm seus escopos e permissões.
+
+A remoção exige a confirmação compartilhada e um destino explícito (`null` significa
+base). Objetos, tokens e cartas preservam suas identidades. Neblina, iluminação,
+desenhos ou exploração não vazios também exigem `discardState: true`; confirme essa
+perda antes. Arquivos de campanha preservam andares, geometria e ambiente e remapeiam
+referências ao copiar; seleções pessoais de visualização não são conteúdo da campanha.
+UVTT exporta somente o andar selecionado e informa a omissão dos demais; use um
+arquivo de campanha para transferência completa. A detecção automática de paredes
+no raster continua operando no andar base.
+
+Cenas antigas permanecem no andar base implícito, sem conversão de conteúdo.
+A migração normal do host acrescenta vínculos anuláveis e tabelas de andares vazias;
+não move objetos existentes. A troca invalida camadas, tokens, cartas, combate,
+áudio espacial e visualizações de módulos após o commit. Recarregar obtém o estado
+atual filtrado para o destinatário.

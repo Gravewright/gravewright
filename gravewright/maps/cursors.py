@@ -14,7 +14,7 @@ def identity(who, map_id):
     if who.role not in ('gm', 'player'):
         raise services.MapError('Streamers have read-only access.', 'forbidden')
     row = services.scene(map_id, who)
-    return {'mapId': str(row.pk), 'userId': str(who.user_id), 'name': who.user.name,
+    return {'mapId': str(row.pk), 'levelId': str(row._level_id) if row._level_id else None, 'userId': str(who.user_id), 'name': who.user.name,
             'color': UserPreference.objects.filter(user_id=who.user_id).values_list('ping_color', flat=True).first() or '#f2c679',
             'width': row.width, 'height': row.height}
 
@@ -32,5 +32,5 @@ def place(identity, point):
         or not 0 <= point[key] <= maximum for key, maximum in (('x', identity['width']), ('y', identity['height']))
     ):
         raise services.MapError('Pointer outside the map.')
-    return {'mapId': identity['mapId'], 'userId': identity['userId'], 'name': identity['name'],
+    return {'mapId': identity['mapId'], 'levelId': identity.get('levelId'), 'userId': identity['userId'], 'name': identity['name'],
             'color': identity['color'], 'position': {'x': point['x'], 'y': point['y']}}

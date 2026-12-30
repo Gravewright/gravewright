@@ -508,8 +508,8 @@ def _raster(scene, rows, notes):
     budget = _Budget(); budget.use(scene.width, scene.height)
     canvas = Image.new("RGBA", (scene.width, scene.height))
     try:
-        tiles = list(scene.tiles.filter(lod=0))
-        expected = math.ceil(scene.width / scene.tile_size) * math.ceil(scene.height / scene.tile_size)
+        tiles = [] if getattr(scene, '_level_id', None) else list(scene.tiles.filter(lod=0))
+        expected = 0 if getattr(scene, '_level_id', None) else math.ceil(scene.width / scene.tile_size) * math.ceil(scene.height / scene.tile_size)
         if len(tiles) != expected:
             raise services.MapError("The scene raster is incomplete.")
         for tile in tiles:
@@ -593,15 +593,18 @@ def export_map(campaign_id, user_id, scene_id):
         Campaign.objects.select_for_update().get(pk=campaign_id)
         who = authority(campaign_id, user_id)
         scene = services.scene(scene_id, who)
-        rows = list(scene.elements.all())
+        from .levels import elements, environment
+        rows = list(elements(scene))
         if len(rows) > MAX_OBJECTS:
             _invalid()
         notes = []
+        if scene.floors.exists():
+            notes.append('UVTT exports only the selected level. Use a campaign archive to preserve all levels.')
         if any(data.data.get("blueprint") for data in rows):
             notes.append("UVTT does not include behaviors, variables, timers or scene automation.")
         if scene.tokens.exists() or any(row.kind in ("cards", "markers", "journalPins", "stockPins", "zones") for row in rows):
             notes.append("UVTT does not include tokens, regions, cards, markers, merchants or journal permissions.")
-        env = SceneState.objects.filter(scene=scene).first()
+        env = environment(scene)
         if any(row.kind in ("particles", "shaders", "spatialSounds") for row in rows) or scene.soundscape_id:
             notes.append("UVTT does not include particles, shaders or audio.")
         if env and (env.fog or env.drawings):

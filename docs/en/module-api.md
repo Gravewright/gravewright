@@ -223,7 +223,7 @@ is described with the [data methods](api.md#death-markers).
 
 ## Drawing on the map
 
-`api.renderer` draws shapes, texts and images inside the board, on the graphics card. Each page draws for
+`api.renderer` draws shapes, text, images, videos and animated sprites inside the board, on the graphics card. Each page draws for
 itself: nothing is saved or sent. Send the data with [`api.live`](#live-data) or [`api.database`](#database)
 and draw from it on each page.
 
@@ -267,7 +267,7 @@ line are relative to `x`, `y`.
 | Text | `text`, `font`, `size`, `bold`, `color`, `align`, `maxWidth`, `anchor` |
 | Image | `asset`, `width`, `height`, `anchor` |
 | Shapes and texts | `fill` (not in lines and texts), `stroke`, `strokeWidth` |
-| All | `x`, `y`, `rotation` in degrees, `scale`, `opacity`, `visible` |
+| All | `x`, `y`, `rotation` in degrees, `scale`, `scaleX`, `scaleY`, `opacity`, `visible` |
 
 Colors are `#RGB`, `#RRGGBB` or `#RRGGBBAA`. `asset` is the address of an image of this site, such as
 `api.assets.url('icons/skull.svg')`; other sites are refused.
@@ -277,12 +277,12 @@ Colors are `#RGB`, `#RRGGBB` or `#RRGGBBAA`. `asset` is the address of an image 
 | `update({...})` | Changes only the fields given |
 | `attach({token: id}, {offset, scale})`, `attach({x, y}, ...)` | Follows the token, while it is dragged too, or stays at a point. `scale` is `map` (default) or `screen`, which keeps the size at any zoom |
 | `detach()`, `remove()` | Leaves it where it is, or removes it |
-| `animate({to, duration, easing, repeat, yoyo})` | Changes `x`, `y`, `rotation`, `scale` and `opacity` over `duration` milliseconds |
+| `animate({to, duration, easing, repeat, yoyo})` | Changes `x`, `y`, `rotation`, `scale`, `scaleX`, `scaleY` and `opacity` over `duration` milliseconds |
 
 What is attached to a token hides while this member does not see the token. An attached object takes no `x`
 and `y`: use `offset`.
 
-`easing` is `linear`, `easeIn`, `easeOut` or `easeInOut` (default). `repeat` is how many more times it plays, or
+`easing` accepts the curves listed below; `animate` defaults to `easeInOut`. `repeat` is how many more times it plays, or
 `Infinity`; `yoyo` goes back on every other one. The animation has `pause()`, `resume()`, `cancel()` and the
 promise `finished`, which answers `finished` or `cancelled`. A newer change to a property cancels the
 animation that was changing it. With the reduced motion of the system, an animation goes straight to its end and an
@@ -291,6 +291,91 @@ endless one does not move.
 A command on something that ended fails with `stale_context`. A layer that cannot be drawn is removed and
 reported; the board and the other layers stay. Drawings take no clicks: use `api.map.pick`, `api.map.addMenu`
 or `api.map.attach` for them. The module does not receive the graphics engine.
+
+### Timelines and managed media
+
+Feature flags: `renderer.timelines.v1` and `renderer.media.v1` in
+`api.capabilities().modules.features`. All times below are milliseconds.
+
+```javascript
+const source = api.renderer.load({ type: 'video', url: api.assets.url('effects/beam.webm') });
+await source.ready;
+const layer = api.renderer.addLayer({ id: 'beam', position: 'aboveTokens' });
+const beam = layer.addVideo({ source, x: 200, y: 200, width: 80, loop: false });
+await beam.ready;
+const sequence = api.renderer.timeline({
+  tracks: [{ target: beam, keyframes: [
+    { at: 0, opacity: 0, scaleX: 1 },
+    { at: 200, opacity: 1, scaleX: 2, easing: 'easeOutCubic' },
+    { at: 800, opacity: 0, scaleX: 1 },
+  ] }],
+  markers: [{ at: 200, name: 'bright' }],
+});
+await beam.play();
+sequence.play();
+await sequence.finished;
+beam.remove();
+source.release();
+```
+
+`timeline({tracks, markers?})` starts paused. Tracks run in parallel; each names an
+object of this module and at least two strictly increasing keyframes, starting at
+zero. Each animated property must occur in the first frame. Frames accept `x`, `y`,
+`rotation`, `scale`, `scaleX`, `scaleY` and `opacity`; attached objects cannot animate
+`x` or `y`. A property's next explicit stop supplies its interpolation curve.
+Curves for timelines and `animate` are `linear`, `easeIn`, `easeOut`, `easeInOut`,
+`easeInCubic`, `easeOutCubic`, `easeInOutCubic` and `step`. Per-axis scales multiply `scale`.
+
+The handle has `play()`, `pause()`, `seek(time)`, `cancel()`, `duration`, `position`,
+`finished` and `onMarker(handler)` (returns `remove()`). `finished` resolves once to
+`finished` or `cancelled`; an ended timeline cannot restart. Seeking samples visuals
+without firing markers. Forward playback emits crossed markers; they are local
+presentation cues, never receipts for gameplay changes. A conflicting update or
+animation, removal of a target, scene/floor change or module shutdown cancels the
+whole timeline. Reduced motion settles playing timelines at their final values.
+
+`renderer.load({type, url, ...})` returns `{ready, metadata, release()}`. The resource
+belongs to its module. URLs must be authenticated same-origin HTTP(S); redirects
+and foreign URLs are refused. Types and consumers:
+
+| Source | Creation and controls |
+| --- | --- |
+| `image` | `layer.addSprite({source, width?, height?, anchor?, ...placement})`; `ready` |
+| `video` | `layer.addVideo({source, loop?, ...})`; `ready`, `play()`, `pause()`, `seek(time)`, `duration`, `position` |
+| `atlas` | `layer.addAnimatedSprite({source, clip?, loop?, ...})`; the same playback controls |
+
+An atlas supplies `frames: [{x, y, width, height}]` in integer source pixels,
+`fps` (1–60, default 24), and optional `clips: {name: [frameIndices]}`. Without `clip`,
+all frames play in order. Playback starts paused. Metadata includes `type`, `width`,
+`height`, `duration`, `bytes`, `frames` and clip names; atlas playback duration depends
+on the chosen clip. Images support PNG, JPEG, WebP, AVIF and GIF; videos support
+WebM, MP4 and Ogg video when the browser supports their codec. Packages may include
+`.webm`, `.mp4` and `.ogv`. Decoder failures reject `ready` and remove failed objects.
+
+Videos are muted; audio remains in the table mixer. Hidden layers, hidden token
+attachments, hidden tabs and reduced motion suspend playback. Native image/video
+elements, blobs and GPU objects never enter the package API. `release()` is
+idempotent; displayed objects keep their source until removal. Closing a scene
+destroys its objects, decoders and textures; module shutdown also releases sources.
+
+Limits: 8 timelines per module/32 per table; 32 tracks, 128 keyframes per track,
+128 markers, and 10 minutes per timeline. Tracks count against the existing
+animation quota even while paused. Media permits 16 handles per module/64 per table,
+32 MiB per source, 4096 pixels per dimension and 16 Mi decoded pixels per source;
+shared decoded sources plus playback canvases have a 64 Mi-pixel budget. Videos
+are limited to 4 per module/8 per table and 10 minutes each. Atlases permit 512 frames
+and 32 clips of up to 512 indices each. Media objects also count toward image/object
+quotas. These are local visuals; synchronized playback, custom masks and filters
+remain outside this contract.
+
+### Overlapping scene levels
+
+Feature `scenes.levels.v1` exposes `api.scenes.levels` and the current `api.map.level`
+(also `api.map.scene.levelId`). `api.map.setLevel(levelId, options)` selects a view;
+`null` selects the original base level. A change closes the old map context and
+opens the new one, disposing renderer contributions. Use `map.onOpen` to recreate them.
+The native **Scene levels** control uses the same server commands and shared modals.
+See [level data methods](api.md#scene-levels) for placement, revisions and permissions.
 
 ## Styles
 

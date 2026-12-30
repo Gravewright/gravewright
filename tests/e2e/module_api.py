@@ -21,6 +21,7 @@ from PIL import Image, ImageStat
 
 SETUP = r'''
 import json, os, secrets
+from pathlib import Path
 from copy import deepcopy
 from io import BytesIO
 from zipfile import ZipFile
@@ -80,6 +81,10 @@ for identifier, (name, code, extra) in PACKAGES.items():
         package.writestr('manifest.json', json.dumps(manifest))
         package.writestr('main.js', code)
         package.writestr('mark.svg', ICON)
+        atlas = Image.new('RGB', (64, 32), '#ff0000'); atlas.paste('#0000ff', (32, 0, 64, 32))
+        atlas_file = BytesIO(); atlas.save(atlas_file, 'PNG')
+        package.writestr('atlas.png', atlas_file.getvalue())
+        package.writestr('clip.webm', Path('tests/fixtures/renderer.webm').read_bytes())
         package.writestr('css/look.css', LOOK)
         if 'privateFiles' in extra:
             package.writestr('lore.json', json.dumps({'name': 'Lore', 'packs': [{'id': 'chapters', 'label': 'Chapters', 'type': 'journal_pack',
@@ -969,9 +974,123 @@ def check_browser(base, seed, output, executable, db_snapshot):
                 gm.wait_for_function('fxStarts===2')
                 cases.append('Deactivation removes every contribution; activation starts it again')
 
+            def renderer_media():
+                gm.bring_to_front()
+                for page in pages.values():
+                    page.wait_for_function('!!window.fx')
+                gm.evaluate('''async()=>{
+                  window.mediaLayer=fx.renderer.addLayer({id:'media-test',position:'aboveTokens'});
+                  window.atlasSource=fx.renderer.load({type:'atlas',url:fx.assets.url('atlas.png'),fps:2,
+                    frames:[{x:0,y:0,width:32,height:32},{x:32,y:0,width:32,height:32}],clips:{flash:[0,1]}});
+                  window.atlasSprite=mediaLayer.addAnimatedSprite({source:atlasSource,x:350,y:350,width:60,height:60,loop:true,clip:'flash'});
+                  window.videoSource=fx.renderer.load({type:'video',url:fx.assets.url('clip.webm')});
+                  window.videoSprite=mediaLayer.addVideo({source:videoSource,x:430,y:350,width:60,height:60,loop:true});
+                  await Promise.all([atlasSprite.ready,videoSprite.ready]);
+                  window.line=fx.renderer.timeline({tracks:[{target:atlasSprite,keyframes:[{at:0,scale:1},{at:500,scale:1.5},{at:1000,scale:1}]}]});
+                }''')
+                def pixel(x, y):
+                    gm.wait_for_timeout(180)
+                    at = gm.evaluate('p=>{const box=document.querySelector(".game-board__surface").getBoundingClientRect(),p2=fx.map.toScreen(p);return {x:box.x+p2.x,y:box.y+p2.y};}', {'x': x, 'y': y})
+                    image = Image.open(BytesIO(gm.screenshot(clip={'x': at['x'] - 2, 'y': at['y'] - 2, 'width': 4, 'height': 4}))).convert('RGB')
+                    return ImageStat.Stat(image).mean
+                red = pixel(350, 350); assert red[0] > 110 and red[2] < 70, red
+                gm.evaluate('atlasSprite.seek(750)')
+                blue = pixel(350, 350); assert blue[2] > 110 and blue[0] < 70, blue
+                green = pixel(430, 350); assert green[1] > 110 and green[0] < 70, green
+                gm.evaluate('videoSprite.play()'); gm.wait_for_function('videoSprite.position>150')
+                gm.evaluate('videoSprite.pause()'); paused = gm.evaluate('videoSprite.position')
+                gm.wait_for_timeout(150); assert abs(gm.evaluate('videoSprite.position') - paused) < 10
+                gm.evaluate('line.seek(500)'); assert gm.evaluate('line.position') == 500
+                gm.evaluate('line.play()'); assert gm.evaluate('line.finished') == 'finished'
+                gm.emulate_media(reduced_motion='reduce'); gm.evaluate('videoSprite.play()')
+                paused = gm.evaluate('videoSprite.position'); gm.wait_for_timeout(150)
+                assert abs(gm.evaluate('videoSprite.position') - paused) < 10
+                gm.emulate_media(reduced_motion='no-preference')
+                gm.screenshot(path=str(output / 'renderer-media.png'))
+                gm.evaluate('mediaLayer.remove();atlasSource.release();videoSource.release()')
+                assert gm.evaluate('()=>{try{atlasSprite.pause();return null;}catch(e){return e.code;}}') == 'stale_context'
+                cases.append('Managed video and atlas frames render in WebGL; playback, timeline seeking, reduced motion and disposal work')
+
+            def levels():
+                for page in pages.values(): page.wait_for_function('!!window.fx')
+                scene_id = gm.evaluate('fx.map.scene.id')
+                floors = gm.evaluate('''async sceneId=>{
+                  let s=await fx.scenes.levels.list({sceneId});
+                  s=await fx.scenes.levels.create({sceneId,expectedVersion:s.version,name:'Upper floor',bottom:3,top:6,visibility:'players'});
+                  s=await fx.scenes.levels.create({sceneId,expectedVersion:s.version,name:'Secret floor',bottom:6,top:9,visibility:'gm'});
+                  return s.levels;
+                }''', scene_id)
+                upper, secret = (next(row for row in floors if row['name'] == name) for name in ('Upper floor', 'Secret floor'))
+                for page in (player, second, streamer):
+                    visible = page.evaluate('id=>fx.scenes.levels.list({sceneId:id})', scene_id)
+                    assert secret['id'] not in json.dumps(visible)
+                gm.locator('[data-scene-levels-open]').click()
+                modal = gm.locator('[data-window-key=scene-levels]')
+                expect(modal).to_be_visible(); modal.locator('[name=level]').select_option(upper['id'])
+                gm.screenshot(path=str(output / 'levels-selector.png')); modal.locator('[type=submit]').click()
+                gm.wait_for_function('id=>fx.map.level===id', arg=upper['id'])
+                assert gm.evaluate('async()=>(await fx.tokens.list()).length') == 0
+                await_script = '''async ({sceneId,levelId,id})=>{
+                  const levels=await fx.scenes.levels.list({sceneId});
+                  await fx.scenes.levels.select({sceneId,levelId:null});
+                  const token=(await fx.tokens.list({sceneId})).find(t=>t.id===id);
+                  await fx.scenes.levels.assign({sceneId,levelId,tokens:[{id,expectedVersion:token.version}]});
+                  await fx.map.setLevel(levelId);
+                }'''
+                gm.evaluate(await_script, {'sceneId': scene_id, 'levelId': upper['id'], 'id': data['heroToken']})
+                player.wait_for_function('async id=>!(await fx.tokens.list()).some(t=>t.id===id)', arg=data['heroToken'])
+                player.evaluate('id=>fx.map.setLevel(id)', upper['id'])
+                player.wait_for_function('async id=>(await fx.tokens.list()).some(t=>t.id===id)', arg=data['heroToken'])
+                player.reload(); ready(player); player.wait_for_function('id=>window.fx?.map.level===id', arg=upper['id'])
+                assert second.evaluate('fx.map.level') is None
+                denied = player.evaluate('async levelId=>{try{await fx.map.setLevel(levelId);return null;}catch(e){return e.code;}}', secret['id'])
+                assert denied == 'not_found', denied
+                for page in (gm, player): page.evaluate('fx.map.setLevel(null)')
+                for locale in ('en', 'pt-BR', 'es'):
+                    messages = {} if locale == 'en' else json.loads((harness.ROOT / f'tests/fixtures/locales/{locale}.json').read_text())
+                    for width in (1440, 390):
+                        gm.set_viewport_size({'width': width, 'height': 1000})
+                        gm.evaluate('''async locale=>{
+                          window.savedLevelLocale??=window.gravewrightLocale;window.gravewrightLocale=locale;
+                          const {openSceneLevels}=await import('/static/gravewright_maps/level-controls.js');
+                          await openSceneLevels(gravewrightMaps.current,true,fx.scenes.levels,error=>{throw error;});
+                        }''', {'id': locale, 'messages': messages})
+                        dialog = gm.locator('[data-window-key=scene-levels]')
+                        expect(dialog).to_be_visible()
+                        expect(dialog.locator('header strong')).to_have_text(messages.get('Scene levels', 'Scene levels'))
+                        assert dialog.evaluate('''node=>{const box=node.getBoundingClientRect();return [...node.querySelectorAll('footer button')].every(button=>{
+                          const rect=button.getBoundingClientRect();return rect.left>=box.left&&rect.right<=box.right;});}''')
+                        gm.screenshot(path=str(output / f'levels-{locale}-{width}.png'))
+                        gm.keyboard.press('Escape'); expect(dialog).to_have_count(0)
+                gm.evaluate('window.gravewrightLocale=window.savedLevelLocale')
+                gm.set_viewport_size({'width': 1440, 'height': 1000})
+                gm.locator('[data-scene-levels-open]').click()
+                gm.locator('[data-window-key=scene-levels]').get_by_role('button', name='Create level', exact=True).click()
+                editor = gm.locator('[data-window-key=scene-level-editor]')
+                editor.locator('[name=name]').fill('New floor')
+                editor.locator('[name=bottom]').fill('9'); editor.locator('[name=top]').fill('12')
+                editor.locator('[type=submit]').click(); expect(editor).to_have_count(0)
+                added = gm.evaluate('async()=> (await fx.scenes.levels.list()).levels.find(level=>level.name==="New floor")')
+                gm.locator('[data-scene-levels-open]').click()
+                picker = gm.locator('[data-window-key=scene-levels]')
+                picker.locator('[name=level]').select_option(added['id'])
+                picker.get_by_role('button', name='Edit level', exact=True).click()
+                editor.locator('[name=name]').fill('Renamed floor')
+                editor.locator('[type=submit]').click(); expect(editor).to_have_count(0)
+                assert gm.evaluate('async id=>(await fx.scenes.levels.list()).levels.find(level=>level.id===id).name', added['id']) == 'Renamed floor'
+                gm.locator('[data-scene-levels-open]').click()
+                picker.locator('[name=level]').select_option(added['id'])
+                picker.get_by_role('button', name='Remove level', exact=True).click()
+                confirmation = gm.locator('[data-window-key=removal]')
+                expect(confirmation).to_be_visible()
+                confirmation.locator('[name=destination]').select_option('')
+                confirmation.locator('[type=submit]').click(); expect(confirmation).to_have_count(0)
+                assert gm.evaluate('async id=>(await fx.scenes.levels.list()).levels.some(level=>level.id===id)', added['id']) is False
+                cases.append('Floors persist per member, hide private names and content, and synchronize token assignment through the public SDK and native modal')
+
             failures = {}
             only = os.environ.get('MODULE_API_SECTIONS', '').split()
-            for section in (start, toolbar, chat, sheets, live, styles, screen, map_, renderer, database, execution, automation, pdf, owner_page, panels, layouts, reconnect, deactivate):
+            for section in (start, toolbar, chat, sheets, live, styles, screen, map_, renderer, database, execution, automation, pdf, owner_page, panels, layouts, reconnect, renderer_media, levels, deactivate):
                 if only and section.__name__ not in only: continue
                 try:
                     section()

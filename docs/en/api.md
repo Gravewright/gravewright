@@ -666,3 +666,60 @@ notes and unauthorized mind-map links remain hidden. Revocation closes the windo
 | `unavailable` | An operation that does not exist here, an incompatible version, or a service failure |
 | `cancelled` | Caller cancelled live work |
 | `stale_context` | The module was turned off, or the scene or activation is no longer valid |
+
+## Scene levels
+
+`api.scenes.levels` provides `state`/`list`, `create`, `update`, `remove`, `select`
+and `assign`. These methods use `(payload, {requestId?, signal?})`; reuse a request
+ID only to retry the same command. They return `{sceneId, version, selected, levels}`.
+`levels` contains authorized `{id, name, bottom, top, visibility, version}` entries;
+`selected` is a level ID or `null` for the implicit base. `version` at the top is
+**the scene revision**, while each entry has its own revision. `list` and `state`
+are authenticated GET reads, including for streamers.
+
+| Method | Payload in addition to `sceneId` |
+| --- | --- |
+| `create` | `{expectedVersion: sceneVersion, name, bottom, top, visibility?: 'gm'}` |
+| `update` | `{levelId, expectedVersion: levelVersion, name?, bottom?, top?, visibility?}` |
+| `select` | `{levelId}`; `null` returns to the base level |
+| `assign` | `{levelId, objects?: [{id, expectedVersion}], tokens?: [{id, expectedVersion}]}` |
+| `remove` | `{levelId, expectedVersion: levelVersion, destinationId, discardState?: false}` |
+
+Only GMs create, edit, assign or remove levels. Players may select published levels
+(`visibility: 'players'`); private levels and their names are excluded on the server.
+Streamers read projections and cannot change the persisted selection. A selection
+belongs to a campaign member and scene, survives reconnection, and never moves a
+token or grants access to a scene. Creating and editing a level refreshes the scene
+revision. Refresh state after a conflict; do not substitute a newer revision silently.
+
+A scene permits 32 explicit levels, with finite, nonoverlapping `[bottom, top)`
+intervals within ±1,000,000, in the same elevation units as tokens and walls. Their
+XY coordinates, dimensions and grid are shared. Membership in a level is explicit;
+changing a token's elevation does not automatically transfer it. Assignment handles
+up to 128 object/token references atomically, preserves IDs, moves tokens to the
+destination's bottom elevation (zero for base), and establishes presence baselines
+without replaying enter/exit automation. Composed torches must move with all children.
+
+Each level has separate lighting, manual fog, drawings and exploration cells. Native
+spatial commands target the selected level; object/token projections include `levelId`.
+Walls, vision, token movement, spatial audio, scene cards and pointer delivery use
+that level. The server filters objects and protected assets before delivery. The
+base raster belongs only to the base level; place ordinary images on upper levels
+as their artwork. Geometry is opaque between levels: cross-level sight, openings,
+ceilings, objects spanning levels and a free 3D camera are not implemented. Other
+scene/campaign documents retain their existing permissions and scopes.
+
+Removal requires the existing removal confirmation and an explicit destination
+(`null` means base). Objects, tokens and cards retain their identities. Nonempty
+fog, lighting, drawings or exploration also require `discardState: true`; confirm
+that loss first. Campaign archives preserve levels, geometry and environment and
+remap references when copied; personal viewing selections are not campaign content.
+UVTT exports only the selected level and reports the omission of other levels;
+use a campaign archive for a complete transfer. Automatic raster wall detection
+continues to operate on the base level.
+
+Old scenes remain the implicit base level and need no conversion of their content.
+The normal host migration adds nullable memberships and empty level tables; it does
+not move existing objects. Switching levels invalidates map layers, tokens, cards,
+combat, spatial audio and module views after commit. Reloading obtains the current
+recipient-filtered state.

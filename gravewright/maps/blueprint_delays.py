@@ -345,6 +345,8 @@ def _resume(row, now):
     if automation_paused(scene):
         return "paused"
     element = SceneObject.objects.get(pk=row.element_id, scene=scene)
+    from .levels import at
+    at(scene, element.level)
     reason = invalid_reason(row, element)
     if reason:
         _finish(row, "cancelled", reason, now=now)

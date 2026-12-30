@@ -112,6 +112,13 @@ export function createModuleApi({ descriptor, life, bridge, areas, map, renderer
     const [domain, method] = from.split('.'), [area, name] = to.split('.');
     api[area][name] = data[domain][method];
   }
+  api.scenes.levels = Object.freeze({ ...data.levels });
+  Object.defineProperty(api.map, 'level', { enumerable: true, get: () => map.current()?.levelId ?? null });
+  api.map.setLevel = (levelId, options) => {
+    life.check();
+    if (!bridge.scene()) throw new ModuleError('unavailable');
+    return data.levels.select({ sceneId: bridge.scene(), levelId }, options);
+  };
 
   Object.defineProperty(api.toolbar, 'tool', { enumerable: true, get: () => toolbar.current(module) });
   api.toolbar.select = tool => { life.check(); toolbar.select(module, tool); };

@@ -31,6 +31,7 @@ GROUPS = {
         "gravewright_maps.assetfolder",
         "gravewright_maps.mapasset",
         "gravewright_maps.scene",
+        "gravewright_maps.scenelevel",
         "gravewright_maps.tile",
         "gravewright_maps.scenestate",
         "gravewright_maps.sceneobject",
@@ -155,7 +156,7 @@ def records(campaign, selected, *, snapshot=False):
                 if record['model']=='gravewright_cards.card':
                     data['owner']=None
                     if data['zone']=='hand' or not selected['scenes']:
-                        data['zone']='draw';data['revealed']=False;data['scene']=None
+                        data['zone']='draw';data['revealed']=False;data['scene']=None;data['level']=None
                 for key in ("creator", "uploader"):
                     if key in data:
                         data[key] = None
@@ -382,6 +383,12 @@ def read_archive(raw):
                 if not valid_archived(record['fields'].get('death_marker')):
                     raise ValueError()
         preparation_archives.validate_payload(payload)
+        from gravewright.maps.levels import validate_archive as validate_levels
+        from gravewright.maps.services import MapError
+        try:
+            validate_levels(payload['records'])
+        except (MapError, KeyError, TypeError):
+            raise AuthError('invalid_archive') from None
         mindmap_archives.validate_limit(payload['records'])
         if payload.get("modules") is not None:
             if type(payload["modules"]) is not bool or payload["modules"] != (module_archives.ENTRY in blobs):

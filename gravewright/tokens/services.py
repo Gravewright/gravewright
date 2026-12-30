@@ -16,6 +16,7 @@ from gravewright.campaigns.read_scope import scope as read_scope
 from gravewright.campaigns.systems import resolve_system_id
 from gravewright.journals.services import JournalError, identifier, member
 from gravewright.maps import hexgrid
+from gravewright.maps.levels import elements as level_elements
 from gravewright.maps import services as maps
 from gravewright.maps.models import Receipt, SceneState
 from gravewright.maps.objects import boolean, choice, number
@@ -50,7 +51,15 @@ def get(value, who, *, trigger=False):
     )
     if not t or not variant_visible(t, who):
         raise maps.MapError("Token not found.", "not_found")
-    maps.scene(t.scene_id, who)
+    authorized = maps.scene(t.scene_id, who)
+    if 'environment' in t.scene._state.fields_cache:
+        authorized._state.fields_cache['environment'] = t.scene._state.fields_cache['environment']
+    t.scene = authorized
+    if trigger:
+        from gravewright.maps.levels import at
+        if t.level_id and who.role != 'gm' and t.level.visibility != 'players':
+            raise maps.MapError('Token not found.', 'not_found')
+        at(t.scene, t.level)
     if (t.hidden and who.role != "gm" if trigger else not visibility.receives(t, who)):
         raise maps.MapError("Token not found.", "not_found")
     return t
@@ -199,6 +208,7 @@ def project(t, who):
         "locked": t.locked,
         "rotation": t.rotation,
         "elevation": t.elevation,
+        "levelId": str(t.level_id) if t.level_id else None,
         "disposition": t.disposition,
         "canControl": own,
         "canOpenSheet": actors.access(t.actor, who),
@@ -307,7 +317,7 @@ def blocked(t, a, b, walls=None):
     ay = oy + (a[1] + size / 2) * cell
     rx = (b[0] - a[0]) * cell
     ry = (b[1] - a[1]) * cell
-    for obj in walls if walls is not None else t.scene.elements.filter(kind="walls"):
+    for obj in walls if walls is not None else level_elements(t.scene).filter(kind="walls"):
         w = obj.data
         if (
             w.get("movement_behavior") == "pass"
@@ -335,10 +345,9 @@ def movement_restricted(scene, who):
     """Players always collide; GMs can opt into collision in dynamic scenes."""
     if who.role != "gm":
         return True
-    try:
-        lighting = scene.environment.lighting
-    except SceneState.DoesNotExist:
-        return False
+    from gravewright.maps.levels import environment
+    state = environment(scene)
+    lighting = state.lighting if state else {}
     return lighting.get("mode") == "dynamic" and lighting.get("restrict_gm_movement") is True
 
 
@@ -365,7 +374,7 @@ def movement(t, who, raw, start=None, limit=512, walls=None, preflight=None):
         end = points[-1]
     restricted = movement_restricted(t.scene, who)
     cached_walls = (
-        list(t.scene.elements.filter(kind="walls"))
+        list(level_elements(t.scene).filter(kind="walls"))
         if restricted and walls is None
         else []
     )
@@ -450,7 +459,9 @@ def _write_command(campaign, user, action, raw, request_id):
         if isinstance(snapshot.get('token'), dict):
             snapshot["token"]["name"] = actor.name
         t = Token(
-            scene=scene, actor=actor, linked=linked, snapshot={} if linked else snapshot
+            scene=scene, actor=actor, linked=linked, snapshot={} if linked else snapshot,
+            level_id=getattr(scene, '_level_id', None),
+            elevation=scene._view_level.bottom if getattr(scene, '_view_level', None) else 0,
         )
         x, y = raw.get("gridX"), raw.get("gridY")
         kind = hex_grid(scene)
@@ -668,7 +679,7 @@ def preview(campaign, user, map_id, positions, previous):
         raise maps.MapError("Invalid drag scope.")
     result = []
     available = {t.pk: t for t in scene.tokens.filter(pk__in=requested).select_related("actor")}
-    walls = list(scene.elements.filter(kind="walls")) if movement_restricted(scene, who) else []
+    walls = list(level_elements(scene).filter(kind="walls")) if movement_restricted(scene, who) else []
     from gravewright.maps.regions import presence_rows
     from gravewright.maps.movement import truncate
     gates = presence_rows(scene)

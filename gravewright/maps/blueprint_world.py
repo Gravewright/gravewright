@@ -1,4 +1,5 @@
 """Authorized presentations and transactional, same-scene token transport."""
+from gravewright.maps.levels import elements as level_elements
 
 from collections import deque
 from contextlib import contextmanager
@@ -245,8 +246,8 @@ def _placement(scene, token, region):
     last_x = min(math.floor((rect["x"] + rect["width"] - ox) / cell - size), math.floor((width - ox) / cell - size))
     last_y = min(math.floor((rect["y"] + rect["height"] - oy) / cell - size), math.floor((height - oy) / cell - size))
     occupants = [(other.grid_x, other.grid_y, presentation(other)["token"]["size"])
-                 for other in scene.tokens.exclude(pk=token.pk).select_related("actor")]
-    walls = list(scene.elements.filter(kind="walls"))
+                 for other in scene.tokens.filter(level_id=getattr(scene, '_level_id', None)).exclude(pk=token.pk).select_related("actor")]
+    walls = list(level_elements(scene).filter(kind="walls"))
     attempts = 0
 
     def attempt():
@@ -292,7 +293,7 @@ def _gate_arrivals(scene, token):
     from .regions import shape, token_point
     from .zones import Geometry
     token_id, point = str(token.pk), token_point(scene, token)
-    for arrival in scene.elements.filter(kind="zones", data__region__isnull=False):
+    for arrival in level_elements(scene).filter(kind="zones", data__region__isnull=False):
         if arrival.data["enabled"] and Geometry.contains(shape(arrival.data), *point):
             gates = arrival.data["region"].setdefault("arrivalGates", [])
             if token_id not in gates:
@@ -321,7 +322,7 @@ def teleport(scene, who, node, context):
         raise MapError("The triggering token is no longer available in this scene.")
     if not tokens.control(token, who) or token.locked:
         raise MapError("Token is locked or not controlled.", "forbidden")
-    region = SceneObject.objects.filter(scene=scene, pk=node["destinationId"], kind="zones").first()
+    region = level_elements(scene).filter(pk=node["destinationId"], kind="zones").first()
     if (region is None or not isinstance(region.data.get("region"), dict) or not region.data["enabled"]
             or region.data["geometry"]["shape"] != "rect"
             or region.data["vertical"]["bottom"] is not None and token.elevation < region.data["vertical"]["bottom"]

@@ -33,6 +33,8 @@ def control(campaign_id, user_id, scene_id, element_id, payload):
         row = SceneObject.objects.select_for_update().filter(scene=scene, pk=element_id).first()
         if row is None or not movable(row):
             raise services.MapError("Choose an element from this scene.", "not_found")
+        from .levels import at, environment as level_environment
+        at(scene, row.level)
         if row.version != payload["expected_version"]:
             raise services.MapError("This object changed. Refresh the scene controls.", "conflict")
         action, value = payload["action"], payload.get("value")
@@ -53,7 +55,7 @@ def control(campaign_id, user_id, scene_id, element_id, payload):
                         raise services.MapError("Invalid door state.")
                     if action == "state" and row.data.get("blueprint") is not None:
                         operate(scene, who, row, target, interact=False)
-                        environment, _ = SceneState.objects.get_or_create(scene=scene)
+                        environment = level_environment(scene, create=True)
                         environment.version += 1
                         environment.save(update_fields=["version"])
                     else:

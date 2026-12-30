@@ -1,4 +1,5 @@
 """Scene-zone geometry and audience rules ported from the original engine."""
+from gravewright.maps.levels import elements as level_elements
 import math
 from .models import SceneObject
 from .objects import number, boolean, choice, entry, get_object
@@ -177,7 +178,7 @@ def movement_events(scene, token, before, *, teleport=False):
     size=presentation(token)['token']['size']
     start=(ox+(before[0]+size/2)*cell,oy+(before[1]+size/2)*cell)
     end=(ox+(token.grid_x+size/2)*cell,oy+(token.grid_y+size/2)*cell)
-    for obj in scene.elements.filter(kind='zones'):
+    for obj in level_elements(scene).filter(kind='zones'):
         # Pressure plates use private Blueprint diagnostics, not legacy signals.
         if 'region' in obj.data:continue
         if not obj.data['enabled']:continue

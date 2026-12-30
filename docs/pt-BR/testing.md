@@ -99,6 +99,24 @@ modo clássico, tela de 390 px, reconexão e desativação. Os pacotes são sint
 existem no banco descartável. Defina `MODULE_API_SECTIONS` para rodar alguns dos casos,
 e use `--output` e `--browser-executable` como nos outros cenários.
 
+A seção `renderer_media` verifica pixels reais no WebGL para vídeo e quadros de
+atlas gerenciados, reprodução, busca na timeline, movimento reduzido e descarte.
+A seção `levels` verifica andares privados, seleção persistente por participante,
+atribuição de tokens, atualização em tempo real e controles nativos de criação,
+edição e remoção em inglês, português e espanhol, em 1440px e 390px. Execute com
+`MODULE_API_SECTIONS='start renderer_media levels'`. No Linux, use um caminho de
+`--output` novo, curto e dentro da instalação para respeitar o limite do socket
+Unix do Chromium. O vídeo `tests/fixtures/renderer.webm` é uma amostra sintética de
+cor, sem áudio, de dois segundos; a validação em Chromium/WebM não comprova suporte
+a todos os navegadores, codecs ou plataformas.
+
+`tests/modules/render-media.test.mjs` cobre fontes compartilhadas, descarte,
+propriedade, limites de bytes/pixels e reprodução de atlas. Timelines e movimento
+reduzido são cobertos por `tests/modules/renderer.test.mjs`.
+`gravewright.maps.tests.test_levels` cobre permissões, revisões, recibos de repetição,
+projeções por andar, arquivos de campanha, snapshots e conteúdo legado no andar
+base. Execute testes Django com as configurações isoladas descritas acima.
+
 ## Cenários no navegador
 
 `tests/e2e/action_logging.py` usa dados descartáveis de campanha e a configuração

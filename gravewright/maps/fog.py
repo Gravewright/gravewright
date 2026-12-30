@@ -8,6 +8,7 @@ An object is delivered while some part of its footprint is uncovered. Walls are 
 at the edge of the fog and artwork loses its covered pixels, because both can span
 several rooms.
 """
+from gravewright.maps.levels import key as level_key
 import hashlib
 import math
 import threading
@@ -236,7 +237,7 @@ def current(scene):
     own = manual(scene)
     if not exploration.enabled(scene):
         return own
-    return reuse(("scene-cover", scene.pk), lambda: exploration.cover(scene, own))
+    return reuse(("scene-cover", level_key(scene)), lambda: exploration.cover(scene, own))
 
 
 def manual(scene):
@@ -248,9 +249,9 @@ def manual(scene):
     def build():
         from gravewright.tokens.services import geometry
         cell, _, _, width, height = geometry(scene)
-        return cache.get(scene.pk, (cell, width, height),
+        return cache.get(level_key(scene), (cell, width, height),
                          "hide" if env.fog.get("baseline") == "hide_all" else "reveal", env.fog.get("ops") or [])
-    return reuse(("scene-fog", scene.pk), build)
+    return reuse(("scene-fog", level_key(scene)), build)
 
 
 def over(scene, who):

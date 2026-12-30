@@ -32,6 +32,7 @@ from gravewright.administration.configuration import runtime
 from gravewright.campaigns.read_scope import reuse
 from gravewright.maps import fog, sight
 from gravewright.maps.objects import environment
+from gravewright.maps.levels import key as level_key, elements as level_elements, bind as bind_level
 
 logger = logging.getLogger(__name__)
 
@@ -129,8 +130,8 @@ def darkness(scene):
 
 def scene_tokens(scene):
     """The scene's tokens, read once per delivery."""
-    return reuse(("scene-tokens", scene.pk), lambda: list(
-        scene.tokens.select_related("actor").prefetch_related("actor__assets")))
+    return reuse(("scene-tokens", level_key(scene)), lambda: list(
+        scene.tokens.filter(level_id=getattr(scene, '_level_id', None)).select_related("actor").prefetch_related("actor__assets")))
 
 
 def player_ids(who):
@@ -149,13 +150,13 @@ def walls(scene):
     from gravewright.maps.objects import player_wall
 
     def load():
-        rows = list(scene.elements.filter(kind="walls"))
+        rows = list(level_elements(scene).filter(kind="walls"))
         found = [player_wall({**row.data, "id": str(row.pk), "version": row.version}) for row in rows]
         found = [wall for wall in found if wall is not None]
         return (tuple((row.pk, row.version) for row in rows),
                 {"sight": sight.Occluders.for_sight(found), "light": sight.Occluders.for_light(found)})
-    revisions = tuple(scene.elements.filter(kind="walls").values_list("pk", "version"))
-    return cache.walls(scene.pk, revisions, load)
+    revisions = tuple(level_elements(scene).filter(kind="walls").values_list("pk", "version"))
+    return cache.walls(level_key(scene), revisions, load)
 
 
 def shared_lights(rows, cell, width, height):
@@ -207,7 +208,7 @@ class _View:
         unlimited = math.hypot(width, height) * 2
         self.sources = [("sight", source, reach or unlimited) for source, reach in observers]
         self.sources += [("light", source, reach) for source, reach in shared_lights(
-            scene.elements.filter(kind__in=("lights", "shaders")).values_list("kind", "data"), cell, width, height)]
+            level_elements(scene).filter(kind__in=("lights", "shaders")).values_list("kind", "data"), cell, width, height)]
 
     def square(self, token, x=None, y=None):
         cell, ox, oy, _, _ = self.geometry
@@ -221,7 +222,7 @@ class _View:
     def polygons(self, entry=None):
         """What each source uncovers, calculated as it is asked for."""
         entry = entry or self.walls()
-        return (cache.polygon(self.scene.pk, entry, *source) for source in self.sources)
+        return (cache.polygon(level_key(self.scene), entry, *source) for source in self.sources)
 
     def uncovers(self, squares):
         """One answer per square, in order."""
@@ -247,7 +248,7 @@ def total(scene):
 
 def view(scene, who):
     """What this member uncovers in a totally dark scene, built once per delivery."""
-    return reuse(("dark-view", scene.pk, who.user_id), lambda: _View(scene, who, 1, scene_tokens(scene)))
+    return reuse(("dark-view", level_key(scene), who.user_id), lambda: _View(scene, who, 1, scene_tokens(scene)))
 
 
 def seen(scene, who, tokens):
@@ -314,7 +315,7 @@ def covered(scene):
     def compute():
         cover = fog.current(scene)
         return frozenset(token.pk for token in scene_tokens(scene) if not cover.box(*_footprint(scene, token)))
-    return reuse(("fog-covered", scene.pk), compute)
+    return reuse(("fog-covered", level_key(scene)), compute)
 
 
 def marked(scene, who):
@@ -336,14 +337,16 @@ def allowed(scene, who):
             tokens = scene_tokens(scene)
             sighted = seen(scene, who, tokens)
             return ({token.pk for token in tokens if not token.hidden} if sighted is None else sighted) - covered(scene)
-        return reuse(("token-fog", scene.pk, who.user_id), lambda: guard(scene, who, uncovered, set))
-    return reuse(("token-sight", scene.pk, who.user_id), lambda: guard(
+        return reuse(("token-fog", level_key(scene), who.user_id), lambda: guard(scene, who, uncovered, set))
+    return reuse(("token-sight", level_key(scene), who.user_id), lambda: guard(
         scene, who, lambda: seen(scene, who, scene_tokens(scene)), lambda: _own(scene, who, scene_tokens(scene))))
 
 
 def followed(scene, who, positions):
     """The dragged ``positions`` this member may watch: own tokens, and others while
     both their saved and their dragged places are uncovered."""
+    permitted = {str(token.pk) for token in scene_tokens(scene)}
+    positions = [position for position in positions if position['id'] in permitted]
     if who.role != "gm" and fog.active(scene):
         shown = {str(token.pk): token for token in scene_tokens(scene) if token.pk in allowed(scene, who)}
         cover = fog.current(scene)
@@ -369,6 +372,9 @@ def followed(scene, who, positions):
 def receives(token, who):
     """Whether this member's board holds the token right now."""
     from . import services
+    bind_level(token.scene, who)
+    if token.level_id != getattr(token.scene, '_level_id', None):
+        return False
     if who.role == "gm":
         return True
     if token.hidden:

@@ -128,7 +128,8 @@ def card_file(request,kind,object_id,face):
             if not (who.role=='gm' or row.zone=='hand' and row.owner_id==who.user_id or row.zone=='scene' and row.revealed):raise Http404
             if row.zone=='scene':
                 from gravewright.maps.services import scene
-                scene(row.scene_id,who)
+                target = scene(row.scene_id,who)
+                if who.role != 'gm' and row.level_id != getattr(target, '_level_id', None):raise Http404
             file=row.front
         else:raise Http404
         if not file:raise Http404

@@ -22,6 +22,7 @@ class Card(models.Model):
     zone = models.CharField(max_length=8, default='draw')
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
     scene = models.ForeignKey('gravewright_maps.Scene', null=True, on_delete=models.SET_NULL)
+    level = models.ForeignKey('gravewright_maps.SceneLevel', null=True, blank=True, on_delete=models.SET_NULL, related_name='cards')
     revealed = models.BooleanField(default=False)
     x = models.FloatField(default=0)
     y = models.FloatField(default=0)
