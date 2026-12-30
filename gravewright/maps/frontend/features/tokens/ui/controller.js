@@ -51,6 +51,7 @@ export function tokenController(element, options) {
         const from = rows.map((t) => {
             const old = previous.get(t.id);
             return old &&
+                !old.crossLevel && !t.crossLevel &&
                 !tokenTeleported(old, t) &&
                 old.hidden === t.hidden &&
                 !movementBlocked(old, t, props.walls, props.cell)
@@ -331,7 +332,7 @@ export function tokenController(element, options) {
         publish(first);
         routeFrame = requestAnimationFrame(tick);
     }
-    const onLayer = t => (t.layer || (t.hidden ? 'gm' : 'game')) === (props.layer || 'game');
+    const onLayer = t => !t.crossLevel && (t.layer || (t.hidden ? 'gm' : 'game')) === (props.layer || 'game');
   const selectable = tokens => tokens.filter(onLayer);
   const selection = derive(() => props.tokens.filter((t) => onLayer(t) && selected.value.includes(t.id)));
     const interactive = derive(() => props.tool === "select");

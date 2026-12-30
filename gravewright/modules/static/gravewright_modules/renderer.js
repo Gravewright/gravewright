@@ -2,6 +2,7 @@ import { FRONTEND_CONTRACT } from './frontend-contract.js';
 import { ModuleError } from './lifetime.js';
 import { CURVES, RenderTimeline } from './render-timeline.js';
 import { RenderMedia, MediaPlayback } from './render-media.js';
+import { readMask, readFilters } from './render-effects.js';
 
 // What modules draw on the map. This side checks what they ask, counts it, follows tokens and
 // runs animations; the board draws. Neither the module nor this file sees the graphics engine.
@@ -158,6 +159,7 @@ export class MapRenderer {
     object.engine = object.layer.engine.add(['sprite', 'image', 'video', 'animatedSprite'].includes(object.kind) ? 'sprite' : object.kind === 'text' ? 'text' : 'shape');
     object.seen = undefined;
     this.paint(object);
+    object.engine.effects?.(object.mask ?? null, object.filters ?? []);
     this.settle(object);
   }
   paint({ engine, kind, look, media }) {
@@ -362,6 +364,22 @@ export class MapRenderer {
         this.settle(object);
       },
       animate: options => { live(); if (plain(options?.to)) loose(options.to, 'object.animate'); return this.animate(object, options); },
+      setMask: definition => {
+        live(); const mask = readMask(definition);
+        object.engine?.effects(mask, object.filters ?? []);
+        object.mask = mask;
+      },
+      setFilters: definitions => {
+        live(); const filters = readFilters(definitions);
+        let own = filters.length, total = filters.length;
+        for (const current of this.layers) for (const other of current.objects) if (other !== object) {
+          const count = other.filters?.length ?? 0;
+          total += count; if (current.module === module) own += count;
+        }
+        if (own > limits.renderFilters || total > limits.renderTotalFilters) throw new ModuleError('limit');
+        object.engine?.effects(object.mask ?? null, filters);
+        object.filters = filters;
+      },
       remove: () => this.removeObject(object),
     };
     if (object.media) Object.defineProperties(handle, {

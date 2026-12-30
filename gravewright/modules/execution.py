@@ -91,12 +91,17 @@ def invalidate_campaign(campaign):
     This runs inside the native restoration transaction, including its rollback.
     """
     from django.db.models import F
-    from .models import Operation, Workflow, CommittedEvent, EventCursor
+    from .models import Operation, Workflow, CommittedEvent, EventCursor, Presentation, PresentationReceipt
     Operation.objects.filter(campaign=campaign).update(invalidated=True)
     Workflow.objects.filter(campaign=campaign).exclude(state__in=("completed", "failed", "cancelled")).update(
         state="failed", lease=None, lease_until=None, version=F("version") + 1)
     EventCursor.objects.filter(campaign=campaign).delete()
     CommittedEvent.objects.filter(campaign=campaign).delete()
+    from gravewright.realtime.models import NotificationOutbox
+    NotificationOutbox.objects.filter(campaign=campaign).delete()
+    Presentation.objects.filter(campaign=campaign).exclude(state="cancelled").update(
+        state="cancelled", revision=F("revision") + 1)
+    PresentationReceipt.objects.filter(campaign=campaign).update(invalidated=True)
 
 
 def endpoint(surface, reads):

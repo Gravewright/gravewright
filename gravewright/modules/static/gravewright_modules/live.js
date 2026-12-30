@@ -17,11 +17,18 @@ export class LiveStore {
     Object.assign(this, { now, schedule, cancel, report });
   }
   entries = new Map();
+  presentations = new Map();
   readers = new Set();
   received = false;
-  receive({ entries = [] } = {}) {
+  receive({ entries = [], presentations = [], serverTime } = {}) {
     this.received = true;
+    this.serverTime = serverTime;
+    this.presentations = new Map(presentations.map(row => [row.id, freeze(structuredClone(row))]));
     this.entries = new Map(entries.map(row => [row.id, freeze(structuredClone(row))]));
+    this.settle();
+  }
+  updatePresentations(rows) {
+    this.presentations = new Map(rows.map(row => [row.id, freeze(structuredClone(row))]));
     this.settle();
   }
   /** Everybody's copy of an entry ends at the same moment, without waiting for the server. */

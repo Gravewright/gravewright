@@ -23,6 +23,8 @@ class Token(models.Model):
     locked = models.BooleanField(default=False)
     rotation = models.FloatField(default=0)
     elevation = models.FloatField(default=0)
+    body_height = models.FloatField(default=0)
+    observer_height = models.FloatField(default=0)
     level = models.ForeignKey("gravewright_maps.SceneLevel", null=True, blank=True, on_delete=models.RESTRICT, related_name="tokens")
     disposition = models.CharField(max_length=10, default="neutral")
     vision_enabled = models.BooleanField(default=True)

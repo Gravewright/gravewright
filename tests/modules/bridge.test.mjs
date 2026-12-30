@@ -40,6 +40,19 @@ test('every call names its module and the module set of the moment', async () =>
   await two.close();
 });
 
+test('visibility and presentation reads use GET while controls retain retry identity', async () => {
+  const {bridge,sent} = fixture({scene:'viewed'}), life=new Lifetime();
+  await createDomainApi(bridge.domain('module.one',life).call).visibility.query({observerId:'observer',targetId:'target'});
+  const send=bridge.presentations('module.one',life);
+  await send({action:'clock'}); await send({action:'list'});
+  await send({action:'pause',id:'show',expectedRevision:2,requestId:'same-attempt'});
+  const questions=sent.slice(0,3).map(row=>JSON.parse(new URL(row.path,'https://host.test').searchParams.get('question')));
+  assert.deepEqual(questions[0],{domain:'visibility',method:'query',payload:{observerId:'observer',targetId:'target',sceneId:'viewed',mapId:'viewed'},moduleSetRevision:'r1'});
+  assert.deepEqual(questions.slice(1).map(row=>row.action),['clock','list']);
+  assert.deepEqual(sent[3].body,{action:'pause',id:'show',expectedRevision:2,requestId:'same-attempt',moduleSetRevision:'r1'});
+  await life.close(); await assert.rejects(send({action:'clock'}),{code:'stale_context'});
+});
+
 test('calls follow the scene this member views unless they name another', async () => {
   const { bridge, sent, world } = fixture({ scene: 'viewed' }), life = new Lifetime();
   const api = createDomainApi(bridge.domain('module.one', life).call);

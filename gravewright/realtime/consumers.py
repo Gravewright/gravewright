@@ -675,6 +675,8 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
             },
         )
         await self.publish_presence()
+        from .outbox import recover
+        await db(recover)(self.campaign_id, throttle=True)
         self.heartbeat_task = asyncio.create_task(self.heartbeat())
         self.start_lanes()
 
@@ -1141,6 +1143,14 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
             await self.deliver_changes(dispatch.PACKAGE_PROJECTIONS, {})
 
     async def room_changes(self, event):
+        # Heartbeat recovery and channel delivery can race. Serialize the whole
+        # envelope, including its revision check, not only individual projections.
+        if not hasattr(self, 'changes_lock'):
+            self.changes_lock = asyncio.Lock()
+        async with self.changes_lock:
+            await self.deliver_change_envelope(event)
+
+    async def deliver_change_envelope(self, event):
         """Deliver one commit's projections once each, in dispatch.PROJECTIONS order.
 
         Authorization is checked once for the board and directories, and again
@@ -1157,7 +1167,12 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
                 # The channel layer dropped an envelope: refresh every projection.
                 # Unchanged projections send nothing (see emit_projection).
                 refresh = list(dispatch.PROJECTIONS)
-                event = {**event, "state_only": False, "about": None}  # Nor is it known what changed.
+                if event.get('recovery'):
+                    # A recovery with missing history may compare projections,
+                    # but must not announce hidden activity to bare API watchers.
+                    event = {**event, 'state_only': True, 'about': {}}
+                else:
+                    event = {**event, "state_only": False, "about": None}  # Nor is it known what changed.
         if not refresh or not await self.authorized():
             return
         await self.deliver_changes(refresh, event)
@@ -1189,6 +1204,9 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
                     visible = visibility.marked(scene, who) or None
                 else:
                     visible = visibility.allowed(scene, who)
+                from gravewright.maps import spatial_visibility
+                if spatial_visibility.active(scene):
+                    visible = (visible, frozenset(token.pk for token in spatial_visibility.cross_tokens(scene, who)))
                 previous = getattr(self, "sight", None)
                 if visible != (previous[1] if previous and previous[0] == map_id else None):
                     self.sight_moved = True
@@ -1239,10 +1257,10 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
                     await self.deliver_actors(notify)
             elif name == "journals":
                 async with self.projection(name):
-                    await self.deliver_journals()
+                    await self.deliver_journals(notify)
             elif name == "maps":
                 async with self.projection("maps"):
-                    await self.deliver_maps(chat="chat.history" in refresh)
+                    await self.deliver_maps(chat="chat.history" in refresh, notify=notify)
             elif name == "chat.history" and "maps" not in refresh:
                 async with self.projection("maps"):
                     await self.chat_history()
@@ -1825,11 +1843,14 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
     async def room_message(self, event):
         if await self.authorized():
             from gravewright.chat.context import scene_for
-            entry = event['message']
             from gravewright.chat.models import Message
-            if entry.get('deleted') or not await db(Message.objects.filter(pk=entry['id'], campaign_id=self.campaign_id, deleted=False).exists)():
+            def current():
+                row = Message.objects.filter(pk=event['message']['id'], campaign_id=self.campaign_id, deleted=False).first()
+                return chat.public_message(row) if row else None
+            entry = await db(current)()
+            if entry is None:
                 return
-            audience = event.get("audience", entry.get('audience'))
+            audience = entry.get('audience')
             if audience is not None and str(self.user_id) not in audience:
                 return
             async with self.projection("maps"):  # chat.sync changes the scope under it
@@ -1840,7 +1861,7 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
                         return
                     if selected is None or str(selected.pk) != entry['sceneId']:
                         return
-                await self.live_message("chat.message", event["message"])
+                await self.live_message("chat.message", entry)
 
     async def room_chat_refresh(self, event):
         if await self.authorized():
@@ -1886,6 +1907,23 @@ class TableConsumer(SceneStreamMixin, AsyncWebsocketConsumer):
                 await self.channel_layer.group_add(self.group, self.channel_name)
                 await self.channel_layer.group_add(access.user_group(self.user_id), self.channel_name)
                 await self.remove_expired_leases()
+                from .outbox import recover, refreshes_since
+                await db(recover)(self.campaign_id, throttle=True)
+                current_revision = await db(dispatch.revision)(self.campaign_id)
+                if current_revision > (getattr(self, 'revision', None) or 0):
+                    # Repair even the final dropped group message; waiting for a
+                    # later mutation would leave a quiet table stale forever.
+                    # Retain each native envelope's authorized resource hints:
+                    # a broad unsolicited API notice would leak hidden activity.
+                    missing = await db(refreshes_since)(self.campaign_id, getattr(self, 'revision', None) or 0,
+                                                       current_revision)
+                    for event in missing:
+                        await self.room_changes(event)
+                    if current_revision > (getattr(self, 'revision', None) or 0):
+                        await self.room_changes({'type': 'room.changes', 'resource': 'recovery',
+                                                 'action': 'refresh', 'refresh': list(dispatch.PROJECTIONS),
+                                                 'revision': current_revision, 'recovery': True,
+                                                 'state_only': True, 'about': {}})
                 # Refresh names/roles after other sockets come and go.
                 await self.emit("table.presence", await db(services.roster)(self.campaign_id))
             except OperationalError as error:

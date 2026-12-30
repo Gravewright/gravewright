@@ -22,6 +22,7 @@ import { imageComponentKeys, imageComponentTransform } from "../../../features/i
 import { RememberedImages, sameView } from "../model/remembered-images.js";
 import { closesView } from "../model/sight-walls.js";
 import { isGMImage, imageMarkerVisible } from "../../../features/images/model/image-layer.js";
+import { CrossLevelRaster } from "./cross-level-raster.js";
 var SceneLayers = class {
   board;
   #layers = [];
@@ -159,6 +160,7 @@ var SceneLayers = class {
   #imagePlacements = [];
   #imageRows = /* @__PURE__ */ new Map();
   #imageLayer;
+  #crossLevelRaster;
   // Never on the board: the explored terrain copies these sprites under its own mask.
   #rememberedLayer;
   #remembered = new RememberedImages();
@@ -349,6 +351,7 @@ var SceneLayers = class {
       if (key.startsWith(prefix) && !retained?.has(key)) this.#selectionNodes.delete(key);
   }
   clear(preserveImageArt = false) {
+    this.#crossLevelRaster?.clear();
     this.#generation++;
     this.#effectRun++;
     this.#imageArt.reset(preserveImageArt);
@@ -449,6 +452,7 @@ var SceneLayers = class {
     }
     this.#last = keys;
     this.#geometry = [cell, width, height];
+    (this.#crossLevelRaster ??= new CrossLevelRaster(this.board)).sync(state.crossLevelRaster);
     const changed = {};
     for (const name of Object.keys(keys)) changed[name] = keys[name] !== last?.[name];
     if (changed.images) this.syncImageLayers(state.images, width, height, gm);
@@ -911,6 +915,7 @@ var SceneLayers = class {
     this.#visionIdentity = "";
     this.#visionLayer?.dispose();
     this.#visionLayer = void 0;
+    this.board.pieceVision?.(void 0);
     this.#visionTexture?.destroy(true);
     this.#visionTexture = void 0;
     this.#visionSprite = void 0;
@@ -1046,6 +1051,7 @@ var SceneLayers = class {
       this.#visionTexture.source.update();
     this.#visionSprite.scale.set(1 / scale);
     this.#visionSprite.alpha = gm && !state.previewTokenVision ? 0.5 : 1;
+    this.board.pieceVision?.(this.#visionTexture, scale, this.#visionSprite.alpha);
   }
   clearFog() {
     this.#fogLayer?.dispose();

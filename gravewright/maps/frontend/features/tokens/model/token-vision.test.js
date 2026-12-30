@@ -4,6 +4,8 @@ const token = { id: 'a', actorId: 'actor', mapId: 'scene', version: 1, name: 'He
 assert.deepEqual(selectedVision([token], ['a'], 50), [{ sourceId: 'a', x: 150, y: 175, radius: 400, elevation: 4 }]);
 assert.deepEqual(selectedVision([token], [], 50), []);
 assert.deepEqual(selectedVision([{ ...token, visionEnabled: false }], ['a'], 50), []);
+assert.deepEqual(selectedVision([{ ...token, crossLevel: true }], ['a'], 50), []);
+assert.equal(selectedVision([{ ...token, observerHeight: 2 }], ['a'], 50)[0].elevation, 6);
 assert.equal(selectedVision([{ ...token, visionRange: 0 }], ['a'], 50)[0]?.radius, 0);
 assert.equal(selectedVision([token, { ...token, id: 'b', gridX: 5 }], ['a', 'b'], 50).length, 2);
 // 8 cells means 40 ft on a 5 ft grid, 12 m on a 1.5 m grid, and 8 m on a 1 m grid.

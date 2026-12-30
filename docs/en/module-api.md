@@ -365,8 +365,31 @@ animation quota even while paused. Media permits 16 handles per module/64 per ta
 shared decoded sources plus playback canvases have a 64 Mi-pixel budget. Videos
 are limited to 4 per module/8 per table and 10 minutes each. Atlases permit 512 frames
 and 32 clips of up to 512 indices each. Media objects also count toward image/object
-quotas. These are local visuals; synchronized playback, custom masks and filters
-remain outside this contract.
+quotas. These timelines are local; shared presentations use `api.live.play`.
+
+### Masks and filters
+
+Features `renderer.masks.v1` and `renderer.filters.v1` provide
+`setMask(definition | null)` and `setFilters(definitions)` on every layer object.
+Masks use local coordinates before placement, scale and rotation; for sprites,
+these are source pixels relative to the anchor. Accepted shapes:
+
+```javascript
+object.setMask({shape: 'rect', x: 0, y: 0, width: 100, height: 80});
+object.setMask({shape: 'circle', x: 0, y: 0, radius: 40});
+object.setMask({shape: 'polygon', points: [{x: 0, y: 0}, {x: 80, y: 0}, {x: 0, y: 80}]});
+object.setFilters([{type: 'blur', value: 4}, {type: 'tint', color: '#66AAFF'}]);
+object.setMask(null); // Remove the module mask.
+object.setFilters([]);
+```
+
+`brightness`, `contrast` and `saturation` take `value` from 0 to 4, with 1 neutral;
+`hue` takes degrees from -180 to 180; `blur`, 0 to 16; `tint`, a `#RRGGBB` `color`.
+Limits are 4 filters per object, 32 per module and 128 per table, and 256 vertices
+per mask. Intermediate buffers are bounded by the viewport and approximately
+4 million pixels. Filters run before the custom mask; host vision, fog and
+permissions still apply afterward. Filters cannot reveal hidden tokens or accept
+arbitrary shaders. Removing the object releases its resources.
 
 ### Overlapping scene levels
 
@@ -540,6 +563,63 @@ was read, or `null` to create, and fail with `conflict` when it changed. A value
 scope 4 MB. `storage.local` has only `get(key)`, `set(key, value)` and `delete(key)` with the value itself.
 Stored values outlive turning the module off and updating it.
 
+### Synchronized audiovisual presentations
+
+Feature `live.presentations.v1` adds `api.live.play(definition, options)`,
+`api.live.presentations()` and `api.live.clock()`. Only a GM publishes or controls
+presentations; players receive authorized projections, and streamers do not send
+preparation acknowledgements. Video remains muted; sound uses authorized native
+mixer tracks, including master volume, channels and mute.
+
+```javascript
+const show = await api.live.play({
+  sceneId: api.map.scene.id, levelId: api.map.level, duration: 5000,
+  objects: [{id: 'pulse', kind: 'circle', options: {x: 300, y: 300, radius: 40, fill: '#66AAFF'},
+    keyframes: [{at: 0, opacity: 0}, {at: 500, opacity: 1}, {at: 5000, opacity: 0}]}],
+  sounds: [{trackId, at: 0, until: 5000, gain: 0.3}]
+}, {audience: 'everyone', preparationMs: 1000, onUnready: 'start', lateJoin: 'seek'});
+await show.pause();
+await show.resume();
+await show.cancel();
+const timing = await api.live.clock();
+```
+
+`definition` contains `sceneId`, optional `levelId` (base by default), `duration` in
+milliseconds, and `objects`/`sounds`. Each object declares `id`, `kind`, `options`,
+and may declare `at`, `until`, `keyframes`, `mask` and `filters`. Kinds: `rect`,
+`circle`, `ellipse`, `polygon`, `line`, `text`, `sprite`, `video`, `animatedSprite`.
+Media uses `source: {path: 'assets/clip.webm'}` within its own package; atlases also
+supply `frames`, `clips` and `fps`. Arbitrary URLs are refused. Sounds use
+`{trackId, at?, until?, gain?, loop?}`. Limits per definition are 64 objects, 8 sounds,
+64 KiB and 10 minutes, with at most 32 keyframe tracks, 32 filters, 16 media sources
+and 4 videos. Each track accepts 64 keyframes, or 63 when a nonzero object start
+requires an initial hold frame. Local renderer/media quotas still apply. At most
+4 active presentations per module and 16 per campaign are allowed; the campaign
+retains at most 128 presentations and 4,096 receipts within the one-day retention
+period. A presentation accepts at most 100 readiness memberships.
+
+Audiences follow `api.live`. `preparationMs` accepts 100–10,000 ms. The server fixes
+`startsAt` and the deadline; `onUnready: 'start' | 'cancel'` decides what happens
+without acknowledgements from all eligible members, including disconnected members.
+`lateJoin: 'seek' | 'restart' | 'skip'` controls late arrival; a local restart still
+ends with the authoritative presentation lifetime. `play` returns
+`{id, state, revision, finished, pause, resume, cancel}`; controls accept
+`{expectedRevision?, requestId?}` and reject stale revisions. Reuse `requestId` only
+to retry the same command after a lost response. Reconnection restores persisted
+transport; scene changes, lost audience and disposal stop local resources.
+Descriptions and receipts have one-day retention.
+
+`show.local` and `presentations()[i].local` report preparation, failure and
+`audioBlocked`. Blocked autoplay requires interaction with the existing audio
+controls. Clock negotiation repeats every 30 seconds during playback and on
+reconnection; hidden tabs suspend local playback.
+
+`clock()` negotiates server samples and returns
+`{offset, uncertainty, roundTrip, sampledAt}` in milliseconds. Synchronization is
+approximate and subject to latency, decoding, hidden tabs and browser autoplay
+policy; sample-exact audio alignment is not promised. `presentations()` snapshots
+provide authorized state and position calculated at the time of the read.
+
 ## Database
 
 Records a module keeps at each table: factions, areas, notes. The collections and their fields are
@@ -644,7 +724,7 @@ returned cursor nor `hasMore` for that reader.
 
 ### Atomic operations
 
-`api.operations.commit({commands}, {requestId?, signal?})` is GM-only in this delivery.
+`api.operations.commit({commands, preconditions?}, {requestId?, signal?})` is GM-only in this delivery.
 Each command has a unique `key`, an `operation` and a native `payload`. The allowlist is
 `actors.saveSheet`, `tokens.configure`, `tokens.addCondition`, `tokens.removeCondition`,
 `database.insert` and `database.update`. Database payloads include `collection`.
@@ -665,12 +745,24 @@ batch commands.
 Receipts are limited to 10,000 records and 64 MiB per module/campaign. Reaching a quota
 returns `limit` and rolls back the new operation; it does not discard existing history.
 
+
+With `operations.preconditions.v1`, up to 64 `preconditions` protect resources read
+while calculating a batch, even when the batch does not write them. Each has
+`resource: {kind, id}` and `expectedVersion`; kinds are `actor`, `token`, `item`,
+`journal` and `scene`. Actor/token guards may also include `expectedSheetVersion`.
+Records use `{kind: 'record', collection, id}`. Module storage uses
+`{resource: {kind: 'storage', scope: 'table' | 'user', key}, expectedRevision}`,
+where a null revision requires absence. The server checks access before revisions,
+inside the write transaction. A conflict requires rereading and recalculating with
+a new logical request ID. Retrying an already committed batch returns its receipt
+without rechecking now-obsolete preconditions.
+
 ### Workflows
 
 Declare `workflows` in the package manifest. Each named type declares `version`,
 `coordinator` (`owner` or `gm`), an `input` JSON schema, `steps` and optional `timeout`
 (seconds, default 3600, maximum 86400). Up to 32 types with 64 named steps each are allowed.
-A step declares `kind` (`checkpoint`, `ask`, `roll`, `commit`) and optional response/data
+A step declares `kind` (`checkpoint`, `ask`, `roll`, `commit`, `publish`) and optional response/data
 `schema`. Schemas accept bounded object/array/scalar constraints, without references or
 regular expressions. Input, responses and checkpoints are limited to 64 KiB.
 
@@ -691,12 +783,26 @@ browser work; persisted checkpoints remain, and another authorized executor can 
 
 The context exposes `id`, `input`, `checkpointValue`, `steps`, `signal`,
 `checkpoint(stepId, data)`, `ask(stepId, {recipient, prompt, timeout?})`,
-`roll(stepId, expression, payload?)` and `commit(stepId, batch)`. A handler reenters from
+`roll(stepId, expression, payload?)`, `commit(stepId, batch)` and `publish(stepId, data)`. A handler reenters from
 its saved state; repeat a completed step with the same data to retrieve its result.
 The native roll and step receipt commit together, so changing coordinator does not roll
 again. Prompts and replies reach their participant and coordinators; private checkpoints
 and results are not automatically published to other players. Timeout is failure, never
 approval. An incompatible declaration cannot resume an older execution.
+
+
+A declared `publish` step uses `context.publish(stepId, {value, audience, references?})`.
+Audiences are `{owner: true}`, `{gm: true}` or `{users: [userId, ...]}` (up to 32).
+Optional `references` hold up to 32 `{kind, id}` native resources. The immutable
+publication is committed with the step receipt and returns `{publicationId}`;
+repeating the same step returns the same identity. `get`/`list` expose authorized
+`publications: [{id, stepId, schemaVersion: 1, value}]` without exposing private
+checkpoints. Current audience membership and referenced-resource access are checked
+again on reads and committed `workflows.published` events.
+Publication-only recipients discover executions through those events or an execution
+ID; `list` retains its existing pending coordinator/participant scope. An initial
+event read requesting `workflows.published` without `sceneId` includes authorized
+`baseline.publications`, up to the requested page limit.
 
 Control operations retain up to 256 retry identities per execution. Reuse the same
 request ID and payload after a lost acceptance, response, cancellation or completion
@@ -709,6 +815,19 @@ backups retain executions and receipts; copying a campaign does not replay pendi
 Restoring a content snapshot invalidates old operation receipts and event cursors and
 fails pending workflows. Old receipt IDs remain reserved, so replay fails with
 `stale_context` instead of applying the old operation to restored documents.
+
+### Notification recovery
+
+Native mutations persist notification intent in the same transaction. After commit,
+the host sends current authorized projections. Reconnection and socket heartbeats
+retry pending deliveries; an internal `recover_notifications` management command
+supports maintenance recovery. Stable outbox IDs and receipts prevent repeating the
+domain mutation; transport delivery is at least once, not exactly once. Clients
+must still deduplicate facts and refresh current state. Each pass handles at most
+100 entries; automatic retries stop after 20 attempts, with explicit `--force`
+recovery available. Pending entries are bounded at 10,000 per campaign and are preserved for explicit
+recovery; after seven days they also require `--force`. Delivered history is retained
+for seven days. A full queue rejects a new mutation with `limit` and rolls it back.
 
 ## PDF
 

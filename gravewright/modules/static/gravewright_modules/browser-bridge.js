@@ -45,7 +45,7 @@ export class ModuleBridge {
       if (domain === 'table' && method === 'presentation')
         return this.http.get(`/api/containers/${segment(this.tableId)}/document-presentation/${segment(payload.ticket)}`, { signal, cache: 'no-store' });
       encodeJson(payload);
-      if (domain === 'levels' && ['state', 'list'].includes(method))
+      if (domain === 'levels' && ['state', 'list'].includes(method) || domain === 'visibility' && method === 'query')
         return this.ask(id, 'api', { domain, method, payload: this.located(domain, method, payload) }, signal);
       return this.post(id, 'api', { domain, method, payload: this.located(domain, method, payload),
         requestId: options.requestId ?? crypto.randomUUID() }, signal, domainTiming(domain, method, options));
@@ -57,6 +57,13 @@ export class ModuleBridge {
   }
   live(id, life) {
     return body => life.wait(signal => { encodeJson(body); return this.post(id, 'live', body, signal); });
+  }
+  presentations(id, life) {
+    return body => life.wait(signal => {
+      encodeJson(body);
+      if (['clock', 'list'].includes(body.action)) return this.ask(id, 'presentations', body, signal);
+      return this.post(id, 'presentations', { ...body, requestId: body.requestId ?? crypto.randomUUID() }, signal);
+    });
   }
   database(id, life) {
     return body => life.wait(signal => {

@@ -379,6 +379,7 @@ def layer_state(scene, who):
             scene, who
         ),
         "zones": [],
+        "surfaces": [],
         "combat": {
             "active": False,
             "round": 0,
@@ -406,6 +407,8 @@ def layer_state(scene, who):
     }
     stocks = []
     for obj in level_elements(scene).all():
+        if obj.kind == "surfaces" and who.role != "gm":
+            continue
         if obj.kind == "stockPins":
             stocks.append(obj)
             continue
@@ -474,6 +477,8 @@ def layer_state(scene, who):
     result["exploration"] = exploration_view(scene, who)
     from .travel import summary
     result["travel"] = summary(scene, who)
+    from .cross_level_raster import projection as cross_level_projection
+    result["crossLevelRaster"] = cross_level_projection(scene, who)
     return conceal(scene, who, result)
 
 
@@ -490,6 +495,12 @@ def apply(scene, who, area, action, p):
         raise MapError('Dynamic lighting is disabled.', 'forbidden')
     env = level_environment(scene, create=True)
     result = {}
+    if area == "surfaces":
+        from .surfaces import apply as surfaces
+        result = surfaces(scene, who, action, p)
+        env.version += 1
+        env.save()
+        return result
     if area == 'journalPins':
         from .journal_pins import apply as pins
         return pins(scene, who, env, action, p)

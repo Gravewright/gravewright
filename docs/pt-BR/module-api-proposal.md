@@ -16,10 +16,10 @@ completa; não indicam que todos os recursos propostos já estejam disponíveis.
 
 | Entrega | Implementado | Ainda pendente |
 | --- | --- | --- |
-| A — Execução | `events.read/subscribe`, workflows declarados no manifesto, coordenadores no navegador com concessão, respostas privadas, lotes nativos atômicos e reversão protegida | Ampliação do catálogo de eventos, notificações duráveis, precondições de leitura, publicação de resultados, ciclo de vida dos dados de pacotes e casos de aceitação de sistemas; veja as seções 14–15 |
+| A — Execução | Eventos confirmados, workflows com concessão, lotes atômicos, precondições de leitura, publicação autorizada de resultados e outbox durável | Adaptadores/eventos adicionais, ciclo de vida dos dados dos pacotes e casos de aceitação de sistemas; veja as seções 14–15 |
 | B — Automações | `blueprints.capabilities`, condições puras de `movement:beforeEnter` com `stopMovement`, `tokens.transfer` e destinos persistidos dos jogadores | Invocação de subgrafos parametrizados, eventos nativos adicionais e nós de transferência nos blueprints |
-| C — Efeitos | Imagens gerenciadas, vídeo sem som, sprites de atlas, timelines com quadros-chave, escala por eixo e limites de recursos/ciclo de vida | Máscaras personalizadas, filtros e apresentações sincronizadas |
-| D/E — Andares | Andares sobrepostos persistidos, seleção privada, filtragem no servidor por andar, ambiente/exploração separados, controles nativos e arquivos de campanha | Superfícies horizontais/aberturas, tetos, visão entre andares e objetos que atravessam andares |
+| C — Efeitos | Imagens/vídeos/atlas gerenciados, timelines, máscaras personalizadas, filtros nativos limitados e apresentações audiovisuais sincronizadas | `stretchTo` e máscaras derivadas de referências continuam propostos; alinhamento exato de amostras de áudio e shaders arbitrários estão fora do escopo |
+| D/E — Andares | Andares persistidos, superfícies/tetos/aberturas, visão amostrada de tokens entre andares e recortes do mapa base pelo servidor | Arte/efeitos colocados entre andares, exploração combinada permanente e gráficos atravessando vários andares |
 
 A [API atual](module-api.md#execução-persistente) e os [métodos de dados](api.md#paradas-de-movimento-e-transferência-entre-cenas)
 descrevem assinaturas, limites e permissões entregues. Lotes atômicos e transferências
@@ -44,14 +44,14 @@ Esses projetos orientam cenários de aceitação. Não constituem promessa de co
 
 | Já existe | Falta para o resultado pretendido |
 | --- | --- |
-| `onChange`, ressincronização e histórico limitado de eventos confirmados | Fatos nativos adicionais e fila durável geral de notificações |
-| Recibos, revisões e lotes atômicos limitados de fichas/tokens/registros | Precondições de recursos somente lidos e adaptadores explícitos para outros domínios transacionais |
-| Fichas, chat, dados, combate, armazenamento e workflows persistentes | Políticas prévias de autorização da mesa, publicação de resultados e ciclo de vida das versões de execução |
+| `onChange`, ressincronização, diário de eventos confirmados e outbox nativo durável | Tipos adicionais de eventos nativos |
+| Recibos, revisões, lotes atômicos de fichas/tokens/registros e precondições de leitura | Adaptadores explícitos para outros domínios transacionais |
+| Fichas, chat, dados, combate, storage, workflows duráveis e resultados autorizados | Políticas prévias de autorização da mesa e ciclo de vida das versões de execução |
 | Blueprints de regiões, paradas de movimento, consulta de capacidades e transferências entre cenas | Eventos adicionais, nós de transferência e subgrafos parametrizados |
-| Renderer de formas, textos, mídia gerenciada e timelines | Máscaras próprias, filtros e apresentações sincronizadas |
-| `api.live` com audiência | Apresentações com instante de início, preparação e política de entrada tardia |
-| Elevação de tokens e intervalos verticais de paredes | Superfícies horizontais e consultas de visibilidade entre alturas |
-| Mapas organizados em árvore, andares sobrepostos e exploração por andar | Visão agregada através de aberturas e políticas explícitas de exploração entre andares |
+| Renderer de formas, textos, mídia gerenciada, timelines, máscaras e filtros limitados | Novos tipos de filtros nativos somente quando justificados |
+| `api.live` com audiência, apresentações com início pelo servidor, preparação e política de entrada tardia | Alinhamento exato de amostras de áudio está fora do escopo |
+| Elevação/volumes de tokens, paredes verticais e superfícies/aberturas horizontais | Outras primitivas geométricas exigem contratos explícitos |
+| Andares sobrepostos, exploração por andar e recortes conservadores do mapa base por aberturas | Arte colocada entre andares e exploração combinada permanente |
 
 `api.system.call` chama operações dos sistemas incorporados ao host. Ele não registra operações de um pacote instalado. `api.live` permite escrita pelo mestre. `onChange` não é um histórico de operações. As camadas de `api.renderer` são locais à página e à cena; não representam andares físicos.
 
@@ -104,7 +104,7 @@ Retenção expirada exige ressincronização explícita; o consumidor não presu
 
 O manifesto declararia tipos com namespace do pacote, versão, esquemas de entrada/resposta, etapas permitidas, política de coordenação (`owner` ou `gm`) e prazos. A extensão do schema do manifesto já foi implementada; a API atual descreve seus campos exatos. A descoberta de tipos disponíveis seria incluída em capacidades, sem revelar dados de execuções privadas.
 
-O handler recebe um contexto gerenciado com `checkpoint`, `ask`, `roll` e `commit`. `checkpoint` persiste uma etapa; `ask` abre uma espera por respostas autorizadas; `roll` executa uma rolagem nativa vinculada à etapa; `commit` submete um lote da seção 6 vinculado à etapa. Esses métodos não permitem instalar código no servidor. Antes de chamar o handler, o host atribui uma concessão temporária de coordenação e a SDK a renova enquanto a página está ativa.
+O handler recebe um contexto gerenciado com `checkpoint`, `ask`, `roll`, `commit` e `publish`. A etapa entregue `publish` expõe um resultado validado por schema a uma audiência explícita, revalidando o acesso aos recursos. `checkpoint` persiste uma etapa; `ask` abre uma espera por respostas autorizadas; `roll` executa uma rolagem nativa vinculada à etapa; `commit` submete um lote da seção 6 vinculado à etapa. Esses métodos não permitem instalar código no servidor. Antes de chamar o handler, o host atribui uma concessão temporária de coordenação e a SDK a renova enquanto a página está ativa.
 
 Somente uma página coordena a mesma execução por vez, inclusive com dois mestres conectados. A concessão tem geração: uma página antiga não pode concluir trabalho depois que outra assumiu. Recuperação reentra no handler a partir do checkpoint; etapas já confirmadas retornam seus recibos. Efeitos externos ao contrato não têm garantia de deduplicação.
 
@@ -136,7 +136,7 @@ Limites iniciais implementados: 32 comandos e 1 MiB por lote, com limites de cad
 
 ## 7. Movimento, transferência e blueprints
 
-| Contrato proposto | Comportamento |
+| Contrato | Comportamento e estado |
 | --- | --- |
 | Novos eventos/nós declarativos de movimento em blueprints | Avaliam entrada/saída durante a validação do trajeto, antes de confirmar o trecho restante |
 | Nó `movementControl` | `stopBefore`, `stopInside` ou `cancelRemaining`, com posição de parada determinada pelo motor |
@@ -156,26 +156,26 @@ Novos nós genéricos, como transferir, controlar elevação e interromper movim
 
 ## 8. Renderer e apresentações sincronizadas
 
-Mídia gerenciada e timelines locais estão implementadas; consulte a [referência atual](module-api.md#timelines-e-mídia-gerenciada) para assinaturas e limites exatos. Extensão entre pontos, máscaras, filtros e apresentações sincronizadas abaixo continuam propostos. Vídeos atualmente tocam sem som; áudio usa faixas separadas do mixer.
+Mídia gerenciada, timelines locais, máscaras geométricas, filtros de catálogo e apresentações audiovisuais compartilhadas estão implementados; consulte a [referência atual](module-api.md#timelines-e-mídia-gerenciada) para assinaturas e limites exatos. `stretchTo` e máscaras derivadas de referências autorizadas continuam propostos. Vídeos tocam sem som; áudio usa faixas separadas do mixer nativo.
 
-| Contrato proposto | Comportamento |
+| Contrato | Comportamento e estado |
 | --- | --- |
 | `api.renderer.load(source)` | Prepara imagem, vídeo ou atlas autorizado; retorna recurso com `ready`, metadados e `release()` |
 | `layer.addVideo(options)` | Usa uma fonte de vídeo gerenciada, com `play`, `pause`, `seek` e propriedade `duration` |
 | `layer.addAnimatedSprite(options)` | Reproduz quadros de um atlas, com clipes e repetição |
 | Extensão de `animate` e `api.renderer.timeline(definition)` | Quadros-chave, curvas adicionais, escala por eixo, trilhas paralelas e marcadores |
-| `object.stretchTo(target, options)` | Liga origem e destino com política explícita para movimento e perda de visibilidade |
-| `object.setMask(definition)` | Recorta o próprio efeito por geometria ou referência autorizada |
+| `object.stretchTo(target, options)` | Proposto: liga origem e destino com política explícita para movimento e perda de visibilidade |
+| `object.setMask(definition)` | Implementado para geometria rect/circle/polygon; máscaras derivadas de referências continuam propostas |
 | `object.setFilters(definitions)` | Aplica filtros declarativos de um catálogo, como cor, brilho e desfoque |
 | `api.live.play(presentation, options)` | Publica uma apresentação validada com audiência e início atribuído pelo servidor |
 
-Fontes não expõem texturas nem objetos do motor. Decodificação verifica MIME, dimensões, duração, quadros, tamanho e origem; falhas de codec produzem diagnóstico e fallback declarado. O carregamento usa referências compartilhadas, orçamento de memória e descarte ao encerrar o módulo. Vídeos com áudio não criam um segundo mixer oculto: suas trilhas passam pelo contrato de áudio e pelas preferências do participante.
+Fontes não expõem texturas nem objetos do motor. Decodificação verifica MIME, dimensões, duração, quadros, tamanho e origem; falhas de codec produzem diagnóstico; substituição automática da fonte continua proposta. O carregamento usa referências compartilhadas, orçamento de memória e descarte ao encerrar o módulo. Vídeos com áudio não criam um segundo mixer oculto: suas trilhas passam pelo contrato de áudio e pelas preferências do participante.
 
 Máscaras do módulo são sempre intersectadas com visão, neblina e nível autorizados pelo host. Filtros e fontes próprias não substituem a máscara de segurança. Referências a tokens ocultos não entregam posição nem imagem. Um filtro que amplia pixels deve ser recortado também depois de aplicado. A primeira entrega não aceita GLSL ou acesso a PixiJS; acrescentar filtros ao catálogo exige validação e teste nativos.
 
 Uma timeline contém somente dados, referências autorizadas, durações e trilhas suportadas. Seu handle oferece `play`, `pause`, `seek`, `cancel` e `finished`. `seek` reposiciona a apresentação; não repete alterações mecânicas. Marcadores visuais não são gatilhos confiáveis para dano, movimentação ou consumo de recursos. Sons referenciam assets/trilhas autorizados e usam o mixer existente.
 
-`live.play` mantém a política atual: o mestre publica para a audiência permitida. Jogadores solicitam apresentações por um workflow autorizado. O servidor escolhe `startsAt`; o cliente estima a diferença de relógio e sua incerteza por uma negociação pública da SDK. A opção de preparação espera confirmações até um prazo e aplica a política declarada de iniciar, substituir ou cancelar, sem aguardar indefinidamente.
+`live.play` mantém a política atual: o mestre publica para a audiência permitida. Jogadores solicitam apresentações por um workflow autorizado. O servidor escolhe `startsAt`; o cliente estima a diferença de relógio e sua incerteza por uma negociação pública da SDK. A opção de preparação espera confirmações até um prazo e aplica a política declarada de iniciar ou cancelar, sem aguardar indefinidamente. A substituição automática por outra definição continua proposta.
 
 Entrada tardia e reconexão escolhem explicitamente `seek`, `restart` ou `skip`. A pausa e a retomada compartilhadas produzem nova revisão e referência temporal. Persistência guarda a descrição da apresentação, nunca objetos gráficos; desligar o módulo encerra a reprodução e reativá-lo respeita a política de retomada. Não prometer sincronização exata entre máquinas: medir desvio, latência de decodificação e recuperação em redes reais.
 
@@ -183,18 +183,18 @@ Limites atuais de 8 camadas, 500 objetos e 64 animações por módulo não são 
 
 ## 9. Andares, superfícies e visibilidade
 
-Andares sobrepostos com seleção individual, ambiente próprio e isolamento de conteúdo estão implementados. A visão atual fica restrita a um andar por vez; aberturas, objetos que atravessam andares e visão entre pisos ainda dependem do contrato de superfícies abaixo.
+Andares sobrepostos, seleção individual, superfícies/aberturas e visão amostrada de tokens entre andares estão implementados. O andar selecionado continua sendo o contexto de edição, complementado por recortes autorizados do mapa base inferior. Arte arbitrária colocada entre andares e exploração permanente por aberturas continuam propostas.
 
-Esta entrega requer mudanças no modelo e nos serviços do núcleo antes da fachada JavaScript. A cena atual permanece válida como um único nível implícito.
+Modelos e serviços nativos validam a geometria por trás da fachada JavaScript. Cenas existentes permanecem válidas como um único nível implícito.
 
-| Contrato proposto | Responsabilidade |
+| Contrato | Responsabilidade e estado |
 | --- | --- |
 | `api.scenes.levels.list/create/update/remove` | Níveis identificados, nomes, intervalos e referências autorizadas |
 | Área `surfaces` em `api.objects.list/update` | Pisos, tetos, aberturas e canais de bloqueio |
 | `api.map.setLevel(id)` e `api.map.level` | Nível observado nesta página, sem conceder visão adicional |
 | `api.visibility.query(request)` | Consulta autorizada de visibilidade, distância e obstrução geométrica |
 | Extensão de `api.tokens.configure` | Altura/volume e ponto de observação genéricos, quando não derivados pelo pacote |
-| `api.scenes.levels.exploration.read/reset` | Exploração por nível, conservando a política de audiência da campanha |
+| `api.scenes.levels.exploration.read/reset` | Fachada específica proposta; a exploração existente por andar continua nativa |
 
 O modelo precisa distinguir nível administrativo, posição física e ordem de desenho. `z_index` e as três posições do renderer não viram altitude. Objetos podem atravessar mais de um nível; alterar o nível observado não move o token. Níveis possuem IDs estáveis, e exclusão exige destino explícito para seus objetos e confirmação comum.
 
@@ -206,7 +206,7 @@ Somente observadores controlados/autorizados e destinos permitidos podem ser con
 
 Iluminação, som espacial e efeitos respeitam os níveis e canais que ocupam. Fog/exploração são identificados por cena, nível e audiência, sem misturar o conhecimento de andares diferentes. Uma varanda pode mostrar parte do nível inferior sem conceder acesso ao restante dele. A visualização agregada de múltiplos tokens precisa de política explícita e testada.
 
-A implementação atual preserva andares, ambiente e vínculos nos arquivos de campanha; cenas antigas permanecem no andar base implícito, sem conversão de conteúdo. UVTT exporta somente o andar selecionado. A geometria de aberturas e a exploração entre andares pertencem ao contrato pendente de superfícies. Dois mapas na árvore atual continuam sendo cenas distintas, não são transformados automaticamente em pisos sobrepostos.
+A implementação atual preserva andares, ambiente e vínculos nos arquivos de campanha; cenas antigas permanecem no andar base implícito, sem conversão de conteúdo. UVTT exporta somente o andar selecionado. Aberturas agora autorizam visão amostrada de tokens e recortes do mapa base; exploração permanente entre andares continua pendente. Dois mapas na árvore atual continuam sendo cenas distintas, não são transformados automaticamente em pisos sobrepostos.
 
 ## 10. Sequência de entrega
 
@@ -333,7 +333,7 @@ Uma carta de habilidade não precisa ser uma carta de baralho nativo. IDs de car
 nativas mudam em certas transferências de zona/dono/cena e não devem identificar
 uma habilidade permanentemente. Quando estado das cartas ativas e custo são dados
 da ficha, já podem ser salvos juntos. Mídia gerenciada e efeitos sincronizados são
-capacidades P opcionais, não pré-requisitos.
+capacidades opcionais já disponíveis, não pré-requisitos.
 
 ### 14.3 Vampiro: A Máscara, quinta edição
 
@@ -407,6 +407,11 @@ somente de leitura, incluindo reconexão e revogação de permissões:
 | Uso concorrente de recurso da equipe e resposta privada | Revisões impedem consumo duplicado; somente a audiência prevista recebe a resposta. |
 | Atualização de pacote com registros antigos e uma escolha pendente | Compatibilidade, migração ou cancelamento seguem a política declarada; nenhum executor incompatível retoma um checkpoint. |
 
+As matrizes acima conservam as categorias da análise dos sistemas; os contratos
+de notificação, precondições e resultados entregues abaixo substituem as ressalvas
+anteriores de entrega compartilhada. Adaptadores atômicos e ciclo de vida dos pacotes
+continuam sendo lacunas.
+
 ## 15. Contratos genéricos necessários para fechar as lacunas
 
 Estes são requisitos de desenho. A documentação não acrescenta métodos à SDK 1.0.
@@ -415,7 +420,7 @@ schema público e descritor de capacidade ainda precisam ser definidos.
 
 | Requisito | Estado | Necessidade |
 | --- | --- | --- |
-| Publicações duráveis, precondições de leitura e resultados autorizados de workflows | P, incompleto | Necessário para ações integradas confiáveis; detalha as seções 5–6. |
+| Publicações duráveis, precondições de leitura e resultados autorizados de workflows | A | Entregue na SDK 1.0; limites de adaptadores/catálogos nativos continuam explícitos. |
 | Adaptadores atômicos de outros domínios | I | Necessários quando uma ação combina fichas/registros com operações nativas de pistas, permissões, relógios, itens ou baralhos. |
 | Migração incompatível de schemas e política de versões de execução | I | Necessária quando uma atualização altera estruturas salvas ou a declaração de um workflow pendente. |
 | Política de retenção e intercâmbio do histórico de execução | I | Necessária para operação sustentável além das quotas atuais e comportamento explícito de arquivos de campanha. |
@@ -432,14 +437,15 @@ semântica de jogo permanece em workflows versionados publicados pelos pacotes.
 Precondições do lote devem cobrir recursos autorizados lidos, mas não escritos,
 como item ou configuração usados para calcular uma ação. Conferir revisões esperadas
 na mesma transação da aplicação; devolver conflito para recálculo explícito. O lote
-implementado aceita apenas `commands`, portanto essas precondições ainda não são
-um campo disponível no payload.
+implementado aceita `preconditions` junto com `commands`; documentos, registros e
+storage são conferidos antes da aplicação na mesma transação.
 
-Definir schema de resultado, audiência, identidade persistida de publicação e
-comportamento de repetição das saídas de workflows. Checkpoints/resultados privados
-do coordenador não são compartilhados automaticamente com o solicitante. Publicar
-resultados selecionados não pode expor esses checkpoints ou conceder gravações
-privilegiadas arbitrárias ao destinatário.
+A etapa entregue `publish` valida o schema declarado do resultado, persiste sua
+identidade estável e filtra cada leitura/retomada pela audiência e pelo acesso atual
+aos recursos referenciados. O outbox conserva intenções pendentes até a recuperação;
+somente o histórico já entregue expira após sete dias. Esses contratos não tornam
+outros comandos nativos transacionais nem introduzem rolagens preparadas sem publicação.
+Veja os payloads exatos na [referência atual](module-api.md#execução-persistente).
 
 ### 15.2 Adaptadores atômicos adicionais
 

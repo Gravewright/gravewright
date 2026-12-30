@@ -70,9 +70,8 @@ def present(campaign_id, user_id, payload, request_id):
         return previous.result
     result = {'presentation': event}
     Receipt.objects.create(campaign_id=campaign_id, user_id=user_id, request_id=rid, result=result)
-    from gravewright.realtime.dispatch import send
-    transaction.on_commit(lambda: send(campaign_id, {'type': 'room.handout', 'payload': event,
-                                                     'request_id': str(rid)}), robust=True)
+    from gravewright.realtime.dispatch import handout
+    handout(campaign_id, event, rid)
     return result
 
 

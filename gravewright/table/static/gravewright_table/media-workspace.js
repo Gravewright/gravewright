@@ -1626,6 +1626,7 @@ import { gravewright } from "/static/gravewright_modules/frontend-api.js";
 import { executeNative } from "/static/gravewright_modules/domain-api.js";
 import { mountModal } from "/static/gravewright_table/modal.js";
 import { configureTableSounds } from "/static/gravewright_table/sound-effects.js";
+import { presentationAudio, onPresentationAudio } from "/static/gravewright_modules/presentation-audio.js";
 var root = document.querySelector("#table-workspace");
 var campaign = root?.dataset.tableId;
 var mediaScope = new AbortController();
@@ -1898,8 +1899,7 @@ function showAudio() {
 function syncAudio() {
   configureTableSounds({ enabled: unlocked && !muted && !mediaScope.signal.aborted, volume: master, sfx: channels.sfx });
   if (mediaScope.signal.aborted || root?.dataset.management === "true" && !unlocked) return;
-  const state = states.audio;
-  if (!state) return;
+  const state = states.audio || {};
   const now = Date.now() / 1e3 + clockOffset, desired = /* @__PURE__ */ new Map(), tracks = new Map((state.tracks || []).map((t) => [t.id, t]));
   for (const p of state.playback?.ambient || []) if (p.status !== "stopped") desired.set("ambient-" + p.trackId + "-" + (p.playId || "initial"), { trackId: p.trackId, playing: p.status === "playing", offset: p.position + (p.status === "playing" ? now - p.startedAt : 0), gain: p.volume, loop: p.loop });
   for (const s of state.spatialSounds || []) if (s.enabled) desired.set("spatial-" + s.id, { trackId: s.trackId, playing: true, offset: 0, gain: s.effectiveGain, loop: s.loop, spatial: true });
@@ -1910,6 +1910,11 @@ function syncAudio() {
     if (p.fadeOut) gain *= Math.max(0, Math.min(1, (p.duration - elapsed) / p.fadeOut));
     if (p.fade) gain *= Math.max(0, 1 - (now * 1e3 - p.fade.startedAt) / p.fade.durationMs);
     desired.set(p.id, { trackId: p.asset.id, playing: p.state === "playing" && elapsed >= 0, offset: p.position ?? Math.max(0, elapsed), gain, loop: p.loop });
+  }
+  for (const sound of presentationAudio()) {
+    const id = "presentation-" + sound.id;
+    tracks.set(id, { src: sound.src, kind: sound.channel });
+    desired.set(id, { ...sound, trackId: id, presentation: true });
   }
   for (const [id, row] of media) if (!desired.has(id) || !tracks.has(desired.get(id).trackId)) {
     row.audio.pause();
@@ -1924,6 +1929,10 @@ function syncAudio() {
     if (!row) {
       row = { audio: new Audio(track.src) };
       row.audio.preload = "auto";
+      if (p.presentation) {
+        row.audio.addEventListener("loadeddata", p.loaded, { once: true });
+        row.audio.addEventListener("error", p.failed, { once: true });
+      }
       media.set(id, row);
     }
     const a = row.audio;
@@ -1932,11 +1941,10 @@ function syncAudio() {
     a.muted = muted;
     if (!p.spatial && a.readyState && Number.isFinite(a.duration) && a.duration > 0) {
       const offset = p.loop ? p.offset % a.duration : Math.min(p.offset, a.duration);
-      if (Math.abs(a.currentTime - offset) > 0.5) a.currentTime = offset;
+      if (Math.abs(a.currentTime - offset) > (p.presentation ? 0.08 : 0.5)) a.currentTime = offset;
     }
     if (unlocked && p.playing && (p.loop || !Number.isFinite(a.duration) || p.spatial && !a.ended || p.offset < a.duration)) {
-      if (a.paused && !a.ended) void a.play().catch(() => {
-      });
+      if (a.paused && (!a.ended || p.presentation && p.offset < a.duration)) void a.play().then(() => p.started?.()).catch(() => p.blocked?.());
     } else a.pause();
   }
 }
@@ -2044,6 +2052,7 @@ function disposeMedia() {
   clearInterval(fadeTimer);
   cancelAnimationFrame(handDragFrame);
   configureTableSounds({ enabled: false, volume: master, sfx: channels.sfx });
+  stopPresentationAudio();
   for (const row of media.values()) {
     row.audio.pause();
     row.audio.removeAttribute("src");
@@ -2052,6 +2061,7 @@ function disposeMedia() {
   media.clear();
   for (const name of Object.keys(widgets)) close(name);
 }
+var stopPresentationAudio = onPresentationAudio(syncAudio);
 window.addEventListener("pagehide", disposeMedia, { once: true });
 window.addEventListener("gravewright:access-revoked", disposeMedia, { once: true });
 var muteButton = document.querySelector('[data-audio-control="mute"]');

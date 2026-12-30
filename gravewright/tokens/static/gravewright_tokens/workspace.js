@@ -789,6 +789,7 @@ export function createTokens(surface, board, map, gm, initial) {
         }[t.disposition] || "#c09a5a",
       rotation: t.rotation,
       hidden: t.hidden,
+      crossLevel: t.crossLevel === true,
       selected: v.selected.includes(t.id),
       hovered: hover === t.id,
       nameDisplay: t.nameDisplay,
@@ -806,6 +807,7 @@ export function createTokens(surface, board, map, gm, initial) {
     const vision = v.displayed
       .filter(
         (t) =>
+          !t.crossLevel &&
           t.visionEnabled !== false &&
           (gm || !t.hidden) &&
           (preview ? v.selected.includes(t.id) : !gm && t.canControl),
@@ -815,7 +817,7 @@ export function createTokens(surface, board, map, gm, initial) {
         x: g.x + (t.gridX + t.cells / 2) * g.cell,
         y: g.y + (t.gridY + (t.heightCells ?? t.cells) / 2) * g.cell,
         radius: (t.visionRange || 0) * g.cell,
-        elevation: t.elevation || 0,
+        elevation: (t.elevation || 0) + (t.observerHeight || 0),
       }));
     const presentation = {
       pieces,

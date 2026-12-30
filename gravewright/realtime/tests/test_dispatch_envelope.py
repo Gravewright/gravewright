@@ -1,7 +1,9 @@
 """One refresh envelope per commit, delivered once per projection."""
 
 from collections import Counter
-from unittest.mock import patch
+import asyncio
+from unittest.mock import AsyncMock, patch
+from types import SimpleNamespace
 import uuid
 
 import msgpack
@@ -28,13 +30,13 @@ class DispatchEnvelopeTests(TransactionTestCase):
         consumer.table_modules = {name: str(self.scene.pk) for name in MODULES}
         return consumer
 
-    def commit(self, resource, action, result=None, fail=False):
+    def commit(self, resource, action, result=None, fail=False, about=None):
         sent = []
         with patch.object(dispatch, "send", side_effect=lambda _campaign, event: sent.append(event)), \
                 patch("gravewright.table.events.resource_changed.send_robust", return_value=[]) as notify:
             try:
                 with transaction.atomic():
-                    dispatch.changed(self.campaign.pk, self.gm.pk, resource, action, uuid.uuid4(), result)
+                    dispatch.changed(self.campaign.pk, self.gm.pk, resource, action, uuid.uuid4(), result, about=about)
                     self.assertEqual((sent, notify.call_count), ([], 0))
                     if fail:
                         raise RuntimeError("rolled back")
@@ -44,8 +46,12 @@ class DispatchEnvelopeTests(TransactionTestCase):
 
     def test_one_envelope_per_commit(self):
         sent, notified = self.commit("audio", "play")
+        from gravewright.realtime.models import NotificationOutbox
+        delivery = NotificationOutbox.objects.get(campaign=self.campaign)
         self.assertEqual(sent, [{"type": "room.changes", "resource": "audio", "action": "play",
-                                 "refresh": ["resources:audio"], "state_only": True, "revision": 1}])
+                                 "refresh": ["resources:audio"], "state_only": True, "revision": 1,
+                                 "delivery_id": str(delivery.pk)}])
+        self.assertIsNotNone(delivery.delivered_at)
         self.assertEqual(notified, 1)
 
     def test_rollback_sends_nothing(self):
@@ -76,6 +82,68 @@ class DispatchEnvelopeTests(TransactionTestCase):
                           if call.args[0] == "api.changed")
         self.assertEqual(set(domains.values()), {1})
         self.assertEqual(set(domains), {"maps.layers", "tokens", "actors", "audio", "combat"})
+
+    async def test_heartbeat_repairs_the_last_dropped_refresh_without_another_write(self):
+        await db(self.commit)("actors", "sheet.save")
+        consumer = self.subscribed(self.gm)
+        consumer.revision = 0
+        consumer.group, consumer.channel_name = 'synthetic.table', 'synthetic.channel'
+        consumer.channel_layer = SimpleNamespace(group_add=AsyncMock())
+        consumer.remove_expired_leases = AsyncMock()
+        consumer.replay_deferred = AsyncMock()
+        self.assertTrue(await consumer.heartbeat_upkeep())
+        self.assertEqual(consumer.revision, 1)
+        self.assertIn('actors.state', [call.args[0] for call in consumer.emit.await_args_list])
+
+    async def test_heartbeat_and_channel_replay_of_one_revision_deliver_once(self):
+        [envelope], _ = await db(self.commit)("actors", "sheet.save")
+        consumer = self.consumer(self.gm)
+        consumer.revision = 0
+        consumer.authorized = AsyncMock(return_value=True)
+        async def yield_delivery(*args):
+            await asyncio.sleep(0)
+        consumer.deliver_changes = AsyncMock(side_effect=yield_delivery)
+        await asyncio.gather(consumer.room_changes(envelope), consumer.room_changes({**envelope, 'recovery': True}))
+        consumer.deliver_changes.assert_awaited_once()
+        self.assertEqual(consumer.revision, envelope['revision'])
+
+    async def test_heartbeat_replay_does_not_reveal_hidden_activity_to_bare_api_watchers(self):
+        from gravewright.actors.models import Actor
+        from gravewright.tokens.models import Token
+        actor = await db(Actor.objects.create)(campaign=self.campaign, name='Private', data={})
+        token = await db(Token.objects.create)(scene=self.scene, actor=actor, hidden=True)
+        await db(self.commit)('tokens', 'configure', about={'actors': [actor.pk], 'tokens': [token.pk]})
+        consumer = self.consumer(self.player)
+        consumer.revision = 0
+        consumer.map_layer_id = consumer.token_map_id = None
+        consumer.table_modules = {}
+        consumer.group, consumer.channel_name = 'synthetic.table', 'synthetic.channel'
+        consumer.channel_layer = SimpleNamespace(group_add=AsyncMock())
+        consumer.remove_expired_leases = AsyncMock()
+        consumer.replay_deferred = AsyncMock()
+        self.assertTrue(await consumer.heartbeat_upkeep())
+        self.assertEqual(consumer.revision, 1)
+        self.assertNotIn('api.changed', [call.args[0] for call in consumer.emit.await_args_list])
+        # Even when history was pruned, recovery compares visible projections
+        # instead of turning the campaign counter into a secret-activity signal.
+        from gravewright.realtime.models import NotificationOutbox
+        await db(NotificationOutbox.objects.filter(campaign=self.campaign).delete)()
+        consumer.revision = 0
+        consumer.emit.reset_mock()
+        self.assertTrue(await consumer.heartbeat_upkeep())
+        self.assertEqual(consumer.revision, 1)
+        self.assertNotIn('api.changed', [call.args[0] for call in consumer.emit.await_args_list])
+
+    async def test_queued_message_rechecks_current_audience_before_delivery(self):
+        from gravewright.chat.models import Message
+        from gravewright.chat.services import public_message
+        message = await db(Message.objects.create)(campaign=self.campaign, author=self.gm, author_name='GM',
+                                                   text='Synthetic', visibility='public', request_id=uuid.uuid4())
+        entry = await db(public_message)(message)
+        await db(Message.objects.filter(pk=message.pk).update)(visibility='gm')
+        consumer = self.subscribed(self.player)
+        await consumer.room_message({'type': 'room.message', 'message': entry, 'audience': None})
+        self.assertEqual(consumer.emit.await_args_list, [])
 
     async def test_board_is_delivered_before_dependent_resources(self):
         [envelope], _ = await db(self.commit)("tokens", "move")

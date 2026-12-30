@@ -16,10 +16,10 @@ complete proposal; they are not an assertion that every proposed feature is avai
 
 | Delivery | Implemented | Still pending |
 | --- | --- | --- |
-| A — Execution | `events.read/subscribe`, manifest-declared workflows, leased browser coordinators, private responses, atomic native batches and guarded reversal | Broader domain-event catalog, durable notifications, read preconditions, result publication, package-data lifecycle and system acceptance cases; see sections 14–15 |
+| A — Execution | Committed events, leased workflows, atomic batches, read preconditions, authorized result publication and a durable notification outbox | Additional atomic adapters/events, package-data lifecycle and system acceptance cases; see sections 14–15 |
 | B — Automations | `blueprints.capabilities`, pure `movement:beforeEnter` gates with `stopMovement`, `tokens.transfer` and persistent player destinations | Parametric subgraph invocation, additional native events and transfer nodes inside blueprints |
-| C — Effects | Managed images, silent video, atlas sprites, keyframe timelines, per-axis scale and lifecycle/resource limits | Custom masks, filters and synchronized presentations |
-| D/E — Levels | Persisted overlapping floors, private selection, server filtering within each floor, separate environment/exploration, native controls and campaign archives | Horizontal surfaces/openings, ceilings, cross-floor sight and objects spanning floors |
+| C — Effects | Managed images/video/atlas sprites, timelines, custom masks, bounded native filters and synchronized audiovisual presentations | `stretchTo` and reference-derived masks remain proposed; sample-exact audio alignment and arbitrary shaders are outside scope |
+| D/E — Levels | Persisted levels, surfaces/ceilings/openings, sampled cross-level token sight and server-clipped base-map views | Cross-level placed artwork/effects, permanent combined exploration and arbitrary spanning graphics |
 
 The [current API](module-api.md#durable-execution) and [data methods](api.md#movement-gates-and-scene-transfer)
 document the delivered signatures, limits and permissions. Atomic batches and scene
@@ -44,14 +44,14 @@ These projects guide acceptance scenarios. They are not a promise to copy their 
 
 | Already available | Missing for the intended outcome |
 | --- | --- |
-| `onChange`, resynchronization and a limited committed-event journal | Additional native facts and a generalized durable notification outbox |
-| Receipts, revisions and bounded atomic sheet/token/record batches | Read-only preconditions and explicit adapters for further transactional domains |
-| Sheets, chat, dice, combat, storage and durable workflows | Prior table authorization policies, result publication and execution-version lifecycle |
+| `onChange`, resynchronization, committed-event journal and durable native outbox | Additional native event types |
+| Receipts, revisions, atomic sheet/token/record batches and read-only preconditions | Explicit adapters for further transactional domains |
+| Sheets, chat, dice, combat, storage, durable workflows and authorized results | Prior table authorization policies and execution-version lifecycle |
 | Region blueprints, movement gates, capability discovery and scene transfers | Additional events, transfer nodes and parameterized subgraphs |
-| Renderer with shapes, text, managed media and timelines | Custom masks, filters and synchronized presentations |
-| `api.live` with audiences | Presentations with a start time, preparation and a late-join policy |
-| Token elevation and vertical wall intervals | Horizontal surfaces and visibility queries across elevations |
-| Maps organized in a tree, overlapping floors and per-floor exploration | Combined views through openings and explicit policies for cross-floor exploration |
+| Renderer with shapes, text, managed media, timelines, masks and bounded filters | New native filter types only when justified |
+| `api.live` audiences and presentations with server start, preparation and late-join policy | Sample-exact audio alignment is outside scope |
+| Token elevation/volumes, vertical walls and horizontal surfaces/openings | Further geometric primitives require explicit contracts |
+| Overlapping levels, per-floor exploration and conservative base-map views through openings | Cross-level placed artwork and persistent combined exploration |
 
 `api.system.call` calls operations of systems bundled with the host. It does not register operations from an installed package. `api.live` permits GM writes. `onChange` is not an operation history. The layers in `api.renderer` are local to the page and scene; they do not represent physical levels.
 
@@ -104,7 +104,7 @@ Expired retention requires explicit resynchronization; a consumer must not assum
 
 The manifest would declare types with a package namespace, version, input/response schemas, permitted steps, coordination policy (`owner` or `gm`) and deadlines. The manifest schema extension is now implemented; see the current API for its exact fields. Discovery of available types would be included in capabilities without revealing private execution data.
 
-The handler receives a managed context with `checkpoint`, `ask`, `roll` and `commit`. `checkpoint` persists a step; `ask` opens a wait for authorized responses; `roll` performs a native roll bound to the step; `commit` submits a batch from section 6 bound to the step. These methods do not install server code. Before calling the handler, the host assigns a temporary coordination lease, which the SDK renews while the page is active.
+The handler receives a managed context with `checkpoint`, `ask`, `roll`, `commit` and `publish`. The delivered `publish` step exposes a schema-validated result to an explicit audience while rechecking resource access. `checkpoint` persists a step; `ask` opens a wait for authorized responses; `roll` performs a native roll bound to the step; `commit` submits a batch from section 6 bound to the step. These methods do not install server code. Before calling the handler, the host assigns a temporary coordination lease, which the SDK renews while the page is active.
 
 Only one page coordinates an execution at a time, including when two GMs are connected. The lease has a generation: an old page cannot finish work after another page has taken over. Recovery reenters the handler from its checkpoint; already committed steps return their receipts. Effects outside the contract have no deduplication guarantee.
 
@@ -136,7 +136,7 @@ Implemented initial limits: 32 commands and 1 MiB per batch, retaining each doma
 
 ## 7. Movement, transfer and blueprints
 
-| Proposed contract | Behavior |
+| Contract | Behavior and status |
 | --- | --- |
 | New declarative movement events/nodes in blueprints | Evaluate entry/exit during path validation, before committing the remaining segment |
 | `movementControl` node | `stopBefore`, `stopInside` or `cancelRemaining`, with the stopping position determined by the engine |
@@ -156,26 +156,26 @@ New generic nodes, such as transfer, elevation control and movement interruption
 
 ## 8. Renderer and synchronized presentations
 
-Managed media and local timelines are implemented; see the [current reference](module-api.md#timelines-and-managed-media) for exact signatures and limits. Stretching, masks, filters and synchronized presentations below remain proposed. Videos currently play muted; audio uses separate mixer tracks.
+Managed media, local timelines, geometric masks, catalog filters and shared audiovisual presentations are implemented; see the [current reference](module-api.md#timelines-and-managed-media) for exact signatures and limits. `stretchTo` and masks derived from authorized references remain proposed. Videos play muted; sound uses separate native mixer tracks.
 
-| Proposed contract | Behavior |
+| Contract | Behavior and status |
 | --- | --- |
 | `api.renderer.load(source)` | Prepares an authorized image, video or atlas; returns a resource with `ready`, metadata and `release()` |
 | `layer.addVideo(options)` | Uses a managed video source with `play`, `pause`, `seek` and a `duration` property |
 | `layer.addAnimatedSprite(options)` | Plays atlas frames with clips and looping |
 | Extension of `animate` and `api.renderer.timeline(definition)` | Keyframes, additional curves, per-axis scale, parallel tracks and cues |
-| `object.stretchTo(target, options)` | Connects source and destination with an explicit policy for movement and lost visibility |
-| `object.setMask(definition)` | Clips the effect itself using geometry or an authorized reference |
+| `object.stretchTo(target, options)` | Proposed: connects source and destination with an explicit policy for movement and lost visibility |
+| `object.setMask(definition)` | Implemented for rect/circle/polygon geometry; reference-derived masks remain proposed |
 | `object.setFilters(definitions)` | Applies declarative catalog filters, such as color, brightness and blur |
 | `api.live.play(presentation, options)` | Publishes a validated presentation with an audience and a server-assigned start |
 
-Sources do not expose textures or engine objects. Decoding checks MIME type, dimensions, duration, frames, size and origin; codec failures produce diagnostics and a declared fallback. Loading uses shared references, a memory budget and disposal when the module stops. Videos with audio do not create a second hidden mixer: their tracks use the audio contract and participant preferences.
+Sources do not expose textures or engine objects. Decoding checks MIME type, dimensions, duration, frames, size and origin; codec failures produce diagnostics; an automatic alternative-source fallback remains proposed. Loading uses shared references, a memory budget and disposal when the module stops. Videos with audio do not create a second hidden mixer: their tracks use the audio contract and participant preferences.
 
 Module masks are always intersected with host-authorized vision, fog and level masks. Filters and custom sources do not replace the security mask. References to hidden tokens provide neither position nor image. A filter that expands pixels must also be clipped after application. The first delivery accepts no GLSL or PixiJS access; extending the filter catalog requires native validation and testing.
 
 A timeline contains only data, authorized references, durations and supported tracks. Its handle offers `play`, `pause`, `seek`, `cancel` and `finished`. `seek` repositions the presentation; it does not repeat mechanical changes. Visual cues are not reliable triggers for damage, movement or resource consumption. Sounds reference authorized assets/tracks and use the existing mixer.
 
-`live.play` preserves the current policy: the GM publishes to the permitted audience. Players request presentations through an authorized workflow. The server chooses `startsAt`; the client estimates clock offset and uncertainty through a public SDK negotiation. Preparation waits for acknowledgments until a deadline and applies the declared start, fallback or cancel policy without waiting indefinitely.
+`live.play` preserves the current policy: the GM publishes to the permitted audience. Players request presentations through an authorized workflow. The server chooses `startsAt`; the client estimates clock offset and uncertainty through a public SDK negotiation. Preparation waits for acknowledgments until a deadline and applies the declared start or cancel policy without waiting indefinitely. An automatic alternative-definition fallback remains proposed.
 
 Late joins and reconnections explicitly choose `seek`, `restart` or `skip`. Shared pause and resume produce a new revision and time reference. Persistence stores the presentation description, never graphics objects; disabling the module ends playback, and reactivation follows its resumption policy. Do not promise exact synchronization across machines: measure skew, decoding latency and recovery on real networks.
 
@@ -183,18 +183,18 @@ Current limits of 8 layers, 500 objects and 64 animations per module are not aut
 
 ## 9. Levels, surfaces and visibility
 
-Overlapping floors with individual selection, separate environments and content isolation are implemented. The current view is restricted to one floor at a time; openings, objects spanning floors and cross-floor sight still require the surface contract below.
+Overlapping floors, individual selection, surfaces/openings and sampled cross-floor token visibility are implemented. The selected floor remains the editing context; certified lower-floor base-map cutouts supplement it. Arbitrary placed artwork spanning floors and permanent exploration through openings remain proposed.
 
-This delivery needs changes to core models and services before the JavaScript facade. Existing scenes remain valid as a single implicit level.
+Native models and services validate the geometry behind the JavaScript facade. Existing scenes remain valid as a single implicit level.
 
-| Proposed contract | Responsibility |
+| Contract | Responsibility and status |
 | --- | --- |
 | `api.scenes.levels.list/create/update/remove` | Identified levels, names, intervals and authorized references |
 | `surfaces` area in `api.objects.list/update` | Floors, ceilings, openings and blocking channels |
 | `api.map.setLevel(id)` and `api.map.level` | The level viewed on this page, without granting additional sight |
 | `api.visibility.query(request)` | Authorized query for visibility, distance and geometric obstruction |
 | Extension of `api.tokens.configure` | Generic height/volume and observation point, when not derived by the package |
-| `api.scenes.levels.exploration.read/reset` | Exploration per level, preserving the campaign's audience policy |
+| `api.scenes.levels.exploration.read/reset` | Proposed dedicated facade; existing per-level exploration remains native |
 
 The model must distinguish administrative level, physical position and draw order. `z_index` and the renderer's three positions do not become altitude. Objects may span several levels; changing the viewed level does not move the token. Levels have stable IDs, and deletion requires an explicit destination for their objects and the common confirmation.
 
@@ -206,7 +206,7 @@ Only controlled/authorized observers and permitted targets can be queried. Reque
 
 Lighting, spatial sound and effects respect the levels and channels they occupy. Fog/exploration is identified by scene, level and audience without mixing knowledge of different levels. A balcony may show part of the level below without granting access to the rest. Combined views from multiple tokens need an explicit, tested policy.
 
-The current implementation preserves floors, environment and relationships in campaign archives; old scenes remain an implicit base floor without content conversion. UVTT exports only the selected floor. Opening geometry and cross-floor exploration belong to the pending surface contract. Two maps in the current tree remain separate scenes; they are not automatically converted into overlapping floors.
+The current implementation preserves floors, environment and relationships in campaign archives; old scenes remain an implicit base floor without content conversion. UVTT exports only the selected floor. Surface openings now authorize sampled token visibility and clipped base-map views; permanent cross-floor exploration remains pending. Two maps in the current tree remain separate scenes; they are not automatically converted into overlapping floors.
 
 ## 10. Delivery sequence
 
@@ -331,7 +331,7 @@ spotlight and domain-card availability drive the architectural requirements.
 An ability card does not have to be a native deck card. Native card IDs change on
 certain zone/owner/scene transfers and must not serve as permanent ability identity.
 When active-card state and its cost are sheet data, they can already be saved together.
-Managed media and synchronized effects are optional P capabilities, not prerequisites.
+Managed media and synchronized effects are now available optional capabilities, not prerequisites.
 
 ### 14.3 Vampire: The Masquerade, fifth edition
 
@@ -402,6 +402,10 @@ reconnection and permission revocation:
 | Concurrent use of a crew resource and a private answer | Revisions prevent duplicate consumption; only the intended audience receives the answer. |
 | Package update with old records and a pending choice | Compatibility, migration or cancellation follows the declared policy; no checkpoint is resumed by an incompatible executor. |
 
+The coverage matrices above retain the system audit categories; the delivered
+notification, precondition and result contracts below supersede their earlier
+shared-delivery caveats. Additional atomic adapters and package lifecycle remain gaps.
+
 ## 15. Generic contracts required to close the gaps
 
 These are design requirements. They do not add methods to SDK 1.0 by documentation
@@ -410,7 +414,7 @@ contract whose public schema and capability descriptor still need definition.
 
 | Requirement | Status | Necessity |
 | --- | --- | --- |
-| Durable publications, read preconditions and authorized workflow results | P, incomplete | Required for reliable integrated actions; extends sections 5–6. |
+| Durable publications, read preconditions and authorized workflow results | A | Delivered in SDK 1.0; native adapter/catalog limits remain explicit. |
 | Further atomic domain adapters | I | Required when one action must couple sheet/record changes with native clue, permission, clock, item or deck operations. |
 | Incompatible package-schema migration and execution-version policy | I | Required when an update changes stored structures or a pending workflow declaration. |
 | Execution-history retention and interchange policy | I | Required for sustainable operation beyond existing quotas and explicit archive behavior. |
@@ -427,13 +431,15 @@ remain versioned workflows published by packages.
 Batch preconditions must cover authorized resources read but not written, such as
 the item or configuration used to calculate an action. Check expected revisions in
 the same transaction as application; return a conflict for explicit recalculation.
-The implemented batch currently accepts `commands` only, so these preconditions
-are not an available payload field yet.
+The implemented batch accepts `preconditions` alongside `commands`; document, record
+and storage guards are checked before application in the same transaction.
 
-Define result schema, audience, persisted publication identity and retry behavior
-for workflow outputs. Private coordinator checkpoints/results are not automatically
-shared with the requester. Publishing selected results must not expose those
-checkpoints or grant arbitrary privileged writes to the recipient.
+The delivered `publish` step validates a declared result schema, persists its stable
+identity and filters every read/replay by current audience and referenced-resource
+access. The outbox retains pending native delivery intent until recovery; delivered
+history alone expires after seven days. These contracts do not make additional
+native domain commands transactional or introduce prepared unpublished rolls.
+See the [current reference](module-api.md#durable-execution) for exact payloads.
 
 ### 15.2 Additional atomic adapters
 

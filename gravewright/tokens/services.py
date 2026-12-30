@@ -62,6 +62,9 @@ def get(value, who, *, trigger=False):
         at(t.scene, t.level)
     if (t.hidden and who.role != "gm" if trigger else not visibility.receives(t, who)):
         raise maps.MapError("Token not found.", "not_found")
+    if not trigger and t.level_id != getattr(t.scene, '_level_id', None):
+        # Looking through an opening does not move controls or writes to that floor.
+        raise maps.MapError("Token not found.", "not_found")
     return t
 
 
@@ -208,6 +211,8 @@ def project(t, who):
         "locked": t.locked,
         "rotation": t.rotation,
         "elevation": t.elevation,
+        "bodyHeight": t.body_height,
+        "observerHeight": t.observer_height,
         "levelId": str(t.level_id) if t.level_id else None,
         "disposition": t.disposition,
         "canControl": own,
@@ -229,12 +234,16 @@ def project(t, who):
 @read_scope()
 def rows(scene, who):
     visible = visibility.allowed(scene, who)
-    return [
+    result = [
         project(t, who)
         for t in visibility.scene_tokens(scene)
         if (not t.hidden or who.role == "gm") and variant_visible(t, who)
         and (visible is None or t.pk in visible)
     ]
+    from gravewright.maps.spatial_visibility import cross_tokens
+    result.extend({**project(token, who), "crossLevel": True, "canControl": False}
+                  for token in cross_tokens(scene, who))
+    return result
 
 
 def teleport_metadata(visible, candidates):
@@ -290,7 +299,7 @@ def vision(scene, who):
                 "x": ox + (t.grid_x + presentation(t)["token"]["size"] / 2) * cell,
                 "y": oy + (t.grid_y + presentation(t)["token"]["size"] / 2) * cell,
                 "radius": t.vision_range * cell,
-                "elevation": t.elevation,
+                "elevation": t.elevation + t.observer_height,
             }
             for t in visibility.scene_tokens(scene)
             if t.vision_enabled and not t.hidden and control(t, who)
@@ -563,12 +572,17 @@ def _write_command(campaign, user, action, raw, request_id):
                 if not isinstance(values, dict) or set(values) - {
                     "rotation",
                     "elevation",
+                    "bodyHeight",
+                    "observerHeight",
                     "locked",
                     "disposition",
                     "appearance",
                 }:
                     raise maps.MapError("Invalid token configuration.")
                 for k, v in values.items():
+                    if k in ("bodyHeight", "observerHeight"):
+                        setattr(t, "body_height" if k == "bodyHeight" else "observer_height", number(v, 0))
+                        continue
                     if k == "appearance":
                         t.appearance = clean_appearance(v, appearance(t, presentation(t)["token"]))
                         continue
@@ -583,6 +597,8 @@ def _write_command(campaign, user, action, raw, request_id):
                         if k == "rotation"
                         else number(v),
                     )
+                if t.observer_height > t.body_height:
+                    raise maps.MapError("Invalid token configuration.")
             elif action == "condition-add":
                 from gravewright.combat.conditions import duration
                 clock = duration(raw.get('duration'))

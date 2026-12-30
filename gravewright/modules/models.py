@@ -221,3 +221,41 @@ class EventCursor(models.Model):
     role = models.CharField(max_length=16)
     position = models.PositiveBigIntegerField(default=0)
     expires_at = models.DateTimeField()
+
+
+class Presentation(models.Model):
+    """A bounded declarative presentation with a shared authoritative clock."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    campaign = models.ForeignKey("gravewright_campaigns.Campaign", on_delete=models.CASCADE)
+    module_id = models.CharField(max_length=120)
+    package_version = models.CharField(max_length=60)
+    definition = models.JSONField()
+    audience = models.JSONField(default=dict)
+    expected = models.JSONField(default=list)
+    ready = models.JSONField(default=dict)
+    policy = models.CharField(max_length=12, default="start")
+    late_join = models.CharField(max_length=12, default="seek")
+    state = models.CharField(max_length=12, default="playing")
+    revision = models.PositiveIntegerField(default=1)
+    starts_at = models.BigIntegerField()
+    position = models.FloatField(default=0)
+    expires_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["campaign", "module_id", "expires_at"], name="module_presentation_active")]
+
+
+class PresentationReceipt(models.Model):
+    """Retry identity retained independently of the presentation's current revision."""
+    campaign = models.ForeignKey("gravewright_campaigns.Campaign", on_delete=models.CASCADE)
+    module_id = models.CharField(max_length=120)
+    request_id = models.UUIDField()
+    user_id = models.UUIDField()
+    payload = models.JSONField()
+    result = models.JSONField()
+    invalidated = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["campaign", "module_id", "request_id"], name="module_presentation_request")]

@@ -31,6 +31,7 @@ a copy of it, without a request and without granting anything.
 | Area | Methods |
 | --- | --- |
 | `actors` | `create`, `update`, `delete`, `setPermissions`, `saveSheet`, `createFolder`, `updateFolder`, `deleteFolder`, `deleteAsset` |
+| `visibility` | `query`; [surfaces and cross-level visibility](#surfaces-and-cross-level-visibility) |
 | `tokens` | `place`, `move`, `transfer`, `remove`, `duplicate`, `setHidden`, `setVision`, `configure`, `addCondition`, `removeCondition`, `setDeathMarker`, `clearDeathMarker`; see [Death markers](#death-markers) |
 | `scenes` | `update`, `move`, `delete`, `activate`, `navigate`, `createFolder`, `updateFolder`, `deleteFolder`, `exportUniversalVtt` |
 | `objects` | `list`, `update`: walls, lights, images and the rest of the scene layers |
@@ -705,8 +706,9 @@ spatial commands target the selected level; object/token projections include `le
 Walls, vision, token movement, spatial audio, scene cards and pointer delivery use
 that level. The server filters objects and protected assets before delivery. The
 base raster belongs only to the base level; place ordinary images on upper levels
-as their artwork. Geometry is opaque between levels: cross-level sight, openings,
-ceilings, objects spanning levels and a free 3D camera are not implemented. Other
+as their artwork. Levels remain opaque by default; authorized surfaces can open
+sight between them under the contract below. Graphics spanning several levels and
+a free 3D camera are not implemented. Other
 scene/campaign documents retain their existing permissions and scopes.
 
 Removal requires the existing removal confirmation and an explicit destination
@@ -723,3 +725,55 @@ The normal host migration adds nullable memberships and empty level tables; it d
 not move existing objects. Switching levels invalidates map layers, tokens, cards,
 combat, spatial audio and module views after commit. Reloading obtains the current
 recipient-filtered state.
+
+## Surfaces and cross-level visibility
+
+Features `scenes.surfaces.v1` and `visibility.volumes.v1` add generic geometry to
+SDK 1.0. The GM uses `api.objects.update({area: 'surfaces', action, data})` in the
+selected scene and level. `create` takes the definition below; `update` and `delete`
+require `id` and `expectedVersion`. `api.objects.list()` includes `surfaces` for GMs.
+
+```javascript
+const result = await api.objects.update({area: 'surfaces', action: 'create', data: {
+  kind: 'floor', polygon: [[0, 0], [1000, 0], [1000, 1000], [0, 1000]],
+  bottom: 3, top: 3.2, openings: [[[200, 200], [400, 200], [400, 400], [200, 400]]],
+  channels: {vision: 'block', light: 'block', sound: 'pass', movement: 'block'}, enabled: true
+}});
+const sight = await api.visibility.query({observerId, targetId, channel: 'vision'});
+```
+
+`kind` is `floor` or `ceiling`. Polygons are convex and simple, with at most 64 vertices;
+up to 16 openings have at most 32 vertices each, lie strictly inside the surface
+and do not overlap. `bottom <= top` allows a zero-thickness plane. The scene limit
+is 128 surfaces; omitted channels default to `block`, and `enabled` defaults to `true`.
+Crossing a level boundary requires a `floor` surface on that level to span its
+lower elevation and admit the ray through an opening or its channel. Image
+transparency alone never authorizes sight.
+
+`tokens.configure({tokenIds: [id], expectedVersion, values: {bodyHeight, observerHeight}})` sets
+body and eye height above `elevation`, in existing vertical units. Both default to
+zero, with `0 <= observerHeight <= bodyHeight`. Level membership remains explicit.
+Queries require a controlled observer on the selected level and an authorized
+target; arbitrary-coordinate probes are refused. Hidden tokens, private levels and
+missing IDs return the same `not_found` to an unauthorized reader.
+
+Results include `visible`, `blocked`, `distance`, `unit`, `samples`, `visibleSamples`,
+`obstruction` and `algorithm: 'volume-samples-v1'`. Five target footprint points are
+sampled on one plane for zero height or three planes for positive height (15 rays).
+Distance converts the grid using `measureValue`; `obstruction` is the fraction of
+blocked samples, without RPG rule semantics. Walls, surfaces, openings, range and
+authorized visibility participate in the query. `light`, `sound` and `movement` may
+also be queried; these facts do not automatically modify native lighting, audio
+or movement.
+
+Board projections include visible tokens on other public levels with
+`crossLevel: true` and `canControl: false`; editing requires selecting their level.
+Once sampled visibility authorizes an entity, its whole token is drawn; this is
+not partial sprite clipping against the target level's fog or geometry.
+Budgets are 32 observers, 256 candidates and 500,000 obstacle tests per read. Base-map
+art seen through openings arrives only as a server-clipped PNG, at most 512 pixels
+per dimension, with hidden RGB zeroed. The client receives no original map URL.
+Cutouts use conservative cells and a bounded budget; narrow regions may remain
+hidden. Placed images, effects and other levels' artwork remain isolated. No new
+persistent exploration is recorded through openings: existing fog and exploration
+on both levels still apply.

@@ -2,6 +2,7 @@ from django.urls import path
 from . import views, assets, builder, testing_views, universal_vtt_views, wall_training_views
 
 urlpatterns = [
+    path('api/maps/<uuid:map_id>/cross-level-raster', views.cross_level_raster),
     path('api/maps/<uuid:map_id>/wall-training', wall_training_views.dataset),
     path('api/maps/<uuid:map_id>/wall-training/image', wall_training_views.image),
     path('api/maps/<uuid:map_id>/wall-training/preview', wall_training_views.preview),

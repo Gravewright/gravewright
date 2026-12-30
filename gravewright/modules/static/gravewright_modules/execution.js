@@ -119,6 +119,7 @@ export function createExecution({ send, life, report = console.error }) {
             ask: (id, question) => step('ask', id, question),
             roll: (id, expression, payload = {}) => step('roll', id, { ...payload, expression }),
             commit: (id, batch) => step('commit', id, batch),
+            publish: (id, publication) => step('publish', id, publication),
           });
           const result = await handler(context);
           await call('finish', { result: result ?? null });

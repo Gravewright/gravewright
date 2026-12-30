@@ -60,11 +60,13 @@ test('registered executors claim and renew before steps, then finish and dispose
   } });
   const executor = api.workflows.register('action', async context => {
     assert.equal(await context.roll('attack', '1d6'), 7);
+    assert.equal(await context.publish('result', {value:{success:true},audience:{owner:true}}), 7);
     return { done: true };
   });
   assert.throws(() => api.workflows.register('action', () => {}), error => error.code === 'conflict');
   await finished;
   await executor.remove(); await life.close();
-  assert.deepEqual(sent.map(call => call.action), ['list', 'claim', 'renew', 'step', 'finish']);
+  assert.deepEqual(sent.map(call => call.action), ['list', 'claim', 'renew', 'step', 'step', 'finish']);
+  assert.equal(sent.find(call=>call.payload.kind==='publish').payload.stepId,'result');
   assert.deepEqual(errors, []);
 });

@@ -30,6 +30,7 @@ uma cópia dele sem fazer requisição nem conceder permissão.
 | Área | Métodos |
 | --- | --- |
 | `actors` | `create`, `update`, `delete`, `setPermissions`, `saveSheet`, `createFolder`, `updateFolder`, `deleteFolder`, `deleteAsset` |
+| `visibility` | `query`; [superfícies e visão entre andares](#superfícies-e-visão-entre-andares) |
 | `tokens` | `place`, `move`, `transfer`, `remove`, `duplicate`, `setHidden`, `setVision`, `configure`, `addCondition`, `removeCondition`, `setDeathMarker`, `clearDeathMarker`; veja [Marcadores de morte](#marcadores-de-morte) |
 | `scenes` | `update`, `move`, `delete`, `activate`, `navigate`, `createFolder`, `updateFolder`, `deleteFolder`, `exportUniversalVtt` |
 | `objects` | `list`, `update`: paredes, luzes, imagens e o restante das camadas da cena |
@@ -723,9 +724,9 @@ Comandos espaciais nativos usam o andar selecionado; projeções de objetos/toke
 incluem `levelId`. Paredes, visão, movimento, áudio espacial, cartas na cena e
 entrega de ponteiros usam esse andar. O servidor filtra objetos e assets protegidos
 antes do envio. O raster original pertence somente à base; use imagens comuns nos
-andares superiores como sua arte. A geometria é opaca entre andares: visão entre
-andares, aberturas, tetos, objetos que atravessam andares e câmera 3D livre não estão
-implementados. Outros documentos da cena/campanha mantêm seus escopos e permissões.
+andares superiores como sua arte. Andares permanecem opacos por padrão; superfícies
+autorizadas podem abrir visão entre eles conforme o contrato abaixo. Objetos
+gráficos atravessando vários andares e câmera 3D livre não são implementados. Outros documentos da cena/campanha mantêm seus escopos e permissões.
 
 A remoção exige a confirmação compartilhada e um destino explícito (`null` significa
 base). Objetos, tokens e cartas preservam suas identidades. Neblina, iluminação,
@@ -741,3 +742,55 @@ A migração normal do host acrescenta vínculos anuláveis e tabelas de andares
 não move objetos existentes. A troca invalida camadas, tokens, cartas, combate,
 áudio espacial e visualizações de módulos após o commit. Recarregar obtém o estado
 atual filtrado para o destinatário.
+
+## Superfícies e visão entre andares
+
+As flags `scenes.surfaces.v1` e `visibility.volumes.v1` acrescentam geometria genérica
+à SDK 1.0. O mestre usa `api.objects.update({area: 'surfaces', action, data})` na cena
+e no andar selecionados. `create` recebe a definição abaixo; `update` e `delete`
+exigem `id` e `expectedVersion`. `api.objects.list()` inclui `surfaces` para o mestre.
+
+```javascript
+const result = await api.objects.update({area: 'surfaces', action: 'create', data: {
+  kind: 'floor', polygon: [[0, 0], [1000, 0], [1000, 1000], [0, 1000]],
+  bottom: 3, top: 3.2, openings: [[[200, 200], [400, 200], [400, 400], [200, 400]]],
+  channels: {vision: 'block', light: 'block', sound: 'pass', movement: 'block'}, enabled: true
+}});
+const sight = await api.visibility.query({observerId, targetId, channel: 'vision'});
+```
+
+`kind` é `floor` ou `ceiling`. Polígonos são convexos, simples e têm até 64 vértices;
+as até 16 aberturas têm até 32 vértices cada, ficam estritamente dentro da superfície
+e não se sobrepõem. `bottom <= top` admite um plano sem espessura. São até 128
+superfícies por cena; canais omitidos usam `block`, e `enabled` usa `true`.
+Para atravessar a fronteira de um andar, uma superfície `floor` desse andar deve
+abranger sua cota inferior e autorizar a passagem pela abertura ou pelo canal.
+Uma imagem transparente sozinha nunca autoriza visão.
+
+`tokens.configure({tokenIds: [id], expectedVersion, values: {bodyHeight, observerHeight}})` define
+altura do corpo e dos olhos acima de `elevation`, nas unidades verticais existentes.
+Ambas têm padrão zero, e `0 <= observerHeight <= bodyHeight`. A associação ao andar
+continua explícita. A consulta exige observador controlado no andar selecionado e
+alvo autorizado; não aceita coordenadas arbitrárias como sondas. Token oculto,
+andar privado e ID inexistente devolvem o mesmo `not_found` ao leitor sem acesso.
+
+O resultado inclui `visible`, `blocked`, `distance`, `unit`, `samples`,
+`visibleSamples`, `obstruction` e `algorithm: 'volume-samples-v1'`. São cinco pontos
+na área do alvo, em um plano para altura zero ou três planos para altura positiva
+(15 raios). Distância usa a grade convertida por `measureValue`; `obstruction`
+é a fração de amostras bloqueadas, sem significado de regra de RPG. Paredes,
+superfícies, aberturas, alcance e visibilidade autorizada participam da consulta.
+Também é possível consultar `light`, `sound` ou `movement`; esses fatos não alteram
+automaticamente a iluminação, o áudio ou a movimentação nativos.
+
+A projeção do tabuleiro inclui tokens visíveis de outros andares públicos com
+`crossLevel: true` e `canControl: false`; editar exige selecionar seu andar.
+Quando a visibilidade por amostras autoriza uma entidade, seu token inteiro é
+desenhado; não há recorte parcial do sprite pela névoa ou geometria do andar alvo. São
+até 32 observadores, 256 candidatos e 500.000 testes de obstáculos por leitura.
+A imagem do mapa base vista por aberturas chega somente como PNG recortado no
+servidor, com até 512 pixels por dimensão e RGB oculto zerado. O cliente não recebe
+a URL original desse mapa. O recorte usa células conservadoras e orçamento limitado;
+regiões estreitas podem permanecer ocultas. Imagens colocadas, efeitos e a arte de
+outros andares continuam isolados. Não há exploração permanente nova através das
+aberturas: névoa e exploração existentes dos dois andares continuam sendo respeitadas.

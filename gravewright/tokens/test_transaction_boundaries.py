@@ -20,6 +20,9 @@ from gravewright.tokens.models import Token
 # measured on 2026-11-09 before the change (projection inside the transaction): 12.
 # The projection now runs after commit (10 statements in the same fixture).
 MOVE_TRANSACTION_STATEMENTS = 12
+# Durable notification intent adds one capacity read and one INSERT to the domain
+# commit; its separate delivery lease adds one read and one UPDATE after commit.
+OUTBOX_TRANSACTION_STATEMENTS = 4
 
 
 def in_transaction(queries):
@@ -128,6 +131,9 @@ class TokenTransactionBoundaryTests(TransactionTestCase):
         with CaptureQueriesContext(connection) as queries:
             self.move(3)
         statements = in_transaction(queries)
+        durable = [sql for sql in statements if 'gravewright_realtime_notificationoutbox' in sql]
+        domain = [sql for sql in statements if 'gravewright_realtime_notificationoutbox' not in sql]
         if os.environ.get('GRAVEWRIGHT_PRINT_MOVE_STATEMENTS'):
-            print('MOVE_TRANSACTION_STATEMENTS', len(statements))
-        self.assertLess(len(statements), MOVE_TRANSACTION_STATEMENTS)
+            print('MOVE_TRANSACTION_STATEMENTS', len(domain), 'OUTBOX_TRANSACTION_STATEMENTS', len(durable))
+        self.assertLess(len(domain), MOVE_TRANSACTION_STATEMENTS)
+        self.assertLessEqual(len(durable), OUTBOX_TRANSACTION_STATEMENTS)

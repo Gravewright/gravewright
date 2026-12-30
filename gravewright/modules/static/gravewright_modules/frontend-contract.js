@@ -238,6 +238,9 @@ export const FRONTEND_CONTRACT = {
     "ownership": {
       "read": "read",
       "update": "update"
+    },
+    "visibility": {
+      "query": "query"
     }
   },
   "reads": {
@@ -268,6 +271,9 @@ export const FRONTEND_CONTRACT = {
     ],
     "ownership": [
       "read"
+    ],
+    "visibility": [
+      "query"
     ]
   },
   "services": {
@@ -671,7 +677,18 @@ export const FRONTEND_CONTRACT = {
       "workflowStoredBytes": 1048576,
       "workflowTotalBytes": 67108864,
       "eventCursors": 128,
-      "workflowControls": 256
+      "workflowControls": 256,
+      "renderFiltersPerObject": 4,
+      "renderFilters": 32,
+      "renderTotalFilters": 128,
+      "presentationObjects": 64,
+      "presentationSounds": 8,
+      "presentationBytes": 65536,
+      "presentationDurationMs": 600000,
+      "presentationPreparationMs": 10000,
+      "operationsPreconditions": 64,
+      "workflowPublicationRecipients": 32,
+      "workflowPublicationReferences": 32
     },
     "screen": [
       "window",
@@ -684,7 +701,10 @@ export const FRONTEND_CONTRACT = {
     "live": [
       "value",
       "list",
-      "image"
+      "image",
+      "play",
+      "presentations",
+      "clock"
     ],
     "renderer": [
       "addLayer",
@@ -757,7 +777,18 @@ export const FRONTEND_CONTRACT = {
       "tokens.transfer.v1": true,
       "renderer.timelines.v1": true,
       "renderer.media.v1": true,
-      "scenes.levels.v1": true
-    }
+      "scenes.levels.v1": true,
+      "renderer.masks.v1": true,
+      "renderer.filters.v1": true,
+      "visibility.volumes.v1": true,
+      "scenes.surfaces.v1": true,
+      "operations.preconditions.v1": true,
+      "workflows.publications.v1": true,
+      "live.presentations.v1": true,
+      "notifications.durable.v1": true
+    },
+    "visibility": [
+      "query"
+    ]
   }
 };

@@ -78,7 +78,8 @@ def current(campaign_id):
 
 def follows_board(campaign_id):
     """Whether a change on the map may change who receives an entry."""
-    return current(campaign_id).filter(positional=True).exists()
+    from . import presentations
+    return current(campaign_id).filter(positional=True).exists() or presentations.follows_board(campaign_id)
 
 
 class Reader:
@@ -155,7 +156,12 @@ def state(campaign_id, user_id):
         rows = [row for row in rows if row.pk not in gone]
         active, reader = running(campaign_id), Reader(who)
         rows = [row for row in rows if row.module_id in active and reader.receives(row.audience)]
-    return {"tableId": str(campaign_id), "entries": [project(row, who) for row in rows]}
+    from . import presentations
+    result = {"tableId": str(campaign_id), "entries": [project(row, who) for row in rows]}
+    shared = presentations.state(who)
+    if shared:
+        result.update(presentations=shared, serverTime=int(timezone.now().timestamp() * 1000))
+    return result
 
 
 def clean_audience(value, campaign_id):

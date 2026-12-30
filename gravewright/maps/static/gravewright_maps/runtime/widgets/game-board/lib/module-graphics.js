@@ -1,5 +1,5 @@
 // widgets/game-board/lib/module-graphics.js
-import { CanvasSource, Container, Graphics, Sprite, Text, Texture } from "/static/gravewright_maps/vendor/pixi.js";
+import { BlurFilter, ColorMatrixFilter, CanvasSource, Container, Graphics, Rectangle, Sprite, Text, Texture } from "/static/gravewright_maps/vendor/pixi.js";
 import { createPixiApplication } from "./pixi-application.js";
 import { AssetReferencePool } from "../model/asset-reference-pool.js";
 import { drawGuarded } from "../model/render-guard.js";
@@ -43,6 +43,8 @@ var ModuleObject = class {
   #image;
   #media;
   #mediaTexture;
+  #mask;
+  #filters = [];
   #revision = 0;
   #removed = false;
   #at = { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, visible: true, screen: false, offsetX: 0, offsetY: 0 };
@@ -50,8 +52,56 @@ var ModuleObject = class {
     this.#owner = owner;
     this.#kind = kind;
     this.node = kind === "sprite" ? new Sprite(Texture.EMPTY) : kind === "text" ? new Text({ text: "" }) : new Graphics();
+    this.container = new Container();
+    this.container.addChild(this.node);
     this.layer = layer;
-    layer.container.addChild(this.node);
+    layer.container.addChild(this.container);
+  }
+  /** Filter the content first, then clip it. Host fog/vision stays outside this subtree. */
+  effects(mask, definitions) {
+    const next = [];
+    try {
+      for (const definition of definitions) {
+        const filter = definition.type === "blur" ? new BlurFilter({ strength: definition.value, quality: 2, resolution: 1 }) : new ColorMatrixFilter();
+        next.push(filter);
+        if (definition.type === "blur") continue;
+        if (definition.type === "tint") filter.tint(definition.color, false);
+        else if (definition.type === "saturation") filter.saturate(definition.value - 1, false);
+        else if (definition.type === "contrast") filter.contrast(definition.value - 1, false);
+        else filter[definition.type](definition.value, false);
+      }
+    } catch (error) {
+      for (const filter of next) filter.destroy();
+      throw error;
+    }
+    this.node.filters = next;
+    for (const filter of this.#filters) filter.destroy();
+    this.#filters = next;
+    this.container.mask = null;
+    this.#mask?.destroy();
+    this.#mask = void 0;
+    if (mask) {
+      const graphic = new Graphics();
+      if (mask.shape === "rect") graphic.rect(mask.x, mask.y, mask.width, mask.height);
+      else if (mask.shape === "circle") graphic.circle(mask.x, mask.y, mask.radius);
+      else graphic.poly(mask.points, true);
+      graphic.fill(16777215);
+      this.container.addChild(graphic);
+      this.#mask = graphic;
+      this.container.mask = graphic;
+    }
+    this.#filterBounds();
+    this.#owner.changed(this.layer);
+  }
+  #filterBounds() {
+    if (!this.#filters.length) {
+      this.node.filterArea = null;
+      return;
+    }
+    const { width, height } = this.#owner.viewport;
+    this.node.filterArea = new Rectangle(0, 0, width, height);
+    const resolution = Math.min(1, Math.sqrt(4194304 / Math.max(1, width * height)));
+    for (const filter of this.#filters) filter.resolution = resolution;
   }
   paint(look) {
     if (this.#kind === "sprite")
@@ -137,6 +187,7 @@ var ModuleObject = class {
     this.#owner.changed(this.layer);
   }
   zoomed() {
+    this.#filterBounds();
     if (this.#at.screen)
       this.#transform();
     if (this.#kind === "text" && this.node.resolution !== this.#resolution())
@@ -146,12 +197,12 @@ var ModuleObject = class {
     return this.#at.screen ? this.#owner.density : this.#owner.textResolution;
   }
   #transform() {
-    const { x, y, scale, scaleX = 1, scaleY = 1, rotation, opacity, visible, screen, offsetX, offsetY } = this.#at, node = this.node;
+    const { x, y, scale, scaleX = 1, scaleY = 1, rotation, opacity, visible, screen, offsetX, offsetY } = this.#at, node = this.container;
     const unit = screen ? 1 / this.#owner.zoom : 1;
     node.position.set(x + offsetX * unit, y + offsetY * unit);
     const size = this.#size;
     if (size)
-      node.scale.set(scale * scaleX * unit * size.width / (node.texture.width || 1), scale * scaleY * unit * size.height / (node.texture.height || 1));
+      node.scale.set(scale * scaleX * unit * size.width / (this.node.texture.width || 1), scale * scaleY * unit * size.height / (this.node.texture.height || 1));
     else
       node.scale.set(scale * scaleX * unit, scale * scaleY * unit);
     node.angle = rotation;
@@ -164,8 +215,11 @@ var ModuleObject = class {
     this.#removed = true;
     this.#revision++;
     this.layer.objects.delete(this);
-    this.node.removeFromParent();
-    this.node.destroy();
+    this.container.removeFromParent();
+    this.container.mask = null;
+    this.container.destroy({ children: true });
+    for (const filter of this.#filters) filter.destroy();
+    this.#filters = [];
     this.#mediaTexture?.destroy(true);
     if (this.#image)
       images.release(this.#image);
@@ -282,6 +336,9 @@ var ModuleGraphics = class {
   get zoom() {
     return this.#board.view().scale || 1;
   }
+  get viewport() {
+    return { width: this.#board.host.clientWidth, height: this.#board.host.clientHeight };
+  }
   get density() {
     return this.#board.density();
   }
@@ -372,6 +429,7 @@ var ModuleGraphics = class {
   }
   resize() {
     this.#overlay?.resize();
+    for (const layer of this.#layers.values()) for (const object of layer.objects) object.zoomed();
   }
   /** Draws the board's frame, whose canvas also holds the layers under the tokens. */
   drawBoard(draw, recover) {

@@ -1210,3 +1210,19 @@ workflow não comprova que ele passou para uma release.
 ## Launcher gráfico
 
 Veja a [validação do launcher](launcher.md#compilação-e-validação). Execute `python -m unittest discover -s tests/launcher -v`, `python tests/launcher/gui.py` com interface gráfica e `python tests/launcher/native.py` em cada sistema nativo suportado. O cenário nativo instala de verdade, verifica HTTP, encerra normalmente e reinicia offline em instalação descartável. O workflow de empacotamento também abre o executável e exige o marcador de inicialização da interface antes de disponibilizar artefatos.
+
+### SDK: efeitos, andares e transações
+
+`tests/modules/renderer.test.mjs` cobre máscaras, filtros, limites e descarte;
+`synchronized-presentations.test.mjs` cobre relógio, transporte e mixer nativo.
+O cenário `tests/e2e/module_api.py` tem seções `renderer_effects`,
+`synchronized_presentations` e `levels`: usam WebGL real, áudio PCM silencioso,
+quatro papéis, recarga, revisões e fechamento de aberturas. `MODULE_API_SECTIONS`
+permite selecionar essas seções junto com `start`. Use uma pasta de saída nova
+para cada execução; mudanças de migração exigem recriar o banco descartável.
+
+No servidor, rode `gravewright.modules.test_transaction_guarantees`,
+`gravewright.modules.test_presentations`, `gravewright.realtime.tests.test_outbox`
+e `gravewright.maps.tests.test_spatial_visibility`. Casos incluem permissões
+revogadas, replay, perda de entrega, revisão de storage, polígonos inválidos,
+recortes sem RGB oculto e preservação de dados em arquivos/snapshots.

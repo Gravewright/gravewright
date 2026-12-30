@@ -10,7 +10,7 @@ from . import execution
 from .models import CommittedEvent, EventCursor
 from .packages import ModuleFailure
 
-TYPES = {"tokens.moved", "tokens.created", "tokens.removed", "combat.changed", "doors.changed"}
+TYPES = {"tokens.moved", "tokens.created", "tokens.removed", "combat.changed", "doors.changed", "workflows.published"}
 RETENTION = timedelta(days=7)
 MAX_EVENTS = 10000
 
@@ -127,11 +127,24 @@ def native_event(who, domain, action, payload, operation_id):
            {"public": public or {}, "readers": readers}, audience)
 
 
-def projected(who, row):
+def projected(who, row, module_id=None):
     if who.role != "gm" and str(who.user_id) not in row.audience:
         return None
     from gravewright.maps.services import scene, MapError
     resource = row.resource
+    if resource.get("kind") == "workflow":
+        from .workflows import read, publication
+        try:
+            workflow = read(who, module_id, resource["id"])
+        except ModuleFailure:
+            return None
+        step = workflow.steps.filter(name=resource["stepId"], kind="publish", completed=True).first()
+        value = publication(who, workflow, step) if step else None
+        if value is None:
+            return None
+        return {"id": str(row.public_id), "type": row.type, "schemaVersion": 1,
+                "operationId": str(row.operation_id), "occurredAt": row.created_at.isoformat(),
+                "resource": resource, "revision": step.version, "data": value}
     try:
         if resource.get("sceneId"):
             scene(resource["sceneId"], who)
@@ -214,6 +227,16 @@ def dispatch(who, module_id, action, payload, request_id):
                 baseline["doors"] = [{"doorId": str(door.pk), "state": door.data["door_state"], "version": door.version}
                     for door in SceneObject.objects.filter(scene_id=question["sceneId"], kind="walls", data__kind="door").select_related("scene")
                     if who.role == "gm" or not concealed(door.data) and shows_object(door.scene, who, door)]
+            if not question["sceneId"] and "workflows.published" in question["types"]:
+                publications = []
+                recent = CommittedEvent.objects.filter(campaign_id=who.campaign_id, type="workflows.published", id__lte=latest)
+                for event in recent.order_by("-id").iterator(chunk_size=100):
+                    value = projected(who, event, module_id)
+                    if value is not None:
+                        publications.append(value)
+                        if len(publications) == limit:
+                            break
+                baseline["publications"] = list(reversed(publications))
             mark = cursor(who, module_id, question, latest)
         return {"events": [], "cursor": str(mark.pk), "hasMore": False, "baseline": baseline}
     mark = EventCursor.objects.filter(pk=execution.identifier(payload["cursor"]), campaign_id=who.campaign_id,
@@ -225,7 +248,7 @@ def dispatch(who, module_id, action, payload, request_id):
         rows = rows.filter(resource__sceneId=question["sceneId"])
     found, last, more = [], mark.position, False
     for row in rows.order_by("id").iterator(chunk_size=100):
-        value = projected(who, row)
+        value = projected(who, row, module_id)
         if value is not None and len(found) == limit:
             more = True
             break

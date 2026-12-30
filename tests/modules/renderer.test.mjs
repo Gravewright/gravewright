@@ -16,9 +16,9 @@ function stage({ calm = false, fps = 60, tokens = {} } = {}) {
     drawn.push(layer);
     return { set: value => Object.assign(layer.state, value), remove() { layer.removed = true; },
       add(kind) {
-        const object = { kind, looks: [], places: [], removed: false };
+        const object = { kind, looks: [], places: [], effects: [], removed: false };
         layer.objects.push(object);
-        return { paint: look => object.looks.push(look), place: at => object.places.push(at), remove() { object.removed = true; } };
+        return { paint: look => object.looks.push(look), place: at => object.places.push(at), effects: (mask, filters) => object.effects.push({mask, filters}), remove() { object.removed = true; } };
       } };
   } };
   const map = { followers: new Set(), tokens, area: id => tokens[id], view: { x: 0, y: 0, scale: 2 }, board: { moduleGraphics: () => graphics, ready: Promise.resolve() } };
@@ -91,6 +91,47 @@ test('limits count per module and for the whole table', () => {
   }
   const last = module('q').api.addLayer({ id: 'x', position: 'aboveMap' });
   assert.throws(() => { for (let index = 0; index < limits.renderObjects; index++) last.draw(dot); }, code('limit'));
+});
+
+test('masks and filters survive mounting, reject unsafe definitions and preserve token concealment', () => {
+  const {renderer, drawn, map, module} = stage({tokens:{t:{x:40,y:40,width:20,height:20}}}), {api} = module();
+  const object = api.addLayer({id:'effects',position:'aboveTokens'}).draw({shape:'rect',width:60,height:60,fill:'#fff'});
+  const mask = {shape:'polygon',points:[{x:0,y:0},{x:60,y:0},{x:0,y:60}]};
+  object.setMask(mask); object.setFilters([{type:'blur',value:4},{type:'tint',color:'#FF0000'}]);
+  mask.points[0].x = 999;
+  renderer.open(); const state = drawn[0].objects[0], valid = state.effects.at(-1);
+  assert.equal(valid.mask.points[0].x, 0);
+  assert.deepEqual(valid.filters, [{type:'blur',value:4},{type:'tint',color:0xff0000}]);
+  for (const invalid of [{shape:'rect',width:1,height:1,invert:true},{shape:'texture',url:'/secret.png'},{shape:'polygon',points:[{x:0,y:0}]}])
+    assert.throws(() => object.setMask(invalid), code('invalid_data'));
+  for (const invalid of [[{type:'shader',value:'arbitrary'}],[{type:'blur',value:Infinity}],[{type:'blur',value:17}],[{type:'brightness',value:-1}],[{type:'tint',color:'url(x)'}],Array(1)])
+    assert.throws(() => object.setFilters(invalid), code('invalid_data'));
+  assert.equal(state.effects.at(-1), valid);
+  object.attach({token:'t'}); delete map.tokens.t;
+  for (const run of map.followers) run();
+  object.setFilters([{type:'brightness',value:2}]);
+  assert.equal(state.places.at(-1).visible, false);
+  object.setMask(null); object.setFilters([]);
+  assert.deepEqual(state.effects.at(-1), {mask:null,filters:[]});
+  renderer.closeScene(); assert.equal(state.removed,true);
+  assert.throws(() => object.setFilters([]), code('stale_context'));
+});
+
+test('filter quotas are shared across layers and released on object disposal', () => {
+  const {module} = stage(), filters = Array.from({length:limits.renderFiltersPerObject},()=>({type:'blur',value:1}));
+  const layers = Array.from({length:5},(_,index)=>module(`m${index}`).api.addLayer({id:'a',position:'aboveMap'}));
+  const populated = [];
+  for (let index=0; index<4; index++) {
+    for(let count=0; count<limits.renderFilters/filters.length; count++) {
+      const object = layers[index].draw({shape:'circle',radius:4,fill:'#fff'}); object.setFilters(filters); populated.push(object);
+    }
+    assert.throws(()=>layers[index].draw({shape:'circle',radius:4,fill:'#fff'}).setFilters([{type:'blur',value:1}]),code('limit'));
+  }
+  const last=layers[4].draw({shape:'circle',radius:4,fill:'#fff'});
+  assert.throws(()=>last.setFilters(filters),code('limit'));
+  populated[0].remove(); last.setFilters(filters);
+  assert.throws(()=>last.setFilters([...filters,filters[0]]),code('limit'));
+  layers[0].clear(); layers[0].draw({shape:'circle',radius:4,fill:'#fff'}).setFilters(filters);
 });
 
 test('an object on a token follows it, hides with it and comes back', () => {

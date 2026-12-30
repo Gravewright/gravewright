@@ -183,6 +183,25 @@ def state(request, campaign_id):
 
 
 @require_GET
+def cross_level_raster(request, map_id):
+    from gravewright.campaigns.read_scope import scope
+    from . import cross_level_raster as cutouts
+    with scope():
+        row = authorized(request, map_id)
+        who = member(row.campaign_id, request.user.pk)
+        found = cutouts.context(row, who)
+        if (found is None or request.GET.get('floor') != str(row._level_id)
+                or request.GET.get('v') != found[2]):
+            raise Http404
+        try:
+            image = cutouts.render(row, who)
+        except (services.MapError, FileNotFoundError):
+            raise Http404 from None
+    return HttpResponse(image, content_type='image/png', headers={
+        'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff'})
+
+
+@require_GET
 def automation(request, map_id):
     """Recent object blueprint runs for the scene's game masters only."""
     from .blueprint_runtime import automation_doors, automation_memory, automation_paused, automation_runs, automation_variables

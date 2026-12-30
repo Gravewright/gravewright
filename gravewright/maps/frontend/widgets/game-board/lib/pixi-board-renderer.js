@@ -48,6 +48,8 @@ export class PixiBoardRenderer {
     #grid = new Graphics();
     /** Between ground and marks: pieces stand on the map, and pings still read over them. */
     #figures = new Container();
+    #pieceVision;
+    #crossLevelRaster = false;
     /** Above the tiles, so the frame and pings are never buried by a tile that lands late. */
     #marks = new Container();
     #sprites = new Map();
@@ -287,6 +289,31 @@ export class PixiBoardRenderer {
         this.invalidate();
         return layer;
     }
+    /** Preserve the viewed floor's veil when its pieces stand above a certified lower-floor cutout. */
+    pieceVision(texture, scale = 1, alpha = 1) {
+        this.#figures.mask = null;
+        if (!texture) {
+            this.#pieceVision?.destroy();
+            this.#pieceVision = undefined;
+        } else {
+            if (!this.#pieceVision) {
+                this.#pieceVision = new Sprite(texture);
+                this.#world.addChild(this.#pieceVision);
+            } else this.#pieceVision.texture = texture;
+            this.#pieceVision.scale.set(1 / scale);
+            this.#pieceVision.alpha = alpha;
+            this.#pieceVision.renderable = false;
+        }
+        this.crossLevelRaster(this.#crossLevelRaster);
+    }
+    crossLevelRaster(active) {
+        this.#crossLevelRaster = active;
+        this.#figures.zIndex = active ? 288 : BOARD_STACK.figures;
+        this.#figures.mask = null;
+        if (active && this.#pieceVision)
+            this.#figures.setMask({ mask: this.#pieceVision, inverse: true, channel: 'alpha' });
+        this.invalidate();
+    }
     drawShape(id, position, shapes) {
         if (this.#destroyed)
             return;
@@ -494,6 +521,9 @@ export class PixiBoardRenderer {
     /** Everything about a piece that is only numbers: where it stands, how big, and what it says. */
     #placePiece(view, piece) {
         const radius = piece.size / 2, radiusY = (piece.height ?? piece.size) / 2;
+        const parent = piece.crossLevel ? this.#world : this.#figures;
+        if (view.root.parent !== parent) parent.addChild(view.root);
+        view.root.zIndex = piece.crossLevel ? 287 : 0;
         view.root.position.set(piece.x, piece.y);
         this.invalidate();
         const { x: _x, y: _y, ...appearance } = piece;

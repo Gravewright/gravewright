@@ -1,18 +1,87 @@
 """Atomic, receipt-backed composition of a deliberately small native command set."""
 from copy import deepcopy
+import json
 from uuid import uuid5
 
 from django.db import transaction
 from django.db.models import Sum
 
 from . import execution
-from .database import Collection
+from .database import Collection, Documents
 from .frontend import caller, invoke
-from .models import Operation
+from .models import ModuleSet, ModuleValue, Operation
 from .packages import ModuleFailure
 
 COMMANDS = {"actors.saveSheet", "tokens.configure", "tokens.addCondition", "tokens.removeCondition",
             "database.insert", "database.update"}
+READ_KINDS = {"actor", "token", "item", "journal", "scene", "record", "storage"}
+
+
+def precondition(who, module_id, value, *, compare=True):
+    """Authorize a read before checking its revision; never project the document."""
+    execution.fields(value, {"resource", "expectedVersion", "expectedSheetVersion", "expectedRevision"}, {"resource"})
+    resource = value["resource"]
+    if (not isinstance(resource, dict) or not isinstance(resource.get("kind"), str)
+            or resource["kind"] not in READ_KINDS):
+        raise ModuleFailure("invalid_data")
+    kind = resource["kind"]
+    if kind == "storage":
+        execution.fields(resource, {"kind", "scope", "key"}, {"kind", "scope", "key"})
+        execution.fields(value, {"resource", "expectedRevision"}, {"resource", "expectedRevision"})
+        if (resource["scope"] not in ("table", "user") or not isinstance(resource["key"], str)
+                or not 1 <= len(resource["key"]) <= 240 or "\x00" in resource["key"]
+                or value["expectedRevision"] is not None and
+                   (not isinstance(value["expectedRevision"], str) or len(value["expectedRevision"]) > 32)):
+            raise ModuleFailure("invalid_data")
+        # Native storage writes lock this row, including creation of a missing key.
+        if compare:
+            ModuleSet.objects.select_for_update().filter(campaign_id=who.campaign_id).first()
+        row = ModuleValue.objects.filter(campaign_id=who.campaign_id, module_id=module_id,
+            user_key=str(who.user_id) if resource["scope"] == "user" else "", key=resource["key"]).first()
+        actual, expected = row.revision if row else None, value["expectedRevision"]
+    else:
+        execution.fields(resource, {"kind", "id", "collection"} if kind == "record" else {"kind", "id"},
+                         {"kind", "id", "collection"} if kind == "record" else {"kind", "id"})
+        execution.fields(value, {"resource", "expectedVersion", "expectedSheetVersion"}, {"resource", "expectedVersion"})
+        if type(value["expectedVersion"]) is not int or value["expectedVersion"] < 1:
+            raise ModuleFailure("invalid_data")
+        identifier = execution.identifier(resource["id"])
+        if kind == "record":
+            execution.name(resource["collection"])
+            rows = Collection(who, module_id, resource["collection"]).visible().filter(pk=identifier)
+            row = (rows.select_for_update() if compare else rows).first()
+        else:
+            documents = Documents(who)
+            rows = documents.rows(kind, [identifier])
+            row = (rows.select_for_update() if compare else rows).first()
+            if row is not None and not documents.reads(kind, row):
+                row = None
+        if row is None:
+            raise ModuleFailure("not_found")
+        if "expectedSheetVersion" in value:
+            if (kind not in ("actor", "token") or type(value["expectedSheetVersion"]) is not int
+                    or value["expectedSheetVersion"] < 1):
+                raise ModuleFailure("invalid_data")
+            sheet = row
+            if kind == "token" and row.linked and row.actor_id:
+                from gravewright.actors.models import Actor
+                actors = Actor.objects.filter(pk=row.actor_id, campaign_id=who.campaign_id)
+                sheet = (actors.select_for_update() if compare else actors).first()
+                if sheet is None:
+                    raise ModuleFailure("not_found")
+            if compare and sheet.sheet_version != value["expectedSheetVersion"]:
+                raise ModuleFailure("conflict")
+        actual, expected = row.version, value["expectedVersion"]
+    if compare and actual != expected:
+        raise ModuleFailure("conflict")
+
+
+def check_preconditions(who, module_id, values, *, compare=True):
+    if not isinstance(values, list) or len(values) > 64:
+        raise ModuleFailure("limit")
+    # A stable order avoids opposite resource lock ordering across batches.
+    for value in sorted(values, key=lambda entry: json.dumps(entry.get("resource") if isinstance(entry, dict) else entry, sort_keys=True)):
+        precondition(who, module_id, value, compare=compare)
 
 
 def target(who, command):
@@ -118,6 +187,7 @@ def visible(who, module_id, row):
         raise ModuleFailure("permission_denied")
     if row.invalidated:
         raise ModuleFailure("stale_context")
+    check_preconditions(who, module_id, row.payload.get("preconditions", []), compare=False)
     for guard in row.guards:
         stamp(who, module_id, guard["command"])
     return {**row.result, "revertedBy": str(row.reverted_by) if row.reverted_by else None}
@@ -136,7 +206,7 @@ def reserve(who, module_id, value):
 def commit(who, module_id, batch, request_id):
     if who.role != "gm":
         raise ModuleFailure("permission_denied")
-    execution.fields(batch, {"commands"}, {"commands"})
+    execution.fields(batch, {"commands", "preconditions"}, {"commands"})
     execution.bounded(batch)
     commands = batch["commands"]
     if not isinstance(commands, list) or not 1 <= len(commands) <= 32:
@@ -150,6 +220,7 @@ def commit(who, module_id, batch, request_id):
         if not execution.same(previous.payload, batch):
             raise ModuleFailure("conflict")
         return visible(who, module_id, previous)
+    check_preconditions(who, module_id, batch.get("preconditions", []))
     results, inverses, references = [], [], []
     for command in commands:
         value, inverse, reference = apply(who, module_id, command, uuid5(request_id, f"{module_id}:{command['key']}"))

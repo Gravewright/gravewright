@@ -1140,3 +1140,19 @@ not establish that it passed for a release.
 ## Graphical launcher
 
 See [launcher validation](launcher.md#build-and-validation). Run `python -m unittest discover -s tests/launcher -v`, `python tests/launcher/gui.py` with a display, and `python tests/launcher/native.py` on each supported native OS. The native scenario performs actual installation, HTTP readiness, orderly shutdown and offline restart in a disposable installation. The packaging workflow additionally opens the frozen executable and checks its GUI startup marker before uploading artifacts.
+
+### SDK effects, levels and transactions
+
+`tests/modules/renderer.test.mjs` covers masks, filters, quotas and disposal;
+`synchronized-presentations.test.mjs` covers clock, transport and the native mixer.
+The `tests/e2e/module_api.py` scenario has `renderer_effects`,
+`synchronized_presentations` and `levels` sections: real WebGL, silent PCM audio,
+four roles, reload, revisions and closing openings. `MODULE_API_SECTIONS` selects
+these sections together with `start`. Use a fresh output directory each run;
+migration changes require recreating the disposable database.
+
+Server suites include `gravewright.modules.test_transaction_guarantees`,
+`gravewright.modules.test_presentations`, `gravewright.realtime.tests.test_outbox`
+and `gravewright.maps.tests.test_spatial_visibility`. Cases include revoked access,
+replay, delivery failure, storage revisions, invalid polygons, cutouts with no
+hidden RGB and data preservation in archives/snapshots.

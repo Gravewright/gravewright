@@ -16,7 +16,65 @@ from .packages import ModuleFailure
 
 TERMINAL = {"completed", "cancelled", "failed"}
 LEASE_SECONDS = 30
-STEP_KINDS = {"checkpoint", "ask", "roll", "commit"}
+STEP_KINDS = {"checkpoint", "ask", "roll", "commit", "publish"}
+
+
+def publication_visible(who, row, data):
+    """A publication grants access to its selected result, never its execution."""
+    audience = data["audience"]
+    allowed = (audience == {"owner": True} and who.user_id == row.owner_id
+               or audience == {"gm": True} and who.role == "gm"
+               or str(who.user_id) in audience.get("users", []))
+    if not allowed:
+        return False
+    from .database import Documents
+    documents = Documents(who)
+    for reference in data.get("references", []):
+        found = documents.rows(reference["kind"], [reference["id"]]).first()
+        if found is None or not documents.reads(reference["kind"], found):
+            return False
+    return True
+
+
+def publication(who, row, step):
+    if step.kind != "publish" or not step.completed or not publication_visible(who, row, step.payload):
+        return None
+    return {"id": str(uuid5(row.pk, "publication:" + step.name)), "stepId": step.name,
+            "schemaVersion": 1, "value": step.payload["value"]}
+
+
+def publish(who, row, step_id, data, definition):
+    execution.fields(data, {"value", "audience", "references"}, {"value", "audience"})
+    validate(data["value"], definition.get("schema", True))
+    audience = data["audience"]
+    if not isinstance(audience, dict) or len(audience) != 1:
+        raise ModuleFailure("invalid_data")
+    if set(audience) == {"users"}:
+        users = audience["users"]
+        if not isinstance(users, list) or not 1 <= len(users) <= 32:
+            raise ModuleFailure("limit")
+        identifiers = {execution.identifier(user) for user in users}
+        if len(identifiers) != len(users) or Membership.objects.filter(
+                campaign_id=who.campaign_id, user_id__in=identifiers, user__is_active=True).count() != len(users):
+            raise ModuleFailure("not_found")
+    elif audience != {"owner": True} and audience != {"gm": True}:
+        raise ModuleFailure("invalid_data")
+    elif type(next(iter(audience.values()))) is not bool:
+        raise ModuleFailure("invalid_data")
+    references = data.get("references", [])
+    if not isinstance(references, list) or len(references) > 32:
+        raise ModuleFailure("limit")
+    from .database import Documents
+    documents = Documents(who)
+    for reference in references:
+        execution.fields(reference, {"kind", "id"}, {"kind", "id"})
+        if not isinstance(reference["kind"], str) or reference["kind"] not in {"actor", "token", "item", "journal", "scene"}:
+            raise ModuleFailure("invalid_data")
+        identifier = execution.identifier(reference["id"])
+        found = documents.rows(reference["kind"], [identifier]).first()
+        if found is None or not documents.reads(reference["kind"], found):
+            raise ModuleFailure("not_found")
+    return {"publicationId": str(uuid5(row.pk, "publication:" + step_id))}
 
 
 def schema(value):
@@ -86,7 +144,8 @@ def read(who, module_id, value):
     row = Workflow.objects.filter(pk=execution.identifier(value), campaign_id=who.campaign_id).first()
     if row is None or module_id not in (row.module_id, row.caller_module):
         raise ModuleFailure("not_found")
-    if who.role != "gm" and who.user_id != row.owner_id and not row.steps.filter(recipient_id=who.user_id).exists():
+    if (who.role != "gm" and who.user_id != row.owner_id and not row.steps.filter(recipient_id=who.user_id).exists()
+            and not any(publication(who, row, step) is not None for step in row.steps.filter(kind="publish", completed=True))):
         raise ModuleFailure("not_found")
     return row
 
@@ -95,10 +154,13 @@ def project(who, row):
     coordinator = who.role == "gm" or row.declaration["coordinator"] == "owner" and row.owner_id == who.user_id
     can_coordinate = who.role == "gm" if row.declaration["coordinator"] == "gm" else row.owner_id == who.user_id and who.role != "streamer"
     expired = row.deadline <= timezone.now() and row.state not in TERMINAL
+    publications = [value for step in row.steps.filter(kind="publish", completed=True)
+                    if (value := publication(who, row, step)) is not None]
     result = {"id": str(row.pk), "provider": row.module_id, "name": row.name,
         "typeVersion": row.declaration["version"], "state": "failed" if expired else row.state,
         "canCoordinate": can_coordinate,
         "version": row.version, "approved": row.approved, "deadline": row.deadline.isoformat(),
+        "publications": publications,
         "steps": [{"id": step.name, "kind": step.kind, "version": step.version, "completed": step.completed,
                    "canRespond": step.kind == "ask" and step.recipient_id == who.user_id and not step.completed,
                    "expired": bool(step.deadline and step.deadline <= timezone.now() and not step.completed),
@@ -178,6 +240,9 @@ def step(who, module_id, row, payload):
         if previous.deadline and previous.deadline <= timezone.now() and not previous.completed:
             advance(row, state="failed", lease=None)
             return {"completed": False, "expired": True}
+        if kind == "publish":
+            # Publication retries still recheck the coordinator's referenced documents.
+            publish(who, row, step_id, data, definition)
         return {"completed": previous.completed, "value": previous.result}
     if kind == "ask":
         execution.fields(data, {"recipient", "prompt", "timeout"}, {"recipient", "prompt"})
@@ -203,9 +268,17 @@ def step(who, module_id, row, payload):
         # The endpoint's outer transaction couples the native result and step receipt.
         # A new coordinator only sees the completed step; it never rerolls as a new user.
         value = invoke(who.campaign_id, who.user_id, "dice", "roll", data, uuid5(row.pk, step_id))
+    elif kind == "publish":
+        value = publish(who, row, step_id, data, definition)
     else:
         raise ModuleFailure("invalid_data")
     row.steps.create(name=step_id, kind=kind, payload=data, result=value, completed=True)
+    if kind == "publish":
+        from .events import append
+        # The journal stores only a reference. Every recipient reprojects the result.
+        append(who.campaign_id, "workflows.published", uuid5(row.pk, step_id),
+               {"kind": "workflow", "id": str(row.pk), "stepId": step_id}, {},
+               Membership.objects.filter(campaign_id=who.campaign_id, user__is_active=True).values_list("user_id", flat=True))
     reserve(row, [data, value])
     advance(row, state="running")
     return {"completed": True, "value": value}

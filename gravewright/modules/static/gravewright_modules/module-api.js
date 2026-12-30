@@ -8,6 +8,7 @@ import { iconElement, iconUrl, showNotice } from './elements.js';
 import { createDatabase } from './database.js';
 import { createExecution } from './execution.js';
 import { createLive } from './live.js';
+import { createPresentations } from './synchronized-presentations.js';
 import { createPdf } from './pdf.js';
 import { createScreen } from './screen.js';
 import { createStyles } from './styles.js';
@@ -38,7 +39,7 @@ export function createModuleApi({ descriptor, life, bridge, areas, map, renderer
       catch (error) {
         if (life.signal.aborted || error?.code === 'cancelled') return;
         own(error);
-        showNotice(error?.message || host.t('The module could not finish this.'), button?.ownerDocument ?? document);
+        showNotice(host.t(error?.message || 'The module could not finish this.'), button?.ownerDocument ?? document);
       } finally { button?.removeAttribute('aria-busy'); }
     },
   };
@@ -113,6 +114,7 @@ export function createModuleApi({ descriptor, life, bridge, areas, map, renderer
     api[area][name] = data[domain][method];
   }
   api.scenes.levels = Object.freeze({ ...data.levels });
+  api.visibility = Object.freeze({ query: data.visibility.query });
   Object.defineProperty(api.map, 'level', { enumerable: true, get: () => map.current()?.levelId ?? null });
   api.map.setLevel = (levelId, options) => {
     life.check();
@@ -211,14 +213,16 @@ export function createModuleApi({ descriptor, life, bridge, areas, map, renderer
     });
   });
 
+  api.renderer = renderer.forModule(id, life, own);
+  const presentations = createPresentations({ store, send: bridge.presentations(id, life), renderer: api.renderer,
+    module: id, life, scene: () => ({ id: bridge.scene(), levelId: map.current()?.levelId ?? null }), report: own });
   const sources = new WeakSet(), live = createLive({ store, send: bridge.live(id, life), module: id, life, report: own });
-  api.live = Object.freeze({ ...live, value(name, options) { const value = live.value(name, options); sources.add(value); return value; } });
+  api.live = Object.freeze({ ...live, ...presentations, value(name, options) { const value = live.value(name, options); sources.add(value); return value; } });
   module.api = api;
   api.screen = createScreen({ module, role: member.role, t: host.t, sources, report: own });
 
   api.pdf = createPdf({ module, url: assets.url, download: (...given) => bridge.file(...given), screen: api.screen, report: own });
 
-  api.renderer = renderer.forModule(id, life, own);
   api.database = createDatabase({ send: bridge.database(id, life), life });
   Object.assign(api, createExecution({ send: bridge.execution(id, life), life, report: own }));
 

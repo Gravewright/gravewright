@@ -369,8 +369,31 @@ fonte, 4096 pixels por dimensão e 16 Mi pixels decodificados por fonte; fontes
 compartilhadas e canvases de reprodução têm orçamento total de 64 Mi pixels.
 Vídeos: 4 por módulo/8 por mesa, até 10 minutos cada. Atlases: 512 quadros e 32
 clipes de até 512 índices cada. Objetos de mídia também consomem as cotas de
-imagens/objetos. São visuais locais; reprodução sincronizada, máscaras personalizadas
-e filtros continuam fora deste contrato.
+imagens/objetos. Estas timelines são locais; apresentações compartilhadas usam `api.live.play`.
+
+### Máscaras e filtros
+
+As flags `renderer.masks.v1` e `renderer.filters.v1` habilitam, em qualquer objeto
+retornado por uma camada, `setMask(definition | null)` e `setFilters(definitions)`.
+A máscara usa coordenadas locais, antes da posição, escala e rotação; em sprites,
+essas coordenadas são pixels da fonte relativos à âncora. Formatos aceitos:
+
+```javascript
+object.setMask({shape: 'rect', x: 0, y: 0, width: 100, height: 80});
+object.setMask({shape: 'circle', x: 0, y: 0, radius: 40});
+object.setMask({shape: 'polygon', points: [{x: 0, y: 0}, {x: 80, y: 0}, {x: 0, y: 80}]});
+object.setFilters([{type: 'blur', value: 4}, {type: 'tint', color: '#66AAFF'}]);
+object.setMask(null); // Remove a máscara do módulo.
+object.setFilters([]);
+```
+
+`brightness`, `contrast` e `saturation` aceitam `value` entre 0 e 4, com 1 neutro;
+`hue`, graus entre -180 e 180; `blur`, 0 a 16; `tint`, `color` no formato `#RRGGBB`.
+São até 4 filtros por objeto, 32 por módulo e 128 por mesa, e até 256 vértices por
+máscara. Buffers intermediários ficam limitados ao viewport e a aproximadamente
+4 milhões de pixels. Os filtros agem antes da máscara personalizada; visão, névoa
+e permissões do host continuam sendo aplicadas depois. Nenhum filtro revela um
+token oculto ou recebe shaders arbitrários. Remover o objeto libera seus recursos.
 
 ### Andares sobrepostos
 
@@ -545,6 +568,63 @@ revisão que foi lida, ou `null` para criar, e falham com `conflict` se ela mudo
 256 KB, e um alcance até 4 MB. `storage.local` tem só `get(key)`, `set(key, value)` e `delete(key)`,
 com o próprio valor. Os valores guardados continuam depois de desligar ou atualizar o módulo.
 
+### Apresentações audiovisuais sincronizadas
+
+A flag `live.presentations.v1` adiciona `api.live.play(definition, options)`,
+`api.live.presentations()` e `api.live.clock()`. Somente o mestre publica ou controla
+apresentações; jogadores recebem a projeção autorizada, e streamers não enviam
+confirmações de preparação. Vídeos permanecem mudos; sons usam faixas autorizadas
+do mixer nativo, incluindo volume principal, canais e mute.
+
+```javascript
+const show = await api.live.play({
+  sceneId: api.map.scene.id, levelId: api.map.level, duration: 5000,
+  objects: [{id: 'pulse', kind: 'circle', options: {x: 300, y: 300, radius: 40, fill: '#66AAFF'},
+    keyframes: [{at: 0, opacity: 0}, {at: 500, opacity: 1}, {at: 5000, opacity: 0}]}],
+  sounds: [{trackId, at: 0, until: 5000, gain: 0.3}]
+}, {audience: 'everyone', preparationMs: 1000, onUnready: 'start', lateJoin: 'seek'});
+await show.pause();
+await show.resume();
+await show.cancel();
+const timing = await api.live.clock();
+```
+
+`definition` contém `sceneId`, `levelId` opcional (base por padrão), `duration` em
+milissegundos e `objects`/`sounds`. Cada objeto declara `id`, `kind`, `options`, e
+pode declarar `at`, `until`, `keyframes`, `mask` e `filters`. Tipos: `rect`, `circle`,
+`ellipse`, `polygon`, `line`, `text`, `sprite`, `video`, `animatedSprite`.
+Mídia usa `source: {path: 'assets/clip.webm'}` dentro do próprio pacote; atlas também
+informa `frames`, `clips` e `fps`. URLs arbitrárias não são aceitas. Sons usam
+`{trackId, at?, until?, gain?, loop?}`. São até 64 objetos, 8 sons, 64 KiB e 10 minutos
+por definição, com até 32 trilhas de keyframes, 32 filtros, 16 fontes de mídia e
+4 vídeos. Cada trilha aceita 64 keyframes, ou 63 quando um início diferente de
+zero exige um quadro inicial de espera. Cotas locais de renderer e mídia continuam
+valendo. Há até 4 apresentações ativas por módulo e 16 por campanha; a campanha
+retém até 128 apresentações e 4.096 recibos no período de retenção de um dia.
+Uma apresentação aceita até 100 membros para confirmação de preparação.
+
+As audiências seguem `api.live`. `preparationMs` aceita 100–10.000 ms. O servidor
+fixa `startsAt` e o prazo; `onUnready: 'start' | 'cancel'` decide o que ocorre sem
+todas as confirmações dos membros elegíveis, inclusive os desconectados.
+`lateJoin: 'seek' | 'restart' | 'skip'` define a entrada tardia; um reinício local
+ainda termina com o período de execução definido pelo servidor. `play` retorna
+`{id, state, revision, finished, pause, resume, cancel}`; os controles aceitam
+`{expectedRevision?, requestId?}` e rejeitam revisão obsoleta. Reuse `requestId`
+apenas para repetir o mesmo comando após perder a resposta. Reconexão recupera o
+transporte persistido; troca de cena, perda de audiência e descarte encerram os
+recursos locais. As descrições e recibos têm retenção de um dia.
+
+`show.local` e `presentations()[i].local` informam preparação, falha e
+`audioBlocked`. Autoplay bloqueado exige a interação com os controles de áudio
+existentes. A negociação do relógio é repetida a cada 30 segundos durante a
+apresentação e na reconexão; abas ocultas suspendem a execução local.
+
+`clock()` negocia amostras com o servidor e retorna
+`{offset, uncertainty, roundTrip, sampledAt}` em milissegundos. É sincronização
+aproximada, sujeita à latência, decodificação, aba oculta e política de autoplay
+do navegador; não promete alinhamento exato de amostras de áudio. O snapshot de
+`presentations()` informa o estado autorizado e a posição calculada na leitura.
+
 ## Banco de dados
 
 Registros que um módulo guarda em cada mesa: facções, áreas, anotações. As coleções e os campos são
@@ -649,7 +729,7 @@ retornado nem `hasMore` para aquele leitor.
 
 ### Operações atômicas
 
-`api.operations.commit({commands}, {requestId?, signal?})` é exclusivo do mestre nesta
+`api.operations.commit({commands, preconditions?}, {requestId?, signal?})` é exclusivo do mestre nesta
 entrega. Cada comando tem `key` única, `operation` e `payload` nativo. A lista permitida
 é `actors.saveSheet`, `tokens.configure`, `tokens.addCondition`, `tokens.removeCondition`,
 `database.insert` e `database.update`. Payloads do banco incluem `collection`.
@@ -670,12 +750,24 @@ Rolagens, uploads e ações de rede não são comandos de lote.
 Recibos têm limites de 10.000 registros e 64 MiB por módulo/campanha. Atingir uma cota
 retorna `limit` e desfaz a nova operação; não descarta o histórico existente.
 
+
+Com `operations.preconditions.v1`, até 64 `preconditions` protegem recursos lidos
+para calcular o lote, mesmo sem alterá-los. Cada uma informa
+`resource: {kind, id}` e `expectedVersion`; os tipos são `actor`, `token`, `item`,
+`journal` e `scene`. Actor/token também aceitam `expectedSheetVersion`.
+Registros usam `{kind: 'record', collection, id}`. Storage do módulo usa
+`{resource: {kind: 'storage', scope: 'table' | 'user', key}, expectedRevision}`,
+com revisão nula exigindo ausência. O servidor verifica acesso antes das revisões,
+dentro da transação de escrita. Um conflito exige reler e recalcular com um novo
+ID de operação lógica. Repetir um lote já confirmado retorna seu recibo sem
+reavaliar precondições que ficaram antigas após o commit.
+
 ### Workflows
 
 Declare `workflows` no manifesto do pacote. Cada tipo nomeado declara `version`,
 `coordinator` (`owner` ou `gm`), schema JSON de `input`, `steps` e `timeout` opcional
 (segundos, padrão 3600, máximo 86400). São permitidos até 32 tipos com 64 etapas nomeadas
-cada. A etapa declara `kind` (`checkpoint`, `ask`, `roll`, `commit`) e `schema` opcional
+cada. A etapa declara `kind` (`checkpoint`, `ask`, `roll`, `commit`, `publish`) e `schema` opcional
 para resposta/dados. Schemas aceitam restrições limitadas de objetos, arrays e escalares,
 sem referências ou expressões regulares. Entradas, respostas e checkpoints têm até 64 KiB.
 
@@ -696,12 +788,26 @@ seu trabalho no navegador; checkpoints permanecem, e outro executor autorizado p
 
 O contexto expõe `id`, `input`, `checkpointValue`, `steps`, `signal`,
 `checkpoint(stepId, data)`, `ask(stepId, {recipient, prompt, timeout?})`,
-`roll(stepId, expression, payload?)` e `commit(stepId, batch)`. O handler reentra a partir
+`roll(stepId, expression, payload?)`, `commit(stepId, batch)` e `publish(stepId, data)`. O handler reentra a partir
 do estado salvo; repetir uma etapa concluída com os mesmos dados recupera seu resultado.
 A rolagem nativa e o recibo da etapa são confirmados juntos, por isso trocar o coordenador
 não rola novamente. Perguntas e respostas chegam ao participante e aos coordenadores;
 checkpoints e resultados privados não são publicados automaticamente aos demais jogadores.
 Expiração é falha, nunca aprovação. Uma declaração incompatível não retoma execução antiga.
+
+
+Uma etapa declarada `publish` usa `context.publish(stepId, {value, audience, references?})`.
+Audiências: `{owner: true}`, `{gm: true}` ou `{users: [userId, ...]}` (até 32).
+`references` opcional contém até 32 recursos nativos `{kind, id}`. A publicação
+imutável é confirmada junto com o recibo da etapa e retorna `{publicationId}`;
+repetir a mesma etapa conserva a identidade. `get`/`list` expõem
+`publications: [{id, stepId, schemaVersion: 1, value}]` autorizadas, sem revelar
+checkpoints privados. Participação na audiência e acesso aos recursos referenciados
+são reavaliados nas leituras e nos eventos confirmados `workflows.published`.
+Destinatários apenas da publicação descobrem execuções por esses eventos ou pelo ID
+da execução; `list` conserva seu escopo de pendências do coordenador/participante.
+Uma leitura inicial de eventos que solicita `workflows.published` sem `sceneId`
+inclui `baseline.publications` autorizadas, até o limite de página solicitado.
 
 Operações de controle conservam até 256 identidades de repetição por execução. Reutilize
 o mesmo ID e payload após perder a confirmação de aprovação, resposta, cancelamento
@@ -713,6 +819,19 @@ completos do banco conservam execuções e recibos; copiar uma campanha não rep
 Restaurar um snapshot de conteúdo invalida recibos e cursores antigos e encerra como
 falha os workflows pendentes. IDs de recibo continuam reservados: a repetição falha
 com `stale_context` em vez de reaplicar a operação aos documentos restaurados.
+
+### Recuperação de notificações
+
+Mutações nativas persistem a intenção de notificar na mesma transação. Após o commit,
+o host envia projeções autorizadas atuais. Reconexão e heartbeats do socket repetem
+entregas pendentes; o comando interno `recover_notifications` permite recuperação
+de manutenção. IDs estáveis e recibos evitam repetir a mutação do domínio; a entrega
+é pelo menos uma vez, sem promessa de entrega única. Clientes ainda devem deduplicar
+fatos e atualizar o estado. Cada passagem processa até 100 entradas; tentativas
+automáticas param após 20 falhas, com recuperação explícita por `--force`.
+O limite é de 10.000 entradas pendentes por campanha, preservadas para recuperação
+explícita; após sete dias elas também exigem `--force`. O histórico já entregue é
+retido por sete dias. Uma fila cheia rejeita a nova mutação com `limit` e a desfaz.
 
 ## PDF
 

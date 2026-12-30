@@ -48,9 +48,19 @@
       "area": "game",
       "severity": "changes",
       "text": {
-        "en": "Scenes support overlapping floors with separate content, lighting and fog and persistent selection per participant. Cross-floor sight and openings remain pending.",
-        "pt-BR": "Cenas oferecem andares sobrepostos com conteúdo, iluminação e névoa separados e seleção persistente por participante. Visão entre pisos e aberturas continuam pendentes.",
-        "es": "Las escenas admiten pisos superpuestos con contenido, iluminación y niebla separados y selección persistente por participante. La visión entre pisos y las aberturas siguen pendientes."
+        "en": "Scenes support overlapping floors with separate content, lighting and fog and persistent selection per participant. Authorized openings provide sampled cross-floor sight and clipped base-map views.",
+        "pt-BR": "Cenas oferecem andares sobrepostos com conteúdo, iluminação e névoa separados e seleção persistente por participante. Aberturas autorizadas oferecem visão amostrada entre andares e recortes do mapa base.",
+        "es": "Las escenas admiten pisos superpuestos con contenido, iluminación y niebla separados y selección persistente por participante. Las aberturas autorizadas permiten visión muestreada entre pisos y recortes del mapa base."
+      }
+    },
+    {
+      "id": "sdk-effects-visibility-transactions",
+      "area": "modules",
+      "severity": "changes",
+      "text": {
+        "en": "SDK 1.0 adds custom masks, bounded graphics filters, synchronized audiovisual presentations, cross-floor visibility through authorized openings, atomic read preconditions and durable result delivery.",
+        "pt-BR": "A SDK 1.0 adiciona máscaras personalizadas, filtros gráficos limitados, apresentações audiovisuais sincronizadas, visão entre andares por aberturas autorizadas, precondições atômicas de leitura e entrega durável de resultados.",
+        "es": "La SDK 1.0 añade máscaras personalizadas, filtros gráficos limitados, presentaciones audiovisuales sincronizadas, visión entre pisos por aberturas autorizadas, precondiciones atómicas de lectura y entrega duradera de resultados."
       }
     }
   ],
@@ -107,7 +117,10 @@
     "Destination level",
     "Dice results",
     "Django modules are not accepted.",
+    "Duplicate presentation sound.",
     "Edit level",
+    "Invalid presentation clock sample.",
+    "Invalid renderer mask or filter.",
     "Invalid renderer media source.",
     "Invalid renderer timeline.",
     "Lower elevation",
@@ -124,6 +137,9 @@
     "Only the GM writes live data.",
     "Only the GM writes records.",
     "Packages are separate. Install the required modules before opening imported sheets.",
+    "Presentation audio could not be decoded.",
+    "Presentation audio was disposed.",
+    "Presentation preparation timed out.",
     "Records",
     "Remove level",
     "Requires module API {range}.",
@@ -138,6 +154,7 @@
     "The module took too long to start.",
     "The owner of the record is not at this table.",
     "The package has an invalid address.",
+    "The presentation preparation deadline passed.",
     "The record changed meanwhile.",
     "The record no longer exists.",
     "The scene of the live audience does not exist.",
@@ -146,6 +163,7 @@
     "This file is not a PDF that can be read.",
     "This module's data is full at this table.",
     "This module's live data is full at this table.",
+    "This participant already acknowledged preparation.",
     "This sheet is read only.",
     "UVTT exports only the selected level. Use a campaign archive to preserve all levels.",
     "Upper elevation",

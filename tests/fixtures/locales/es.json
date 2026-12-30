@@ -339,5 +339,13 @@
   "Invalid renderer media source.": "Fuente multimedia del renderer no válida.",
   "The media could not be decoded.": "No se pudo decodificar el archivo multimedia.",
   "Video playback is unavailable.": "La reproducción de vídeo no está disponible.",
-  "Move this level’s objects and tokens to the destination and discard its fog, lighting, drawings and exploration?": "¿Mover los objetos y fichas de este piso al destino y descartar su niebla, iluminación, dibujos y exploración?"
+  "Move this level’s objects and tokens to the destination and discard its fog, lighting, drawings and exploration?": "¿Mover los objetos y fichas de este piso al destino y descartar su niebla, iluminación, dibujos y exploración?",
+  "Invalid renderer mask or filter.": "Máscara o filtro del renderer no válido.",
+  "Invalid presentation clock sample.": "Muestra de reloj de la presentación no válida.",
+  "Presentation preparation timed out.": "Se agotó el tiempo de preparación de la presentación.",
+  "Duplicate presentation sound.": "Sonido de presentación duplicado.",
+  "Presentation audio could not be decoded.": "No se pudo decodificar el audio de la presentación.",
+  "Presentation audio was disposed.": "El audio de la presentación se cerró.",
+  "The presentation preparation deadline passed.": "El plazo de preparación de la presentación terminó.",
+  "This participant already acknowledged preparation.": "Este participante ya confirmó la preparación."
 }

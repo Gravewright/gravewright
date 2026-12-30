@@ -5,6 +5,7 @@ from .assets import identifiers
 
 CHILDREN = {
     'gravewright_maps.scene': {'gravewright_maps.tile','gravewright_maps.scenestate','gravewright_maps.sceneobject','gravewright_maps.mapbuilderproject','gravewright_tokens.token',
+                              'gravewright_maps.scenelevel',
                               'gravewright_maps.hexmap','gravewright_maps.hexregion','gravewright_maps.hexplace','gravewright_maps.scene'},
     'gravewright_actors.actor': {'gravewright_actors.asset'},
     'gravewright_journals.journal': {'gravewright_journals.asset','gravewright_journals.boardentry'},

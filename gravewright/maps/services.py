@@ -353,6 +353,7 @@ def _command(campaign_id, user_id, action, payload, rid):
         # They also draw routes for the GM (travel.py).
         own_move = action in ('navigate', 'travel') and who.role == 'player'
         shared_patch = action == 'objects' and payload.get('action') == 'patch' and payload.get('area') in ('markers', 'drawings')
+        surface_command = action == 'objects' and payload.get('area') == 'surfaces'
         if not own_move and not (
             action == "objects"
             and (payload.get("area") == "markers" or shared_patch
@@ -363,6 +364,13 @@ def _command(campaign_id, user_id, action, payload, rid):
         receipt = Receipt.objects.filter(
             campaign_id=campaign_id, user_id=user_id, request_id=rid
         ).first()
+        if surface_command:
+            import hashlib
+            import json
+            try:
+                surface_digest = hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()).hexdigest()
+            except (TypeError, ValueError):
+                raise MapError('Invalid scene command.') from None
         if shared_patch:
             # Results are recipient-specific; receipts keep only a payload digest
             # and a retry returns the caller's current projection.
@@ -371,6 +379,10 @@ def _command(campaign_id, user_id, action, payload, rid):
             patch_scene = scene(payload.get('mapId'), who)
             patch_receipt = rows.receipt(payload)
         if receipt:
+            if surface_command:
+                if receipt.result.get('surfaceOperation') != surface_digest:
+                    raise MapError('The request identifier belongs to another operation.', 'conflict')
+                return receipt.result['value']
             if action == 'travel' and who.role != 'gm' and receipt.result:
                 raise MapError('Only the GM can read what the party met.', 'forbidden')
             if shared_patch:
@@ -383,7 +395,7 @@ def _command(campaign_id, user_id, action, payload, rid):
             result = apply(who, action, payload)
         Receipt.objects.create(
             campaign_id=campaign_id, user_id=user_id, request_id=rid,
-            result=patch_receipt if shared_patch else result
+            result=patch_receipt if shared_patch else {'surfaceOperation': surface_digest, 'value': result} if surface_command else result
         )
         from gravewright.realtime.dispatch import changed
         if action == 'objects' and payload.get('area') == 'walls' and payload.get('action') == 'door':

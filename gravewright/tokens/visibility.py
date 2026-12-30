@@ -200,7 +200,7 @@ class _View:
             self.own.add(token.pk)
             if token.vision_enabled:
                 x, y, _ = self.square(token)
-                observers.append(({"x": x, "y": y, "elevation": token.elevation},
+                observers.append(({"x": x, "y": y, "elevation": token.elevation + token.observer_height},
                                   token.vision_range * cell if shade == 1 else 0))
         # Given to members without a token of their own; nobody else, and never in the dark.
         self.free = set() if self.own or shade == 1 else {
@@ -255,6 +255,14 @@ def seen(scene, who, tokens):
     """IDs of ``tokens`` this member may receive; ``None`` means no restriction."""
     if who.role == "gm" or not runtime.TOKEN_SIGHT_ENABLED:
         return None
+    from gravewright.maps import spatial_visibility
+    if spatial_visibility.active(scene):
+        from . import services
+        own = [token for token in tokens if not token.hidden and services.control(token, who)]
+        sources = [token for token in own if token.vision_enabled][:spatial_visibility.MAX_OBSERVERS]
+        engine = spatial_visibility.geometry(scene, who)
+        return {token.pk for token in own} | {token.pk for token in tokens if not token.hidden
+            and any(engine.evaluate(source, token)['visible'] for source in sources)}
     shade = darkness(scene)
     if shade == 0:
         return None
@@ -374,7 +382,8 @@ def receives(token, who):
     from . import services
     bind_level(token.scene, who)
     if token.level_id != getattr(token.scene, '_level_id', None):
-        return False
+        from gravewright.maps.spatial_visibility import cross_tokens
+        return any(row.pk == token.pk for row in cross_tokens(token.scene, who))
     if who.role == "gm":
         return True
     if token.hidden:

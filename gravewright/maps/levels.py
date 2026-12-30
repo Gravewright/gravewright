@@ -5,7 +5,7 @@ import math
 from copy import deepcopy
 
 from django.db import transaction
-from django.db.models import OuterRef, Subquery
+from django.db.models import Exists, OuterRef, Subquery
 
 from gravewright.campaigns.models import Campaign
 from gravewright.campaigns.read_scope import reuse
@@ -29,7 +29,8 @@ def selected_query(query, who):
     selected = SceneLevelSelection.objects.filter(membership=who, scene_id=OuterRef('pk'), level__scene_id=OuterRef('pk'))
     if who.role != 'gm':
         selected = selected.filter(level__visibility='players')
-    return query.annotate(_selected_level_id=Subquery(selected.values('level_id')[:1]))
+    return query.annotate(_selected_level_id=Subquery(selected.values('level_id')[:1]),
+                          _has_spatial_surfaces=Exists(SceneObject.objects.filter(scene_id=OuterRef('pk'), kind='surfaces', data__enabled=True)))
 
 
 def bind(scene, who, *, refresh=False):
@@ -146,7 +147,22 @@ def validate_archive(records):
         bounds.sort()
         if len(bounds) > MAX_LEVELS or any(left[1] > right[0] for left, right in zip(bounds, bounds[1:])):
             raise MapError('Invalid scene command.')
+    surface_counts = {}
     for row in records:
+        if row['model'] == 'gravewright_maps.sceneobject' and row['fields'].get('kind') == 'surfaces':
+            from .surfaces import MAX_SURFACES, validate
+            fields = row['fields']
+            fields['data'] = validate(fields.get('data'))
+            scene_id = str(fields.get('scene'))
+            surface_counts[scene_id] = surface_counts.get(scene_id, 0) + 1
+            if surface_counts[scene_id] > MAX_SURFACES:
+                raise MapError('Scene object limit reached.')
+        if row['model'] == 'gravewright_tokens.token':
+            fields = row['fields']
+            body, eye = fields.get('body_height', 0), fields.get('observer_height', 0)
+            if (any(type(value) not in (int, float) or not math.isfinite(value) or not 0 <= value <= 1e6 for value in (body, eye))
+                    or eye > body):
+                raise MapError('Invalid token configuration.')
         if row['model'] in ('gravewright_maps.sceneobject', 'gravewright_tokens.token', 'gravewright_cards.card'):
             floor_id = row['fields'].get('level')
             if floor_id is not None and floors.get(str(floor_id)) != str(row['fields'].get('scene')):

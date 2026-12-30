@@ -208,6 +208,9 @@ def deliverable(row, who):
     """
     if who.role == 'gm':
         return True
+    from gravewright.modules.presentations import delivers_track
+    if delivers_track(row, who):
+        return True
     from gravewright.maps.audience import destination
     target = destination(who)
     if target is None:

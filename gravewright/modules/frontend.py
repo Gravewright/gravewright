@@ -64,6 +64,9 @@ def invoke(campaign_id, user_id, domain, method, payload, request_id=None, scene
                 return mindmaps.public_resources(campaign_id, user_id, query=p.get('query', ''),
                     kinds=p.get('kinds'), limit=p.get('limit', 80), scene_id=scene)
             return mindmaps.public_resolve(campaign_id, user_id, p.get('reference'))
+        if domain == 'visibility' and method == 'query':
+            from gravewright.maps.spatial_visibility import query
+            return query(campaign_id, user_id, p)
         if domain == 'levels':
             from gravewright.maps import levels
             if method in ('state', 'list'):
@@ -209,7 +212,8 @@ def call(request, table_id, module_id=None):
             data = json.loads(question)
         except (ValueError, TypeError):
             raise ModuleFailure('invalid_data') from None
-        if not isinstance(data, dict) or data.get('domain') != 'levels' or data.get('method') not in ('state', 'list'):
+        if not isinstance(data, dict) or (data.get('domain'), data.get('method')) not in {
+                ('levels', 'state'), ('levels', 'list'), ('visibility', 'query')}:
             raise ModuleFailure('permission_denied')
     else:
         data = read_json(request)

@@ -18,15 +18,14 @@ def send(campaign_id, event):
 
 def message(campaign_id, message_id):
     """Schedule delivery from the final committed message, including attached metadata."""
-    # Read after commit: callers may attach card metadata in the same transaction.
-    def publish():
-        from gravewright.chat.models import Message
-        from gravewright.chat.services import public_message
-        row = Message.objects.filter(pk=message_id, campaign_id=campaign_id).first()
-        if row:
-            entry = public_message(row)
-            send(campaign_id, {'type':'room.message','message':entry,'audience':entry['audience']})
-    transaction.on_commit(publish, robust=True)
+    from .outbox import enqueue
+    enqueue(campaign_id, 'message', {'id': str(message_id)})
+
+
+def handout(campaign_id, payload, request_id):
+    """Persist a presentation's resource references, never its rendered content."""
+    from .outbox import enqueue
+    enqueue(campaign_id, 'handout', {'payload': payload, 'request_id': str(request_id)})
 
 
 # Projections a socket can refresh after a commit, in delivery order: the board
@@ -185,7 +184,13 @@ def live_changed(campaign_id):
     number = next_revision(campaign_id)
     if number is not None:
         envelope['revision'] = number
-    transaction.on_commit(lambda: send(campaign_id, envelope), robust=True)
+    from .outbox import enqueue
+    if number is None:
+        # A removed/nonexistent campaign has no durable owner for an intent.
+        # Preserve the legacy best-effort invalidation used by host callers.
+        transaction.on_commit(lambda: send(campaign_id, envelope), robust=True)
+    else:
+        enqueue(campaign_id, 'changes', envelope)
 
 
 def revision(campaign_id):
@@ -259,18 +264,14 @@ def changed(campaign_id, user_id, resource, action, request_id, result=None, abo
             envelope.update(mapId=result['mapId'], teleports=result['teleports'])
         events.append(envelope)
 
-    def publish(event):
-        # Read after commit, so a write never holds the database lock for these questions.
-        if event['type'] == 'room.changes':
-            names = set(event['refresh'])
-            if 'resources:mindmaps' not in names and linked_mindmaps(campaign_id, resource, action):
-                names.add('resources:mindmaps')
-            if moves_live(campaign_id, resource, names):
-                names.add('live')
-            event['refresh'] = [name for name in PROJECTIONS if name in names]
-        send(campaign_id, event)
+    from .outbox import enqueue
     for event in events:
-        transaction.on_commit(lambda value=event: publish(value), robust=True)
+        if event['type'] == 'room.handout':
+            handout(campaign_id, event['payload'], event['request_id'])
+        elif 'revision' not in event:
+            transaction.on_commit(lambda value=event: send(campaign_id, value), robust=True)
+        else:
+            enqueue(campaign_id, 'changes', event)
 
     def notify_extensions():
         for receiver, response in resource_changed.send_robust(sender=resource, change=change):

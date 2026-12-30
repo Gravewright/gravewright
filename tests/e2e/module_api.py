@@ -20,7 +20,7 @@ from journals import sample_pdf
 from PIL import Image, ImageStat
 
 SETUP = r'''
-import json, os, secrets
+import json, os, secrets, wave
 from pathlib import Path
 from copy import deepcopy
 from io import BytesIO
@@ -32,6 +32,7 @@ from django.test import Client
 from django.utils import timezone
 from gravewright.accounts.models import User
 from gravewright.actors.models import Actor
+from gravewright.audio.models import Track
 from gravewright.campaigns.models import Campaign, Membership, Onboarding
 from gravewright.items.models import Item
 from gravewright.maps.models import Broadcast, Scene, SceneState, Tile
@@ -111,6 +112,13 @@ item = Item.objects.create(campaign=campaign, name='Rope', type='gear', system_i
 result.update(scene=str(scene.pk), cell=geometry(scene)[0], hero=str(hero.pk), monster=str(monster.pk), item=str(item.pk), player=str(player.pk), second=str(other.pk),
     heroToken=str(Token.objects.create(scene=scene, actor=hero, grid_x=2, grid_y=2).pk),
     monsterToken=str(Token.objects.create(scene=scene, actor=monster, grid_x=4, grid_y=2, hidden=True).pk))
+# Silent PCM exercises the mixer without distributing musical material.
+sound = BytesIO()
+with wave.open(sound, 'wb') as audio:
+    audio.setnchannels(1); audio.setsampwidth(2); audio.setframerate(8000); audio.writeframes(bytes(8000 * 2 * 30))
+track = Track(campaign=campaign, name='Silent presentation fixture', kind='effect', content_type='audio/wav', duration=30)
+track.file.save('presentation.wav', ContentFile(sound.getvalue()), save=True)
+result['presentationTrack'] = str(track.pk)
 # A hexagonal scene whose fog leaves only a square around the hero open.
 hexes = Scene.objects.create(campaign=campaign, name='Hexes under fog', width=512, height=512,
     settings={**deepcopy(scene.settings), 'gridType': 'hex-vertical', 'gridSize': 60, 'gridOffsetX': 20, 'gridOffsetY': 10, 'initialView': {'x': 0, 'y': 0, 'scale': 1}})
@@ -619,7 +627,7 @@ def check_browser(base, seed, output, executable, db_snapshot):
                     window.ring=under.draw({shape:'circle',radius:60,fill:'#0000FF'}); ring.attach({token:hero});
                     window.badge=over.addSprite({asset:fx.assets.url('mark.svg'),width:48,height:48}); badge.attach({token:hero},{offset:{x:0,y:-40},scale:'screen'});
                     window.dot=over.draw({shape:'circle',radius:14,fill:'#FF00FF'}); dot.attach({token:hero},{scale:'screen'});
-                    window.secret=over.draw({shape:'circle',radius:30,fill:'#00FFFF'}); secret.attach({token:monster}); };
+                    window.secret=over.draw({shape:'circle',radius:30,fill:'#00FFFF'}); secret.setFilters([{type:'blur',value:4}]); secret.setMask({shape:'circle',radius:30}); secret.attach({token:monster}); };
                   draw_(); fx.map.onOpen(()=>{ if(!fx.renderer.getLayer('under')) draw_(); }); }'''
                 tokens = {'hero': data['heroToken'], 'monster': data['monsterToken']}
                 everyone = list(pages.items())
@@ -974,6 +982,73 @@ def check_browser(base, seed, output, executable, db_snapshot):
                 gm.wait_for_function('fxStarts===2')
                 cases.append('Deactivation removes every contribution; activation starts it again')
 
+            def renderer_effects():
+                gm.bring_to_front()
+                gm.wait_for_function('!!window.fx')
+                gm.evaluate('''()=>{
+                  window.effectsLayer=fx.renderer.addLayer({id:'effects-test',position:'aboveTokens'});
+                  window.masked=effectsLayer.draw({shape:'rect',x:300,y:350,width:100,height:100,anchor:0,fill:'#FFFFFF'});
+                  masked.setMask({shape:'rect',x:0,y:0,width:40,height:100});
+                  masked.setFilters([{type:'blur',value:8},{type:'tint',color:'#00FF00'}]);
+                }''')
+                def pixel(x,y):
+                    gm.wait_for_timeout(180)
+                    at=gm.evaluate('p=>{const box=document.querySelector(".game-board__surface").getBoundingClientRect(),q=fx.map.toScreen(p);return {x:box.x+q.x,y:box.y+q.y};}',{'x':x,'y':y})
+                    shot=Image.open(BytesIO(gm.screenshot(clip={'x':at['x']-1,'y':at['y']-1,'width':2,'height':2}))).convert('RGB')
+                    return ImageStat.Stat(shot).mean
+                inside=pixel(320,400)
+                assert inside[1]>110 and inside[0]<70 and inside[2]<70, inside
+                clipped=pixel(350,400)
+                assert not (clipped[1]>110 and clipped[0]<70 and clipped[2]<70), clipped
+                gm.evaluate('masked.setMask(null);masked.setFilters([])')
+                assert min(pixel(350,400))>110
+                gm.evaluate("masked.setMask({shape:'circle',x:50,y:50,radius:20});masked.setFilters([{type:'brightness',value:0}])")
+                assert max(pixel(350,400))<50
+                gm.screenshot(path=str(output/'renderer-effects.png'))
+                gm.evaluate('effectsLayer.remove()')
+                assert gm.evaluate("()=>{try{masked.setMask(null);return null;}catch(e){return e.code;}}")=='stale_context'
+                cases.append('Custom masks clip after native GPU filters; removing them restores drawing and disposal releases the handles')
+
+            def synchronized_presentations():
+                for page in pages.values():
+                    page.wait_for_function('!!window.fx')
+                    page.evaluate('''()=>{window.presentationSounds=[];const NativeAudio=window.Audio;
+                      window.Audio=function(...args){const audio=new NativeAudio(...args);presentationSounds.push(audio);return audio;};}''')
+                gm.bring_to_front()
+                identifier=gm.evaluate('''async trackId=>{
+                  window.sharedPresentation=await fx.live.play({sceneId:fx.map.scene.id,duration:20000,
+                    objects:[{id:'glow',kind:'circle',options:{x:350,y:350,radius:25,fill:'#00FF00'},
+                      filters:[{type:'brightness',value:1}],mask:{shape:'circle',radius:20},
+                      keyframes:[{at:0,x:320},{at:20000,x:400}]}],
+                    sounds:[{trackId,at:0,until:20000,gain:.2}]},
+                    {audience:'everyone',preparationMs:1500,onUnready:'start',lateJoin:'seek'});
+                  return sharedPresentation.id;
+                }''',data['presentationTrack'])
+                for page in pages.values():
+                    page.wait_for_function('id=>fx.live.presentations().some(row=>row.id===id)',arg=identifier)
+                gm.wait_for_function('presentationSounds.some(audio=>audio.currentTime>.2&&!audio.paused)')
+                paused=gm.evaluate('sharedPresentation.pause()')
+                for page in pages.values():
+                    page.wait_for_function('id=>fx.live.presentations().some(row=>row.id===id&&row.state==="paused")',arg=identifier)
+                    assert page.evaluate('id=>fx.live.presentations().find(row=>row.id===id).position',identifier)==paused['position']
+                gm.wait_for_function('presentationSounds.every(audio=>audio.paused)')
+                player.reload(); ready(player)
+                player.wait_for_function('id=>window.fx?.live.presentations().some(row=>row.id===id&&row.state==="paused")',arg=identifier)
+                resumed=gm.evaluate('sharedPresentation.resume()'); assert resumed['revision']>paused['revision']
+                gm.wait_for_function('presentationSounds.some(audio=>!audio.paused)')
+                clocks={role:page.evaluate('fx.live.clock()') for role,page in pages.items()}
+                assert all(0<=sample['uncertainty']<5000 for sample in clocks.values()),clocks
+                (output/'presentation-clocks.json').write_text(json.dumps(clocks,indent=2))
+                denied=player.evaluate('''async()=>{try{await fx.live.play({sceneId:fx.map.scene.id,duration:1000,
+                  objects:[{id:'x',kind:'circle',options:{radius:4,fill:'#FFFFFF'}}]});return null;}catch(e){return e.code;}}''')
+                assert denied=='permission_denied',denied
+                await_cancel=gm.evaluate('sharedPresentation.cancel()'); assert await_cancel['state']=='cancelled'
+                for page in pages.values():
+                    page.wait_for_function('id=>fx.live.presentations().some(row=>row.id===id&&row.state==="cancelled")',arg=identifier)
+                assert gm.evaluate('sharedPresentation.finished')=='cancelled'
+                gm.wait_for_function('presentationSounds.every(audio=>audio.paused)')
+                cases.append('Shared graphics and silent native audio coordinate across four roles, survive reload and obey pause/resume/cancel and GM permissions')
+
             def renderer_media():
                 gm.bring_to_front()
                 for page in pages.values():
@@ -1045,6 +1120,40 @@ def check_browser(base, seed, output, executable, db_snapshot):
                 assert second.evaluate('fx.map.level') is None
                 denied = player.evaluate('async levelId=>{try{await fx.map.setLevel(levelId);return null;}catch(e){return e.code;}}', secret['id'])
                 assert denied == 'not_found', denied
+                surface=gm.evaluate('''async ({observer,target,upper})=>{
+                  const token=await fx.tokens.get(observer);
+                  await fx.tokens.configure({tokenIds:[observer],expectedVersion:token.version,values:{bodyHeight:1.8,observerHeight:1.6}});
+                  await fx.map.setLevel(null);
+                  await fx.tokens.setHidden({tokenIds:[target],hidden:false});
+                  await fx.map.setLevel(upper);
+                  const {width:w,height:h}=fx.map.scene;
+                  return fx.objects.update({area:'surfaces',action:'create',data:{kind:'floor',
+                    polygon:[[0,0],[w,0],[w,h],[0,h]],bottom:3,top:3.1,
+                    openings:[[[10,10],[w-10,10],[w-10,h-10],[10,h-10]]],channels:{vision:'block'}}});
+                }''',{'observer':data['heroToken'],'target':data['monsterToken'],'upper':upper['id']})
+                player.wait_for_function('async id=>(await fx.tokens.list()).some(row=>row.id===id&&row.crossLevel&&!row.canControl)',arg=data['monsterToken'])
+                result=player.evaluate('ids=>fx.visibility.query(ids)',{'observerId':data['heroToken'],'targetId':data['monsterToken']})
+                assert result['visible'] and result['algorithm']=='volume-samples-v1',result
+                raster=player.evaluate('async()=>(await fx.objects.list()).crossLevelRaster')
+                response=player.request.get(base+raster['url']); assert response.ok,response.status
+                pixels=Image.open(BytesIO(response.body())).convert('RGBA')
+                assert max(pixels.size)<=512 and pixels.getchannel('A').getextrema()[1]>0
+                player.wait_for_timeout(500); player.screenshot(path=str(output/'levels-opening.png'))
+                # The lower raster must not paint over the controlled token on this floor.
+                hero_at=player.evaluate('''async id=>{const token=await fx.tokens.get(id),grid=fx.map.scene.grid,
+                  point=fx.map.toScreen({x:grid.offsetX+(token.gridX+.5)*grid.size,y:grid.offsetY+(token.gridY+.5)*grid.size}),
+                  box=document.querySelector('.game-board__surface').getBoundingClientRect();return {x:box.x+point.x,y:box.y+point.y};}''',data['heroToken'])
+                hero_pixels=Image.open(BytesIO(player.screenshot(clip={'x':hero_at['x']-20,'y':hero_at['y']-20,'width':40,'height':40}))).convert('RGB')
+                assert any(r>g*1.15 and g>b*1.15 for r,g,b in hero_pixels.getdata()),'Opening raster covered the selected-floor token'
+                closed=gm.evaluate("surface=>fx.objects.update({area:'surfaces',action:'update',data:{id:surface.id,expectedVersion:surface.version,openings:[]}})",surface['surface'])
+                player.wait_for_function('async id=>!(await fx.tokens.list()).some(row=>row.id===id)',arg=data['monsterToken'])
+                closed_raster=player.evaluate('async()=>(await fx.objects.list()).crossLevelRaster')
+                response=player.request.get(base+closed_raster['url']); assert response.ok,response.status
+                pixels=Image.open(BytesIO(response.body())).convert('RGBA')
+                assert pixels.getchannel('A').getextrema()[1]==0
+                player.screenshot(path=str(output/'levels-closed.png'))
+                assert player.request.get(base+raster['url']).status==404
+                cases.append('Cross-floor volume visibility and server-clipped map pixels disappear when the opening closes; old raster revisions are refused')
                 for page in (gm, player): page.evaluate('fx.map.setLevel(null)')
                 for locale in ('en', 'pt-BR', 'es'):
                     messages = {} if locale == 'en' else json.loads((harness.ROOT / f'tests/fixtures/locales/{locale}.json').read_text())
@@ -1090,7 +1199,7 @@ def check_browser(base, seed, output, executable, db_snapshot):
 
             failures = {}
             only = os.environ.get('MODULE_API_SECTIONS', '').split()
-            for section in (start, toolbar, chat, sheets, live, styles, screen, map_, renderer, database, execution, automation, pdf, owner_page, panels, layouts, reconnect, renderer_media, levels, deactivate):
+            for section in (start, toolbar, chat, sheets, live, styles, screen, map_, renderer, database, execution, automation, pdf, owner_page, panels, layouts, reconnect, renderer_effects, renderer_media, synchronized_presentations, levels, deactivate):
                 if only and section.__name__ not in only: continue
                 try:
                     section()

@@ -512,7 +512,7 @@ function tokenController(element, options) {
     const previous = new Map(displayed.value.map((t) => [t.id, t]));
     const from = rows.map((t) => {
       const old = previous.get(t.id);
-      return old && !tokenTeleported(old, t) && old.hidden === t.hidden && !movementBlocked(old, t, props.walls, props.cell) ? old : t;
+      return old && !old.crossLevel && !t.crossLevel && !tokenTeleported(old, t) && old.hidden === t.hidden && !movementBlocked(old, t, props.walls, props.cell) ? old : t;
     });
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches || renderingPreferences.current().capabilities.motion === "none";
     if (immediate || reduced || !rows.some((t, i) => t.gridX !== from[i].gridX || t.gridY !== from[i].gridY)) {
@@ -751,7 +751,7 @@ function tokenController(element, options) {
     publish(first);
     routeFrame = requestAnimationFrame(tick);
   }
-  const onLayer = (t) => (t.layer || (t.hidden ? "gm" : "game")) === (props.layer || "game");
+  const onLayer = (t) => !t.crossLevel && (t.layer || (t.hidden ? "gm" : "game")) === (props.layer || "game");
   const selectable = (tokens) => tokens.filter(onLayer);
   const selection = derive(() => props.tokens.filter((t) => onLayer(t) && selected.value.includes(t.id)));
   const interactive = derive(() => props.tool === "select");
