@@ -118,6 +118,7 @@ def main():
                     data=data.replace(f'version = "{installed_version}"'.encode(), f'version = "0.1.0a{sequence}"'.encode(), 1)
                 elif name == 'uv.lock':
                     # Dependencies can share the host version; change only the host package.
+                    data = data.replace(b'\r\n', b'\n')
                     marker = f'name = "{installed_project["name"]}"\nversion = "{installed_version}"'.encode()
                     assert data.count(marker) == 1, 'Expected one host package in the lockfile'
                     data=data.replace(marker, f'name = "{installed_project["name"]}"\nversion = "0.1.0a{sequence}"'.encode(), 1)
