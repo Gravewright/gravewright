@@ -34,6 +34,8 @@ class Scene(models.Model):
     folder = models.ForeignKey(Folder, null=True, blank=True, on_delete=models.SET_NULL)
     # The map this one details. A map and its layers share one folder (layers.py).
     parent = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="layers")
+    # Nonempty metadata makes this child map a physical floor of its parent.
+    floor = models.JSONField(default=dict, blank=True)
     name = models.CharField(max_length=120)
     visibility = models.CharField(
         max_length=8, default="players", choices=[("players", "Players"), ("gm", "GM")]

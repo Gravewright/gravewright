@@ -112,7 +112,8 @@ def projection(data):
         region = result["region"]
         result["region"] = {"name": region["name"], "state": region["state"],
                             "count": len(region.get("occupants", [])),
-                            **({"filters": deepcopy(region["filters"])} if "filters" in region else {})}
+                            **({"filters": deepcopy(region["filters"])} if "filters" in region else {}),
+                            **({"transition": deepcopy(region["transition"])} if "transition" in region else {})}
     return result
 
 

@@ -7,7 +7,7 @@ import { initialContent, sceneRestored, afterContentReady } from '/static/gravew
 import { directoryView } from "./directory.js";
 import { canContain, layerPath, layersBelow, MAX_LAYERS } from "./map-layers.js";
 import { openUniversalVtt } from './universal-vtt.js';
-import { openSceneLevels } from './level-controls.js';
+import { createFloorActions } from './scene-floors.js';
 import { createSceneBuilder } from './scene-builder.js';
 import { HttpClient } from '/static/gravewright_modules/http-client.js';
 import { createTranslator } from '/static/gravewright_modules/i18n.js';
@@ -37,16 +37,6 @@ const clone = (name) =>
     .getElementById("map-" + name)
     .content.firstElementChild.cloneNode(true);
 const show = (element, on) => element.toggleAttribute("hidden", !on);
-const builderButton = document.querySelector('[data-scene-builder-open]');
-const levelButton = document.querySelector('[data-scene-levels-open]');
-let builderOpening = false;
-function updateBuilderButton() {
-  if (levelButton) show(levelButton, workspace.dataset.role !== 'streamer' && !!current && (state.is_gm || current.sceneLevels?.length));
-  if (!builderButton) return;
-  show(builderButton, state.is_gm && Boolean(current) && !builderLifetime.signal.aborted);
-  builderButton.disabled = builderOpening;
-  builderButton.setAttribute('aria-busy', String(builderOpening));
-}
 const defaults = {
   name: "",
   gridType: "square",
@@ -74,7 +64,14 @@ let state = { maps: [], folders: [], activeMapId: null, is_gm: false },
   calibration,
   layers,
   tokens,
-  boardMapId;
+  boardMapId, boardLevelId;
+const floorActions = createFloorActions({ signal: builderLifetime.signal, t: interchangeText,
+  maps: () => state.maps, current: () => current, players: () => state.players || [],
+  command: (...args) => command(...args), navigate: map => navigate(map),
+  createMap: (parent, floor) => createLayer(parent.id, { floor }), refresh: async () => {
+    receiveState(await builderHttp.get(`/api/containers/${campaign}/scenes`));
+  },
+});
 mountMapPointers(workspace, {
   getScene: () => ({ map: current, board }),
   send: payload => window.gravewrightRealtime?.mapCursor(payload) || false,
@@ -86,7 +83,7 @@ const sceneText = {
   preload: interchangeText('Preload scene'),
   loading: interchangeText('Preloading'),
   ready: interchangeText('Preloaded'),
-  editBuilder: interchangeText('Edit with MapBuilder'),
+  editBuilder: interchangeText('Edit Scene'),
   exportUniversal: interchangeText('Export Universal VTT'),
   addLayer: interchangeText('Create map inside'),
   moveLayer: interchangeText('Move into another map'),
@@ -232,11 +229,12 @@ function csrf() {
  * Create a map inside another one. `opener` names the region or point that will open
  * it; without one it only becomes a layer.
  */
-function createLayer(parentId, { name, opener } = {}) {
+function createLayer(parentId, { name, opener, floor } = {}) {
   const parent = state.maps.find(map => map.id === parentId);
   if (!parent) return;
   if (!opener && layerPath(state.maps, parentId).length >= MAX_LAYERS) { error(interchangeText('Maps support at most {count} layers.', { count: MAX_LAYERS })); return; }
-  createScene(parent.groupId || "", { parent, opener, name: name || "",
+  createScene(parent.groupId || "", { parent, opener, name: name || "", floor,
+    ...(floor ? { target: { parentId, floor, expectedParentVersion: parent.version } } : {}),
     attach: mapId => opener ? command('hexes', { op: 'link', mapId: parentId, ...opener, sceneId: mapId }) : command('layer', { mapId, parentId }) });
 }
 /** Show a map that was just created, after it has its place among the others. */
@@ -244,10 +242,12 @@ async function created(result, activate, layer) {
   state.maps = state.maps.filter(map => map.id !== result.id).concat(layer ? { ...result, parentId: layer.parent.id } : result);
   following = activate;
   if (activate) state.activeMapId = result.id;
-  try { await layer?.attach(result.id); } finally { void navigate(result, false); }
+  try { if (layer && !layer.floor) await layer.attach(result.id); } finally { void navigate(result, false); }
 }
 const layerDefaults = layer => layer ? { name: layer.name, activate: false, gridType: layer.parent.gridType || 'square',
-  measureUnit: layer.parent.measureUnit || '' } : {};
+  measureUnit: layer.parent.measureUnit || '', ...(layer.floor ? { visibility: 'gm',
+    gridSize: layer.parent.gridSize, imageScale: layer.parent.imageScale, measureValue: layer.parent.measureValue,
+    gridOffsetX: layer.parent.gridOffsetX, gridOffsetY: layer.parent.gridOffsetY } : {}) } : {};
 let dragged;
 /**
  * Where the scene or folder being dragged would go: inside the map under the pointer, or
@@ -280,13 +280,17 @@ function createScene(groupId = "", layer) {
   if (!state.is_gm) return;
   if (dialog?.close) dialog.close(); else dialog?.remove();
   const el = clone("create");
+  if (layer?.floor) {
+    el.setAttribute('aria-label', interchangeText('Create floor map'));
+    el.querySelector('header strong').textContent = interchangeText('Create floor map');
+  }
   dialog = el;
   el.querySelector("header button").onclick = () => el.close();
   el.querySelector('[data-map-create="upload"]').onclick = () => upload(groupId, layer);
   el.querySelector('[data-map-create="empty"]').onclick = () => emptyMap(groupId, layer);
   el.querySelector('[data-map-create="uvtt"]').onclick = () => {
     el.close(); dialog = openUniversalVtt({ campaignId: campaign, folderId: groupId, t: interchangeText, name: layer?.name,
-      onImported: layer && (result => layer.attach(result.scene.id)) });
+      layer: layer?.target, onImported: layer && (result => created(result.scene, false, layer)) });
   };
   const builder = new URL(`/game/${campaign}/map-builder`, window.location.origin);
   if (groupId) builder.searchParams.set("folder", groupId);
@@ -301,12 +305,12 @@ function createScene(groupId = "", layer) {
   mountModal(el);
 }
 /** Open a new Map Builder project whose scene will take its place inside the larger map. */
-async function buildLayer({ parent, opener, name }) {
+async function buildLayer({ parent, opener, name, target }) {
   const { newDocument } = await import('./builder/model.js'), project = crypto.randomUUID();
   const document = newDocument(name || interchangeText('Untitled map'), { layerName: interchangeText('Layer 1') });
   if (parent.gridType?.startsWith('hex-')) document.gridType = parent.gridType;
   await builderHttp.post(`/api/containers/${campaign}/map-builder/projects/${project}`, { request_id: crypto.randomUUID(),
-    expected_version: 0, folder_id: parent.groupId || null, document, layer: { parentId: parent.id, ...opener } });
+    expected_version: 0, folder_id: parent.groupId || null, document, layer: target || { parentId: parent.id, ...opener } });
   window.location.assign(`/game/${campaign}/map-builder?project=${project}`);
 }
 function activateSelected(map) {
@@ -341,7 +345,7 @@ function playerDot(player) {
 function emptyMap(groupId = "", layer) {
   let signature, requestId;
   const el = form("empty", async el => {
-    const payload = values(el);
+    const payload = { ...values(el), ...(layer?.target ? { layer: layer.target } : {}) };
     const next = JSON.stringify(payload);
     if (next !== signature) { signature = next; requestId = crypto.randomUUID(); }
     const result = await builderHttp.post(`/api/containers/${campaign}/scene-empty`, { ...payload, requestId });
@@ -365,6 +369,7 @@ function upload(groupId = "", layer) {
         body.append("map", file);
         body.append("settings", JSON.stringify(data));
         body.append("activate", String(data.activate));
+        if (layer?.target) body.append('layer', JSON.stringify(layer.target));
         const xhr = new XMLHttpRequest();
         xhr.open("POST", `/api/containers/${campaign}/scene-upload`);
         xhr.setRequestHeader("X-CSRF-Token", decodeURIComponent(csrf()));
@@ -538,7 +543,7 @@ function context(event, items) {
     [sceneText.preview]: 'Eye',
     [sceneText.activate]: 'Broadcast',
     [sceneText.preload]: 'DownloadSimple',
-    [labels.editScene]: "PencilSimple",
+    [interchangeText('Scene settings')]: "PencilSimple",
     [sceneText.activateSelected]: "UserFocus",
     [sceneText.exportUniversal]: "Export",
     [sceneText.editBuilder]: "MapTrifold",
@@ -577,12 +582,14 @@ function context(event, items) {
     e.preventDefault();
     e.stopPropagation();
   };
+  const closeOnEscape = (event) => {
+    if (event.key !== 'Escape' || event.isComposing) return;
+    event.preventDefault();
+    event.stopPropagation();
+    element.close();
+    if (source.isConnected) source.focus({ preventScroll: true });
+  };
   element.onkeydown = (e) => {
-    if (e.key === "Escape") {
-      element.close();
-      source.focus();
-      e.stopPropagation();
-    }
     if (["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) {
       e.preventDefault();
       const buttons = [...element.querySelectorAll("button")],
@@ -599,11 +606,13 @@ function context(event, items) {
   };
   element.close = () => {
     owner.removeEventListener('click', element.close);
+    view.removeEventListener('keydown', closeOnEscape, true);
     view.removeEventListener('pagehide', element.close);
     element.remove();
     if (menu === element) menu = undefined;
   };
   owner.addEventListener('click', element.close);
+  view.addEventListener('keydown', closeOnEscape, true);
   view.addEventListener('pagehide', element.close, {once: true});
   owner.body.append(element);
   const rect = element.getBoundingClientRect();
@@ -701,6 +710,11 @@ function tree() {
       if (state.is_gm) el.onpointerenter = () => approach(map);
       el.querySelector("strong").textContent = map.name;
       el.querySelector("strong").title = map.name;
+      if (map.floor && Number.isFinite(map.floor.bottom)) {
+        const floor = document.createElement('small'); floor.dataset.sceneFloor = '';
+        floor.textContent = interchangeText('Floor {bottom}–{top}', map.floor);
+        el.append(floor);
+      }
       const builderProjectId = state.is_gm ? map.builderProjectId : null;
       if (builderProjectId) {
         el.dataset.sceneBuilderOrigin = '';
@@ -742,7 +756,7 @@ function tree() {
           ...(state.is_gm && state.players?.length ? [[sceneText.activateSelected, () => activateSelected(map)]] : []),
           [sceneText.preview, () => navigate(map)],
           [sceneText.preload, () => prepare(map)],
-          [labels.editScene, () => settings(map)],
+          [interchangeText('Scene settings'), () => settings(map)],
           [sceneText.exportUniversal, () => openUniversalVtt({ campaignId: campaign, sceneId: map.id, t: interchangeText })],
           ...(state.is_gm ? [[sceneText.editBuilder, async button => {
             button.disabled = true; button.setAttribute('aria-busy', 'true');
@@ -750,6 +764,16 @@ function tree() {
             finally { button.disabled = false; button.removeAttribute('aria-busy'); }
           }, 'sceneBuilderEdit']] : []),
           ...(state.is_gm ? [
+            [interchangeText('Add floor'), () => floorActions.add(map)],
+            [interchangeText('Floor openings'), () => floorActions.openings(map)],
+            [interchangeText('Stairs'), () => floorActions.stairs(map)],
+            [interchangeText(map.floor?.bottom !== undefined ? 'Floor settings' : 'Configure as floor'), () => floorActions.configure(map)],
+            ...(map.floor?.bottom !== undefined ? [[interchangeText('Remove floor relationship'), () => floorActions.unlink(map)]] : []),
+            ...(floorActions.canTransfer(map) ? [[interchangeText('Transfer tokens here'), () => floorActions.transfer(map)]] : []),
+            ...(map.sceneLevels?.length ? [
+              [interchangeText('View existing floor'), () => floorActions.legacy(map)],
+              [interchangeText('Convert existing levels to maps'), () => floorActions.convert(map)],
+            ] : []),
             [sceneText.addLayer, () => createLayer(map.id)],
             [sceneText.moveLayer, () => chooseParent(map)],
             ...(map.parentId ? [[sceneText.detachLayer, () => command('layer', { mapId: map.id, parentId: null })]] : []),
@@ -767,7 +791,8 @@ function tree() {
           el.oncontextmenu(event);
         }
       };
-      const layers = maps.filter((m) => m.parentId === map.id);
+      const layers = maps.filter((m) => m.parentId === map.id).sort((a, b) =>
+        (a.floor?.bottom ?? Infinity) - (b.floor?.bottom ?? Infinity) || a.name.localeCompare(b.name));
       if (!layers.length) { list.append(el); continue; }
       const box = document.createElement("div"), toggle = document.createElement("button"), open = !!query || expandedLayers(map);
       box.className = "game-scene-map";
@@ -909,7 +934,13 @@ async function navigate(map, privateView = true, at) {
   calibration = undefined;
   if (privateView) following = map?.id === state.activeMapId;
   current = map;
-  updateBuilderButton();
+  // A floor owns its controllers and revisions. Retire them before reading the
+  // next floor so late responses and selections cannot affect its contents.
+  if (board && boardMapId === map?.id && boardLevelId !== (map.levelId ?? null)) {
+    tokens?.destroy(); tokens = undefined;
+    layers?.destroy(); layers = undefined;
+    boardNode.hidden = true;
+  }
   window.gravewrightRealtime.chatScope(map?.id);
   mergePatch({ _hasMap: !!map });
   tree();
@@ -942,11 +973,11 @@ async function navigate(map, privateView = true, at) {
       import('/static/gravewright_tokens/workspace.js'),
       recorded?.catch(cause => {
         // The map on the screen is still the previous one.
-        if (version === generation) { ({ current, following } = previous); updateBuilderButton(); window.gravewrightRealtime.chatScope(current?.id); tree(); }
+        if (version === generation) { ({ current, following } = previous); window.gravewrightRealtime.chatScope(current?.id); tree(); }
         throw cause;
       }),
     ]);
-    if (version !== generation) return;
+    if (version !== generation || (layerState.levelId ?? null) !== (map.levelId ?? null) || (manifest.floorId ?? null) !== (map.levelId ?? null)) return;
     const grid = {
       type: map.gridType,
       width: manifest.width,
@@ -963,13 +994,14 @@ async function navigate(map, privateView = true, at) {
       grid,
       state: layerState,
       label: state.is_gm ? map.name : interchangeText('Scene'),
-      initialView: state.is_gm ? viewOf(map) : map.initialView,
+      initialView: board && boardMapId === map.id ? board.viewport() : state.is_gm ? viewOf(map) : map.initialView,
       gm: state.is_gm,
       interactivePieces: false,
       tool: getPath("_tool"),
     };
-    if (board && boardMapId === map.id) {
+    if (board && layers && tokens && boardMapId === map.id && boardLevelId === (map.levelId ?? null)) {
       await board.update(options);
+      if (version !== generation) return;
       tokens?.setMap(map);
       tokens?.update(layerState);
       layers?.setMap(map);
@@ -981,7 +1013,7 @@ async function navigate(map, privateView = true, at) {
     // A player's state no longer has the map that was left.
     const leaving = state.maps.find(row => row.id === boardMapId) || (previous.current?.id === boardMapId ? previous.current : undefined);
     if (leaving && board?.viewport()) views.set(leaving.id, { version: leaving.version, view: { ...board.viewport() } });
-    freeze();
+    if (boardMapId !== map.id) freeze();
     tokens?.destroy();
     tokens=undefined;
     layers?.destroy();
@@ -1011,6 +1043,7 @@ async function navigate(map, privateView = true, at) {
       },
     );
     boardMapId = map.id;
+    boardLevelId = map.levelId ?? null;
     await board.ready;
     if (version !== generation) return;
     if (version !== generation) return;
@@ -1159,25 +1192,8 @@ function receiveState(nextState) {
     );
   } else if (!next && !current || next?.id !== current?.id || next?.version !== current?.version || next?.levelId !== current?.levelId)
     void navigate(next, false);
-  updateBuilderButton();
   tree();
 }
-levelButton?.addEventListener('click', () => {
-  if (current) void openSceneLevels(current, state.is_gm, window.gravewright.levels, cause => error(cause.message)).catch(cause => error(cause.message));
-});
-builderButton?.addEventListener('click', async () => {
-  if (!state.is_gm || !current || builderOpening || builderLifetime.signal.aborted) return;
-  builderOpening = true;
-  updateBuilderButton();
-  try {
-    await editWithBuilder(state.maps.find(map => map.id === current.id) || current);
-  } catch (cause) {
-    if (!builderLifetime.signal.aborted) error(cause.message);
-  } finally {
-    builderOpening = false;
-    updateBuilderButton();
-  }
-}, { signal: builderLifetime.signal });
 window.addEventListener('gravewright:maps', event => receiveState(event.detail));
 const initial = initialContent('maps');
 if(initial)receiveState(initial);

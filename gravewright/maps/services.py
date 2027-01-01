@@ -176,7 +176,7 @@ def validate_nesting(who, target, moving=None):
         raise MapError("Scene folders support at most two nested levels.")
 
 
-def view(row):
+def view(row, *, relationships=False):
     return {
         "id": str(row.pk),
         "containerId": str(row.campaign_id),
@@ -193,6 +193,7 @@ def view(row):
         **{key: value for key, value in row.settings.items() if key not in ("automationVariables", "exploration", "travel")},
         "levelId": None,
         "sceneLevels": [],
+        **({"floor": row.floor, "parentId": str(row.parent_id) if row.parent_id else None} if relationships else {}),
         "version": row.version,
         "createdAt": int(row.created_at.timestamp() * 1000),
         "updatedAt": int(row.updated_at.timestamp() * 1000),
@@ -233,7 +234,7 @@ def state(campaign_id, user_id):
     from .levels import catalog as level_catalog
     floors_by_scene = level_catalog(maps, who)
     for row in maps:
-        projected = view(row)
+        projected = view(row, relationships=who.role == "gm")
         floors = floors_by_scene[row.pk]
         projected['levelId'] = floors['selected']
         projected['sceneLevels'] = floors['levels']
@@ -244,6 +245,8 @@ def state(campaign_id, user_id):
             projected["parentId"] = str(row.parent_id) if row.parent_id else None
         else:
             projected.pop("playerNavigation", None)
+            projected.pop("floor", None)
+            projected.pop("parentId", None)
         if row.pk in builder_projects:
             projected["builderProjectId"] = builder_projects[row.pk]
         projected_maps.append(projected)
@@ -309,7 +312,9 @@ def command(campaign_id, user_id, action, payload, request_id):
         raise MapError("Invalid command.")
     rid = identifier(request_id)
     try:
-        return _command(campaign_id, user_id, action, payload, rid)
+        from .legacy_floors import conversion_files
+        with conversion_files(action):
+            return _command(campaign_id, user_id, action, payload, rid)
     except MapError as error:
         run = getattr(error, "automation_run", None)
         if run is not None:
@@ -354,6 +359,7 @@ def _command(campaign_id, user_id, action, payload, rid):
         own_move = action in ('navigate', 'travel') and who.role == 'player'
         shared_patch = action == 'objects' and payload.get('action') == 'patch' and payload.get('area') in ('markers', 'drawings')
         surface_command = action == 'objects' and payload.get('area') == 'surfaces'
+        floor_command = action in ('floor', 'convert-levels', 'stairs-create')
         if not own_move and not (
             action == "objects"
             and (payload.get("area") == "markers" or shared_patch
@@ -364,11 +370,12 @@ def _command(campaign_id, user_id, action, payload, rid):
         receipt = Receipt.objects.filter(
             campaign_id=campaign_id, user_id=user_id, request_id=rid
         ).first()
-        if surface_command:
+        if surface_command or floor_command:
             import hashlib
             import json
             try:
-                surface_digest = hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()).hexdigest()
+                digest_payload = {"action": action, "payload": payload} if floor_command else payload
+                operation_digest = hashlib.sha256(json.dumps(digest_payload, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()).hexdigest()
             except (TypeError, ValueError):
                 raise MapError('Invalid scene command.') from None
         if shared_patch:
@@ -379,10 +386,13 @@ def _command(campaign_id, user_id, action, payload, rid):
             patch_scene = scene(payload.get('mapId'), who)
             patch_receipt = rows.receipt(payload)
         if receipt:
-            if surface_command:
-                if receipt.result.get('surfaceOperation') != surface_digest:
+            if surface_command or floor_command:
+                receipt_key = 'floorOperation' if floor_command else 'surfaceOperation'
+                if receipt.result.get(receipt_key) != operation_digest:
                     raise MapError('The request identifier belongs to another operation.', 'conflict')
                 return receipt.result['value']
+            if 'floorOperation' in receipt.result:
+                raise MapError('The request identifier belongs to another operation.', 'conflict')
             if action == 'travel' and who.role != 'gm' and receipt.result:
                 raise MapError('Only the GM can read what the party met.', 'forbidden')
             if shared_patch:
@@ -400,9 +410,15 @@ def _command(campaign_id, user_id, action, payload, rid):
                     from .blueprint_native_events import dispatch as native_trigger
                     native_trigger(scene(payload.get('mapId'), who), who, 'scene:activate')
             document_events.after(who, 'maps', action, payload, result, rid, captured)
+        receipt_result = result
+        if shared_patch:
+            receipt_result = patch_receipt
+        elif surface_command or floor_command:
+            receipt_key = 'floorOperation' if floor_command else 'surfaceOperation'
+            receipt_result = {receipt_key: operation_digest, 'value': result}
         Receipt.objects.create(
             campaign_id=campaign_id, user_id=user_id, request_id=rid,
-            result=patch_receipt if shared_patch else {'surfaceOperation': surface_digest, 'value': result} if surface_command else result
+            result=receipt_result
         )
         from gravewright.realtime.dispatch import changed
         if action == 'objects' and payload.get('area') == 'walls' and payload.get('action') == 'door':
@@ -491,6 +507,15 @@ def apply(who, action, p):
         return {"folderId": str(row.pk)}
     row = scene(p.get("mapId"), who, write=True)
     from . import layers
+    if action == "floor":
+        from .scene_floors import apply as floor_command
+        return floor_command(who, row, p)
+    if action == "convert-levels":
+        from .legacy_floors import convert
+        return convert(row, who, p)
+    if action == "stairs-create":
+        from .floor_transitions import create_pair
+        return create_pair(who, row, p)
     if action == "activate":
         from .audience import assign, broadcast
         if 'playerIds' in p:
@@ -553,7 +578,7 @@ def apply(who, action, p):
         return {}
     else:
         raise MapError("Unknown scene command.")
-    return {"map": view(row)}
+    return {"map": view(row, relationships=True)}
 
 
 def ping(campaign_id, user_id, payload):

@@ -5,7 +5,7 @@
 A module is a package whose entry exports one function, `setup(api)`. Everything it can do in a
 table is in that `api`, grouped by the part of the table it concerns: `api.sheet`, `api.chat`,
 `api.map` and so on. This is the only API Gravewright has for modules, and its version is
-**1.0.0**. The code runs in the browser, in JavaScript; Python or Django modules are not accepted.
+**1.0.1**. The code runs in the browser, in JavaScript; Python or Django modules are not accepted.
 
 | Page | What it has |
 | --- | --- |

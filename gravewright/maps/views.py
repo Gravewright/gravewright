@@ -53,6 +53,11 @@ def upload(request, campaign_id):
         if visibility not in ("players", "gm"):
             raise services.MapError("Invalid visibility.")
         target = services.folder(raw_settings.get("groupId"), who)
+        from . import layers
+        try:
+            placement = layers.destination(json.loads(request.POST['layer']), who) if 'layer' in request.POST else None
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            raise services.MapError("Invalid map layer.") from None
         incoming = request.FILES.get("map")
         if incoming is None or incoming.size > runtime.MAP_UPLOAD_MAX_BYTES:
             raise services.MapError("Choose a map image within the configured upload limit.")
@@ -84,6 +89,8 @@ def upload(request, campaign_id):
             for tile in tiles:
                 tile.scene = row
             Tile.objects.bulk_create(tiles)
+            if placement:
+                layers.attach(row, placement, who)
             if request.POST.get("activate") == "true":
                 from .audience import broadcast
                 broadcast(who, row)
@@ -93,7 +100,7 @@ def upload(request, campaign_id):
             )
         stored.clear()
         notify(campaign_id)
-        return JsonResponse(services.view(row), status=201)
+        return JsonResponse(services.view(row, relationships=True), status=201)
     except (services.MapError, JournalError) as error:
         return JsonResponse({"error": str(error)}, status=400)
     finally:

@@ -247,6 +247,7 @@ and hexagonal grids. This event is distinct from ordinary post-move presence eve
 await api.tokens.transfer({
   mapId: sourceSceneId,
   destinationSceneId,
+  destinationLevelId: upperFloorId,
   tokens: [{ id: tokenId, expectedVersion }],
   gridX: 2, gridY: 3,
   formation: 'preserve',
@@ -254,21 +255,38 @@ await api.tokens.transfer({
 }, { requestId });
 ```
 
-Only the GM can transfer 1–100 controlled, unlocked tokens. All must be in the
-source scene with the supplied versions. The first token anchors the destination;
-formation offsets are preserved in grid coordinates. UUIDs, actor links/snapshots,
-conditions, ownership and elevation stay intact. Bounds, walls and occupied cells
-are checked for the entire group. Any failure rolls back tokens and navigation.
-Active encounters in either scene, or a selected token still in a source roster,
-refuse transfer without erasing initiative. Remove participants explicitly first.
+Only the GM can transfer 1–100 controlled, unlocked tokens. All must be on the
+GM's selected floor of the source scene with the supplied versions.
+`destinationLevelId` explicitly selects a floor in the destination scene; `null`
+selects its base floor. Omitting this optional field preserves the existing
+cross-scene behavior: the destination uses the GM's selected floor there. To travel
+between floors of one scene, pass the same scene ID for `mapId` and
+`destinationSceneId`, with a different `destinationLevelId`. The same source and
+destination floor is rejected.
 
-`followUsers` contains campaign player IDs; `[]` moves no viewers. Their authorized
-destinations persist in the same transaction. A private scene cannot receive players.
-Departure/arrival presence runs within the transaction; conflicting departure
-mutations abort instead of being overwritten. Retrying the same `requestId` and
-payload returns `{sourceSceneId, destinationSceneId, transferredIds, versions}` without
-moving again; different payloads conflict. The explicit destination field permits
-this operation to cross scenes; it does not relax ordinary `sceneId`/`mapId` scoping.
+The first token anchors the destination; formation offsets are preserved in grid
+coordinates for unrelated scenes and in physical units for related floor maps.
+UUIDs, actor links/snapshots, conditions and ownership stay intact.
+Elevation becomes the destination floor's `bottom`, or `0` for the base floor.
+Bounds, walls and occupied cells on the destination floor are checked for the
+entire group. Any failure rolls back tokens and navigation. Travel between floors
+of the same scene preserves its encounter, initiative and turn. Maps linked as
+floors of the same building also share the encounter; their destination elevation
+uses `floor.bottom`. Conflicting encounters are rejected. Travel between unrelated
+scenes is refused if either scene has an active encounter or a selected token
+remains in either roster; remove those participants explicitly first.
+
+`followUsers` contains campaign player user IDs; `[]` moves no viewers. Selected
+players' scene and floor destinations persist in the same transaction; other
+players and the GM keep their viewing selections. A private scene or floor cannot
+receive following players. Departure/arrival presence runs within the transaction;
+conflicting departure mutations abort instead of being overwritten. Retrying the
+same `requestId` and payload returns the original
+`{sourceSceneId, sourceLevelId, destinationSceneId, destinationLevelId, transferredIds, versions}`
+without moving or running presence again, even after the GM changes their viewing
+floor. Floor IDs are `null` for the base floor; different retry payloads conflict.
+The explicit destination fields permit this operation to cross scenes and floors;
+they do not relax ordinary `sceneId`/`mapId` scoping.
 
 ## Parameterized blueprint subgraphs
 
@@ -742,7 +760,96 @@ notes and unauthorized mind-map links remain hidden. Revocation closes the windo
 | `cancelled` | Caller cancelled live work |
 | `stale_context` | The module was turned off, or the scene or activation is no longer valid |
 
+## Map floor relationships
+
+`api.scenes.setFloor(payload, {requestId?, signal?})` configures an existing map:
+`{mapId, parentId, expectedVersion, expectedParentVersion?, floor}`. `floor` is
+`{bottom, top, offsetX?: 0, offsetY?: 0}`; finite values are bounded to ±1,000,000,
+`bottom < top`, and explicit floor intervals cannot overlap. A base supports up
+to 64 directly related floor maps. A floor cannot itself be a base. Offsets use
+base-raster pixels; heights use the declared physical units. The map's grid,
+objects, artwork and token positions are unchanged. `floor: null` removes only
+the physical relationship, retaining the ordinary parent link. Return value is
+`{map, floorChanged: true}`. Both operations are GM-only and retry-safe; stale
+revisions require a fresh read, never a forced version replacement.
+
+GM scene projections include `floor` (empty object for ordinary maps) and
+`parentId`; other roles do not receive this private relationship metadata. Scene
+permissions and activation remain authoritative. A building shares one encounter;
+ambiguous encounters or relationship changes that would strand combatants fail.
+Token transfer between floors scales formation by physical units and uses the
+destination's lower elevation. Its arrival coordinates remain explicit.
+
+Map creation accepts optional `layer: {parentId, floor, expectedParentVersion?}`:
+JSON for empty maps and Builder projects, serialized JSON in multipart `layer`
+for uploads and Universal VTT. A floor destination is validated and committed in
+the same transaction as creation. Builder/UVTT inherit base measurement units
+while retaining their own raster and grid dimensions. Ordinary layer payloads
+remain compatible.
+
+`api.scenes.convertLevels({mapId, expectedVersion}, {requestId?, signal?})` performs
+the explicit legacy conversion, returning `{mapId, version, levels: true,
+layers: true, convertedLevels: [{levelId, mapId}]}`. Native UI uses one removal
+confirmation before replacing legacy entries. It preserves content identities,
+environment, permissions and artwork, and redirects active viewers only. It does
+not run as a schema migration. Converted surface data participates in the map
+relationship's spatial visibility. A family containing unconverted legacy levels
+retains its legacy spatial behavior until those levels are explicitly converted.
+
+`api.scenes.createStairs(payload, {requestId?, signal?})` is GM-only and creates two
+presence regions in one transaction:
+
+```javascript
+await api.scenes.createStairs({
+  mapId: sourceSceneId, name: 'Main stairs',
+  geometry: {shape: 'rect', x: 70, y: 70, width: 140, height: 140},
+  destinationSceneId,
+  destinationGeometry: {shape: 'rect', x: 210, y: 70, width: 140, height: 140},
+  expectedSourceVersion, expectedDestinationVersion,
+  bidirectional: true, followController: true, enabled: true
+});
+```
+
+Coordinates are local map pixels. Both maps must belong to the same building,
+use compatible physical units and accept the region within their bounds. The
+response is `{source, destination, mapVersions, floorTransitions: true}`; each
+region projection includes `sceneId`. Reusing the same receipt and payload does
+not create duplicate landings. A stale map revision rejects the whole pair.
+
+Existing rectangular presence zones can set
+`region.transition: {destinationSceneId, destinationRegionId, followController}`
+through the normal zone update; `null` removes the link. `enabled` controls the
+zone. Links are directional: a return trip requires a link on the destination.
+A validated controlled-token move stops at the first entered stair region and
+atomically transfers that token, preserving the shared encounter. The destination
+must be accessible, enabled and accept the token under its filters, elevation,
+bounds, walls and occupancy. Controller following changes only the moving
+player's persistent destination. Arrival gates prevent immediate return until
+that token leaves and re-enters the landing.
+
+Movement responses include the projected `mapId` and, when traversal occurs,
+`floorTransition: {sourceSceneId, destinationSceneId, sourceLevelId: null,
+destinationLevelId: null, transferredIds, versions, followedController}`. A client
+must not apply destination `tokens` to its old source board. Retrying the original
+movement receipt remains safe after the viewer changes maps. This does not grant
+players access to the GM-only explicit transfer command.
+
+For related maps without legacy levels, `visibility.query` also accepts an
+authorized target in the same building. XY geometry is transformed by physical
+scale and base-pixel alignment; Z uses the common physical unit. Each intervening
+floor boundary must admit the ray through an enabled surface, and private or
+incompatible-unit floors block it. Both maps' fog, walls and range apply.
+Read-only cross-map tokens include `originSceneId`, `crossLevel: true` and
+`canControl: false`, with coordinates and footprint expressed on the viewed map.
+`crossLevelRaster` supplies one authenticated, revision-bound PNG compositing
+visible lower maps in that same coordinate frame. Solid nearer floors hide deeper
+artwork, openings may reveal it, and old URLs fail after relevant state changes.
+No original map-asset URL or private floor configuration is sent to the player.
+
 ## Scene levels
+
+This compatibility API serves unconverted legacy content. New native floors are
+ordinary maps configured through the relationship contract above.
 
 `api.scenes.levels` provides `state`/`list`, `create`, `update`, `remove`, `select`
 and `assign`. These methods use `(payload, {requestId?, signal?})`; reuse a request
@@ -848,6 +955,8 @@ Budgets are 32 observers, 256 candidates and 500,000 obstacle tests per read. Ba
 art seen through openings arrives only as a server-clipped PNG, at most 512 pixels
 per dimension, with hidden RGB zeroed. The client receives no original map URL.
 Cutouts use conservative cells and a bounded budget; narrow regions may remain
-hidden. Placed images, effects and other levels' artwork remain isolated. No new
+hidden. Related ordinary maps additionally compose lower-map artwork as described
+above; placed images and effects remain isolated. Building geometry is bounded
+to 2,048 objects; raster sampling uses at most four observers. No new
 persistent exploration is recorded through openings: existing fog and exploration
 on both levels still apply.

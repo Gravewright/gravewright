@@ -16,6 +16,20 @@ Run commands from the source root after `uv sync --locked`. The repository uses 
 
 ## Controlled local environment
 
+`tests/e2e/scene_levels.py` uses the disposable Map Builder harness for floor
+relationships in Scenes: reuse an existing map, create through all four map
+sources, transfer tokens with alignment and player following, and convert legacy
+levels. It verifies removal of the old top-bar/dock controls and shared forms in
+English, Portuguese and Spanish at 1440px and 390px. Supply a fresh short
+`--output data/<run>` and the managed `--browser-executable`. The `start levels`
+sections of `module_api.py` retain legacy SDK spatial and clipped-raster coverage.
+
+`tests/e2e/floor_spatial.py` uses the same isolated harness for real surface and
+stair authoring, aligned cross-map token/raster projections, closing openings,
+revoking map access, automatic player traversal in combat and EN/PT/ES manager
+and editor windows at desktop/mobile sizes. No operator data is used.
+
+
 Tests load the project's `.env` unless a process variable overrides it. For local HTTP browser tests, use a shell with these settings rather than inheriting a production HTTPS origin or external Redis:
 
 ```bash
@@ -100,9 +114,10 @@ database. Set `MODULE_API_SECTIONS` to run some of its cases, and use `--output`
 
 The `renderer_media` section checks actual WebGL pixels for managed video and atlas
 frames, playback, timeline seeking, reduced motion and disposal. The `levels`
-section checks private floors, per-member persistence, token assignment, realtime
-refresh and native create/edit/remove controls in English, Portuguese and Spanish
-at 1440px and 390px. Run them with `MODULE_API_SECTIONS='start renderer_media levels'`.
+section checks legacy private floors, per-member persistence, token assignment,
+realtime refresh, SDK creation/edit/removal and the scene-directory floor selector
+in English, Portuguese and Spanish at 1440px and 390px. Run them with
+`MODULE_API_SECTIONS='start renderer_media levels'`.
 Use a fresh, short installation-local `--output` path on Linux to keep Chromium's
 Unix socket path within its limit. The fixture video `tests/fixtures/renderer.webm`
 is a silent, synthetic two-second color sample; Chromium/WebM validation does not

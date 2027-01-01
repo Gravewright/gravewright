@@ -9,7 +9,7 @@
 
 Gravewright é uma mesa virtual que você pode hospedar para jogar RPG pelo navegador. Este repositório contém a implementação em Django: páginas renderizadas com Jinja2, interações com Datastar, tabuleiro JavaScript/PixiJS e WebSockets com Django Channels.
 
-A versão atual do projeto é **0.6.0**, uma prévia alpha. O código inclui campanhas, mapas e cenas, fichas independentes por sistema e o PDF System integrado, tokens, chat e dados, diários e missões, relógios de progresso e pistas, mapas mentais colaborativos, áudio, cartas, combate, compêndios e módulos instaláveis. Regras e tipos de documento pertencem aos provedores de cada sistema. O [guia de uso](docs/pt-BR/user-guide.md) apresenta os principais fluxos e as limitações atuais; consulte os [identificadores da versão](docs/pt-BR/development.md#identificadores-da-versão) para os nomes de pacotes e tags.
+A versão atual do projeto é **0.6.1**, uma prévia alpha. O código inclui campanhas, mapas e cenas, fichas independentes por sistema e o PDF System integrado, tokens, chat e dados, diários e missões, relógios de progresso e pistas, mapas mentais colaborativos, áudio, cartas, combate, compêndios e módulos instaláveis. Regras e tipos de documento pertencem aos provedores de cada sistema. O [guia de uso](docs/pt-BR/user-guide.md) apresenta os principais fluxos e as limitações atuais; consulte os [identificadores da versão](docs/pt-BR/development.md#identificadores-da-versão) para os nomes de pacotes e tags.
 
 ## Preparação da campanha e jogo
 
@@ -28,6 +28,12 @@ O gestor e a mesa compartilham os registros da campanha. Preparação exclusiva 
 mestre, pistas não descobertas e documentos privados são filtrados no servidor.
 Um vínculo com cena ou documento não concede permissão ao destino. Os guias
 explicam autorização, edição concorrente e comportamento dos backups.
+
+## Novidades da 0.6.1
+
+- Reutilize mapas alinhados como andares, com ferramentas na lista de cenas, aberturas e escadas automáticas. Campanhas existentes só são convertidas por ação explícita.
+- A travessia preserva identidades dos tokens, permissões e o combate compartilhado. A SDK 1.0.1 adiciona operações compatíveis de andares.
+- Atualize o Translator para 0.2.1 para os novos textos. As funcionalidades estão congeladas para a primeira versão estável; a API continua em desenvolvimento.
 
 ## Novidades da 0.6.0
 
@@ -94,9 +100,9 @@ O Gravewright **0.4.1** amplia o [Map Builder](docs/pt-BR/map-builder.md):
   [avisos de terceiros](THIRD_PARTY_NOTICES.pt-BR.md); 2-Minute Tabletop permanece
   fora da distribuição enquanto a autorização está pendente.
 
-Veja as [notas completas da 0.6.0](docs/releases/0.6.0.md#português).
+Veja as [notas completas da 0.6.1](docs/releases/0.6.1.md#português).
 
-Baixe o ZIP completo da plataforma na [release 0.6.0](https://github.com/Gravewright/gravewright/releases/tag/v0.6.0),
+Baixe o ZIP completo da plataforma na [release 0.6.1](https://github.com/Gravewright/gravewright/releases/tag/v0.6.1),
 confira o SHA-256 e extraia para uma pasta gravável. Abra o launcher ao lado dos
 arquivos do projeto e clique em **Preparar e iniciar**.
 

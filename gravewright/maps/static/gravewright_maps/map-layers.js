@@ -35,3 +35,15 @@ export function layerOrder(maps) {
   for (const map of maps) if (!known.has(map.parentId)) add(map, 0);
   return rows;
 }
+
+/** Map a cell position through the building's physical frame without moving artwork. */
+export function alignedPosition(source, target, base, token) {
+  const cell = map => (map.gridSize ?? 70) * (map.imageScale ?? 1);
+  const scale = map => (map.measureValue ?? 1) / cell(map) * (base.gridSize ?? 70) / (base.measureValue ?? 1);
+  const point = axis => {
+    const offset = `gridOffset${axis}`, align = `offset${axis}`, coord = `grid${axis}`;
+    const world = ((source[offset] ?? 0) * (source.imageScale ?? 1) + token[coord] * cell(source)) * scale(source) + (source.floor?.[align] ?? 0);
+    return ((world - (target.floor?.[align] ?? 0)) / scale(target) - (target[offset] ?? 0) * (target.imageScale ?? 1)) / cell(target);
+  };
+  return { x: point('X'), y: point('Y') };
+}

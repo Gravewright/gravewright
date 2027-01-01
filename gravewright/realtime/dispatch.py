@@ -104,6 +104,9 @@ def refreshes(campaign_id, resource, action, result):
     elif resource in ('actors', 'tokens'):
         # Presence handlers may change artwork and lights in the same operation.
         names = {'maps.layers', 'tokens', 'resources:audio'}
+        if resource == 'tokens' and result.get('floorTransition'):
+            names |= {'maps', 'chat.history', 'maps.hexes', 'resources:cards',
+                      'resources:combat', 'resources:trade', 'live'}
         if resource != 'tokens' or action not in ('move', 'teleport'):
             # Moves keep actor sheets and combat projections unchanged.
             names |= {'actors', 'resources:combat'}
@@ -121,6 +124,9 @@ def refreshes(campaign_id, resource, action, result):
                 names.add('maps.layers')  # What the party knows is part of everyone's board.
         elif action == 'travel':
             names = {'maps.layers'}
+        elif action in ('floor', 'convert-levels', 'stairs-create'):
+            names = {'maps', 'chat.history', 'maps.layers', 'maps.hexes', 'tokens', 'resources:cards',
+                     'resources:combat', 'resources:audio', 'resources:trade', 'live'}
         else:
             names = {'maps', 'chat.history'}
             if action in ('delete', 'folder-delete') or result.get('layers'):
@@ -131,6 +137,8 @@ def refreshes(campaign_id, resource, action, result):
                 names |= {'maps.layers', 'resources:audio'}
                 if result.get('levels'):
                     names |= {'tokens', 'resources:cards', 'resources:combat', 'resources:trade', 'live', 'maps.hexes'}
+            if action in ('layer', 'move', 'delete', 'folder-delete'):
+                names.add('resources:combat')  # A floor's membership in a building may change.
     elif resource == 'journals':
         names = {'journals'}
         # Journal/page grants, titles and board membership also change map locations.

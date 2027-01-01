@@ -324,8 +324,8 @@ class Resolver:
             self._add("scene-tile", tile.pk, f"{services.shown_name(target, self.who)} · {tile.lod}/{tile.x}/{tile.y}", scene_id=identifier)
         for row in tokens.rows(target, self.who):
             self._add("token", row["id"], row["name"], scene_id=identifier)
-        from gravewright.combat.models import Encounter
-        encounter = Encounter.objects.filter(scene=target).first()
+        from gravewright.combat.scene_context import find
+        encounter = find(target)
         if encounter is not None:
             combat.state(self.who, identifier)
             self._add("encounter", identifier, services.shown_name(target, self.who), scene_id=identifier)

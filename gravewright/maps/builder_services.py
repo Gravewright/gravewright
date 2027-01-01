@@ -1458,10 +1458,12 @@ def generate(campaign_id, user_id, project_id, payload):
             # Asset removal during rendering must not publish dangling door references.
             clean_document(source.document, who)
             target = services.folder(source.folder_id, who)
+            from .scene_floors import creation_settings
+            options = {**scene_options(doc), **creation_settings(source.layer, who)}
             scene = Scene.objects.create(campaign=who.campaign, folder=target,
                                          name=doc["name"], visibility="gm", width=width, height=height,
                                          tile_size=tiling.TILE_SIZE, max_lod=max_lod,
-                                         settings=services.settings(scene_options(doc)))
+                                         settings=services.settings(options))
             for tile in tiles:
                 tile.scene = scene
             Tile.objects.bulk_create(tiles)
@@ -1479,7 +1481,7 @@ def generate(campaign_id, user_id, project_id, payload):
             if target:
                 from .layers import attach
                 attach(scene, target, who)
-            response = {"project": view(source, who), "scene": services.view(scene)}
+            response = {"project": view(source, who), "scene": services.view(scene, relationships=True)}
             record(campaign_id, user_id, request_id, digest, response)
             from gravewright.realtime.dispatch import changed
             changed(campaign_id, user_id, "maps", "builder-generate", request_id,
@@ -1610,8 +1612,9 @@ def update(campaign_id, user_id, project_id, payload):
                         if property_name in defaults and row.data[property_name] == defaults[property_name]:
                             row.data[property_name] = current.data[property_name]
                 if current and row.kind == "zones" and "region" in row.data:
-                    if "arrivalGates" in current.data.get("region", {}):
-                        row.data["region"]["arrivalGates"] = deepcopy(current.data["region"]["arrivalGates"])
+                    for field in ("arrivalGates", "transition"):
+                        if field in current.data.get("region", {}):
+                            row.data["region"][field] = deepcopy(current.data["region"][field])
                     previous_region = previous_regions.get(row.builder_source_id, {})
                     defaults = previous_region.get("sourceRegionDefaults")
                     unchanged = (authored_regions[row.builder_source_id] == defaults if defaults is not None else
@@ -1691,7 +1694,7 @@ def update(campaign_id, user_id, project_id, payload):
                 refresh(scene)
             from .blueprint_delays import cancel_invalid_delays
             cancel_invalid_delays(scene)
-            response = {"project": view(source, who), "scene": services.view(scene)}
+            response = {"project": view(source, who), "scene": services.view(scene, relationships=True)}
             record(campaign_id, user_id, request_id, digest, response)
             from gravewright.realtime.dispatch import changed
             changed(campaign_id, user_id, "maps", "update", request_id, {"map": response["scene"]})

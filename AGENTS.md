@@ -5,6 +5,30 @@ is a modular virtual tabletop: the server owns data, permissions and persistence
 the browser presents the tabletop and its tools. Complete the user's request
 while preserving campaigns, compatibility and existing work.
 
+## Release stabilization — first stable release
+
+The project is in **feature freeze for its first stable release**. Keep the
+release scope fixed and prioritize stabilizing the functionality already present.
+
+This is a **feature freeze, not an API freeze**. The API may still evolve for
+the first stable release. Validate and document contract changes, regenerate
+derived contracts, and follow the compatibility rules below. An API change does
+not implicitly authorize adding a new product feature.
+
+- Focus on bug and regression fixes, data integrity, security, compatibility,
+  performance, accessibility, translations, tests, documentation and release
+  preparation for existing functionality.
+- Do not introduce new features, expand existing features or undertake unrelated
+  architectural rewrites unless the owner explicitly authorizes an exception.
+  An existing backlog, plan, TODO or unfinished idea is not such authorization.
+- Preserve existing work and complete work explicitly authorized in the current
+  conversation. Record any exception and its bounded scope in the owning domain's
+  documentation; do not broaden it into additional feature work.
+- Document unresolved limitations and defer feature expansions until after the
+  first stable release unless explicitly included in an authorized exception.
+  The owner decides when the freeze ends; passing checks or publishing a patch
+  does not lift it automatically.
+
 ## 1. Permanent project decisions
 
 - **The installation is portable.** Data, state, logs, tools, environments and

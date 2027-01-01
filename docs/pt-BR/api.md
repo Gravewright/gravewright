@@ -249,6 +249,7 @@ eventos comuns de presença posteriores ao movimento.
 await api.tokens.transfer({
   mapId: sourceSceneId,
   destinationSceneId,
+  destinationLevelId: upperFloorId,
   tokens: [{ id: tokenId, expectedVersion }],
   gridX: 2, gridY: 3,
   formation: 'preserve',
@@ -257,20 +258,38 @@ await api.tokens.transfer({
 ```
 
 Somente o mestre transfere de 1 a 100 tokens controlados e desbloqueados. Todos devem
-estar na origem e nas revisões indicadas. O primeiro ancora o destino; os deslocamentos
-da formação são preservados em coordenadas da grade. UUIDs, vínculos/snapshots de ator,
-condições, propriedade e elevação permanecem. Limites, paredes e células ocupadas são
-validados para o grupo inteiro. Qualquer falha desfaz tokens e navegação. Encontro ativo
-em qualquer cena, ou token selecionado ainda no rastreador de origem, recusa a transferência
-sem apagar iniciativa. Remova esses participantes explicitamente antes.
+estar no andar selecionado pelo mestre na cena de origem, nas revisões indicadas.
+`destinationLevelId` escolhe explicitamente um andar da cena de destino; `null`
+escolhe seu piso base. Omitir esse campo opcional preserva o comportamento existente
+entre cenas: o destino usa o andar selecionado pelo mestre naquela cena. Para viajar
+entre andares de uma cena, informe o mesmo ID em `mapId` e `destinationSceneId`,
+com outro `destinationLevelId`. Origem e destino no mesmo andar são recusados.
 
-`followUsers` contém IDs de jogadores da campanha; `[]` não move observadores. Seus
-destinos autorizados são persistidos na mesma transação. Uma cena privada não recebe
-jogadores. Presença de saída/entrada executa na transação; alterações conflitantes na
-saída abortam em vez de serem sobrescritas. Repetir o mesmo `requestId` e payload retorna
-`{sourceSceneId, destinationSceneId, transferredIds, versions}` sem mover novamente;
-payload diferente conflita. O campo explícito de destino permite atravessar cenas nesta
-operação; não relaxa o escopo normal de `sceneId`/`mapId`.
+O primeiro token ancora o destino; os deslocamentos da formação são preservados em
+coordenadas da grade entre cenas não relacionadas e em unidades físicas entre
+mapas vinculados como andares. UUIDs, vínculos/snapshots de ator, condições e propriedade
+permanecem. A elevação passa a ser o `bottom` do andar de destino, ou `0` no piso
+base. Limites, paredes e células ocupadas no andar de destino são validados para o
+grupo inteiro. Qualquer falha desfaz tokens e navegação. A viagem entre andares da
+mesma cena preserva seu encontro, iniciativa e turno. Mapas vinculados como andares
+do mesmo prédio também compartilham o encontro; a elevação usa `floor.bottom`.
+Encontros conflitantes são recusados. A transferência entre cenas não relacionadas
+é recusada se alguma delas tiver encontro ativo ou se um token selecionado ainda
+estiver em qualquer um dos rastreadores; remova esses participantes explicitamente
+antes.
+
+`followUsers` contém IDs de usuário dos jogadores da campanha; `[]` não move
+observadores. A cena e o andar de destino dos jogadores escolhidos são persistidos
+na mesma transação; os demais jogadores e o mestre mantêm suas seleções de
+visualização. Uma cena ou andar privado não recebe jogadores acompanhantes.
+Presença de saída/entrada executa na transação; alterações conflitantes na saída
+abortam em vez de serem sobrescritas. Repetir o mesmo `requestId` e payload retorna
+o resultado original
+`{sourceSceneId, sourceLevelId, destinationSceneId, destinationLevelId, transferredIds, versions}`
+sem mover ou executar presença novamente, mesmo depois de o mestre trocar o andar
+visualizado. IDs de andar são `null` para o piso base; payload diferente na repetição
+conflita. Os campos explícitos de destino permitem atravessar cenas e andares nesta
+operação; não relaxam o escopo normal de `sceneId`/`mapId`.
 
 ## Subgrafos parametrizados de blueprints
 
@@ -760,7 +779,95 @@ mapas mentais permanecem ocultos. A revogação fecha a janela.
 | `cancelled` | Cancelamento de operação pelo chamador |
 | `stale_context` | O módulo foi desligado, ou a cena ou a ativação deixou de valer |
 
+## Vínculos de andar entre mapas
+
+`api.scenes.setFloor(payload, {requestId?, signal?})` configura um mapa existente:
+`{mapId, parentId, expectedVersion, expectedParentVersion?, floor}`. `floor` é
+`{bottom, top, offsetX?: 0, offsetY?: 0}`; valores finitos ficam em ±1.000.000,
+`bottom < top` e intervalos explícitos não podem se sobrepor. Uma base aceita até
+64 mapas de andar diretamente vinculados. Um andar não pode ser também uma base.
+Deslocamentos usam pixels da imagem base; alturas usam as unidades físicas
+configuradas. Grade, objetos, imagem e posição dos tokens permanecem.
+`floor: null` remove apenas o vínculo físico, mantendo o mapa como submapa comum.
+Retorno: `{map, floorChanged: true}`. Operações são exclusivas do mestre e seguras
+para repetição; conflitos exigem releitura, sem substituir versões silenciosamente.
+
+Projeções de cena do mestre incluem `floor` (objeto vazio nos mapas comuns) e
+`parentId`; outros papéis não recebem esses metadados privados. Permissões e
+ativação da cena continuam obrigatórias. Um prédio compartilha um encontro;
+conflitos entre encontros e vínculos que deixariam combatentes fora dele são
+recusados. Transferências entre andares ajustam a formação pela escala física e
+usam a altura inferior do destino. As coordenadas de chegada continuam explícitas.
+
+A criação aceita `layer: {parentId, floor, expectedParentVersion?}` opcional:
+JSON em mapas vazios/projetos Builder; JSON serializado no campo multipart
+`layer` em upload e Universal VTT. O destino é validado e confirmado na mesma
+transação da criação. Builder/UVTT herdam unidades de medida da base, mantendo
+imagem e grade próprias. Os payloads de submapas comuns continuam compatíveis.
+
+`api.scenes.convertLevels({mapId, expectedVersion}, {requestId?, signal?})` executa
+a conversão explícita, retornando `{mapId, version, levels: true, layers: true,
+convertedLevels: [{levelId, mapId}]}`. A interface usa uma confirmação antes de
+substituir os registros antigos. Preserva identidades, ambiente, permissões e
+imagens, redirecionando apenas quem está vendo o andar. Não é uma migração de
+dados automática. Superfícies convertidas participam da visão espacial dos mapas
+vinculados. Uma família com níveis legados ainda não convertidos mantém o
+comportamento espacial legado até sua conversão explícita.
+
+`api.scenes.createStairs(payload, {requestId?, signal?})` é exclusiva do mestre e
+cria duas regiões de presença numa única transação:
+
+```javascript
+await api.scenes.createStairs({
+  mapId: sourceSceneId, name: 'Main stairs',
+  geometry: {shape: 'rect', x: 70, y: 70, width: 140, height: 140},
+  destinationSceneId,
+  destinationGeometry: {shape: 'rect', x: 210, y: 70, width: 140, height: 140},
+  expectedSourceVersion, expectedDestinationVersion,
+  bidirectional: true, followController: true, enabled: true
+});
+```
+
+Coordenadas usam pixels locais de cada mapa. Ambos precisam pertencer ao mesmo
+prédio, usar unidades físicas compatíveis e comportar a região dentro dos limites.
+O retorno é `{source, destination, mapVersions, floorTransitions: true}`; cada
+região inclui `sceneId`. Repetir recibo e payload não duplica regiões. Revisão
+desatualizada de qualquer mapa recusa o par inteiro.
+
+Zonas retangulares de presença existentes aceitam
+`region.transition: {destinationSceneId, destinationRegionId, followController}`
+na atualização normal; `null` remove o vínculo. `enabled` controla a zona.
+Vínculos têm direção: retornar exige um vínculo no destino. O movimento validado
+de um token controlado para na primeira entrada de escada e transfere aquele
+token atomicamente, preservando o encontro compartilhado. O destino precisa estar
+acessível e habilitado e aceitar filtros, altura, limites, paredes e ocupação.
+O acompanhamento muda somente o destino persistente do jogador que moveu o token.
+Registros de chegada impedem retorno imediato até o token sair e entrar novamente.
+
+A resposta do movimento inclui o `mapId` projetado e, quando há travessia,
+`floorTransition: {sourceSceneId, destinationSceneId, sourceLevelId: null,
+destinationLevelId: null, transferredIds, versions, followedController}`. O cliente
+não deve aplicar `tokens` do destino ao tabuleiro antigo. Repetir o recibo original
+continua seguro após a troca de mapa. Isso não dá ao jogador acesso ao comando de
+transferência explícita reservado ao mestre.
+
+Em mapas relacionados sem níveis legados, `visibility.query` também aceita um
+alvo autorizado no mesmo prédio. Geometria XY considera escala física e alinhamento
+em pixels da base; Z usa a unidade física comum. Cada fronteira intermediária
+precisa admitir o raio por uma superfície habilitada; andares privados ou com
+unidade incompatível o bloqueiam. Neblina, paredes e alcance de ambos os mapas
+continuam valendo. Tokens projetados incluem `originSceneId`, `crossLevel: true`
+e `canControl: false`, com coordenadas e tamanho no mapa observado.
+`crossLevelRaster` fornece um PNG autenticado vinculado à revisão, compondo mapas
+inferiores visíveis nesse mesmo referencial. Pisos próximos sólidos escondem
+imagens profundas, aberturas podem revelá-las e URLs antigas falham após mudanças
+relevantes. URLs originais e configurações privadas dos andares não são enviadas
+ao jogador.
+
 ## Andares da cena
+
+Esta API de compatibilidade atende conteúdo legado não convertido. Novos andares
+nativos são mapas comuns configurados pelo contrato de vínculos acima.
 
 `api.scenes.levels` oferece `state`/`list`, `create`, `update`, `remove`, `select`
 e `assign`. Esses métodos usam `(payload, {requestId?, signal?})`; reutilize um ID
@@ -865,6 +972,8 @@ até 32 observadores, 256 candidatos e 500.000 testes de obstáculos por leitura
 A imagem do mapa base vista por aberturas chega somente como PNG recortado no
 servidor, com até 512 pixels por dimensão e RGB oculto zerado. O cliente não recebe
 a URL original desse mapa. O recorte usa células conservadoras e orçamento limitado;
-regiões estreitas podem permanecer ocultas. Imagens colocadas, efeitos e a arte de
-outros andares continuam isolados. Não há exploração permanente nova através das
+regiões estreitas podem permanecer ocultas. Mapas comuns relacionados também
+compõem a imagem de mapas inferiores como descrito acima; imagens posicionadas
+e efeitos ficam isolados. A geometria do prédio é limitada a 2.048 objetos;
+a amostragem do raster usa no máximo quatro observadores. Não há exploração permanente nova através das
 aberturas: névoa e exploração existentes dos dois andares continuam sendo respeitadas.

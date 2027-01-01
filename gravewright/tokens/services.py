@@ -240,9 +240,8 @@ def rows(scene, who):
         if (not t.hidden or who.role == "gm") and variant_visible(t, who)
         and (visible is None or t.pk in visible)
     ]
-    from gravewright.maps.spatial_visibility import cross_tokens
-    result.extend({**project(token, who), "crossLevel": True, "canControl": False}
-                  for token in cross_tokens(scene, who))
+    from gravewright.maps.spatial_visibility import cross_projection
+    result.extend(cross_projection(scene, who))
     return result
 
 
@@ -263,7 +262,8 @@ def teleport_metadata(visible, candidates):
 def state(campaign, user, map_id):
     who = member(campaign, user)
     scene = maps.scene(map_id, who)
-    return {"mapId": str(scene.pk), "tokens": rows(scene, who)}
+    return {"mapId": str(scene.pk), "levelId": str(scene._level_id) if scene._level_id else None,
+            "tokens": rows(scene, who)}
 
 
 def geometry(scene):
@@ -395,6 +395,20 @@ def movement(t, who, raw, start=None, limit=512, walls=None, preflight=None):
     return end
 
 
+def _transition_signature(action, raw):
+    import hashlib
+    import json
+    try:
+        return hashlib.sha256(json.dumps([action, raw], sort_keys=True, separators=(',', ':'), allow_nan=False).encode()).hexdigest()
+    except (TypeError, ValueError):
+        raise maps.MapError("Invalid token command.") from None
+
+
+def _validate_transition_replay(action, raw, result):
+    if result.get("floorTransition") and result.get("movementOperation") != _transition_signature(action, raw):
+        raise maps.MapError("The request identifier belongs to another operation.", "conflict")
+
+
 def command(campaign, user, action, raw, request_id):
     """Replay without a write lock and project acknowledgements after the write commits."""
     if not isinstance(raw, dict):
@@ -404,12 +418,18 @@ def command(campaign, user, action, raw, request_id):
         campaign_id=campaign, user_id=user, request_id=request_id
     ).first()
     result = previous.result if previous else _write_command(campaign, user, action, raw, request_id)
+    _validate_transition_replay(action, raw, result)
     # Refresh authorization after commit: notification callbacks or another writer
     # can have changed grants or token visibility since the command was applied.
     who = member(campaign, user)
     from gravewright.journals.services import writable
     writable(who)
-    scene = maps.scene(raw.get("mapId"), who)
+    if result.get("floorTransition", {}).get("followedController") and who.role == "player":
+        from gravewright.maps.audience import destination
+        current = destination(who)
+        scene = maps.scene(current.pk if current is not None else raw.get("mapId"), who)
+    else:
+        scene = maps.scene(raw.get("mapId"), who)
     if previous:
         from gravewright.table.variant_replays import validate
         validate(who, 'tokens', raw, result)
@@ -419,6 +439,7 @@ def command(campaign, user, action, raw, request_id):
         "tokens": visible,
         "createdIds": [value for value in result.get("createdIds", []) if value in visible_ids],
         **({"stopped": True} if result.get("stopped") else {}),
+        **({"mapId": str(scene.pk), "floorTransition": deepcopy(result["floorTransition"])} if result.get("floorTransition") else {}),
         **teleport_metadata(visible, result.get("teleports")),
     }
 
@@ -435,14 +456,15 @@ def _write_command(campaign, user, action, raw, request_id):
     who = member(campaign, user)
     from gravewright.journals.services import writable
     writable(who)
-    scene = maps.scene(raw.get("mapId"), who)
     previous = Receipt.objects.filter(
         campaign_id=campaign, user_id=user, request_id=request_id
     ).first()
     if previous:
+        _validate_transition_replay(action, raw, previous.result)
         from gravewright.table.variant_replays import validate
         validate(who, 'tokens', raw, previous.result)
         return previous.result
+    scene = maps.scene(raw.get("mapId"), who)
     from gravewright.modules import document_events
     with document_events.operation(request_id):
         return _apply_write(who, scene, action, raw, request_id)
@@ -456,6 +478,8 @@ def _apply_write(who, scene, action, raw, request_id):
     created = []
     presence_changes = []
     movement_regions = None
+    floor_candidate = None
+    floor_transition = None
     stopped = False
     configured = []
 
@@ -478,10 +502,11 @@ def _apply_write(who, scene, action, raw, request_id):
         snapshot = deepcopy(actor.data)
         if isinstance(snapshot.get('token'), dict):
             snapshot["token"]["name"] = actor.name
+        from gravewright.maps.scene_floors import placement as floor_placement
         t = Token(
             scene=scene, actor=actor, linked=linked, snapshot={} if linked else snapshot,
             level_id=getattr(scene, '_level_id', None),
-            elevation=scene._view_level.bottom if getattr(scene, '_view_level', None) else 0,
+            elevation=scene._view_level.bottom if getattr(scene, '_view_level', None) else floor_placement(scene)["bottom"],
         )
         x, y = raw.get("gridX"), raw.get("gridY")
         kind = hex_grid(scene)
@@ -503,8 +528,11 @@ def _apply_write(who, scene, action, raw, request_id):
         movement_regions = presence_rows(scene)
         accepted = []
         def preflight(points):
-            nonlocal stopped
-            accepted.extend(truncate(scene, who, t, points, movement_regions))
+            nonlocal stopped, floor_candidate
+            from gravewright.maps.floor_transitions import truncate as floor_prefix
+            prefix = truncate(scene, who, t, points, movement_regions)
+            prefix, floor_candidate = floor_prefix(scene, who, t, prefix, movement_regions)
+            accepted.extend(prefix)
             stopped = accepted != points
             return accepted
         t.grid_x, t.grid_y = movement(t, who, raw, preflight=preflight)
@@ -654,6 +682,9 @@ def _apply_write(who, scene, action, raw, request_id):
     from gravewright.maps.blueprint_delays import automation_request
     with automation_request(request_id) as world:
         token_events(scene, who, presence_changes, rows=movement_regions)
+        if floor_candidate is not None:
+            from gravewright.maps.floor_transitions import traverse
+            floor_transition = traverse(scene, who, t, floor_candidate, accepted, request_id, world)
         if configured:
             from gravewright.maps.blueprint_native_events import dispatch as native_trigger
             native_trigger(scene, who, 'token:configure', tokens=configured)
@@ -664,7 +695,7 @@ def _apply_write(who, scene, action, raw, request_id):
     from gravewright.maps import exploration
     if exploration.enabled(scene):
         walks = [(change["token"], [place[:2] for place in (change["before"], *map(_place, change["path"]), change["after"]) if place])
-                 for change in presence_changes]
+                 for change in presence_changes if change["token"].scene_id == scene.pk]
         if action == "hidden":
             walks += [(row, [(row.grid_x, row.grid_y)]) for row in scene.tokens.filter(pk__in=ids).select_related("actor")]
         exploration.follow(scene, walks)
@@ -676,13 +707,17 @@ def _apply_write(who, scene, action, raw, request_id):
         teleports = [{"id": str(pk), "version": version}
                      for pk, version in moved.values_list("pk", "version")]
     receipt_result = {"createdIds": created, **({"teleports": teleports} if teleports else {}),
-                      **({"stopped": True} if stopped else {})}
+                      **({"stopped": True} if stopped else {}),
+                      **({"floorTransition": floor_transition, "movementOperation": _transition_signature(action, raw)}
+                         if floor_transition else {})}
     document_events.after(who, 'tokens', action, raw, receipt_result, request_id, captured)
     Receipt.objects.create(
         campaign_id=campaign, user_id=user, request_id=request_id, result=receipt_result
     )
     from gravewright.modules.events import token_event
     for change in presence_changes:
+        if floor_transition and change["id"] in floor_transition["transferredIds"]:
+            continue  # The transfer already emitted its departure and arrival.
         if change["after"] is not None:
             relocated = change["id"] in world.teleported
             if relocated:
@@ -719,6 +754,7 @@ def preview(campaign, user, map_id, positions, previous):
     walls = list(level_elements(scene).filter(kind="walls")) if movement_restricted(scene, who) else []
     from gravewright.maps.regions import presence_rows
     from gravewright.maps.movement import truncate
+    from gravewright.maps.floor_transitions import truncate as floor_prefix
     gates = presence_rows(scene)
     for token_id, p in zip(requested, positions):
         t = available.get(token_id)
@@ -726,7 +762,8 @@ def preview(campaign, user, map_id, positions, previous):
             raise maps.MapError("Token not available.")
         t.scene = scene
         x, y = movement(t, who, p, previous.get(str(t.pk)), 16, walls,
-                        preflight=lambda points: truncate(scene, who, t, points, gates))
+                        preflight=lambda points: floor_prefix(scene, who, t,
+                            truncate(scene, who, t, points, gates), gates)[0])
         result.append({"id": str(t.pk), "gridX": x, "gridY": y, "version": t.version})
     return result
 

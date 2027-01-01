@@ -2,7 +2,9 @@
 import { openFormModal } from "/static/gravewright_table/form-modal.js";
 import { text as t } from "../../../shared/config/i18n/text.js";
 import { normalizeRegionFilters, regionFilterDispositions } from "../model/regions.js";
+import { mountStairFields } from "/static/gravewright_maps/scene-stairs.js";
 function openRegionEditor(zone, { save, tokens = [], campaignId, sceneId } = {}) {
+  let stairs;
   const filters = normalizeRegionFilters(zone.region.filters);
   const selected = { actorIds: new Set(filters.actorIds), tokenIds: new Set(filters.tokenIds), dispositions: new Set(filters.dispositions) };
   const fields = [
@@ -24,6 +26,7 @@ function openRegionEditor(zone, { save, tokens = [], campaignId, sceneId } = {})
     const changed = currentFilters.visibility !== filters.visibility || ["actorIds", "tokenIds", "dispositions"].some((key) => currentFilters[key].length !== filters[key].length || currentFilters[key].some((id) => !filters[key].includes(id)));
     if (zone.region.filters !== void 0 || changed) patch.region.filters = changed ? currentFilters : filters;
     if (dimensions.length) patch.geometry = { ...geometry, ...Object.fromEntries(dimensions.map((key) => [key, Number(form.elements[key].value)])) };
+    if (stairs) patch.region.transition = await stairs.value();
     await save?.(patch);
   }, { key: "scene-region-editor" });
   modal.dataset.regionEditor = zone.id;
@@ -37,11 +40,16 @@ function openRegionEditor(zone, { save, tokens = [], campaignId, sceneId } = {})
   const status = document.createElement("p");
   status.dataset.regionStatus = "";
   status.textContent = `${t(zone.region.state === "occupied" ? "Occupied" : "Empty")} \xB7 ${t("Tokens inside: {0}", zone.region.count ?? 0)}`;
-  const note = document.createElement("p");
-  note.textContent = t("Region occupancy is computed from token positions.");
-  modal.querySelector("[data-fields]").prepend(status, note);
+  modal.querySelector("[data-fields]").prepend(status);
   const controller = new AbortController();
   modal.addEventListener("close", () => controller.abort(), { once: true });
+  if (campaignId && sceneId && geometry.shape === "rect") stairs = mountStairFields(modal, {
+    zone,
+    sceneId,
+    campaignId,
+    signal: controller.signal,
+    t
+  });
   const details = document.createElement("details");
   details.className = "region-editor__filters";
   details.dataset.regionFilters = "";

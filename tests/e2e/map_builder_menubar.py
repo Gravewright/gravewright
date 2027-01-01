@@ -1,7 +1,8 @@
-"""Exercise scene editing and translated directory actions in the lower dock.
+"""Exercise scene context-menu editing and translated dock directory actions.
 
 Only the shared disposable campaign and its synthetic native scenes are changed.
-The action must edit the GM's viewed scene independently of the player broadcast.
+The action edits the chosen directory scene independently of the viewed scene
+and the player broadcast. Scene editing does not occupy the top tool bar.
 """
 from __future__ import annotations
 
@@ -54,7 +55,7 @@ def check_browser(base, seed, output, executable):
         page.on('dialog', lambda dialog: (dialogs.append(dialog.message), dialog.dismiss()))
         page.on('requestfailed', lambda request: failed.append({'url': request.url, 'error': request.failure}))
         review = BuilderReview(page, campaign)
-        button = page.locator('.game-menubar__layers [data-scene-builder-open]')
+        button = page.locator('[data-scene-builder-edit]')
 
         def scenes(target=page):
             response = target.request.get(scenes_api)
@@ -72,8 +73,8 @@ def check_browser(base, seed, output, executable):
             page.wait_for_function(
                 'id=>window.gravewrightMaps?.current?.id===id && !!window.gravewrightRealtime',
                 arg=identifier)
-            expect(button).to_be_visible()
-            expect(button).to_be_enabled()
+            expect(page.locator('[data-scene-builder-open]')).to_have_count(0)
+            expect(page.locator('[data-scene-levels-open]')).to_have_count(0)
 
         def select_scene(identifier):
             page.evaluate('gravewrightMaps.showDirectory()')
@@ -88,6 +89,30 @@ def check_browser(base, seed, output, executable):
             if close.is_visible():
                 close.click()
 
+        def scene_menu(identifier, *, keyboard=False):
+            page.evaluate('gravewrightMaps.showDirectory()')
+            expect(page.locator('#maps-panel')).to_be_visible()
+            for folder in (seed['parentFolder'], seed['folder']):
+                toggle = page.locator(f'[data-map-folder="{folder}"] > header > .gw-folder__toggle')
+                if toggle.get_attribute('aria-expanded') != 'true':
+                    toggle.click()
+            row = page.locator(f'.game-directory__scene[data-scene-id="{identifier}"]')
+            if keyboard:
+                row.focus(); row.press('Shift+F10')
+            else:
+                row.click(button='right')
+            expect(button).to_be_visible()
+            expect(button).to_be_enabled()
+
+        def dock_menu(target):
+            toggle = target.locator('[data-dock-menu-toggle]')
+            if toggle.get_attribute('aria-expanded') != 'true':
+                toggle.click()
+
+        def close_scene_menu():
+            page.keyboard.press('Escape')
+            expect(button).to_have_count(0)
+
         def opened_project(identifier):
             wait_ready(page)
             current = urlsplit(page.url)
@@ -96,11 +121,12 @@ def check_browser(base, seed, output, executable):
             source = review.project(parse_qs(current.query)['project'][0])
             assert source['sceneId'] == identifier, source
             expect(page.locator('[data-builder-generate]')).to_have_text('Update scene')
-            assert len(context.pages) == 1, 'The menubar action opened another browser tab.'
+            assert len(context.pages) == 1, 'The scene context action opened another browser tab.'
             return source
 
         def inspect_dock(target, locale):
             for (kind, _, _, _), label in zip(DIRECTORIES, DOCK_LABELS[locale]):
+                dock_menu(target)
                 toggle = target.locator(f'.game-dock .game-dock__item[data-{kind}-open]')
                 expect(toggle).to_have_count(1); expect(toggle).to_be_visible()
                 expect(target.locator(f'.game-menubar [data-{kind}-open]')).to_have_count(0)
@@ -122,11 +148,13 @@ def check_browser(base, seed, output, executable):
                 metrics = target.locator('.game-dock').evaluate(DOCK_MEASURE)
                 assert not metrics['tiny'] and not metrics['overflow'], (locale, kind, metrics)
             target.mouse.move(0, 0)
+            target.keyboard.press('Escape')
             metrics = target.locator('.game-menubar').evaluate(MEASURE)
             assert not metrics['tiny'] and not metrics['overflow'], (locale, metrics)
 
         def open_directories(target, *, readonly=False, keyboard=False):
             for kind, panel_selector, public_name, private_name in DIRECTORIES:
+                dock_menu(target)
                 toggle = target.locator(f'.game-dock [data-{kind}-open]')
                 if keyboard: toggle.focus(); target.keyboard.press('Enter')
                 else: toggle.click()
@@ -141,7 +169,7 @@ def check_browser(base, seed, output, executable):
                 else: expect(panel).to_contain_text(private_name)
                 if keyboard: target.keyboard.press('Escape')
                 else:
-                    close = panel.locator(':scope > header > button').last
+                    close = panel.locator('[data-frame-action=close]')
                     expect(close).to_have_text('×')
                     assert close.get_attribute('aria-label')
                     close.click()
@@ -152,7 +180,6 @@ def check_browser(base, seed, output, executable):
             # The fixture starts with a private GM selection and a different
             # broadcast. Clicking the action adopts the actual viewed scene.
             open_game(seed['selectedScene'])
-            expect(button).to_have_text(EDIT_LABELS['en'])
             page.evaluate('''async campaign=>{
               const api=gravewright.forTable(campaign);
               await api.clocks.create({name:'Synthetic dock clock',visibility:'players',pinned:false,playersCanEdit:false});
@@ -166,6 +193,8 @@ def check_browser(base, seed, output, executable):
             assert initial['navigatingMapId'] == seed['selectedScene']
             assert initial['activeMapId'] == seed['broadcastScene']
             assert not projects()
+            scene_menu(seed['selectedScene'])
+            expect(button).to_have_text(EDIT_LABELS['en'])
             with page.expect_response(lambda response: response.url.endswith('/adopt')) as adopted:
                 button.click()
             assert adopted.value.ok, adopted.value.text()
@@ -182,6 +211,7 @@ def check_browser(base, seed, output, executable):
             # Reopening uses the existing source and preserves player state.
             open_game(seed['selectedScene'])
             before_reopen = scenes()
+            scene_menu(seed['selectedScene'], keyboard=True)
             button.focus()
             page.keyboard.press('Enter')
             assert opened_project(seed['selectedScene'])['id'] == source['id']
@@ -189,11 +219,10 @@ def check_browser(base, seed, output, executable):
             assert len(projects()) == 1
             records.append({'case': 'keyboard-reopen-reuses-the-linked-project-without-duplicates'})
 
-            # Switch the viewed map without a reload, then use the same action.
-            # Its target must follow the scene rather than the earlier closure.
+            # Edit another row without changing the viewed map or the broadcast.
             open_game(seed['selectedScene'])
-            select_scene(seed['broadcastScene'])
             before_switch_edit = scenes()
+            scene_menu(seed['broadcastScene'])
             button.click()
             second_source = opened_project(seed['broadcastScene'])
             assert second_source['id'] != source['id']
@@ -201,17 +230,22 @@ def check_browser(base, seed, output, executable):
             after_switch_edit = scenes()
             assert after_switch_edit['activeMapId'] == before_switch_edit['activeMapId']
             assert after_switch_edit['navigatingMapId'] == before_switch_edit['navigatingMapId']
-            records.append({'case': 'scene-navigation-updates-the-menubar-action-target'})
+            records.append({'case': 'context-action-targets-the-chosen-row-without-changing-scene-navigation'})
+
+            open_game(seed['selectedScene'])
+            select_scene(seed['broadcastScene'])
 
             # Translator must supply both the visible and accessible text.
-            # Horizontal scrolling inside the layer strip is valid on mobile.
+            # The same context action remains available in the mobile directory.
             for locale, label in EDIT_LABELS.items():
                 change_locale(page, locale, campaign)
                 for width in (1440, 320):
                     page.set_viewport_size({'width': width, 'height': 900 if width == 1440 else 844})
                     open_game(seed['broadcastScene'])
+                    scene_menu(seed['broadcastScene'])
                     expect(button).to_have_text(label)
                     expect(button).to_have_accessible_name(label)
+                    close_scene_menu()
                     inspect_dock(page, locale)
                     if (locale, width) in (('en', 1440), ('pt-BR', 320)):
                         before_directories = scenes()
@@ -231,27 +265,31 @@ def check_browser(base, seed, output, executable):
                             expect(journal_panel).to_be_hidden()
                         records.append({'case': 'lower-dock-directories-open-and-close-with-active-state-without-changing-scenes',
                                         'locale': locale, 'width': width})
-                    layer_buttons = page.locator('.game-menubar__layers button:not([data-scene-builder-open])')
+                    layer_buttons = page.locator('.game-menubar__layers button')
                     layer_names = layer_buttons.evaluate_all("""buttons=>buttons.map(button=>
                       button.getAttribute('data-on:click').match(/_layer='([^']+)'/)[1])""")
                     assert {'game', 'gm', 'effects'} <= set(layer_names), layer_names
                     for layer in ('game', 'gm', 'effects'):
                         layer_button = layer_buttons.nth(layer_names.index(layer))
-                        layer_button.scroll_into_view_if_needed()
-                        layer_button.click()
+                        if layer_button.is_visible():
+                            layer_button.click()
+                        else:
+                            page.locator('[data-menubar-more]').click()
+                            page.locator(f'[data-menubar-proxy="layer-{layer}"]').click()
                         expect(layer_button).to_have_attribute('aria-pressed', 'true')
                         expect(page.locator('#table-workspace')).to_have_attribute('data-table-layer', layer)
-                        expect(button).to_be_visible()
-                        expect(button).to_be_enabled()
-                        button.scroll_into_view_if_needed()
+                        scene_menu(seed['broadcastScene'])
+                        expect(button).to_have_text(label)
+                        close_scene_menu()
                         metrics = page.locator('.game-menubar__layers').evaluate(MEASURE)
                         assert not metrics['tiny'] and not metrics['overflow'], (locale, width, layer, metrics)
                         assert metrics['scrollWidth'] <= metrics['viewport'] + 1, (locale, width, metrics)
-                        records.append({'case': 'translated-action-remains-available-in-each-table-layer',
+                        records.append({'case': 'translated-context-action-remains-available-in-each-table-layer',
                                         'locale': locale, 'width': width, 'layer': layer, 'metrics': metrics})
                     page.screenshot(path=str(output / f'menubar-{locale}-{width}.png'))
                     if width == 320:
                         before_mobile_edit = scenes()
+                        scene_menu(seed['broadcastScene'])
                         button.click()
                         wait_ready(page)
                         assert parse_qs(urlsplit(page.url).query)['project'] == [second_source['id']]
@@ -309,14 +347,15 @@ def check_browser(base, seed, output, executable):
             for row in scenes()['maps']:
                 page.evaluate('args=>gravewrightRealtime.mapCommand("delete",args)', {'mapId': row['id']})
             page.wait_for_function('!!window.gravewrightMaps && !gravewrightMaps.current')
-            expect(button).to_be_hidden()
+            expect(button).to_have_count(0)
+            expect(page.locator('[data-scene-levels-open]')).to_have_count(0)
             assert not scenes()['maps']
             page.screenshot(path=str(output / 'menubar-without-scene.png'))
             page.reload()
             page.wait_for_function('!!window.gravewrightMaps && !!window.gravewrightRealtime')
-            expect(button).to_have_count(1)
-            expect(button).to_be_hidden()
-            records.append({'case': 'action-hides-after-scene-removal-and-on-a-fresh-empty-table'})
+            expect(button).to_have_count(0)
+            expect(page.locator('[data-scene-levels-open]')).to_have_count(0)
+            records.append({'case': 'scene-actions-are-unavailable-after-scene-removal-and-on-a-fresh-empty-table'})
         except Exception:
             (output / 'browser-diagnostics.json').write_text(json.dumps({'completedCases': records,
                 'pageErrors': errors, 'nativeDialogs': dialogs, 'failedRequests': failed}, indent=2), encoding='utf-8')

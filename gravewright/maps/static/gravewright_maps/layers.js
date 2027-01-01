@@ -119,7 +119,7 @@ export function createLayers(surface, board, map, gm, initial) {
     return next;
   };
   function update(next) {
-    if (closed || next.sceneId !== map.id || next.version < state.version)
+    if (closed || next.sceneId !== map.id || (next.levelId ?? null) !== (map.levelId ?? null) || next.version < state.version)
       return;
     for (const sound of doorSounds.update(next.walls)) playTableSound(sound);
     state = next;

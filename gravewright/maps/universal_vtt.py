@@ -292,7 +292,7 @@ def parse(raw):
             "image": _image(document.get("image"), (width, height))}
 
 
-def import_map(campaign_id, user_id, raw, *, name, request_id, folder_id=None, activate=False, builder_editable=False):
+def import_map(campaign_id, user_id, raw, *, name, request_id, folder_id=None, activate=False, builder_editable=False, layer=None):
     """Create a native scene once, cleaning every newly stored tile on failure."""
     from .builder_services import authority, fingerprint, record, replay
     who = authority(campaign_id, user_id)
@@ -302,12 +302,15 @@ def import_map(campaign_id, user_id, raw, *, name, request_id, folder_id=None, a
     if not raw or len(raw) > min(MAX_JSON_BYTES, runtime.MAP_UPLOAD_MAX_BYTES):
         raise services.MapError("The Universal VTT file exceeds the interchange size limit.")
     target = services.folder(folder_id, who)
+    from . import layers
     digest = fingerprint("uvtt-import", campaign_id, {"content": hashlib.sha256(raw).hexdigest(), "name": name,
                                                        "folder": str(target.pk) if target else None, "activate": activate,
-                                                       **({"builderEditable": True} if builder_editable else {})})
+                                                       **({"builderEditable": True} if builder_editable else {}),
+                                                       **({"layer": layer} if layer is not None else {})})
     cached = replay(campaign_id, user_id, rid, digest)
     if cached is not None:
         return cached
+    placement = layers.destination(layer, who) if layer is not None else None
     stored, tiles = [], []
     try:
         with _processing:
@@ -338,11 +341,16 @@ def import_map(campaign_id, user_id, raw, *, name, request_id, folder_id=None, a
             options = services.settings({"gridSize": cell, "gridOffsetX": (-parsed["origin"]["x"] * cell) % cell,
                                          "gridOffsetY": (-parsed["origin"]["y"] * cell) % cell})
             options["uvttBakedLighting"] = parsed["baked"]
+            if placement:
+                from .scene_floors import creation_settings
+                options.update(creation_settings(placement, who))
             scene = Scene.objects.create(campaign=who.campaign, folder=target, name=name, visibility="players" if activate else "gm",
                                          width=width, height=height, tile_size=tiling.TILE_SIZE, max_lod=max_lod, settings=options)
             for tile in tiles:
                 tile.scene = scene
             Tile.objects.bulk_create(tiles)
+            if placement:
+                layers.attach(scene, placement, who)
             SceneObject.objects.bulk_create([SceneObject(scene=scene, kind=kind, data=data) for kind, data in parsed["rows"]])
             SceneState.objects.create(scene=scene, lighting={"mode": "none" if parsed["baked"] else "dynamic" if any(kind == "lights" for kind, _ in parsed["rows"]) else "manual",
                                                            "darkness": parsed["darkness"], "lights_out": not parsed["baked"]})
@@ -350,7 +358,7 @@ def import_map(campaign_id, user_id, raw, *, name, request_id, folder_id=None, a
                 from .audience import broadcast
                 broadcast(who, scene)
             SceneNavigation.objects.update_or_create(membership=who, defaults={"scene": None if activate else scene})
-            response = {"scene": services.view(scene), "warnings": parsed["warnings"], "builderEditable": False}
+            response = {"scene": services.view(scene, relationships=True), "warnings": parsed["warnings"], "builderEditable": False}
             if builder_editable:
                 from .builder_import import create_project
                 from .builder_services import view

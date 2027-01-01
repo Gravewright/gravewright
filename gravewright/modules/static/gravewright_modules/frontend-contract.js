@@ -1,6 +1,6 @@
 // Generated from contracts/frontend.json; run scripts/generate_frontend_api.py.
 export const FRONTEND_CONTRACT = {
-  "version": "1.0.0",
+  "version": "1.0.1",
   "replaces": "1.4.0",
   "presentations": {
     "kinds": [
@@ -90,6 +90,9 @@ export const FRONTEND_CONTRACT = {
     },
     "maps": {
       "update": "update",
+      "setFloor": "floor",
+      "convertLevels": "convert-levels",
+      "createStairs": "stairs-create",
       "move": "move",
       "delete": "delete",
       "activate": "activate",

@@ -33,6 +33,8 @@ def create(campaign_id, user_id, payload):
     if type(activate) is not bool:
         raise services.MapError("Invalid scene activation.")
     services.folder(payload.get("groupId"), who)
+    from . import layers
+    placement = layers.destination(payload['layer'], who) if 'layer' in payload else None
     stored, tiles = [], []
     try:
         def save_tile(lod, x, y, content):
@@ -66,13 +68,15 @@ def create(campaign_id, user_id, payload):
             for tile in tiles:
                 tile.scene = row
             Tile.objects.bulk_create(tiles)
+            if placement:
+                layers.attach(row, placement, who)
             if activate:
                 from .audience import broadcast
                 broadcast(who, row)
             SceneNavigation.objects.update_or_create(
                 membership=who, defaults={"scene": None if activate else row},
             )
-            result = services.view(row)
+            result = services.view(row, relationships=True)
             Receipt.objects.create(campaign_id=campaign_id, user_id=user_id, request_id=rid, result=result)
             from gravewright.realtime.dispatch import changed
             changed(campaign_id, user_id, "maps", "create-empty", rid, result)

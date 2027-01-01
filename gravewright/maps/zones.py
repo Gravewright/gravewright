@@ -110,7 +110,7 @@ def clean(raw,who,previous=None, *, scene_id=None):
         authored = raw.get('region', {})
         if isinstance(region, dict):
             region = {**(previous or {}).get('region', {}), **region}
-        if (not isinstance(region, dict) or not isinstance(authored, dict) or set(authored) - {'name', 'filters'}
+        if (not isinstance(region, dict) or not isinstance(authored, dict) or set(authored) - {'name', 'filters', 'transition'}
                 or not isinstance(region.get('name'), str) or not region['name'].strip()
                 or len(region['name']) > 120 or '\x00' in region['name'] or geometry['shape'] != 'rect'):
             raise MapError('Invalid presence region.')
@@ -126,6 +126,16 @@ def clean(raw,who,previous=None, *, scene_id=None):
             result['region']['filters'] = clean_filters(filters, campaign_id=who.campaign_id, scene_id=scene_id)
         elif 'filters' in authored:
             raise MapError('Invalid region filters.')
+        transition = authored.get('transition', (previous or {}).get('region', {}).get('transition'))
+        if transition is not None:
+            if (not isinstance(transition, dict) or type(transition.get('followController', True)) is not bool
+                    or previous is None or transition != previous.get('region', {}).get('transition')):
+                from .floor_transitions import clean as clean_transition
+                transition = clean_transition(transition, scene_id=scene_id, campaign_id=who.campaign_id)
+            # A deleted destination must not prevent disabling or renaming its
+            # source. Execution rechecks the entire relationship before travel.
+            from copy import deepcopy
+            result['region']['transition'] = deepcopy(transition)
         if data.get('blueprint') is not None:
             from .blueprint_runtime import clean_native_blueprint
             result['blueprint'] = clean_native_blueprint(data['blueprint'], who.campaign_id, scene_id, kind='region')
@@ -160,6 +170,8 @@ def apply(scene,who,action,p):
                 raise MapError('The scene has too many presence regions.')
     else:raise MapError('Unknown zone command.')
     if 'region' in obj.data:
+        if obj.data['region'].get('transition') and getattr(scene, '_level_id', None) is not None:
+            raise MapError('Convert existing levels to maps before adding stairs.')
         from .regions import baseline, projection
         baseline(scene, [obj])
         obj.save()

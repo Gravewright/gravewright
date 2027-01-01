@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.0.1",
   "replaces": "1.4.0",
   "presentations": {
     "kinds": [
@@ -89,6 +89,9 @@
     },
     "maps": {
       "update": "update",
+      "setFloor": "floor",
+      "convertLevels": "convert-levels",
+      "createStairs": "stairs-create",
       "move": "move",
       "delete": "delete",
       "activate": "activate",

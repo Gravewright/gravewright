@@ -6,6 +6,7 @@ from django.db.models import F
 from gravewright.actors.models import Actor
 from gravewright.tokens.models import Token
 from .providers import get as combat_provider
+from .scene_context import scenes
 
 
 def _instances(encounter):
@@ -15,7 +16,7 @@ def _instances(encounter):
     entries = encounter.combatants[:64]
     token_ids = [entry['tokenId'] for entry in entries if entry.get('tokenId')]
     tokens = {str(token.pk): token for token in Token.objects.filter(
-        scene=encounter.scene, pk__in=token_ids,
+        scene_id__in=scenes(encounter.scene), pk__in=token_ids,
         actor__campaign_id=encounter.scene.campaign_id,
     ).select_related('actor')}
     actor_ids = [entry['actorId'] for entry in entries if not entry.get('tokenId') and entry.get('actorId')]

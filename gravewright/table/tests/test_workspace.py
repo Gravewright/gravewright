@@ -65,6 +65,7 @@ class WorkspaceTests(TestCase):
         self.assertContains(response, 'class="game-menubar__layers"')
         self.assertContains(response, 'The world is still unwritten')
         self.assertContains(response, 'data-panel="scenes"')
+        self.assertNotContains(response, 'data-scene-builder-open')
         self.assertContains(response, 'Return to tables')
         # Canvas previews may occur inside inert templates; the scene starts empty.
         self.assertContains(response, 'class="game-table__empty-scene"')
@@ -101,6 +102,22 @@ class WorkspaceTests(TestCase):
             response = self.client.get(self.path, {"layer": "composition"})
             self.assertContains(response, "_layer:'game'")
             self.assertNotContains(response, 'data-menubar-shortcut="layer-composition"')
+
+    def test_removed_levels_context_falls_back_without_exposing_a_separate_manager(self):
+        from gravewright.maps.models import SceneNavigation
+
+        Membership.objects.create(campaign=self.campaign, user=self.player)
+        for user in (self.owner, self.player):
+            self.client.force_login(user)
+            response = self.client.get(self.path, {"layer": "levels"})
+            self.assertContains(response, "_layer:'game'")
+            self.assertNotContains(response, 'data-scene-levels-open')
+            self.assertNotContains(response, 'data-shortcut-layer="levels"')
+            self.assertNotContains(response, 'data-level-tool=')
+            self.assertNotContains(response, 'aria-keyshortcuts="F8"')
+            self.assertNotContains(response, 'gravewright_maps/level-controls.css')
+            self.assertNotContains(response, 'data-scene-builder-open')
+        self.assertFalse(SceneNavigation.objects.exists())
 
     def test_campaign_text_is_escaped_and_deleted_tables_are_unreachable(self):
         self.client.force_login(self.owner)

@@ -215,8 +215,9 @@ O diretório de cenas da mesa lê o campo opcional `builderProjectId` da projeç
 de mestre em `maps.services.state()`. Uma consulta de IDs limitada à campanha
 resolve o vínculo atual do projeto com a cena; projeções de outros papéis não
 incluem esse campo. A cena vinculada mantém a linha compacta e o mesmo ícone de
-mapa, colorido com `--danger`, e acrescenta **Editar com MapBuilder** junto da
-edição normal no menu de contexto. Shift+F10 ou a tecla de menu de contexto abre
+mapa, colorido com `--danger`, e oferece **Editar Cena** no menu de contexto.
+**Configurações da cena** abre o formulário existente; a edição abre o Map Builder
+para a linha escolhida. Shift+F10 ou a tecla de menu de contexto abre
 o menu da cena focada. O menu usa o documento do diretório, inclusive em janelas
 destacadas; a ação abre o editor na aba principal do jogo. O endpoint do projeto
 confere novamente o papel de mestre e a campanha
@@ -1540,7 +1541,7 @@ diagnóstico do servidor. Lotes concluídos permanecem aplicados. Fechar o espa�
 de trabalho interrompe os lotes que ainda não foram enviados.
 
 
-A barra superior usa F1–F8 na ordem visual: Jogo, Mestre, Imagens, Som, Efeitos, Paredes, Iluminação e Editar Cena. Esses atalhos globais aparecem nas configurações e podem ser alterados. F5 seleciona Efeitos em vez de recarregar quando a mesa aceita atalhos; Ctrl+R continua disponível para recarregar. Ações ocultas ou indisponíveis não são acionadas, e digitar ou usar um modal não troca de aba.
+A barra superior usa F1–F7 na ordem visual: Jogo, Mestre, Imagens, Som, Efeitos, Paredes e Iluminação. Esses atalhos globais aparecem nas configurações e podem ser alterados. F5 seleciona Efeitos em vez de recarregar quando a mesa aceita atalhos; Ctrl+R continua disponível para recarregar. Ações ocultas ou indisponíveis não são acionadas, e digitar ou usar um modal não troca de aba.
 
 A barra inferior separa, por padrão, as ferramentas da camada atual dos botões com nome de Chat, Personagens e Combate. O botão Painéis lista os diretórios de cenas e conteúdo, busca, configurações e ferramentas da campanha. As preferências pessoais permitem ordenar, ocultar ou fixar esses controles. As ações e os atalhos originais são preservados: os atalhos funcionam com o menu fechado, e controles indisponíveis continuam indisponíveis. Escape devolve o foco ao botão Painéis; clicar fora ou mover o foco para fora fecha o menu. Em telas estreitas, os controles fixados ocupam linhas adicionais e a lista de painéis permite rolagem.
 
@@ -1745,7 +1746,8 @@ O estudo independente em `exemplo/` não é importado pela aplicação.
 
 Os dois modos de interface usam o mesmo menu superior de 36px (`menubar.html`,
 `menubar.css` e `menubar.js`). As camadas usam rótulos sem caixa alta forçada e
-um indicador discreto na cor existente de cada camada; Editar cena é uma ação separada. O menu de
+um indicador discreto na cor de cada contexto. Editar Cena fica no menu de
+contexto do diretório de cenas. O menu de
 excedentes mantém uma única linha, os controles originais e seus atalhos
 configurados, sempre preservando a camada ativa visível. O nome da campanha
 é truncado no desktop e cede espaço em telas estreitas. Biblioteca, áudio
@@ -2018,3 +2020,50 @@ retorna algum documento acessível; remover o acesso também limpa o conteúdo
 fixado e fecha sua visualização ou editor. A modal de permissões usa Translator
 e abre sobre o diretório, preservando a janela de origem.
 `tests/e2e/tool_permissions.py` verifica concessões e revogação ao vivo com dois jogadores.
+
+### Andares no diretório de cenas
+
+Um andar é uma cena comum vinculada ao mapa base por `Scene.parent` e
+`Scene.floor`. A árvore, imagem, grade, permissões, objetos e projeto do Map
+Builder existentes continuam sendo a fonte dos dados. Submapas comuns mantêm
+semântica independente; aninhar um mapa não o transforma automaticamente em andar.
+
+O menu de contexto oferece **Configurar como andar**, **Configurações do andar**
+e **Adicionar andar**. A adição aceita um mapa existente ou cria um mapa pelos
+fluxos de mapa vazio, upload, Map Builder e Universal VTT. Criação e vínculo são
+confirmados juntos: revisão desatualizada da base ou alturas sobrepostas desfazem
+o novo mapa e seus arquivos. O contexto superior Scene Levels, seu dock e o
+atalho F8 foram removidos. **Editar Cena** continua no menu da cena escolhida.
+Todos os formulários usam as modais compartilhadas.
+
+O vínculo contém alturas inferior/superior e alinhamento X/Y em pixels do mapa
+base. Vincular não altera imagem, grade, posição dos tokens nem identidade dos
+objetos. **Transferir tokens para cá** calcula a chegada pelas grades, escalas
+físicas e deslocamentos, permite editar a posição e escolher acompanhantes.
+Tokens mantêm IDs e formação; o prédio compartilha um encontro. Encontros
+existentes conflitantes são recusados, sem mesclar ordens de iniciativa.
+Jogadores veem apenas participantes visíveis a partir do mapa atual. Acompanhamento continua
+exigindo destino público e as permissões de cena existentes.
+
+**Remover vínculo de andar** mantém o mapa e seu conteúdo como submapa comum,
+após confirmação. **Converter andares existentes em mapas** é uma operação
+explícita e confirmada: preserva identidades de objetos/tokens/cartas, ambientes,
+permissões e imagens geradas ao substituir os registros antigos por mapas filhos.
+**Ver andar existente** mantém acesso ao conteúdo ainda não convertido. Abrir a
+aplicação não converte campanhas automaticamente.
+
+O tabuleiro continua rejeitando projeções atrasadas dos andares legados. A API
+`levels` permanece compatível com conteúdo não convertido. **Aberturas entre
+andares** gerencia superfícies e aberturas com prévia da geometria; **Escadas** cria
+regiões de presença pareadas, com retorno e acompanhamento opcionais. Ambas usam
+modais compartilhadas. Regiões retangulares existentes também permitem configurar
+um destino automático. Entrar na escada transfere o token controlado atomicamente
+e preserva o combate; a chegada não provoca retorno até sair e entrar novamente.
+
+A visão entre mapas transforma a geometria pela escala física e alinhamento.
+Tokens são projeções sem controle direto e imagens inferiores chegam em um PNG
+recortado pelo servidor; mapas privados, neblina e paredes continuam obrigatórios.
+Mudanças retiram projeções não autorizadas e invalidam URLs antigas. Famílias com
+níveis legados não convertidos mantêm o comportamento espacial legado até a
+conversão explícita. Consulte o
+[plano de implementação](scene-levels-plan.md) e a [API](api.md#vínculos-de-andar-entre-mapas).

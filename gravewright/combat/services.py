@@ -12,7 +12,8 @@ from gravewright.maps.services import scene
 from gravewright.tokens import death_markers, services as tokens, visibility
 from gravewright.tokens.models import Token
 from gravewright.dice.engine import evaluate
-from .models import Encounter, Sighting
+from .models import Sighting
+from . import scene_context
 from gravewright.actors import services as actors
 from gravewright.actors.models import Actor
 from gravewright.dice.grammar.errors import RollError
@@ -111,7 +112,7 @@ def variant_combatants(who, target, entries):
         return {identity(entry) for entry in entries}
     token_ids=[entry['tokenId'] for entry in entries if entry.get('tokenId')]
     actor_ids=[entry['actorId'] for entry in entries if not entry.get('tokenId') and entry.get('actorId')]
-    allowed={str(token.pk) for token in Token.objects.filter(pk__in=token_ids,scene=target).select_related('actor') if policy.matches(tokens.data(token))}
+    allowed={str(token.pk) for token in Token.objects.filter(pk__in=token_ids,scene_id__in=scene_context.scenes(target)).select_related('actor') if policy.matches(tokens.data(token))}
     allowed.update(str(actor.pk) for actor in policy.filter_queryset(Actor.objects.filter(pk__in=actor_ids,campaign_id=who.campaign_id).only('pk')))
     return allowed
 
@@ -195,7 +196,7 @@ def sightings(who, target, row, participants):
 
 def lists(token, who):
     """Whether this member's tracker names a token their board may not show."""
-    row = Encounter.objects.filter(scene_id=token.scene_id).first()
+    row = scene_context.find(token.scene)
     entry = next((entry for entry in row.combatants if entry.get('tokenId') == str(token.pk)), None) if row else None
     if token.pk in visibility.veiled(token.scene, who) or not entry or entry.get('hidden') or token.hidden or not tokens.variant_visible(token, who):
         return False
@@ -236,14 +237,14 @@ def player_order(rows, sources, row):
 @read_scope()
 def state(who, scene_id=None):
     if not scene_id:return dict(encounterId=None,active=False,round=0,turn=0,combatants=[],version=0)
-    target=scene(scene_id,who);row=Encounter.objects.filter(scene=target).first()
+    target=scene(scene_id,who);row=scene_context.find(target)
     if not row:return dict(sceneId=str(target.pk),encounterId=None,active=False,round=0,turn=0,combatants=[],version=0,config=configuration(who))
     rows=[];sources=[]
     # Read each participant and its images once per projection, including tokens
     # sharing an actor. Recipient filtering below remains independent of this batch.
     token_ids = [entry['tokenId'] for entry in row.combatants if entry.get('tokenId')]
-    token_rows = {token.pk: token for token in Token.objects.filter(pk__in=token_ids, scene=target)
-                  .select_related('actor').prefetch_related('actor__assets')}
+    token_rows = {token.pk: token for token in Token.objects.filter(pk__in=token_ids, scene_id__in=scene_context.scenes(target))
+                  .select_related('actor', 'scene').prefetch_related('actor__assets')}
     read_defeats(row.combatants, {str(pk): token.death_marker for pk, token in token_rows.items()})
     next_index=next(((row.turn+offset)%len(row.combatants) for offset in range(1,len(row.combatants))
                      if not row.combatants[(row.turn+offset)%len(row.combatants)].get('defeated')),None)
@@ -253,11 +254,14 @@ def state(who, scene_id=None):
     actor_rows = {actor.pk: actor for actor in Actor.objects.filter(pk__in=actor_ids, campaign_id=who.campaign_id)
                   .prefetch_related('assets')}
     policy=variant_policy(who.campaign)
-    visible, listed = sightings(who, target, row, participants)
+    visible, listed = sightings(who, target, row, [(entry, token) for entry, token in participants
+                                                  if token is None or token.scene_id == target.pk])
     covered = (visibility.marked if who.role == 'gm' else visibility.veiled)(target, who)
     for index, (entry, token) in enumerate(participants):
         actor = token.actor if token else actor_rows.get(uuid.UUID(str(entry['actorId']))) if entry.get('actorId') else None
         if not actor:continue
+        # A shared turn order never authorizes reading another floor's token.
+        if who.role!='gm' and token and token.scene_id!=target.pk:continue
         if policy and not policy.matches(tokens.data(token) if token else actor.data):continue
         if who.role!='gm' and (entry.get('hidden') or (token.hidden if token else not actors.access(actor,who))):continue
         if token and visible is not None and token.pk not in visible:
@@ -308,13 +312,13 @@ def state(who, scene_id=None):
                       if identity(row.combatants[(row.turn+offset)%len(row.combatants)]) in visible_ids
                       and not row.combatants[(row.turn+offset)%len(row.combatants)].get('defeated')),None)
         for entry in rows:entry['is_next']=row.active and entry['id']==next_id
-    encounter_id = row.config.get('_encounter_id') or (f'legacy:{target.pk}' if row.active else None)
+    encounter_id = row.config.get('_encounter_id') or (f'legacy:{row.scene_id}' if row.active else None)
     return dict(sceneId=str(target.pk),encounterId=encounter_id,active=row.active,round=display_round,turn=display_turn,combatants=rows,current_name=next((c['name'] for c in rows if c['is_current']),''),next_name=next((c['name'] for c in rows if c['is_next']),''),version=row.version,config=configuration(who, row))
 
 
 def command(who,action,p):
     target=scene(p.get('sceneId'),who)
-    row,created=Encounter.objects.get_or_create(scene=target)
+    row,created=scene_context.get_or_create(target)
     if not created:version(row,p)
     token_ids=[entry['tokenId'] for entry in row.combatants if entry.get('tokenId')]
     read_defeats(row.combatants, {str(pk): marker for pk, marker in
@@ -342,7 +346,7 @@ def command(who,action,p):
     if action=='add':
         if p.get('tokenId'):
             token=tokens.get(p['tokenId'],who)
-            if token.scene_id!=target.pk:raise MapError('Token is not in this scene.')
+            if not scene_context.scenes(target).filter(pk=token.scene_id).exists():raise MapError('Token is not in this scene.')
             entry=dict(tokenId=str(token.pk))
         else:
             actor=actors.get(p.get('actorId'),who)
@@ -381,7 +385,7 @@ def command(who,action,p):
                 if not actor:continue
                 player_ids=set(str(i) for i in Membership.objects.filter(campaign_id=who.campaign_id,role='player').values_list('user_id',flat=True))
                 if any(actor.permissions.get(i, actor.permissions.get('default', 'none'))=='owner' for i in player_ids):continue
-            token=Token.objects.select_related('actor').filter(pk=entry['tokenId'],scene=target).first() if entry.get('tokenId') else None
+            token=Token.objects.select_related('actor').filter(pk=entry['tokenId'],scene_id__in=scene_context.scenes(target)).first() if entry.get('tokenId') else None
             actor=token.actor if token else actor_for(entry)
             if not actor:continue
             entry['initiative']=roll_initiative(who,config['formula'],tokens.data(token) if token else actor.data,

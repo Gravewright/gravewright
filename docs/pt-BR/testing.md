@@ -16,6 +16,20 @@ Execute na raiz após `uv sync --locked`. O projeto usa Django/unittest para Pyt
 
 ## Ambiente local controlado
 
+`tests/e2e/scene_levels.py` usa a fixture isolada do Map Builder para vínculos de
+andar em Cenas: reutilizar mapa existente, criar pelas quatro fontes, transferir
+tokens com alinhamento e acompanhantes e converter andares legados. Verifica a
+remoção dos controles antigos e formulários em inglês, português e espanhol a
+1440px e 390px. Use uma pasta nova e curta em `--output data/<execução>` e o
+`--browser-executable` gerenciado. As seções `start levels` de `module_api.py`
+preservam a cobertura espacial e de raster recortado da API legada.
+
+`tests/e2e/floor_spatial.py` usa a mesma fixture isolada para criação real de
+superfícies e escadas, projeção alinhada de tokens/imagens entre mapas, fechamento
+de aberturas, revogação de acesso, travessia automática durante combate e janelas
+de gerenciamento/edição EN/PT/ES em desktop/celular. Não usa dados do operador.
+
+
 Os testes carregam `.env` quando uma variável do processo não a substitui. Para testes HTTP locais, use um shell com estes valores em vez de herdar origem HTTPS de produção ou Redis externo:
 
 ```bash
@@ -101,9 +115,10 @@ e use `--output` e `--browser-executable` como nos outros cenários.
 
 A seção `renderer_media` verifica pixels reais no WebGL para vídeo e quadros de
 atlas gerenciados, reprodução, busca na timeline, movimento reduzido e descarte.
-A seção `levels` verifica andares privados, seleção persistente por participante,
-atribuição de tokens, atualização em tempo real e controles nativos de criação,
-edição e remoção em inglês, português e espanhol, em 1440px e 390px. Execute com
+A seção `levels` verifica andares legados privados, seleção persistente por
+participante, atribuição de tokens, atualização em tempo real, criação/edição/remoção
+pela SDK e o seletor de andar no diretório de cenas em inglês, português e espanhol,
+em 1440px e 390px. Execute com
 `MODULE_API_SECTIONS='start renderer_media levels'`. No Linux, use um caminho de
 `--output` novo, curto e dentro da instalação para respeitar o limite do socket
 Unix do Chromium. O vídeo `tests/fixtures/renderer.webm` é uma amostra sintética de

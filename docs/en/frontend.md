@@ -209,8 +209,8 @@ The table's scene directory reads the optional `builderProjectId` from the GM
 projection of `maps.services.state()`. It is resolved in one campaign-scoped ID
 query from the project's current scene link; non-GM projections do not include
 it. Linked scenes keep the same compact row and map icon, colored with `--danger`,
-and add **Edit with MapBuilder** beside the normal edit action in the context
-menu. Shift+F10 or the context-menu key opens the menu from a focused scene.
+and expose **Edit Scene** in the context menu. **Scene settings** opens the
+existing scene configuration form; editing opens Map Builder for the chosen row. Shift+F10 or the context-menu key opens the menu from a focused scene.
 Menus render in the directory's document, including detached windows; the edit
 action opens the editor in the main game tab. The project endpoint
 rechecks GM membership and campaign ownership on load.
@@ -1449,7 +1449,7 @@ and surviving objects stay selected with the server diagnostic. Completed batche
 remain applied. Closing the workspace stops batches that have not been sent.
 
 
-The menubar uses F1–F8 in visual order: Game, GM, Images, Sound, Effects, Walls, Lighting and Edit Scene. These global bindings are listed in shortcut settings and can be reassigned. F5 selects Effects instead of reloading while the table accepts shortcuts; Ctrl+R remains available to reload. Hidden or unavailable actions do not run, and typing or modal focus does not switch layers.
+The menubar uses F1–F7 in visual order: Game, GM, Images, Sound, Effects, Walls and Lighting. These global bindings are listed in shortcut settings and can be reassigned. F5 selects Effects instead of reloading while the table accepts shortcuts; Ctrl+R remains available to reload. Hidden or unavailable actions do not run, and typing or modal focus does not switch layers.
 
 The bottom dock separates current-layer tools from labeled Chat, Actors and Combat buttons by default. The Panels disclosure lists scene and content directories, search, settings and campaign tools. Personal preferences can reorder, hide or pin these controls. The original actions and keyboard mappings remain available: shortcuts work with the disclosure closed, while unavailable controls remain unavailable. Escape returns focus to the disclosure button; outside clicks and focus leaving the disclosure close it. Narrow screens wrap pinned controls into additional rows and keep the panel list scrollable.
 
@@ -1641,7 +1641,7 @@ The standalone `exemplo/` study is not imported by the application.
 
 Both interface modes use the same 36px menubar (`menubar.html`, `menubar.css`
 and `menubar.js`). Layer controls use normal-case labels and a subtle active
-indicator in the existing color of each layer; Edit Scene is a separate action. A single-row overflow menu retains
+indicator in the color of each context. Edit Scene is available through the scene directory context menu. A single-row overflow menu retains
 the original controls and their configured shortcuts, always keeping the active
 layer visible. The campaign name truncates on desktop and yields on narrow
 screens. Library, personal audio, settings, participants and Leave remain
@@ -1896,3 +1896,49 @@ buttons appear only when the server projects an accessible document; removing
 access also clears pinned content and closes its reader/editor. The ownership
 modal uses Translator and nests above the directory, preserving the source window.
 `tests/e2e/tool_permissions.py` verifies grants and live revocation with two players.
+
+### Floors in the scene directory
+
+A floor is an ordinary scene linked to a base map through `Scene.parent` and
+`Scene.floor`. The existing scene tree, raster, grid, permissions, objects and
+Map Builder project remain the source of truth. Ordinary submaps keep independent
+semantics; nesting alone does not turn them into floors.
+
+The scene context menu provides **Configure as floor**, **Floor settings** and
+**Add floor**. Add floor accepts an existing map or creates a map through the
+existing empty, upload, Map Builder and Universal VTT paths. Creation and the
+floor relationship commit together; a stale parent revision or overlapping range
+rolls back the new map and files. The old Scene Levels top-bar context, dock and
+F8 binding have been removed. **Edit Scene** remains in the chosen scene's context
+menu. All relationship editors use shared modals.
+
+Floor metadata contains lower/upper elevation and X/Y alignment in base-map
+pixels. Linking changes no artwork, grid, token position or object identity.
+**Transfer tokens here** maps the proposed arrival through both grids, their
+physical scales and alignment offsets, and permits editing the arrival position
+and choosing followers. Tokens keep their IDs and formation; a building shares
+one encounter. Conflicting existing encounters are refused rather than merged.
+Players see only participants visible from their current map. Following players still
+requires a public destination and their existing scene permissions.
+
+**Remove floor relationship** keeps the map and its contents as an ordinary
+submap, after confirmation. **Convert existing levels to maps** is an explicit,
+confirmed compatibility operation: it preserves object/token/card identities,
+environments, permissions and generated artwork while replacing legacy level
+entries with child maps. **View existing floor** keeps unconverted content
+accessible. No campaign is converted merely by opening the application.
+
+The board still rejects stale legacy-floor projections. The old `levels` API
+remains compatible for unconverted content. **Floor openings** manages surfaces
+and openings with a geometry preview; **Stairs** creates paired presence regions,
+optionally bidirectional and following the controlling player. Both use shared
+modals. Existing rectangular regions can also configure an automatic destination.
+Entering stairs transfers the controlled token atomically and preserves combat;
+arrival cannot loop back until the token leaves and re-enters.
+
+Cross-map visibility transforms geometry by physical scale and alignment. Tokens
+are read-only projections and lower-map rasters arrive as one server-clipped PNG;
+private maps, fog and walls remain authoritative. Changes withdraw unauthorized
+projections and invalidate old URLs. Families containing unconverted legacy levels
+retain legacy spatial behavior until explicit conversion. See the
+[implementation plan](scene-levels-plan.md) and [API](api.md#map-floor-relationships).

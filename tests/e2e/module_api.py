@@ -1168,10 +1168,23 @@ def check_browser(base, seed, output, executable, db_snapshot):
                 for page in (player, second, streamer):
                     visible = page.evaluate('id=>fx.scenes.levels.list({sceneId:id})', scene_id)
                     assert secret['id'] not in json.dumps(visible)
-                gm.locator('[data-scene-levels-open]').click()
-                modal = gm.locator('[data-window-key=scene-levels]')
-                expect(modal).to_be_visible(); modal.locator('[name=level]').select_option(upper['id'])
-                gm.screenshot(path=str(output / 'levels-selector.png')); modal.locator('[type=submit]').click()
+                gm.evaluate('gravewrightMaps.showDirectory()')
+                for folder in (seed['parentFolder'], seed['folder']):
+                    toggle = gm.locator(f'[data-map-folder="{folder}"] > header > .gw-folder__toggle')
+                    if toggle.count() and toggle.get_attribute('aria-expanded') != 'true':
+                        toggle.click()
+                scene_row = gm.locator(f'.game-directory__scene[data-scene-id="{scene_id}"]')
+                expect(scene_row).to_be_visible()
+                scene_row.click(button='right')
+                gm.get_by_role('menu').get_by_role('menuitem', name='View existing floor', exact=True).click()
+                legacy_editor = gm.locator('[data-window-key=scene-floor]')
+                expect(legacy_editor).to_be_visible()
+                expect(legacy_editor.locator('[name=level] option')).to_have_count(3)
+                assert gm.evaluate('fx.map.level') is None
+                gm.screenshot(path=str(output / 'levels-selector.png'))
+                legacy_editor.locator('[name=level]').select_option(upper['id'])
+                legacy_editor.locator('[type=submit]').click()
+                expect(legacy_editor).to_have_count(0)
                 gm.wait_for_function('id=>fx.map.level===id', arg=upper['id'])
                 assert gm.evaluate('async()=>(await fx.tokens.list()).length') == 0
                 await_script = '''async ({sceneId,levelId,id})=>{
@@ -1248,47 +1261,19 @@ def check_browser(base, seed, output, executable, db_snapshot):
                 assert player.request.get(base+raster['url']).status==404
                 cases.append('Cross-floor volume visibility and server-clipped map pixels disappear when the opening closes; old raster revisions are refused')
                 for page in (gm, player): page.evaluate('fx.map.setLevel(null)')
-                for locale in ('en', 'pt-BR', 'es'):
-                    messages = {} if locale == 'en' else json.loads((harness.ROOT / f'tests/fixtures/locales/{locale}.json').read_text())
-                    for width in (1440, 390):
-                        gm.set_viewport_size({'width': width, 'height': 1000})
-                        gm.evaluate('''async locale=>{
-                          window.savedLevelLocale??=window.gravewrightLocale;window.gravewrightLocale=locale;
-                          const {openSceneLevels}=await import('/static/gravewright_maps/level-controls.js');
-                          await openSceneLevels(gravewrightMaps.current,true,fx.scenes.levels,error=>{throw error;});
-                        }''', {'id': locale, 'messages': messages})
-                        dialog = gm.locator('[data-window-key=scene-levels]')
-                        expect(dialog).to_be_visible()
-                        expect(dialog.locator('header strong')).to_have_text(messages.get('Scene levels', 'Scene levels'))
-                        assert dialog.evaluate('''node=>{const box=node.getBoundingClientRect();return [...node.querySelectorAll('footer button')].every(button=>{
-                          const rect=button.getBoundingClientRect();return rect.left>=box.left&&rect.right<=box.right;});}''')
-                        gm.screenshot(path=str(output / f'levels-{locale}-{width}.png'))
-                        gm.keyboard.press('Escape'); expect(dialog).to_have_count(0)
-                gm.evaluate('window.gravewrightLocale=window.savedLevelLocale')
-                gm.set_viewport_size({'width': 1440, 'height': 1000})
-                gm.locator('[data-scene-levels-open]').click()
-                gm.locator('[data-window-key=scene-levels]').get_by_role('button', name='Create level', exact=True).click()
-                editor = gm.locator('[data-window-key=scene-level-editor]')
-                editor.locator('[name=name]').fill('New floor')
-                editor.locator('[name=bottom]').fill('9'); editor.locator('[name=top]').fill('12')
-                editor.locator('[type=submit]').click(); expect(editor).to_have_count(0)
-                added = gm.evaluate('async()=> (await fx.scenes.levels.list()).levels.find(level=>level.name==="New floor")')
-                gm.locator('[data-scene-levels-open]').click()
-                picker = gm.locator('[data-window-key=scene-levels]')
-                picker.locator('[name=level]').select_option(added['id'])
-                picker.get_by_role('button', name='Edit level', exact=True).click()
-                editor.locator('[name=name]').fill('Renamed floor')
-                editor.locator('[type=submit]').click(); expect(editor).to_have_count(0)
-                assert gm.evaluate('async id=>(await fx.scenes.levels.list()).levels.find(level=>level.id===id).name', added['id']) == 'Renamed floor'
-                gm.locator('[data-scene-levels-open]').click()
-                picker.locator('[name=level]').select_option(added['id'])
-                picker.get_by_role('button', name='Remove level', exact=True).click()
-                confirmation = gm.locator('[data-window-key=removal]')
-                expect(confirmation).to_be_visible()
-                confirmation.locator('[name=destination]').select_option('')
-                confirmation.locator('[type=submit]').click(); expect(confirmation).to_have_count(0)
-                assert gm.evaluate('async id=>(await fx.scenes.levels.list()).levels.some(level=>level.id===id)', added['id']) is False
-                cases.append('Floors persist per member, hide private names and content, and synchronize token assignment through the public SDK and native modal')
+                # New floor-map authoring, conversion and translated responsive UI run in scene_levels.py.
+                gm.wait_for_function('fx.map.level===null')
+                legacy_crud = gm.evaluate('''async()=>{
+                  let state=await fx.scenes.levels.list();
+                  state=await fx.scenes.levels.create({expectedVersion:state.version,name:'API floor',bottom:9,top:12,visibility:'gm'});
+                  const added=state.levels.find(level=>level.name==='API floor');
+                  state=await fx.scenes.levels.update({levelId:added.id,expectedVersion:added.version,name:'Renamed API floor'});
+                  const updated=state.levels.find(level=>level.id===added.id);
+                  state=await fx.scenes.levels.remove({levelId:added.id,expectedVersion:updated.version,destinationId:null});
+                  return {name:updated.name,removed:!state.levels.some(level=>level.id===added.id)};
+                }''')
+                assert legacy_crud == {'name': 'Renamed API floor', 'removed': True}, legacy_crud
+                cases.append('Legacy floors remain available through the scene context menu and SDK CRUD; member selection, private content and token assignments persist')
 
             failures = {}
             only = os.environ.get('MODULE_API_SECTIONS', '').split()

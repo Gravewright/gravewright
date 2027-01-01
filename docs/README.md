@@ -33,6 +33,7 @@ English is the primary documentation. Each guide has a corresponding Portuguese 
 | [Development](en/development.md) | Contributor workflow, source conventions and contracts |
 | [Module API](en/module-api.md) | `setup(api)`: areas of the table, drawing on the map, windows, live data, database and limits |
 | [Module API evolution proposal](en/module-api-proposal.md) | SDK 1.0 implementation status, RPG system coverage and proposed execution, effects, scene levels and data lifecycle contracts |
+| [Floors integrated with maps](en/scene-levels-plan.md) · [Português](pt-BR/scene-levels-plan.md) | Scene directory integration, legacy conversion, verified behavior and remaining spatial work |
 | [Data methods](en/api.md) | Second part of the module API: reading and changing the data of the table |
 | [Packages](en/modules.md) | Manifest, systems, compendiums, images, languages, trust, installation and publication |
 | [Updating an old package](en/module-upgrade.md) | For packages published for VTT 0.5.2 or earlier |

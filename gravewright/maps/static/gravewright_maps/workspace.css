@@ -83,5 +83,22 @@ body[data-interface-mode=classic] .map-trail { left: calc(var(--classic-rail-wid
 /* Where a dragged map or folder would go. Only the outline changes, so nothing moves under the pointer. */
 .game-directory__scene[data-scene-drop] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
 [data-map-folder][data-scene-drop] { outline: 1px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: -1px; border-radius: var(--radius-sm); }
-.scene-levels-modal > form > footer { flex-wrap: wrap; }
-.scene-levels-modal > form > footer button { flex-shrink: 0; }
+.scene-floor-choices { display:grid; gap:var(--space-1); min-width:0; margin:var(--space-2) var(--space-0); padding:var(--space-2); border:1px solid var(--border); border-radius:var(--radius-md); max-height:260px; overflow:auto; }
+.scene-floor-choices label { display:flex!important; align-items:center; gap:var(--space-2); overflow-wrap:anywhere; }
+.scene-floor-choices input[type=checkbox] { width:16px; height:16px; min-height:0; flex-shrink:0; }
+[data-scene-floor] { font-size:12px; color:var(--text-muted); white-space:nowrap; }
+[data-window-key=scene-floor] [data-fields] > [hidden] { display:none; }
+.floor-object-list, .floor-opening-list { display:grid; gap:var(--space-2); min-width:0; }
+.floor-object-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--space-2); padding:var(--space-2); border:1px solid var(--border); border-radius:var(--radius-md); }
+.floor-object-row strong, .floor-object-row > span { grid-column:1 / -1; overflow-wrap:anywhere; }
+.floor-object-row > span { color:var(--text-muted); font-size:12px; }
+.floor-shape-fields { display:grid; gap:var(--space-2); min-width:0; padding:var(--space-2); margin:var(--space-0); border:1px solid var(--border); border-radius:var(--radius-md); }
+.floor-shape-fields label { min-width:0; }
+.floor-shape-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-2); }
+.floor-shape-vertices { display:grid; gap:var(--space-2); }
+.floor-shape-vertex { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-2); }
+.floor-shape-vertex button { grid-column:1 / -1; }
+.floor-geometry-preview { display:block; width:100%; height:180px; background:var(--bg); border:1px solid var(--border); border-radius:var(--radius-md); }
+.floor-geometry-boundary { fill:color-mix(in srgb,var(--accent) 15%,transparent); stroke:var(--accent); stroke-width:2; }
+.floor-geometry-opening { fill:var(--bg); stroke:var(--accent); stroke-dasharray:4 3; stroke-width:2; }
+[data-window-key=floor-surface-editor], [data-window-key=floor-stairs-editor] { width:520px; max-width:calc(100vw - 24px); }

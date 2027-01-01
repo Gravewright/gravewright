@@ -8,7 +8,7 @@ from migration_closure import main
 def check(gm, player, data, output):
     def open_settings(page=gm):
         page.locator('.game-menubar__logo').click()
-        page.locator('.house-menu__rail').get_by_role('button', name='Shortcuts', exact=True).click()
+        page.locator('.house-menu__rail').get_by_role('tab', name='Shortcuts', exact=True).click()
         panel = page.locator('[data-shortcut-settings]')
         expect(panel).to_be_visible()
         return panel
@@ -29,6 +29,8 @@ def check(gm, player, data, output):
     gm.keyboard.press('F1')
     expect(gm.locator('[data-menubar-shortcut="layer-game"]')).to_have_attribute('aria-pressed', 'true')
     expect(player.locator('[data-menubar-shortcut]')).to_have_count(0)
+    expect(gm.locator('[data-scene-levels-open]')).to_have_count(0)
+    expect(gm.locator('[data-level-tool]')).to_have_count(0)
     gm.evaluate("() => {const input=document.createElement('input');input.id='function-key-input';document.body.append(input);input.focus()}")
     gm.locator('#function-key-input').press('F2')
     expect(gm.locator('[data-menubar-shortcut="layer-game"]')).to_have_attribute('aria-pressed', 'true')
@@ -62,7 +64,7 @@ def check(gm, player, data, output):
     expect(gm.locator('.measure-panel')).to_have_count(0)
     gm.keyboard.press('Shift+q')
     expect(gm.locator('.measure-panel')).to_be_visible()
-    gm.get_by_role('button', name='Close measurement', exact=True).click()
+    gm.locator('.measure-panel [data-frame-action=close]').click()
     gm.evaluate('''() => {const input=document.createElement('textarea');input.id='shortcut-fixture-input';document.body.append(input);input.focus();}''')
     gm.locator('#shortcut-fixture-input').press('Shift+q')
     expect(gm.locator('#shortcut-fixture-input')).to_have_value('q')
@@ -100,14 +102,14 @@ def check(gm, player, data, output):
     close()
     gm.keyboard.press('r')
     expect(gm.locator('.measure-panel')).to_be_visible()
-    gm.get_by_role('button', name='Close measurement', exact=True).click()
+    gm.locator('.measure-panel [data-frame-action=close]').click()
 
     change_locale(gm, 'pt-BR', data['campaign'])
     gm.reload()
     gm.wait_for_function('!!gravewrightMaps.board?.viewport()')
     gm.set_viewport_size({'width': 390, 'height': 844})
     gm.locator('.game-menubar__logo').click()
-    gm.locator('.house-menu__rail').get_by_role('button', name='Atalhos', exact=True).click()
+    gm.locator('.house-menu__rail').get_by_role('tab', name='Atalhos', exact=True).click()
     panel = gm.locator('[data-shortcut-settings]')
     expect(panel).to_be_visible()
     expect(panel.get_by_role('button', name='Restaurar padrões', exact=True)).to_be_visible()
@@ -116,9 +118,12 @@ def check(gm, player, data, output):
     gm.screenshot(path=str(output / 'keyboard-shortcuts-pt-BR-mobile.png'))
     close()
     gm.set_viewport_size({'width': 1440, 'height': 1000})
-    expect(gm.locator('[data-scene-builder-open]')).to_be_visible()
+    expect(gm.locator('[data-scene-builder-open]')).to_have_count(0)
+    gm.keyboard.press('F1')
     gm.keyboard.press('F8')
-    gm.wait_for_url('**/map-builder?project=*')
+    expect(gm.locator('#table-workspace')).to_have_attribute('data-table-layer', 'game')
+    expect(gm.locator('[data-shortcut-layer="levels"]')).to_have_count(0)
+    expect(gm).to_have_url(__import__('re').compile(r'/game/[^/?]+$'))
     print('Keyboard shortcuts: recording, conflicts, reserved combinations, cancellation, dispatch, typing, persistence, profile isolation, unassign/reset, remapped search and Portuguese mobile layout passed', flush=True)
 
 

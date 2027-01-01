@@ -27,7 +27,10 @@ class LevelTests(SightScene, TestCase):
         self.select(public, self.player)
         self.token.refresh_from_db()
         self.assertIsNone(self.token.level_id)
-        self.assertEqual(tokens.state(self.campaign.pk, self.player.pk, self.scene.pk)['tokens'], [])
+        token_state = tokens.state(self.campaign.pk, self.player.pk, self.scene.pk)
+        self.assertEqual(token_state['levelId'], str(public.pk))
+        self.assertEqual(token_state['tokens'], [])
+        self.assertIsNone(tokens.state(self.campaign.pk, self.gm.pk, self.scene.pk)['levelId'])
 
     def test_objects_tokens_lighting_and_fog_are_projected_only_from_the_selected_floor(self):
         floor = self.floor()
@@ -44,6 +47,7 @@ class LevelTests(SightScene, TestCase):
             tokens.get(self.token.pk, self.who)
         self.select(None, self.player)
         scene = services.scene(self.scene.pk, self.who)
+        self.assertIsNone(tokens.state(self.campaign.pk, self.player.pk, self.scene.pk)['levelId'])
         self.assertEqual(objects.layer_state(scene, self.who)['walls'], [])
         self.assertEqual(objects.environment(scene).pk, self.state.pk)
 

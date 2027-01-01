@@ -1,6 +1,7 @@
 """Combat clocks for conditions attached to participating scene tokens."""
 from gravewright.maps.services import MapError
 from gravewright.tokens.models import Token
+from .scene_context import scenes
 
 
 def duration(value):
@@ -21,7 +22,7 @@ def advance(encounter, phase, entry, *, round_boundary=False):
     ids = [item['tokenId'] for item in encounter.combatants if item.get('tokenId')]
     if not round_boundary:
         ids = [entry['tokenId']] if entry.get('tokenId') in ids else []
-    queryset = Token.objects.filter(scene=encounter.scene, pk__in=ids)
+    queryset = Token.objects.filter(scene_id__in=scenes(encounter.scene), pk__in=ids)
     queryset = queryset.select_related('actor') if policy else queryset.only('id', 'conditions', 'version')
     for token in queryset:
         if policy and not policy.matches(token.actor.data if token.linked else token.snapshot):

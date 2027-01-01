@@ -45,9 +45,10 @@ class BuilderSceneDirectoryTests(TestCase):
         self.assertEqual(linked["builderProjectId"], str(self.project.pk))
         self.assertNotIn("builderProjectId", maps[str(self.plain.pk)])
         self.assertNotIn("builderProjectId", services.view(self.scene))
-        self.assertEqual({key: value for key, value in linked.items() if key not in ("builderProjectId", "parentId")},
+        self.assertEqual({key: value for key, value in linked.items() if key not in ("builderProjectId", "parentId", "floor")},
                          services.view(self.scene))
         self.assertIsNone(linked["parentId"])
+        self.assertEqual(linked["floor"], {})
         self.assertNotIn("privateMarker", json.dumps(maps))
         self.assertNotIn("document", linked)
         response = self.client.get(self.directory_url)

@@ -398,7 +398,11 @@ def depicted(actor, scene_id, who):
     """Whether this member's board or combat tracker shows the actor's picture."""
     from gravewright.combat.services import lists
     rows = actor.tokens.select_related("actor", "scene").filter(scene_id=scene_id, hidden=False)
-    return any(receives(token, who) or lists(token, who) for token in rows)
+    if any(receives(token, who) or lists(token, who) for token in rows):
+        return True
+    from gravewright.maps.services import scene as get_scene
+    from gravewright.maps.spatial_visibility import cross_tokens
+    return bool(scene_id) and any(token.actor_id == actor.pk for token in cross_tokens(get_scene(scene_id, who), who))
 
 
 def status(scene):

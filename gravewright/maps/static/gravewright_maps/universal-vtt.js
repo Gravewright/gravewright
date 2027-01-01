@@ -2,7 +2,7 @@ import { mountModal } from '/static/gravewright_table/modal.js';
 import { HttpClient } from '/static/gravewright_modules/http-client.js';
 
 /** Interchange native geometry, optionally opening it as an editable Builder project. */
-export function openUniversalVtt({ campaignId, sceneId, folderId, builderEditable = false, name: suggested = '', t, onImported }) {
+export function openUniversalVtt({ campaignId, sceneId, folderId, layer, builderEditable = false, name: suggested = '', t, onImported }) {
     if (!document.querySelector('link[data-uvtt-css]')) {
         const link = document.createElement('link'); link.rel = 'stylesheet'; link.dataset.uvttCss = '';
         link.href = new URL('./universal-vtt.css', import.meta.url).href; document.head.append(link);
@@ -51,6 +51,7 @@ export function openUniversalVtt({ campaignId, sceneId, folderId, builderEditabl
             else {
                 const form = new FormData(); form.append('file', file.files[0]); form.append('name', name.value.trim()); form.append('request_id', requestId);
                 if (folderId) form.append('folderId', folderId);
+                if (layer) form.append('layer', JSON.stringify(layer));
                 if (builderEditable) form.append('builderEditable', 'true');
                 result = await http.upload(`/api/containers/${encodeURIComponent(campaignId)}/universal-vtt/import`, form);
                 imported = result;

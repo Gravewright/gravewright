@@ -1,10 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canContain, layerOrder, layerPath, layersBelow } from '../../gravewright/maps/static/gravewright_maps/map-layers.js';
+import { alignedPosition, canContain, layerOrder, layerPath, layersBelow } from '../../gravewright/maps/static/gravewright_maps/map-layers.js';
 
 const maps = [{ id: 'dungeon', parentId: 'forest' }, { id: 'world', parentId: null }, { id: 'inn', parentId: null },
   { id: 'land', parentId: 'world' }, { id: 'forest', parentId: 'land' }, { id: 'isles', parentId: 'world' }];
 const ids = rows => rows.map(row => row.id);
+
+test('aligned maps preserve the physical position across scales, origins and offsets', () => {
+  const base = { gridSize: 70, measureValue: 5 };
+  const floor = { gridSize: 35, imageScale: 2, gridOffsetX: 7, gridOffsetY: -7,
+    measureValue: 10, floor: { offsetX: 70, offsetY: -70 } };
+  const moved = alignedPosition(base, floor, base, { gridX: 3, gridY: 1 });
+  assert.deepEqual(moved, { x: .8, y: 1.2 });
+  const returned = alignedPosition(floor, base, base, { gridX: moved.x, gridY: moved.y });
+  assert.ok(Math.abs(returned.x - 3) < 1e-12);
+  assert.ok(Math.abs(returned.y - 1) < 1e-12);
+  // Alignment is measured in original raster pixels, independent of display scale.
+  base.imageScale = 3;
+  assert.deepEqual(alignedPosition(base, floor, base, { gridX: 3, gridY: 1 }), moved);
+});
 
 test('the way to a map starts at the largest one', () => {
   assert.deepEqual(ids(layerPath(maps, 'dungeon')), ['world', 'land', 'forest', 'dungeon']);

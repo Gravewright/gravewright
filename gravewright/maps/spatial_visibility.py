@@ -155,13 +155,20 @@ class Geometry:
 
 
 def active(scene):
+    from .building_visibility import family
+    related = family(scene)
+    if len(related) > 1:
+        return reuse(("building-surfaces", scene.pk), lambda: SceneObject.objects.filter(
+            scene_id__in=[row.pk for row in related], level__isnull=True, kind="surfaces", data__enabled=True).exists())
     if hasattr(scene, "_has_spatial_surfaces"):
         return scene._has_spatial_surfaces
     return reuse(("spatial-surfaces", scene.pk), lambda: scene.elements.filter(kind="surfaces", data__enabled=True).exists())
 
 
 def geometry(scene, who):
-    return reuse(("spatial-geometry", scene.pk, who.pk, who.role), lambda: Geometry(scene, who))
+    from .building_visibility import Geometry as BuildingGeometry, family
+    return reuse(("spatial-geometry", levels.key(scene), who.pk, who.role),
+                 lambda: (BuildingGeometry if len(family(scene)) > 1 else Geometry)(scene, who))
 
 
 def observers(scene, who):
@@ -180,20 +187,37 @@ def cross_tokens(scene, who):
             return []
         engine = geometry(scene, who)
         selected = getattr(scene, "_level_id", None)
-        query = scene.tokens.exclude(level_id=selected).filter(hidden=False).select_related("actor", "level").prefetch_related("actor__assets")
-        if who.role != "gm":
-            query = query.filter(Q(level__isnull=True) | Q(level__visibility="players"))
+        if getattr(engine, "building", False):
+            from gravewright.tokens.models import Token
+            query = Token.objects.filter(scene_id__in=[pk for pk in engine.maps if pk != scene.pk and engine.public(pk)],
+                                         level__isnull=True, hidden=False).select_related("actor", "scene", "level").prefetch_related("actor__assets")
+        else:
+            query = scene.tokens.exclude(level_id=selected).filter(hidden=False).select_related("actor", "level").prefetch_related("actor__assets")
+            if who.role != "gm":
+                query = query.filter(Q(level__isnull=True) | Q(level__visibility="players"))
         candidates = list(query[:MAX_TARGETS + 1])
         if len(candidates) > MAX_TARGETS:
             raise MapError("Scene object limit reached.", "limit")
         result = []
         for row in candidates:
-            row.scene = scene
+            if not getattr(engine, "building", False):
+                row.scene = scene
             if services.variant_visible(row, who) and any(engine.evaluate(source, row)["visible"] for source in sources):
                 result.append(row)
         return result
     return reuse(("cross-floor-tokens", levels.key(scene), who.pk),
                  lambda: visibility.guard(scene, who, compute, list, part="floors"))
+
+
+def cross_projection(scene, who):
+    from gravewright.tokens.services import project
+    from .building_visibility import token_projection
+    found = cross_tokens(scene, who)
+    if not found:
+        return []
+    engine = geometry(scene, who)
+    return [token_projection(engine, token, who) if getattr(engine, "building", False)
+            else {**project(token, who), "crossLevel": True, "canControl": False} for token in found]
 
 
 def query(campaign_id, user_id, payload):
@@ -207,20 +231,29 @@ def query(campaign_id, user_id, payload):
     with scope():
         who = member(campaign_id, user_id)
         scene = get_scene(payload.get("sceneId") or payload.get("mapId"), who)
+        engine = geometry(scene, who)
         ids = [identifier(payload.get(key)) for key in ("observerId", "targetId")]
-        found = {row.pk: row for row in Token.objects.filter(scene=scene, pk__in=ids).select_related("actor", "level")}
+        scene_ids = list(engine.maps) if getattr(engine, "building", False) else [scene.pk]
+        found = {row.pk: row for row in Token.objects.filter(scene_id__in=scene_ids, pk__in=ids).select_related("actor", "level", "scene")}
         source, target = found.get(ids[0]), found.get(ids[1])
         missing = MapError("Token not found.", "not_found")
         if source is None or target is None:
             raise missing
-        for row in (source, target):
-            row.scene = scene
-        engine = geometry(scene, who)
-        if (source.level_id != getattr(scene, "_level_id", None) or not services.control(source, who)
+        if not getattr(engine, "building", False):
+            for row in (source, target):
+                row.scene = scene
+        public_target = engine.public(target.scene_id) if getattr(engine, "building", False) else engine.public(target.level_id)
+        if (source.scene_id != scene.pk or source.level_id != getattr(scene, "_level_id", None) or not services.control(source, who)
                 or source.hidden and who.role != "gm" or not source.vision_enabled
-                or not engine.public(target.level_id) or target.hidden and who.role != "gm"
+                or not public_target or target.hidden and who.role != "gm"
                 or not services.variant_visible(target, who)):
             raise missing
+        if target.scene_id != scene.pk:
+            if target.level_id is not None or not any(row.pk == target.pk for row in cross_tokens(scene, who)):
+                raise missing
+            answer = engine.evaluate(source, target, payload.get("channel", "vision"))
+            return {"sceneId": str(scene.pk), "observerId": str(source.pk), "targetId": str(target.pk),
+                    "channel": payload.get("channel", "vision"), "algorithm": "volume-samples-v1", **answer}
         known = services.control(target, who)
         if not known and not visibility.receives(target, who):
             raise missing

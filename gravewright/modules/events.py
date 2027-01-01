@@ -78,10 +78,10 @@ def native_event(who, domain, action, payload, operation_id):
         event_type, kind = "combat.changed", "combat"
         def projection(reader):
             if reader.role != "gm":
-                from gravewright.combat.models import Encounter
+                from gravewright.combat.scene_context import find
                 from gravewright.tokens.models import Token
                 from .database import Documents
-                encounter = Encounter.objects.filter(scene_id=scene_id).first()
+                encounter = find(scene(scene_id, reader))
                 if encounter and encounter.active and encounter.combatants:
                     current = encounter.combatants[encounter.turn % len(encounter.combatants)]
                     documents = Documents(reader)

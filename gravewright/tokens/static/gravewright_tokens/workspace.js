@@ -148,7 +148,7 @@ export function createTokens(surface, board, map, gm, initial) {
     });
     if (!r.ok) throw Error("Tokens unavailable.");
     const value = await r.json();
-    if (!closed && revision === readRevision) {
+    if (!closed && revision === readRevision && (value.levelId ?? null) === (map.levelId ?? null)) {
       rows = teleports.apply(snapshots.accept(value.tokens), value.teleports);
       controller.update({ tokens: rows });
     }
@@ -161,6 +161,10 @@ export function createTokens(surface, board, map, gm, initial) {
         ...data,
         mapId: map.id,
       });
+      if (result.mapId && result.mapId !== map.id) {
+        const transferred = new Set(result.floorTransition?.transferredIds || []);
+        return { ...result, tokens: rows.filter(token => !transferred.has(token.id)) };
+      }
       if (closed) return result;
       readRevision++;
       return { ...result, tokens: teleports.apply(snapshots.confirm(pending, result.tokens), result.teleports) };
@@ -841,13 +845,17 @@ export function createTokens(surface, board, map, gm, initial) {
   }
   const motion = (e) => controller.receiveMotion(e.detail),
     snapshot = (e) => {
-      if (e.detail.mapId !== map.id) return;
+      if (closed || e.detail.mapId !== map.id) return;
+      // Revoked scene access sends an empty reset without disclosing a floor.
+      if (Object.hasOwn(e.detail, 'levelId')) {
+        if ((e.detail.levelId ?? null) !== (map.levelId ?? null)) return;
+      } else if (e.detail.tokens?.length !== 0) return;
       readRevision++;
       rows = teleports.apply(snapshots.accept(e.detail.tokens), e.detail.teleports);
       controller.update({ tokens: rows });
     },
     layers = (e) => {
-      if (e.detail.sceneId !== map.id) return;
+      if (closed || e.detail.sceneId !== map.id || (e.detail.levelId ?? null) !== (map.levelId ?? null)) return;
       state = e.detail;
       controller.update(props());
     },
@@ -988,6 +996,9 @@ export function createTokens(surface, board, map, gm, initial) {
       confirmation?.close(true);
       menu?.remove();
       sheet?.close();
+      window.gravewrightTokenSelection = [];
+      window.gravewrightTokenState = { tokens: [] };
+      window.dispatchEvent(new CustomEvent('gravewright:token-selection'));
     },
   };
 }

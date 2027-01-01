@@ -85,7 +85,7 @@ class TokenTeleportTests(TransactionTestCase):
         await db(Token.objects.filter(pk=self.visible.pk).update)(hidden=True)
         recipient = self.recipient("player")
         await TableConsumer.room_tokens(recipient, event)
-        self.assertEqual(recipient.emit.await_args.args[1], {"mapId": str(self.scene.pk), "tokens": []})
+        self.assertEqual(recipient.emit.await_args.args[1], {"mapId": str(self.scene.pk), "levelId": None, "tokens": []})
         await db(Scene.objects.filter(pk=self.scene.pk).update)(visibility="gm")
         recipient = self.recipient("player")
         await TableConsumer.room_tokens(recipient, event)

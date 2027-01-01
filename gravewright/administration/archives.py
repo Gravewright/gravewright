@@ -384,9 +384,13 @@ def read_archive(raw):
                     raise ValueError()
         preparation_archives.validate_payload(payload)
         from gravewright.maps.levels import validate_archive as validate_levels
+        from gravewright.maps.scene_floors import validate_archive as validate_floors
+        from gravewright.maps.floor_transition_archives import validate_archive as validate_stairs
         from gravewright.maps.services import MapError
         try:
             validate_levels(payload['records'])
+            validate_floors(payload['records'])
+            validate_stairs(payload['records'])
         except (MapError, KeyError, TypeError):
             raise AuthError('invalid_archive') from None
         mindmap_archives.validate_limit(payload['records'])

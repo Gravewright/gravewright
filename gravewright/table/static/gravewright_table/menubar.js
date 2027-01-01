@@ -80,8 +80,8 @@ export function mountMenubar(table) {
         sources.forEach(button => button.removeAttribute('data-menubar-overflowed'));
         more.hidden = true;
         const active = layers.find(button => button.getAttribute('aria-pressed') === 'true') || layers[0];
-        // Editing yields first, then inactive layers. Keep session controls at the right.
-        const priority = [actions[0], ...layers.filter(button => button !== active).reverse(), ...actions.slice(1).reverse()].filter(Boolean);
+        // Keep the active context and session controls visible as space allows.
+        const priority = [...layers.filter(button => button !== active).reverse(), ...actions];
         if (usedWidth() > bar.clientWidth + 1) {
             more.hidden = false;
             for (const button of priority) {

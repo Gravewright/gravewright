@@ -18,6 +18,10 @@ from .models import Exploration, SceneState, Tile
 
 
 def _context(scene, who):
+    if not getattr(scene, "_level_id", None):
+        from .building_raster import context as building_context
+        from gravewright.tokens.visibility import guard
+        return guard(scene, who, lambda: building_context(scene, who), lambda: None, part="floor-raster")
     if not getattr(scene, "_level_id", None) or not visibility.active(scene):
         return None
     sources = [row for row in visibility.observers(scene, who) if visibility.observer(row)[2] > 0][:4]
@@ -165,6 +169,9 @@ def render(scene, who):
     if found is None:
         return None
     engine, sources, _ = found
+    if getattr(engine, "building", False):
+        from .building_raster import render as building_render
+        return building_render(engine, sources)
     visible = mask(engine, sources)
     scale = min(1, 512 / max(scene.width, scene.height))
     size = max(1, math.ceil(scene.width * scale)), max(1, math.ceil(scene.height * scale))
